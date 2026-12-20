@@ -187,7 +187,12 @@ Result<> ComputeSurfaceFeaturesScanline::operator()()
 
   // The inner loop indexes labels by Feature Id, so a local cache prevents
   // repeated random output-store access.
-  const usize numFeatures = surfaceFeatures.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(surfaceFeatures.getNumberOfTuples(), "surface features");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   std::vector<uint8> localSurfaceFeatures(numFeatures, 0);
   // A bulk-I/O error stops the scan before later slices or output labels change.
   Result<> ioResult = surfaceFeatures.copyIntoBuffer(0, nonstd::span<uint8>(localSurfaceFeatures.data(), numFeatures));

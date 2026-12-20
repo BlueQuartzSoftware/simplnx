@@ -148,7 +148,7 @@ Result<> SplitDataArraysDirectTyped(DataStructure& dataStructure, const DataPath
     return SplitDataArraysScanlineTyped<T>(dataStructure, inputArrayPath, outputArrayPaths, splitDimension, messageHandler, shouldCancel);
   }
 
-  const ShapeType& inputTupleShape = inputArray.getTupleShape();
+  const auto& inputTupleShape = inputStorePtr->getTupleShape().requireDimensions();
   const usize numComponents = inputArray.getNumberOfComponents();
   const usize innerTuples = CalculateProduct(inputTupleShape, splitDimension + 1, inputTupleShape.size());
   const usize outerCount = CalculateProduct(inputTupleShape, 0, splitDimension);
@@ -184,7 +184,7 @@ Result<> SplitDataArraysDirectTyped(DataStructure& dataStructure, const DataPath
 
     auto& outputArray = dataStructure.getDataRefAs<DataArray<T>>(outputArrayPaths[outputIndex]);
     auto& outputStore = dynamic_cast<DataStore<T>&>(outputArray.getDataStoreRef());
-    const usize outputSplitCount = outputArray.getTupleShape()[splitDimension];
+    const usize outputSplitCount = outputStore.getTupleShape().requireDimensions()[splitDimension];
     const usize outputScanlineTuples = outputSplitCount * innerTuples;
     const auto task =
         CopySplitDataArrayDirectTask<T>(inputStorePtr->data(), outputStore.data(), inputScanlineTuples, outputScanlineTuples, splitStart * innerTuples, outerCount, numComponents, shouldCancel);
@@ -209,7 +209,7 @@ Result<> SplitDataArraysScanlineTyped(DataStructure& dataStructure, const DataPa
 {
   const auto& inputArray = dataStructure.getDataRefAs<DataArray<T>>(inputArrayPath);
   const auto& inputStore = inputArray.getDataStoreRef();
-  const ShapeType& inputTupleShape = inputArray.getTupleShape();
+  const auto& inputTupleShape = inputStore.getTupleShape().requireDimensions();
   const usize numComponents = inputArray.getNumberOfComponents();
   if(numComponents == 0 || outputArrayPaths.empty() || shouldCancel)
   {
@@ -223,6 +223,8 @@ Result<> SplitDataArraysScanlineTyped(DataStructure& dataStructure, const DataPa
   const usize chunkTuples = std::max<usize>(1, targetChunkValues / numComponents);
   const usize bufferValues = chunkTuples * numComponents;
 
+  std::vector<usize> splitCounts;
+  splitCounts.reserve(outputArrayPaths.size());
   for(const DataPath& outputArrayPath : outputArrayPaths)
   {
     auto& outputArray = dataStructure.getDataRefAs<DataArray<T>>(outputArrayPath);
@@ -231,6 +233,7 @@ Result<> SplitDataArraysScanlineTyped(DataStructure& dataStructure, const DataPa
       return MakeErrorResult(-2036, fmt::format("CopyDataND: Component count mismatch between source ({}) and destination ({}); both arrays must have identical component counts.", numComponents,
                                                 outputArray.getNumberOfComponents()));
     }
+    splitCounts.push_back(outputArray.getDataStoreRef().getTupleShape().requireDimensions()[splitDimension]);
   }
 
   auto buffer = std::make_unique<T[]>(bufferValues);
@@ -243,11 +246,11 @@ Result<> SplitDataArraysScanlineTyped(DataStructure& dataStructure, const DataPa
   for(usize outerIndex = 0; outerIndex < outerCount; outerIndex++)
   {
     usize splitStart = 0;
-    for(const DataPath& outputArrayPath : outputArrayPaths)
+    for(usize outputIndex = 0; outputIndex < outputArrayPaths.size(); ++outputIndex)
     {
-      auto& outputArray = dataStructure.getDataRefAs<DataArray<T>>(outputArrayPath);
+      auto& outputArray = dataStructure.getDataRefAs<DataArray<T>>(outputArrayPaths[outputIndex]);
       auto& outputStore = outputArray.getDataStoreRef();
-      const usize outputSplitCount = outputArray.getTupleShape()[splitDimension];
+      const usize outputSplitCount = splitCounts[outputIndex];
       const usize outputScanlineTuples = outputSplitCount * innerTuples;
       for(usize scanlineOffset = 0; scanlineOffset < outputScanlineTuples; scanlineOffset += chunkTuples)
       {
@@ -490,9 +493,8 @@ protected:
       return;
     }
 
-    auto inputTupleShape = m_InputArray.getTupleShape();
-    auto outputTupleShape = m_OutputArray.getTupleShape();
-    const std::vector<usize> startOutputTupleOffsets(inputTupleShape.size(), 0);
+    auto outputTupleShape = m_OutputArray.getTupleShape().copyDimensions();
+    const std::vector<usize> startOutputTupleOffsets(m_InputTupleShapeOffsets.size(), 0);
     m_TaskResult.store(copy_from_array::CopyDataND(m_InputArray, m_OutputArray, m_InputTupleShapeOffsets, startOutputTupleOffsets, outputTupleShape));
   }
 
@@ -561,7 +563,7 @@ protected:
       return;
     }
 
-    auto outputTupleShape = m_OutputNL.getTupleShape();
+    auto outputTupleShape = m_OutputNL.getTupleShape().copyDimensions();
     usize startOutputOffset = 0;
     m_TaskResult.store(copy_from_array::CopyDataND(m_InputNL, m_OutputNL, {m_InputTupleOffset}, {startOutputOffset}, outputTupleShape));
   }
@@ -616,7 +618,7 @@ Result<> SplitArraysByTupleImpl(DataStructure& dataStructure, const DataPath& in
   std::mutex progressMutex;
   ParallelTaskAlgorithm taskRunner;
   auto& inputArray = dataStructure.getDataRefAs<ArrayType>(inputArrayPath);
-  auto inputTupleShape = inputArray.getTupleShape();
+  auto inputTupleShape = inputArray.getTupleShape().copyDimensions();
   std::vector<usize> inputTupleShapeOffset(inputTupleShape.size(), 0);
   for(usize i = 0; i < outputArrayPaths.size(); ++i)
   {
@@ -637,7 +639,7 @@ Result<> SplitArraysByTupleImpl(DataStructure& dataStructure, const DataPath& in
       }
     });
 
-    inputTupleShapeOffset[splitDimension] += outputArray.getTupleShape()[splitDimension];
+    inputTupleShapeOffset[splitDimension] += outputArray.getTupleShape().copyDimensions()[splitDimension];
   }
   taskRunner.wait();
 
@@ -686,7 +688,7 @@ Result<> SplitNeighborListsByTupleImpl(DataStructure& dataStructure, const DataP
         messageHandler.sendProgressCount(progressLabel, ++completedOutputs, outputArrayPaths.size());
       }
     });
-    inputTupleOffset += outputNeighborList.getNumberOfTuples();
+    inputTupleOffset += RequireTupleCount(outputNeighborList.getNumberOfTuples());
   }
 
   taskRunner.wait();
@@ -788,6 +790,11 @@ const std::atomic_bool& SplitDataArrayByTuple::getCancel()
 Result<> SplitDataArrayByTuple::operator()()
 {
   const auto& inputDataArray = m_DataStructure.getDataRefAs<IArray>(m_InputValues->input_array_path);
+  auto inputCount = ResolveTupleCount(inputDataArray.getNumberOfTuples(), inputDataArray.getName());
+  if(inputCount.invalid())
+  {
+    return ConvertResult(std::move(inputCount));
+  }
   switch(inputDataArray.getArrayType())
   {
   case IArray::ArrayType::DataArray: {

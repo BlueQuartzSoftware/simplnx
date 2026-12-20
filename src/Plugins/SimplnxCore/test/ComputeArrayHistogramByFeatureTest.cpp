@@ -249,14 +249,14 @@ std::vector<int32> ExecuteInt32ModalCase(unit_test::AlgorithmTestScope& scope, c
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(histogramPath.createChildPath("Modal Bin Ranges")));
   const auto& modal = dataStructure.getDataRefAs<NeighborList<int32>>(histogramPath.createChildPath("Modal Bin Ranges"));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
-  if(modal.getNumberOfTuples() == 0)
+  if(RequireTupleCount(modal.getNumberOfTuples()) == 0)
   {
     return {};
   }
   if(modalResults != nullptr)
   {
-    modalResults->resize(modal.getNumberOfTuples());
-    for(usize feature = 0; feature < modal.getNumberOfTuples(); ++feature)
+    modalResults->resize(RequireTupleCount(modal.getNumberOfTuples()));
+    for(usize feature = 0; feature < RequireTupleCount(modal.getNumberOfTuples()); ++feature)
     {
       (*modalResults)[feature] = modal.getList(feature);
     }
@@ -361,18 +361,18 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: All Histogram Calculatio
     REQUIRE(dataGroupPtr != nullptr);
     auto* histArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(histogram));
     REQUIRE(histArrayPtr != nullptr);
-    REQUIRE(histArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(histArrayPtr->getNumberOfTuples()) == 3);
     REQUIRE(histArrayPtr->getNumberOfComponents() == 5);
     auto* rangesArrayPtr = dataStructure.getDataAs<Int32ArrayType>(histogramPath.createChildPath(ranges));
     REQUIRE(rangesArrayPtr != nullptr);
-    REQUIRE(rangesArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(rangesArrayPtr->getNumberOfTuples()) == 3);
     REQUIRE(rangesArrayPtr->getNumberOfComponents() == 10);
     auto* mostPopulatedBinArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(mostPopulatedBin));
     REQUIRE(mostPopulatedBinArrayPtr != nullptr);
-    REQUIRE(mostPopulatedBinArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(mostPopulatedBinArrayPtr->getNumberOfTuples()) == 3);
     auto* modalBinRangesArrayPtr = dataStructure.getDataAs<NeighborList<int32>>(histogramPath.createChildPath(modalBinRanges));
     REQUIRE(modalBinRangesArrayPtr != nullptr);
-    REQUIRE(modalBinRangesArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(modalBinRangesArrayPtr->getNumberOfTuples()) == 3);
 
     auto modalBinRange0 = (*modalBinRangesArrayPtr).getList(0);
     auto modalBinRange1 = (*modalBinRangesArrayPtr).getList(1);
@@ -935,7 +935,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: degenerate data range mo
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(output.createChildPath("Bin Ranges")));
   const auto& modal = dataStructure.getDataRefAs<NeighborList<float32>>(output.createChildPath("Modal Bin Ranges"));
   const auto& ranges = dataStructure.getDataRefAs<Float32ArrayType>(output.createChildPath("Bin Ranges"));
-  REQUIRE(modal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(modal.getNumberOfTuples()) == 2);
   for(usize feature = 0; feature < 2; ++feature)
   {
     CHECK(modal.getList(feature) == std::vector<float32>{expected[feature], expected[feature]});

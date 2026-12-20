@@ -147,7 +147,7 @@ void CorrectLegacyExemplarTransferOrder(DataStructure& dataStructure, const Data
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(facePath.createChildPath(k_FeatureIds));
   const auto& labels = dataStructure.getDataRefAs<Int32ArrayType>(facePath.createChildPath(k_FaceLabelsWithSpaces));
   auto& faces = dataStructure.getDataRefAs<AttributeMatrix>(facePath);
-  for(usize face = 0; face < labels.getNumberOfTuples(); face++)
+  for(usize face = 0; face < RequireTupleCount(labels.getNumberOfTuples()); face++)
   {
     if(labels[2 * face] >= 0 && labels[2 * face + 1] >= 0 && ids[2 * face] != labels[2 * face])
     {
@@ -218,12 +218,12 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Transferred sides match face lab
   REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
   const ShapeType shape = {dims[2], dims[1], dims[0]};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(cellsPtr->getId());
   auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Ids", shape, {1}, cellsPtr->getId());
   auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Cell Values", shape, {2}, cellsPtr->getId());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {3}, imagePtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({3}), imagePtr->getId());
   REQUIRE(featuresPtr != nullptr);
   auto* featureValuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Feature Values", {3}, {2}, featuresPtr->getId());
   REQUIRE(idsPtr != nullptr);
@@ -267,7 +267,7 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Transferred sides match face lab
   const auto& transferredCells = dataStructure.getDataRefAs<Int32ArrayType>(facePath.createChildPath("Cell Values"));
   const auto& transferredFeatures = dataStructure.getDataRefAs<Int32ArrayType>(facePath.createChildPath("Feature Values"));
   usize internalFaces = 0;
-  for(usize face = 0; face < labels.getNumberOfTuples(); face++)
+  for(usize face = 0; face < RequireTupleCount(labels.getNumberOfTuples()); face++)
   {
     if(labels[2 * face] >= 0 && labels[2 * face + 1] >= 0)
     {
@@ -332,7 +332,7 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Feature DataArray tuple bounds",
   imageGeomPtr->setDimensions({3, 1, 1});
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 3}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(cellAmPtr->getId());
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Feature Ids", {1, 1, 3}, {1}, cellAmPtr->getId());
@@ -340,7 +340,7 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Feature DataArray tuple bounds",
   (*featureIdsPtr)[0] = 0;
   (*featureIdsPtr)[1] = 1;
   (*featureIdsPtr)[2] = 2;
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Feature Data", {2}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto* featureValuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Feature Values", {2}, {1}, featureAmPtr->getId());
   REQUIRE(featureValuesPtr != nullptr);
@@ -456,8 +456,8 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter", "[SimplnxCore][QuickSurfaceMesh
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 63440);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 28910);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 63440);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 28910);
 
   // Compare the shared vertex and triangle lists.
   CompareArrays<IGeometry::MeshIndexType>(dataStructure, exemplarSharedTriPath, computedTriangleGeomPath.createChildPath(TriangleGeom::k_SharedFacesListName));
@@ -554,8 +554,8 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Winding", "[SimplnxCore][QuickSu
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 63440);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 28910);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 63440);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 28910);
 
   // Compare the shared vertex and triangle lists.
   CompareArrays<IGeometry::MeshIndexType>(dataStructure, computedTriangleGeomPath.createChildPath(TriangleGeom::k_SharedFacesListName), exemplarSharedTriPath);
@@ -652,8 +652,8 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Problem Voxels", "[SimplnxCore][
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 63410);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 28902);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 63410);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 28902);
 
   // Compare the shared vertex and triangle lists.
   CompareArrays<IGeometry::MeshIndexType>(dataStructure, computedTriangleGeomPath.createChildPath(TriangleGeom::k_SharedFacesListName), exemplarSharedTriPath);
@@ -750,8 +750,8 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Winding and Problem Voxels", "[S
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 63410);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 28902);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 63410);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 28902);
 
   // Compare the shared vertex and triangle lists.
   CompareArrays<IGeometry::MeshIndexType>(dataStructure, computedTriangleGeomPath.createChildPath(TriangleGeom::k_SharedFacesListName), exemplarSharedTriPath);
@@ -789,11 +789,11 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Strict Feature Ids", "[SimplnxCo
   }
   REQUIRE(gridGeomPtr != nullptr);
   gridGeomPtr->setDimensions({2, 2, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", shape, gridGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(shape), gridGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   gridGeomPtr->setCellData(*cellsPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, gridGeomPtr->getId()) != nullptr);
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Data", shape, gridGeomPtr->getId());
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), gridGeomPtr->getId()) != nullptr);
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType::FromStorage(shape), gridGeomPtr->getId());
   REQUIRE(otherPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Feature Ids", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), cellsPtr->getId()) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Feature Ids", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), otherPtr->getId()) != nullptr);
@@ -898,7 +898,7 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Problem voxel correction handles
   geometryPtr->setDimensions({2, 2, 2});
   REQUIRE(geometryPtr->setSpacing({2, 3, 5}).valid());
   REQUIRE(geometryPtr->setOrigin({10, 20, 30}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {2, 2, 2}, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({2, 2, 2}), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(cellsPtr->getId());
   const DataPath idsPath({"Image", "Cells", "Ids"});

@@ -81,7 +81,7 @@ void CheckNestedVertexLabels(bool requireDiskStores)
   REQUIRE((DataGroup::Create(dataStructure, "Group") != nullptr));
   auto* decoyGroupPtr = DataGroup::Create(dataStructure, "TriGeom");
   REQUIRE((decoyGroupPtr != nullptr));
-  auto* decoyMatrixPtr = AttributeMatrix::Create(dataStructure, vertexDataName, {6}, decoyGroupPtr->getId());
+  auto* decoyMatrixPtr = AttributeMatrix::Create(dataStructure, vertexDataName, TupleShapeType({6}), decoyGroupPtr->getId());
   REQUIRE((decoyMatrixPtr != nullptr));
   auto decoyStore = data_store_utilities::CreateDataStore<int32>(dataStructure, decoyPath, {6}, {1});
   REQUIRE((decoyStore != nullptr));
@@ -107,7 +107,7 @@ void CheckNestedVertexLabels(bool requireDiskStores)
   const auto& labels = unit_test::GetRequiredData<Int32ArrayType>(dataStructure, labelsPath);
   REQUIRE((geometry.getNumberOfFaces() == 2));
   REQUIRE((geometry.getNumberOfVertices() == 6));
-  REQUIRE((labels.getNumberOfTuples() == 6));
+  REQUIRE((RequireTupleCount(labels.getNumberOfTuples()) == 6));
   REQUIRE((geometry.getVertices() != nullptr));
   REQUIRE((geometry.getFaces() != nullptr));
   const auto& vertices = *geometry.getVertices();
@@ -203,7 +203,7 @@ TEST_CASE("SimplnxCore::CombineStlFilesFilter: Valid Filter Execution", "[Simpln
   const TriangleGeom& exemplarTriangleGeom = dataStructure.getDataRefAs<TriangleGeom>(k_ExemplarTriangleDataContainerName);
   REQUIRE(computedTriangleGeom.getNumberOfFaces() == exemplarTriangleGeom.getNumberOfFaces());
   REQUIRE(computedTriangleGeom.getNumberOfVertices() == exemplarTriangleGeom.getNumberOfVertices());
-  REQUIRE(computedTriangleGeom.getFaceAttributeMatrix()->getShape() == exemplarTriangleGeom.getFaceAttributeMatrix()->getShape());
+  REQUIRE(computedTriangleGeom.getFaceAttributeMatrix()->getShape().requireDimensions() == exemplarTriangleGeom.getFaceAttributeMatrix()->getShape().requireDimensions());
 
   unit_test::CompareArrays<float64>(dataStructure, k_ExemplarTriangleDataContainerName.createChildPath(k_FaceData).createChildPath(k_FaceNormals),
                                     k_ComputedTriangleDataContainerName.createChildPath(k_FaceData).createChildPath("Face Normals"));
@@ -315,7 +315,7 @@ TEST_CASE("SimplnxCore::CombineStlFilesFilter: Part numbers match file list", "[
   const auto& paths = dataStructure.getDataRefAs<StringArray>(geometryPath.createChildPath("Files").createChildPath("Paths"));
   REQUIRE(geometry.getNumberOfFaces() == 2);
   REQUIRE(geometry.getNumberOfVertices() == 6);
-  REQUIRE(paths.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(paths.getNumberOfTuples()) == 3);
   CHECK(paths[0].empty());
   CHECK(paths[1] == (directory / "part-2.stl").string());
   CHECK(paths[2] == (directory / "part.stl").string());

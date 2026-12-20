@@ -182,7 +182,7 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
                                                                                            numComponents, dataArrayPath.toString(), previewCapacity));
   }
 
-  ShapeType tupleDims = {};
+  auto tupleDims = TupleShapeType::ExecutionDependent();
 
   const auto* parentAmPtr = dataStructure.getDataAs<AttributeMatrix>(dataArrayPath.getParent());
   if(parentAmPtr == nullptr)
@@ -199,7 +199,12 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
     }
-    tupleDims = std::move(dimensions.value());
+    auto shapeResult = TupleShapeType::Create(dimensions.value(), dataArrayPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult.value());
   }
   else
   {
@@ -213,12 +218,7 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
     }
   }
 
-  auto tupleCount = ComputeDimensionProduct(tupleDims, "Tuple");
-  if(tupleCount.invalid())
-  {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleCount))};
-  }
-  const usize numTuples = tupleCount.value();
+  const auto numTuples = tupleDims.getNumberOfTuples();
 
   auto dataFormat = filterArgs.value<std::string>(k_DataFormat_Key);
 
@@ -259,7 +259,10 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
       return {.output_actions = MergeResults(result.output_actions, std::move(resultOutputActions)), .output_values = std::move(preflightUpdatedValues)};
     }
 
-    CreateIncrementalPreflightVals(initIncFillValue, stepOperation, stepValue, numTuples, numComponents, preflightUpdatedValues);
+    if(numTuples.has_value())
+    {
+      CreateIncrementalPreflightVals(initIncFillValue, stepOperation, stepValue, numTuples->value, numComponents, preflightUpdatedValues);
+    }
 
     break;
   }
@@ -285,10 +288,13 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
     [[fallthrough]];
   }
   case InitializeType::Random: {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({seedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({seedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
 
-    CreateRandomPreflightVals(standardizeSeed, initializeTypeValue, initStartRange, initEndRange, numTuples, numComponents, preflightUpdatedValues);
+    if(numTuples.has_value())
+    {
+      CreateRandomPreflightVals(standardizeSeed, initializeTypeValue, initStartRange, initEndRange, numTuples->value, numComponents, preflightUpdatedValues);
+    }
 
     break;
   }

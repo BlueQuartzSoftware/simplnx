@@ -86,14 +86,13 @@ IFilter::PreflightResult WriteLAMMPSFileFilter::preflightImpl(const DataStructur
   auto pVertexGeomPathValue = filterArgs.value<DataPath>(k_VertexGeomPath);
   auto pAtomLabelsPathValue = filterArgs.value<DataPath>(k_AtomLabelsPath_Key);
 
-  std::vector<usize> vertsCount = dataStructure.getDataAs<VertexGeom>(pVertexGeomPathValue)->getVertices()->getTupleShape();
-  std::vector<usize> atomLabelsCount = dataStructure.getDataAs<IDataArray>(pAtomLabelsPathValue)->getTupleShape();
+  TupleShapeType vertsCount = dataStructure.getDataAs<VertexGeom>(pVertexGeomPathValue)->getVertices()->getTupleShape();
+  TupleShapeType atomLabelsCount = dataStructure.getDataAs<IDataArray>(pAtomLabelsPathValue)->getTupleShape();
 
-  if(vertsCount != atomLabelsCount)
+  if(vertsCount.compareShape(atomLabelsCount) == ShapeComparison::Different)
   {
-    return MakePreflightErrorResult(-77460, fmt::format("Tuple Dimensions don't match: Number of Vertices - {} || Number of Atom Labels - {}",
-                                                        std::accumulate(vertsCount.begin(), vertsCount.end(), 1ULL, std::multiplies<>()),
-                                                        std::accumulate(atomLabelsCount.begin(), atomLabelsCount.end(), 1ULL, std::multiplies<>())));
+    return MakePreflightErrorResult(-77460, fmt::format("Tuple Dimensions don't match: Number of Vertices - {} || Number of Atom Labels - {}", FormatTupleCount(vertsCount.getNumberOfTuples()),
+                                                        FormatTupleCount(atomLabelsCount.getNumberOfTuples())));
   }
 
   return {};

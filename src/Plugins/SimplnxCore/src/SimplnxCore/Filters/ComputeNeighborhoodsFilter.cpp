@@ -156,10 +156,10 @@ IFilter::PreflightResult ComputeNeighborhoodsFilter::preflightImpl(const DataStr
       return {.output_actions = MakeErrorResult<OutputActions>(-5732, "'Multiples of Equivalent Diameter' must be greater than zero.")};
     }
     auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pEquivalentDiametersArrayPathValue, pCentroidsArrayPathValue});
-    if(!tupleValidityCheck)
+    if(tupleValidityCheck.invalid())
     {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-5730, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+      return {.output_actions = MakeErrorResult<OutputActions>(
+                  -5730, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
     }
   }
   else if(pSearchRadiusTypeValue == k_SearchRadiusIndex)

@@ -27,7 +27,12 @@ Result<> WriteHeader(const DataStructure& dataStructure, const WriteSPParksSites
   SizeVec3Type dims = dataStructure.getDataAs<ImageGeom>(inputValues->image_geom_path)->getDimensions();
   const auto& featureIds = dataStructure.getDataAs<Int32ArrayType>(inputValues->feature_ids_array_path)->getDataStoreRef();
 
-  const size_t totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   outfile << "-" << "\n";
   outfile << "3 dimension" << "\n";
@@ -60,7 +65,12 @@ Result<> WriteFile(const DataStructure& dataStructure, const WriteSPParksSitesIn
 {
   const auto& featureIds = dataStructure.getDataAs<Int32ArrayType>(inputValues->feature_ids_array_path)->getDataStoreRef();
 
-  size_t totalpoints = featureIds.getNumberOfTuples();
+  auto totalpointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalpointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalpointsResult));
+  }
+  const usize totalpoints = totalpointsResult.value();
 
   ThrottledMessageHandler progressThrottle(messageHandler);
   progressThrottle.reset(totalpoints, "Writing Sites");

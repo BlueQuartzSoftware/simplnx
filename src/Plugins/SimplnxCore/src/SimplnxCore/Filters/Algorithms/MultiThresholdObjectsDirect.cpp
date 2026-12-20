@@ -70,7 +70,8 @@ struct DirectComparisonEvaluator
   {
     const auto& inputStore = inputArray.template getIDataStoreRefAs<AbstractDataStore<InputT>>();
     const InputT comparisonValue = static_cast<InputT>(threshold.getComparisonValue());
-    for(usize tupleIndex = 0; tupleIndex < inputStore.getNumberOfTuples(); ++tupleIndex)
+    const usize inputStoreTuples = RequireTupleCount(inputStore.getNumberOfTuples());
+    for(usize tupleIndex = 0; tupleIndex < inputStoreTuples; ++tupleIndex)
     {
       if((tupleIndex % 4096) == 0 && shouldCancel)
       {
@@ -188,7 +189,7 @@ struct DirectEvaluator
   void operator()(const ArrayThresholdSet& thresholdSet, const DataStructure& dataStructure, IDataArray& outputArray, MaskT trueValue, MaskT falseValue, const std::atomic_bool& shouldCancel)
   {
     std::vector<MaskT> result;
-    EvaluateDirectNode(thresholdSet, dataStructure, outputArray.getNumberOfTuples(), result, trueValue, falseValue, shouldCancel);
+    EvaluateDirectNode(thresholdSet, dataStructure, RequireTupleCount(outputArray.getNumberOfTuples()), result, trueValue, falseValue, shouldCancel);
     if(shouldCancel)
     {
       return;

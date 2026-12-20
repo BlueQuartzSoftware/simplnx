@@ -71,31 +71,32 @@ DataStructure CreateSingleVoxelDataStructure()
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{1, 1, 1}});
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{1, 1, 1}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({1, 1, 1}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{2}, imageGeomPtr->getId());
+  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}), imageGeomPtr->getId());
 
   featureIdsPtr->setValue(0, 1);
 
   // These arrays encode the complete analytical output for this fixture.
-  Int8ArrayType* exemplarBoundaryCellsPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int8ArrayType* exemplarBoundaryCellsPtr =
+      Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
   exemplarBoundaryCellsPtr->setValue(0, 0);
 
   BoolArrayType* exemplarSurfaceFeaturesPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarSurfaceFeaturesPtr->setValue(1, true);
 
   Int32ArrayType* exemplarNumNeighborsPtr =
-      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarNumNeighborsPtr->setValue(1, 0);
 
-  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
 
-  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{}));
 
   return dataStructure;
@@ -110,12 +111,12 @@ void Fill1DImage(DataStructure& dataStructure, const ShapeType& imageShape)
 {
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, imageShape, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(imageShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{5}, imageGeomPtr->getId());
+  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({5}), imageGeomPtr->getId());
 
   // clang-format off
   const std::array<uint8, 7> featureIdsArray = {
@@ -123,13 +124,14 @@ void Fill1DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
 
   // These arrays encode the complete analytical output for this fixture.
-  Int8ArrayType* exemplarBoundaryCellsPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int8ArrayType* exemplarBoundaryCellsPtr =
+      Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
   exemplarBoundaryCellsPtr->setValue(0, 1);
   exemplarBoundaryCellsPtr->setValue(1, 1);
   exemplarBoundaryCellsPtr->setValue(2, 0);
@@ -139,26 +141,26 @@ void Fill1DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   exemplarBoundaryCellsPtr->setValue(6, 0);
 
   BoolArrayType* exemplarSurfaceFeaturesPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarSurfaceFeaturesPtr->setValue(1, true);
   exemplarSurfaceFeaturesPtr->setValue(2, false);
   exemplarSurfaceFeaturesPtr->setValue(3, false);
   exemplarSurfaceFeaturesPtr->setValue(4, true);
 
   Int32ArrayType* exemplarNumNeighborsPtr =
-      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarNumNeighborsPtr->setValue(1, 1);
   exemplarNumNeighborsPtr->setValue(2, 2);
   exemplarNumNeighborsPtr->setValue(3, 1);
   exemplarNumNeighborsPtr->setValue(4, 0);
 
-  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(2, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1, 3}));
   exemplarNeighborsListPtr->setList(3, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(4, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
 
-  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f, 1.0f}));
   exemplarSsaListPtr->setList(3, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f}));
@@ -225,12 +227,12 @@ void Fill2DImage(DataStructure& dataStructure, const ShapeType& imageShape)
 {
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, imageShape, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(imageShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{6}, imageGeomPtr->getId());
+  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({6}), imageGeomPtr->getId());
 
   // clang-format off
   const std::array<uint8, 25> featureIdsArray = {
@@ -242,13 +244,14 @@ void Fill2DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
 
   // These arrays encode the complete analytical output for this fixture.
-  Int8ArrayType* exemplarBoundaryCellsPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int8ArrayType* exemplarBoundaryCellsPtr =
+      Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
   exemplarBoundaryCellsPtr->setValue(0, 2);
   exemplarBoundaryCellsPtr->setValue(1, 2);
   exemplarBoundaryCellsPtr->setValue(2, 0);
@@ -276,7 +279,7 @@ void Fill2DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   exemplarBoundaryCellsPtr->setValue(24, 0);
 
   BoolArrayType* exemplarSurfaceFeaturesPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarSurfaceFeaturesPtr->setValue(1, true);
   exemplarSurfaceFeaturesPtr->setValue(2, true);
   exemplarSurfaceFeaturesPtr->setValue(3, false);
@@ -284,21 +287,21 @@ void Fill2DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   exemplarSurfaceFeaturesPtr->setValue(5, true);
 
   Int32ArrayType* exemplarNumNeighborsPtr =
-      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarNumNeighborsPtr->setValue(1, 1);
   exemplarNumNeighborsPtr->setValue(2, 3);
   exemplarNumNeighborsPtr->setValue(3, 1);
   exemplarNumNeighborsPtr->setValue(4, 1);
   exemplarNumNeighborsPtr->setValue(5, 0);
 
-  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(2, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1, 3, 4}));
   exemplarNeighborsListPtr->setList(3, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(4, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(5, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
 
-  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{22.6f}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{22.6f, 6.8f, 23.8f}));
   exemplarSsaListPtr->setList(3, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{6.8f}));
@@ -370,14 +373,14 @@ void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imag
 {
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, imageShape, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(imageShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{3}, imageGeomPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
+  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}), imageGeomPtr->getId());
 
   // The first three indices form feature row 1. The next three form feature row 2.
-  const usize totalVoxels = featureIdsPtr->getNumberOfTuples();
+  const usize totalVoxels = RequireTupleCount(featureIdsPtr->getNumberOfTuples());
   REQUIRE(totalVoxels == 6);
   for(usize i = 0; i < 3; i++)
   {
@@ -389,7 +392,8 @@ void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imag
   }
 
   // Each cell touches the feature interface through exactly one face.
-  Int8ArrayType* exemplarBoundaryCellsPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int8ArrayType* exemplarBoundaryCellsPtr =
+      Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
   for(usize i = 0; i < 6; i++)
   {
     exemplarBoundaryCellsPtr->setValue(i, 1);
@@ -397,23 +401,23 @@ void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imag
 
   // Both features touch the image boundary and are surface features.
   BoolArrayType* exemplarSurfaceFeaturesPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarSurfaceFeaturesPtr->setValue(1, true);
   exemplarSurfaceFeaturesPtr->setValue(2, true);
 
   Int32ArrayType* exemplarNumNeighborsPtr =
-      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarNumNeighborsPtr->setValue(1, 1);
   exemplarNumNeighborsPtr->setValue(2, 1);
 
-  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(2, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1}));
 
   // Three cells on each side contribute one face, so shared area equals three face areas.
   // An incorrect row stride misses one face and produces only two face areas.
   const float32 expectedSSA = 3.0f * expectedBoundaryFaceArea;
-  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{expectedSSA}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{expectedSSA}));
 }
@@ -479,12 +483,12 @@ DataStructure Create3DDataStructure()
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{5, 5, 5}});
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{5, 5, 5}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({5, 5, 5}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{7}, imageGeomPtr->getId());
+  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({7}), imageGeomPtr->getId());
 
   // clang-format off
   const std::array<uint8, 125> featureIdsArray = {
@@ -520,13 +524,14 @@ DataStructure Create3DDataStructure()
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
 
   // These arrays encode the complete analytical output for this fixture.
-  Int8ArrayType* exemplarBoundaryCellsPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int8ArrayType* exemplarBoundaryCellsPtr =
+      Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, k_ExemplarBoundaryCellsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
   // clang-format off
   const std::array<int8, 125> boundaryCellsArray = {
@@ -562,13 +567,13 @@ DataStructure Create3DDataStructure()
   };
   // clang-format on
 
-  for(usize i = 0; i < exemplarBoundaryCellsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(exemplarBoundaryCellsPtr->getNumberOfTuples()); i++)
   {
     exemplarBoundaryCellsPtr->setValue(i, boundaryCellsArray[i]);
   }
 
   BoolArrayType* exemplarSurfaceFeaturesPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_ExemplarSurfaceFeaturesName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarSurfaceFeaturesPtr->setValue(1, true);
   exemplarSurfaceFeaturesPtr->setValue(2, true);
   exemplarSurfaceFeaturesPtr->setValue(3, true);
@@ -577,7 +582,7 @@ DataStructure Create3DDataStructure()
   exemplarSurfaceFeaturesPtr->setValue(6, false);
 
   Int32ArrayType* exemplarNumNeighborsPtr =
-      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape(), ShapeType{1}, featureDataPtr->getId());
+      Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ExemplarNumNeighborsName, featureDataPtr->getShape().requireDimensions(), ShapeType{1}, featureDataPtr->getId());
   exemplarNumNeighborsPtr->setValue(1, 4);
   exemplarNumNeighborsPtr->setValue(2, 4);
   exemplarNumNeighborsPtr->setValue(3, 4);
@@ -585,7 +590,7 @@ DataStructure Create3DDataStructure()
   exemplarNumNeighborsPtr->setValue(5, 0);
   exemplarNumNeighborsPtr->setValue(6, 4);
 
-  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Int32NeighborListType* exemplarNeighborsListPtr = Int32NeighborListType::Create(dataStructure, k_ExemplarNeighborsListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2, 3, 4, 6}));
   exemplarNeighborsListPtr->setList(2, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1, 3, 4, 6}));
   exemplarNeighborsListPtr->setList(3, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1, 2, 4, 6}));
@@ -593,7 +598,7 @@ DataStructure Create3DDataStructure()
   exemplarNeighborsListPtr->setList(5, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
   exemplarNeighborsListPtr->setList(6, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1, 2, 3, 4}));
 
-  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape().requireDimensions(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{98.88f, 44.16f, 46.80f, 24.96f}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{98.88f, 21.00f, 19.32f, 11.88f}));
   exemplarSsaListPtr->setList(3, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{44.16f, 21.00f, 25.80f, 15.36f}));
@@ -621,8 +626,8 @@ void CheckNeighborIdsAndAreas(const DataStructure& dataStructure, const DataPath
   const auto* actualAreasPtr = dataStructure.getDataAs<Float32NeighborListType>(actualAreasPath);
   REQUIRE(actualIdsPtr != nullptr);
   REQUIRE(actualAreasPtr != nullptr);
-  REQUIRE(actualAreasPtr->getNumberOfTuples() == actualIdsPtr->getNumberOfTuples());
-  for(usize featureId = 0; featureId < actualIdsPtr->getNumberOfTuples(); ++featureId)
+  REQUIRE(RequireTupleCount(actualAreasPtr->getNumberOfTuples()) == RequireTupleCount(actualIdsPtr->getNumberOfTuples()));
+  for(usize featureId = 0; featureId < RequireTupleCount(actualIdsPtr->getNumberOfTuples()); ++featureId)
   {
     CAPTURE(featureId);
     const auto neighbors = actualIdsPtr->at(featureId);
@@ -1293,7 +1298,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Geometry cell tuple count
   Arguments args;
   args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
   args.insertOrAssign(FilterType::k_FeatureIdsPath_Key, std::make_any<DataPath>(inputPath));
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId()) != nullptr);
   args.insertOrAssign(FilterType::k_CellFeaturesPath_Key, std::make_any<DataPath>(DataPath({"Image", "Feature Data"})));
 
   const auto result = filter.preflight(dataStructure, args);

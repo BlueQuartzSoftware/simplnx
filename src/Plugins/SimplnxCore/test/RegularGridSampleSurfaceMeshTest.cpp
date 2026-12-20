@@ -65,7 +65,7 @@ void BuildVerticalQuads(DataStructure& dataStructure, const std::vector<float32>
   REQUIRE(facesPtr != nullptr);
   triangleGeomPtr->setVertices(*verticesPtr);
   triangleGeomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, ShapeType{numQuads * 2}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, TupleShapeType({numQuads * 2}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr =
@@ -143,7 +143,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject Face Labels o
   unit_test::LoadPlugins();
   DataStructure dataStructure;
   BuildVerticalQuads(dataStructure, {1.2F, 3.7F}, {{0, 2}, {0, 2}});
-  auto* otherFaceDataPtr = AttributeMatrix::Create(dataStructure, "Other Face Data", ShapeType{4});
+  auto* otherFaceDataPtr = AttributeMatrix::Create(dataStructure, "Other Face Data", TupleShapeType({4}));
   REQUIRE(otherFaceDataPtr != nullptr);
   const DataPath otherLabelsPath({"Other Face Data", "Face Labels"});
   auto* otherLabelsPtr = Int32ArrayType::Create(dataStructure, "Face Labels", data_store_utilities::CreateDataStore<int32>(dataStructure, otherLabelsPath, {4}, {2}), otherFaceDataPtr->getId());
@@ -613,7 +613,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Nested single label 
   REQUIRE(facesPtr != nullptr);
   geomPtr->setVertices(*verticesPtr);
   geomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, ShapeType{24}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, TupleShapeType({24}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr = Int32ArrayType::Create(dataStructure, constants::k_FaceLabels, data_store_utilities::CreateDataStore<int32>(dataStructure, k_FaceLabelsPath, {24}, {1}), faceDataPtr->getId());
@@ -659,7 +659,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Touching and overlap
       dataStructure, "Faces", data_store_utilities::CreateDataStore<IGeometry::MeshIndexType>(dataStructure, k_TriGeomPath.createChildPath("Faces"), {36}, {3}), geomPtr->getId());
   geomPtr->setVertices(*verticesPtr);
   geomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, ShapeType{36}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, TupleShapeType({36}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr = Int32ArrayType::Create(dataStructure, constants::k_FaceLabels, data_store_utilities::CreateDataStore<int32>(dataStructure, k_FaceLabelsPath, {36}, {1}), faceDataPtr->getId());
   // All boxes have y in [0,1] and z in [0,3]. Each row samples y = z = 0.5.
@@ -722,7 +722,7 @@ void CreateSamplingTetrahedron(DataStructure& ds)
   SIMPLNX_RESULT_REQUIRE_VALID(write);
   auto faceWrite = geom.getFacesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint64>(faces));
   SIMPLNX_RESULT_REQUIRE_VALID(faceWrite);
-  auto labels = CreateArrayAction(DataType::int32, {4}, {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
+  auto labels = CreateArrayAction(DataType::int32, TupleShapeType({4}), {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(labels);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"})));
   auto& array = ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"}));

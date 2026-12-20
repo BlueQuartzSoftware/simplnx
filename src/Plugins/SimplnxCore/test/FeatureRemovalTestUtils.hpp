@@ -49,9 +49,9 @@ inline void BuildInput(DataStructure& dataStructure)
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_GeomName);
   imageGeomPtr->setDimensions({k_Dim, k_Dim, k_Dim});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, cellShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataName, {3}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataName, TupleShapeType({3}), imageGeomPtr->getId());
 
   auto& featureIds = CreateArray<int32>(dataStructure, k_FeatureIdsPath, cellShape, {1}, cellDataPtr->getId());
   auto& cellValues = CreateArray<float32>(dataStructure, k_CellValuesPath, cellShape, {k_ValueComponents}, cellDataPtr->getId());

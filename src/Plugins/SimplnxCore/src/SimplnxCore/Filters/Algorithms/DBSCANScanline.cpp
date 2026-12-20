@@ -331,12 +331,18 @@ public:
     {
       return MakeErrorResult(-54060, fmt::format("DBSCAN requires 2 or 3 coordinate components, but the clustering array has a component count of {}.", m_Dimensions));
     }
-    const usize tupleCount = m_InputStore.getNumberOfTuples();
-    if(m_MaskStore != nullptr && (m_MaskStore->getNumberOfTuples() != tupleCount || m_MaskStore->getNumberOfComponents() != 1))
+    auto tupleCountResult = ResolveTupleCount(m_InputStore.getNumberOfTuples(), "clustering array");
+    if(tupleCountResult.invalid())
+    {
+      return ConvertResult(std::move(tupleCountResult));
+    }
+    const usize tupleCount = tupleCountResult.value();
+    const auto maskCount = m_MaskStore == nullptr ? std::nullopt : m_MaskStore->getNumberOfTuples();
+    if(m_MaskStore != nullptr && (!maskCount.has_value() || maskCount->value != tupleCount || m_MaskStore->getNumberOfComponents() != 1))
     {
       return MakeErrorResult(-54062,
                              fmt::format("The DBSCAN mask must have 1 component and the same number of tuples as the clustering array ({} tuples), but it has {} tuples and a component count of {}.",
-                                         tupleCount, m_MaskStore->getNumberOfTuples(), m_MaskStore->getNumberOfComponents()));
+                                         tupleCount, FormatTupleCount(maskCount), m_MaskStore->getNumberOfComponents()));
     }
     std::array<float32, 3> minimum = {std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::quiet_NaN()};
     std::array<float32, 3> maximum = minimum;
@@ -876,7 +882,8 @@ public:
    */
   Result<> label(AbstractDataStore<int32>& featureIds)
   {
-    if(featureIds.getNumberOfComponents() != 1 || featureIds.getNumberOfTuples() != m_InputStore.getNumberOfTuples())
+    const auto outputCount = featureIds.getNumberOfTuples();
+    if(!outputCount.has_value() || featureIds.getNumberOfComponents() != 1 || featureIds.getTupleShape().compareTupleCount(m_InputStore.getTupleShape()) != ShapeComparison::Equal)
     {
       return MakeErrorResult(-54085, "DBSCAN FeatureIds output shape does not match the clustering input tuple shape.");
     }
@@ -984,7 +991,7 @@ public:
     }
 
     auto outputBuffer = std::make_unique<int32[]>(k_ExternalBatchRecords);
-    const uint64 outputTupleCount = featureIds.getNumberOfTuples();
+    const uint64 outputTupleCount = outputCount->value;
     uint64 windowStart = 0;
     uint64 windowCount = std::min<uint64>(k_ExternalBatchRecords, outputTupleCount);
     std::fill_n(outputBuffer.get(), static_cast<usize>(windowCount), int32{0});
@@ -1027,7 +1034,7 @@ public:
       for(uint64 index = 0; index < count; ++index)
       {
         const DBSCANLabelRecord& record = labelRecords[static_cast<usize>(index)];
-        if(record.tuple_id >= featureIds.getNumberOfTuples())
+        if(record.tuple_id >= outputTupleCount)
         {
           return MakeErrorResult(-54089, fmt::format("DBSCAN tuple-label sort contains out-of-range tuple {}.", record.tuple_id));
         }
@@ -2470,7 +2477,7 @@ public:
                     const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask)
   : HyperGridBitMap()
   {
-    const usize numTuples = inputArray.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(inputArray.getNumberOfTuples());
     const usize numComps = inputArray.getNumberOfComponents();
     constexpr usize k_ChunkTuples = 65536;
     auto chunkBuf = std::make_unique<T[]>(k_ChunkTuples * numComps);
@@ -2725,7 +2732,7 @@ public:
                     const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask)
   : HyperGridBitMap()
   {
-    const usize numTuples = inputArray.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(inputArray.getNumberOfTuples());
     const usize numComps = inputArray.getNumberOfComponents();
     constexpr usize k_ChunkTuples = 65536;
     auto chunkBuf = std::make_unique<T[]>(k_ChunkTuples * numComps);

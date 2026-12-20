@@ -177,7 +177,7 @@ MeshPaths BuildVoronoiMesh(DataStructure& dataStructure, const SizeVec3Type& dim
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
   const std::vector<usize> tupleShape = {dims[2], dims[1], dims[0]}; // slowest..fastest = z,y,x
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   // FeatureIds lives in a DataArray (disk-backed in an out-of-core build), written element-by-element
@@ -514,7 +514,7 @@ TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Idempotency", "[SimplnxCore][H
   const auto& onceVerts = onceDs.getDataRefAs<Float32ArrayType>(oncePaths.vertices);
   REQUIRE_NOTHROW(twiceDs.getDataRefAs<Float32ArrayType>(twicePaths.vertices));
   const auto& twiceVerts = twiceDs.getDataRefAs<Float32ArrayType>(twicePaths.vertices);
-  REQUIRE(onceVerts.getNumberOfTuples() == twiceVerts.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(onceVerts.getNumberOfTuples()) == RequireTupleCount(twiceVerts.getNumberOfTuples()));
 
   float64 maxDisp = 0.0;
   const usize numVertices = onceGeom.getNumberOfVertices();
@@ -554,12 +554,12 @@ void CheckReferenceLength(float32 middleX, float32 lastX, bool expectError)
   (*facesPtr)[1] = 1;
   (*facesPtr)[2] = 2;
   geometryPtr->setFaceList(*facesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {vertexCount}, geometryPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({vertexCount}), geometryPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   geometryPtr->setVertexAttributeMatrix(*vertexDataPtr);
   auto* nodeTypesPtr = unit_test::CreateTestDataArray<int8>(dataStructure, "Node Type", {vertexCount}, {1}, vertexDataPtr->getId());
   nodeTypesPtr->fill(node_type::k_QuadPoint);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {faceCount}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({faceCount}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Face Labels", {faceCount}, {2}, faceDataPtr->getId());
@@ -656,8 +656,8 @@ MeshPaths BuildInlineMesh(DataStructure& dataStructure, const std::vector<F64Vec
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Patches");
   REQUIRE(geomPtr != nullptr);
   geomPtr->setUnits(IGeometry::LengthUnit::Unspecified);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {numVertices}, geomPtr->getId());
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {numFaces}, geomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({numVertices}), geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({numFaces}), geomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setVertexAttributeMatrix(*vertexDataPtr);

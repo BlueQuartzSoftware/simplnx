@@ -136,10 +136,10 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
 
   // Validate the number of tuples for each of the DataArrays that are to be moved/copied
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
   // Validate the number of tuples in the arrays (if any) and the number of tuples in the input grid geometry (which is also the same
@@ -147,11 +147,12 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
   if(!dataPaths.empty())
   {
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPaths.front());
-    if(dataArray.getNumberOfTuples() != geomElementCount)
+    const auto dataArrayCount = dataArray.getNumberOfTuples();
+    if(dataArrayCount.has_value() && dataArrayCount->value != geomElementCount)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
                                                                                   " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArray.getNumberOfTuples()))};
+                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArrayCount->value))};
     }
   }
 
@@ -162,7 +163,9 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
 
     DataPath newDataPath = vertexAttrMatrixPath.createChildPath(dataPath.getTargetName());
-    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), std::vector<usize>{dataArray.getNumberOfTuples()}, dataArray.getComponentShape(), newDataPath);
+    const auto outputCount = dataArray.getNumberOfTuples();
+    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(),
+                                                                 dataArray.getComponentShape(), newDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
 
     if(pArrayHandlingValue == to_underlying(ArrayHandlingType::Move))

@@ -21,7 +21,12 @@ constexpr uint64 k_HexGeometry = 7;
 Result<> CheckGeometryArraysCompatible(const Float32AbstractDataStoreType& vertices, const UInt64AbstractDataStoreType& cells, bool treatWarningsAsErrors, const std::string& cellType)
 {
   Result<> warningResults;
-  usize numVertices = vertices.getNumberOfTuples();
+  auto numVerticesResult = ResolveTupleCount(vertices.getNumberOfTuples(), "vertices");
+  if(numVerticesResult.invalid())
+  {
+    return ConvertResult(std::move(numVerticesResult));
+  }
+  const usize numVertices = numVerticesResult.value();
   uint64 idx = 0;
   for(usize i = 0; i < cells.getSize(); i++)
   {
@@ -44,7 +49,13 @@ Result<> CheckGridBoundsResolution(const Float32AbstractDataStoreType& bounds, b
 {
   Result<> warningResults;
   float32 val = bounds[0];
-  for(usize i = 1; i < bounds.getNumberOfTuples(); i++)
+  auto boundsTuplesResult = ResolveTupleCount(bounds.getNumberOfTuples(), "bounds");
+  if(boundsTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(boundsTuplesResult));
+  }
+  const usize boundsTuples = boundsTuplesResult.value();
+  for(usize i = 1; i < boundsTuples; i++)
   {
     if(val > bounds[i])
     {

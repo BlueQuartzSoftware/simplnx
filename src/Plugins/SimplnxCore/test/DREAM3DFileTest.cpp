@@ -354,7 +354,7 @@ T* Create3DGeom(DataStructure& dataStructure, const std::string& name, const IGe
 template <typename T>
 void FillDataStore(AbstractDataStore<T>& dataStore)
 {
-  const auto numTuples = dataStore.getNumberOfTuples();
+  const auto numTuples = RequireTupleCount(dataStore.getNumberOfTuples());
   const auto numComponents = dataStore.getNumberOfComponents();
 
   for(usize i = 0; i < numTuples; i++)
@@ -371,7 +371,7 @@ void FillDataStore(AbstractDataStore<T>& dataStore)
 template <typename T>
 void CheckDataStore(const AbstractDataStore<T>& dataStore, usize requiredComponents)
 {
-  const auto numTuples = dataStore.getNumberOfTuples();
+  const auto numTuples = RequireTupleCount(dataStore.getNumberOfTuples());
   const auto numComponents = dataStore.getNumberOfComponents();
   REQUIRE(numComponents == requiredComponents);
 
@@ -423,7 +423,7 @@ void CheckScalarData(const DataStructure& dataStructure, const DataPath& path)
 
 void CheckNeighborListStore(const AbstractListStore<int16>& store)
 {
-  REQUIRE(store.getNumberOfTuples() == constants::k_ListCount);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == constants::k_ListCount);
   for(usize i = 0; i < constants::k_ListCount; i++)
   {
     auto list = store.getList(i);
@@ -481,7 +481,7 @@ void CheckTestDataStructure(const DataStructure& dataStructure)
 
   const auto* stringArrayPtr = dataStructure.getDataAs<StringArray>(dataGroupPath.createChildPath(constants::k_StringArray));
   REQUIRE(stringArrayPtr != nullptr);
-  auto stringCount = stringArrayPtr->getNumberOfTuples();
+  auto stringCount = RequireTupleCount(stringArrayPtr->getNumberOfTuples());
   REQUIRE(stringCount == 6);
   REQUIRE(stringArrayPtr->at(0) == "1");
   REQUIRE(stringArrayPtr->at(1) == "2");
@@ -535,7 +535,7 @@ void CheckTestDataStructure(const DataStructure& dataStructure)
   const auto* cellDataPtr = dataStructure.getDataAs<AttributeMatrix>(imageGeomPath.createChildPath(constants::k_CellData));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(imageGeomPtr->getCellDataId() == cellDataPtr->getId());
-  REQUIRE(cellDataPtr->getShape() == constants::k_TupleShape);
+  REQUIRE(cellDataPtr->getShape().requireDimensions() == constants::k_TupleShape);
 
   // RectGrid Geom
   DataPath rectGridGeomPath({constants::k_RectGridGeom});
@@ -549,15 +549,15 @@ void CheckTestDataStructure(const DataStructure& dataStructure)
   DataPath xPath = rectGridGeomPath.createChildPath(constants::k_XBounds);
   const auto* xBoundsArrayPtr = dataStructure.getDataAs<Float32ArrayType>(xPath);
   REQUIRE(xBoundsArrayPtr != nullptr);
-  REQUIRE(xBoundsArrayPtr->getNumberOfTuples() == constants::k_TupleShape[0] + 1);
+  REQUIRE(RequireTupleCount(xBoundsArrayPtr->getNumberOfTuples()) == constants::k_TupleShape[0] + 1);
   DataPath yPath = rectGridGeomPath.createChildPath(constants::k_YBounds);
   const auto* yBoundsArrayPtr = dataStructure.getDataAs<Float32ArrayType>(yPath);
   REQUIRE(yBoundsArrayPtr != nullptr);
-  REQUIRE(yBoundsArrayPtr->getNumberOfTuples() == constants::k_TupleShape[1] + 1);
+  REQUIRE(RequireTupleCount(yBoundsArrayPtr->getNumberOfTuples()) == constants::k_TupleShape[1] + 1);
   DataPath zPath = rectGridGeomPath.createChildPath(constants::k_ZBounds);
   const auto* zBoundsArrayPtr = dataStructure.getDataAs<Float32ArrayType>(zPath);
   REQUIRE(zBoundsArrayPtr != nullptr);
-  REQUIRE(zBoundsArrayPtr->getNumberOfTuples() == constants::k_TupleShape[2] + 1);
+  REQUIRE(RequireTupleCount(zBoundsArrayPtr->getNumberOfTuples()) == constants::k_TupleShape[2] + 1);
   REQUIRE(rectGridPtr->getXBoundsId() == xBoundsArrayPtr->getId());
   REQUIRE(rectGridPtr->getYBoundsId() == yBoundsArrayPtr->getId());
   REQUIRE(rectGridPtr->getZBoundsId() == zBoundsArrayPtr->getId());
@@ -578,7 +578,7 @@ DataStructure CreateTestDataStructure()
   DataGroup::Create(dataStructure, data_names::k_Group3Name, group2Ptr->getId());
 
   ShapeType tupleShape = {10};
-  AttributeMatrix::Create(dataStructure, data_names::k_AttributeMatrixName, tupleShape, group1Ptr->getId());
+  AttributeMatrix::Create(dataStructure, data_names::k_AttributeMatrixName, TupleShapeType::FromStorage(tupleShape), group1Ptr->getId());
 
   Result<> arrayCreationResults = array_creation_utilities::CreateArray<int8>(
       dataStructure, tupleShape, std::vector<usize>{1}, DataPath({data_names::k_Group1Name, data_names::k_AttributeMatrixName, data_names::k_Array2Name}), IDataAction::Mode::Execute, "");
@@ -644,7 +644,7 @@ DataStructure CreateTestDataStructure()
   // Create Geometries and make sure special arrays are set.
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, constants::k_ImageGeom);
   REQUIRE(imageGeomPtr != nullptr);
-  auto* cellMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, constants::k_TupleShape, imageGeomPtr->getId());
+  auto* cellMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(constants::k_TupleShape), imageGeomPtr->getId());
   REQUIRE(cellMatrixPtr != nullptr);
   imageGeomPtr->setCellData(cellMatrixPtr->getId());
   imageGeomPtr->setDimensions(constants::k_ImageShape);
@@ -692,7 +692,7 @@ DataStructure CreateTestDataStructure()
   REQUIRE(triangleGeomPtr != nullptr);
 
   // Vertex data on a node geometry so the xdmf writer emits node-centered attribute references
-  auto* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, constants::k_TupleShape, triangleGeomPtr->getId());
+  auto* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, TupleShapeType::FromStorage(constants::k_TupleShape), triangleGeomPtr->getId());
   REQUIRE(vertexMatrixPtr != nullptr);
   triangleGeomPtr->setVertexAttributeMatrix(*vertexMatrixPtr);
   auto vertexValues = std::make_shared<Float32DataStoreType>(constants::k_TupleShape, ShapeType{1}, 0.0f);
@@ -862,7 +862,7 @@ Float32ArrayType* CreateVertexList(DataStructure& dataStructure, INodeGeometry0D
     (*verticesPtr)[i] = static_cast<float32>(i);
   }
   geometry.setVertices(*verticesPtr);
-  AttributeMatrix* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{4}, geometry.getId());
+  AttributeMatrix* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), geometry.getId());
   geometry.setVertexAttributeMatrix(*vertexMatrixPtr);
   return verticesPtr;
 }
@@ -899,7 +899,7 @@ EdgeGeom* CreateEdgeGeometry(DataStructure& dataStructure, const std::string& ge
   (*edgesPtr)[2] = 2;
   (*edgesPtr)[3] = 3;
   edgeGeomPtr->setEdgeList(*edgesPtr);
-  AttributeMatrix* edgeMatrixPtr = AttributeMatrix::Create(dataStructure, "Edge Data", ShapeType{2}, edgeGeomPtr->getId());
+  AttributeMatrix* edgeMatrixPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({2}), edgeGeomPtr->getId());
   edgeGeomPtr->setEdgeAttributeMatrix(*edgeMatrixPtr);
   return edgeGeomPtr;
 }
@@ -921,7 +921,7 @@ TriangleGeom* CreateTriangleGeometry(DataStructure& dataStructure, const std::st
   (*trianglesPtr)[1] = 1;
   (*trianglesPtr)[2] = 2;
   triangleGeomPtr->setFaceList(*trianglesPtr);
-  AttributeMatrix* faceMatrixPtr = AttributeMatrix::Create(dataStructure, "Face Data", ShapeType{1}, triangleGeomPtr->getId());
+  AttributeMatrix* faceMatrixPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({1}), triangleGeomPtr->getId());
   triangleGeomPtr->setFaceAttributeMatrix(*faceMatrixPtr);
   return triangleGeomPtr;
 }
@@ -944,7 +944,7 @@ QuadGeom* CreateQuadGeometry(DataStructure& dataStructure, const std::string& ge
   (*quadsPtr)[2] = 2;
   (*quadsPtr)[3] = 3;
   quadGeomPtr->setFaceList(*quadsPtr);
-  AttributeMatrix* faceMatrixPtr = AttributeMatrix::Create(dataStructure, "Face Data", ShapeType{1}, quadGeomPtr->getId());
+  AttributeMatrix* faceMatrixPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({1}), quadGeomPtr->getId());
   quadGeomPtr->setFaceAttributeMatrix(*faceMatrixPtr);
   return quadGeomPtr;
 }
@@ -967,7 +967,7 @@ TetrahedralGeom* CreateTetrahedralGeometry(DataStructure& dataStructure, const s
   (*tetsPtr)[2] = 2;
   (*tetsPtr)[3] = 3;
   tetGeomPtr->setPolyhedraList(*tetsPtr);
-  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Polyhedron Data", ShapeType{1}, tetGeomPtr->getId());
+  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Polyhedron Data", TupleShapeType({1}), tetGeomPtr->getId());
   tetGeomPtr->setPolyhedraAttributeMatrix(*cellMatrixPtr);
   return tetGeomPtr;
 }
@@ -989,7 +989,7 @@ HexahedralGeom* CreateHexahedralGeometry(DataStructure& dataStructure, const std
     (*verticesPtr)[i] = static_cast<float32>(i);
   }
   hexGeomPtr->setVertices(*verticesPtr);
-  AttributeMatrix* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{8}, hexGeomPtr->getId());
+  AttributeMatrix* vertexMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({8}), hexGeomPtr->getId());
   hexGeomPtr->setVertexAttributeMatrix(*vertexMatrixPtr);
 
   auto* hexesPtr = unit_test::CreateTestDataArray<MeshIndexType>(dataStructure, "SharedHexList", {1}, {8}, hexGeomPtr->getId());
@@ -998,7 +998,7 @@ HexahedralGeom* CreateHexahedralGeometry(DataStructure& dataStructure, const std
     (*hexesPtr)[i] = i;
   }
   hexGeomPtr->setPolyhedraList(*hexesPtr);
-  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Polyhedron Data", ShapeType{1}, hexGeomPtr->getId());
+  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Polyhedron Data", TupleShapeType({1}), hexGeomPtr->getId());
   hexGeomPtr->setPolyhedraAttributeMatrix(*cellMatrixPtr);
   return hexGeomPtr;
 }
@@ -1016,7 +1016,7 @@ ImageGeom* CreateImageGeometry(DataStructure& dataStructure, const std::string& 
   imageGeomPtr->setDimensions(SizeVec3Type{2, 2, 2});
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{1.0F, 1.0F, 1.0F}).valid());
-  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 2, 2}, imageGeomPtr->getId());
+  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellMatrixPtr);
   return imageGeomPtr;
 }
@@ -1046,7 +1046,7 @@ RectGridGeom* CreateRectGridGeometry(DataStructure& dataStructure, const std::st
     auto boundsResult = rectGridGeomPtr->setBounds(xBoundsPtr, yBoundsPtr, zBoundsPtr);
     REQUIRE(boundsResult.valid());
   }
-  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 2, 2}, rectGridGeomPtr->getId());
+  AttributeMatrix* cellMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), rectGridGeomPtr->getId());
   rectGridGeomPtr->setCellData(*cellMatrixPtr);
   return rectGridGeomPtr;
 }
@@ -1406,7 +1406,7 @@ TEST_CASE("DREAM3DFileTest:DREAM3D File IO Test", "[WriteDREAM3DFilter]")
     REQUIRE(dataStructure.getData(DataPath({data_names::k_Group1Name, data_names::k_Group2Name, data_names::k_Group3Name})) != nullptr);
     auto* attMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({data_names::k_Group1Name, data_names::k_AttributeMatrixName}));
     REQUIRE(attMatrixPtr != nullptr);
-    REQUIRE(attMatrixPtr->getShape() == ShapeType{10});
+    REQUIRE(attMatrixPtr->getShape().requireDimensions() == ShapeType{10});
     REQUIRE(dataStructure.getData(DataPath({data_names::k_Group1Name, data_names::k_AttributeMatrixName, data_names::k_Array2Name})) != nullptr);
 
     // The pipeline must retain its filters and arguments.
@@ -1518,7 +1518,7 @@ TEST_CASE("DREAM3DFileTest: Preflight imports geometry connectivity as metadata-
         REQUIRE(isEmptyStore(dataArrayPtr->getIDataStore()));
 
         // Preflight requires shape metadata but does not require stored values.
-        REQUIRE(dataArrayPtr->getNumberOfTuples() == numTuples);
+        REQUIRE(RequireTupleCount(dataArrayPtr->getNumberOfTuples()) == numTuples);
       }
     }
   }
@@ -1536,7 +1536,7 @@ TEST_CASE("DREAM3DFileTest: Preflight imports geometry connectivity as metadata-
         const auto* dataArrayPtr = executedStructure.getDataAs<IDataArray>(dataPath);
         REQUIRE(dataArrayPtr != nullptr);
         REQUIRE_FALSE(isEmptyStore(dataArrayPtr->getIDataStore()));
-        REQUIRE(dataArrayPtr->getNumberOfTuples() == numTuples);
+        REQUIRE(RequireTupleCount(dataArrayPtr->getNumberOfTuples()) == numTuples);
       }
     }
   }
@@ -2445,7 +2445,7 @@ void WriteC8FilterSelectionFile(const fs::path& path)
   imageGeomPtr->setDimensions({2, 2, 1});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 2.0F, 3.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({-2.0F, -1.0F, 0.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", ShapeType{1, 2, 2}, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({1, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
   auto selectedStore = data_store_utilities::CreateDataStore<int32>(source, DataPath({"Image", "Cells", "Selected"}), {1, 2, 2}, {1});
@@ -2694,7 +2694,7 @@ TEST_CASE("C8 ReadDREAM3DFilter plans selected data in the destination context",
     CHECK(listsPtr->getList(2) == std::vector<int32>{-3});
     CHECK(listsPtr->getList(3) == std::vector<int32>{4, 5, 6});
     REQUIRE_FALSE(labelsPtr->isPlaceholder());
-    REQUIRE(labelsPtr->getNumberOfTuples() == 2);
+    REQUIRE(RequireTupleCount(labelsPtr->getNumberOfTuples()) == 2);
     CHECK((*labelsPtr)[0] == "first");
     CHECK((*labelsPtr)[1] == "second");
   }
@@ -2851,7 +2851,7 @@ TEST_CASE("ReadDREAM3DFilter: only validates selected image geometries and share
     auto* goodImagePtr = ImageGeom::Create(original, goodGeometry.getTargetName());
     REQUIRE(goodImagePtr != nullptr);
     goodImagePtr->setDimensions({1, 1, 1});
-    auto* const cellDataPtr = AttributeMatrix::Create(original, goodCellData.getTargetName(), ShapeType{1, 1, 1}, goodImagePtr->getId());
+    auto* const cellDataPtr = AttributeMatrix::Create(original, goodCellData.getTargetName(), TupleShapeType({1, 1, 1}), goodImagePtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     goodImagePtr->setCellData(*cellDataPtr);
     const auto writeResult = dream3d::WriteFile(file, original);

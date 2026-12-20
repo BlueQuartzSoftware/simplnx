@@ -45,7 +45,12 @@ Result<> AlignSectionsList::findShifts(std::vector<int64>& xShifts, std::vector<
   {
     // Size validated in preflight
     const auto& relativeShiftsStore = m_DataStructure.getDataAs<Int64ArrayType>(m_InputValues->shifts_array_path)->getDataStoreRef();
-    const usize numTup = relativeShiftsStore.getNumberOfTuples();
+    auto numTupResult = ResolveTupleCount(relativeShiftsStore.getNumberOfTuples(), "relative shifts");
+    if(numTupResult.invalid())
+    {
+      return ConvertResult(std::move(numTupResult));
+    }
+    const usize numTup = numTupResult.value();
     for(usize i = 1; i < numTup; i++)
     {
       xShifts[i] = xShifts[i - 1] + relativeShiftsStore[i * 2];
@@ -56,7 +61,12 @@ Result<> AlignSectionsList::findShifts(std::vector<int64>& xShifts, std::vector<
   {
     // Size validated in preflight
     const auto& cumulativeShiftsStore = m_DataStructure.getDataAs<Int64ArrayType>(m_InputValues->shifts_array_path)->getDataStoreRef();
-    const usize numTup = cumulativeShiftsStore.getNumberOfTuples();
+    auto numTupResult = ResolveTupleCount(cumulativeShiftsStore.getNumberOfTuples(), "cumulative shifts");
+    if(numTupResult.invalid())
+    {
+      return ConvertResult(std::move(numTupResult));
+    }
+    const usize numTup = numTupResult.value();
     for(usize i = 1; i < numTup; i++)
     {
       xShifts[i] = cumulativeShiftsStore[i * 2];

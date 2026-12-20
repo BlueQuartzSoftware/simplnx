@@ -136,9 +136,9 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   // Create the preflightResult object

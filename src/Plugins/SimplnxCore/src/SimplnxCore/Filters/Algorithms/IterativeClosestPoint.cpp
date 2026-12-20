@@ -30,7 +30,7 @@ struct VertexGeomAdaptor
   // These values never change for the lifetime of this object so cache them now.
   , verts(derived()->getVertices()->getDataStore())
   , num_components(verts->getNumberOfComponents())
-  , num_tuples(verts->getNumberOfTuples())
+  , num_tuples(RequireTupleCount(verts->getNumberOfTuples()))
   {
   }
 
@@ -101,12 +101,12 @@ Result<> IterativeClosestPoint::operator()()
   }
 
   Float32AbstractDataStoreType& movingStore = movingVertexGeomPtr->getVertices()->getDataStoreRef();
-  if(movingStore.getNumberOfTuples() == 0)
+  if(RequireTupleCount(movingStore.getNumberOfTuples()) == 0)
   {
     return MakeErrorResult(k_EmptyVertices, fmt::format("Moving Vertex Geometry does not contain any vertices"));
   }
   Float32AbstractDataStoreType& targetStore = targetVertexGeomPtr->getVertices()->getDataStoreRef();
-  if(targetStore.getNumberOfTuples() == 0)
+  if(RequireTupleCount(targetStore.getNumberOfTuples()) == 0)
   {
     return MakeErrorResult(k_EmptyVertices, fmt::format("Target Vertex Geometry does not contain any vertices"));
   }

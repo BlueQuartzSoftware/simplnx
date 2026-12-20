@@ -240,7 +240,12 @@ Result<> ScalarSegmentFeatures::operator()()
 
   auto* inputDataArrayPtr = getDataStructure().getDataAs<IDataArray>(m_InputValues->input_data_path);
   m_InputDataArray = inputDataArrayPtr;
-  usize inDataPoints = inputDataArrayPtr->getNumberOfTuples();
+  auto inDataPointsResult = ResolveTupleCount(inputDataArrayPtr->getNumberOfTuples(), inputDataArrayPtr->getName());
+  if(inDataPointsResult.invalid())
+  {
+    return ConvertResult(std::move(inDataPointsResult));
+  }
+  const usize inDataPoints = inDataPointsResult.value();
   nx::core::DataType dataType = inputDataArrayPtr->getDataType();
 
   switch(dataType)

@@ -372,10 +372,10 @@ DataStructure CreateFeatureOutputDataStructure(FeatureOutputGeometry geometryKin
   }
 
   auto& gridGeom = GetRequiredDataRef<IGridGeometry>(dataStructure, k_ImageGeomPath);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, cellShape, gridGeom.getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(cellShape), gridGeom.getId());
   REQUIRE(cellDataPtr != nullptr);
   gridGeom.setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, {numFeatures}, gridGeom.getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({numFeatures}), gridGeom.getId());
   REQUIRE(featureDataPtr != nullptr);
 
   std::shared_ptr<Int32AbstractDataStoreType> featureIdsStore;
@@ -405,7 +405,7 @@ DataStructure CreateFeatureOutputDataStructure(FeatureOutputGeometry geometryKin
 ObservedFeatureOutputs AddObservedFeatureOutputs(DataStructure& dataStructure, bool rejectScalarWrites)
 {
   auto& featureData = GetRequiredDataRef<AttributeMatrix>(dataStructure, k_FeatureAMPath);
-  const usize numFeatures = featureData.getNumberOfTuples();
+  const usize numFeatures = RequireTupleCount(featureData.getNumberOfTuples());
   ObservedFeatureOutputs outputs{
       .num_elements = std::make_shared<ObservedDataStore<int32>>(numFeatures, rejectScalarWrites),
       .volumes = std::make_shared<ObservedDataStore<float32>>(numFeatures, rejectScalarWrites),
@@ -512,12 +512,12 @@ DataStructure Create2DImageDataStructure()
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{5, 5, 1}});
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{5, 5, 1}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({5, 5, 1}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({4}), imageGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.
@@ -534,7 +534,7 @@ DataStructure Create2DImageDataStructure()
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
@@ -579,12 +579,12 @@ DataStructure Create3DImageDataStructure()
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{5, 5, 5}});
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{5, 5, 5}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({5, 5, 5}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({4}), imageGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.
@@ -625,7 +625,7 @@ DataStructure Create3DImageDataStructure()
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
@@ -694,12 +694,12 @@ DataStructure CreateRectGridDataStructure()
   const auto boundsResult = rectGridGeomPtr->setBounds(xBoundsArrayPtr, yBoundsArrayPtr, zBoundsArrayPtr);
   SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{4, 4, 4}, rectGridGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({4, 4, 4}), rectGridGeomPtr->getId());
   rectGridGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, rectGridGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({4}), rectGridGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.
@@ -729,7 +729,7 @@ DataStructure CreateRectGridDataStructure()
   };
   // clang-format on
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     featureIdsPtr->setValue(i, featureIdsArray[i]);
   }
@@ -1024,11 +1024,11 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension
     imageGeomPtr->setDimensions(dims);
 
     const ShapeType tupleShape{dims[2], dims[1], dims[0]};
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, test::k_CellAMName, tupleShape, imageGeomPtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, test::k_CellAMName, TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellDataPtr);
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, test::k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, test::k_FeatureIdsName, cellDataPtr->getShape().requireDimensions(), ShapeType{1}, cellDataPtr->getId());
     featureIdsPtr->fill(1);
-    AttributeMatrix::Create(dataStructure, test::k_FeatureAMName, ShapeType{2}, imageGeomPtr->getId());
+    AttributeMatrix::Create(dataStructure, test::k_FeatureAMName, TupleShapeType({2}), imageGeomPtr->getId());
 
     ComputeFeatureSizesFilter filter;
     Arguments args;
@@ -1496,7 +1496,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: Geometry cell tuple count", "[Simpl
   Arguments args;
   args.insertOrAssign(FilterType::k_GeometryPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
   args.insertOrAssign(FilterType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(inputPath));
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, gridGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), gridGeomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
   args.insertOrAssign(FilterType::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Grid", "Feature Data"})));
 

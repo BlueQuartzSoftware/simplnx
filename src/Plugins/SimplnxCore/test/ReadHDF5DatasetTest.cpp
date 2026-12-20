@@ -147,7 +147,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   DataStructure dataStructure;
   DataGroup::Create(dataStructure, constants::k_LevelZero);
   std::string levelZeroAMName = constants::k_LevelZero.str() + "AM";
-  AttributeMatrix::Create(dataStructure, levelZeroAMName, {k_Compdimprod * k_Tupledimprod});
+  AttributeMatrix::Create(dataStructure, levelZeroAMName, TupleShapeType({k_Compdimprod * k_Tupledimprod}));
   const std::optional<DataPath> levelZeroPath = DataPath::FromString(constants::k_LevelZero.view());
   REQUIRE(levelZeroPath.has_value());
 
@@ -367,7 +367,7 @@ void DatasetTest(ReadHDF5DatasetFilter& filter, const std::list<ReadHDF5DatasetP
       auto dataArrayPath = unit_test::RequireValue(DataPath::FromString(constants::k_LevelZero.str() + "/" + dsetName));
       auto da = dataStructure.getSharedDataAs<DataArray<T>>(dataArrayPath);
       REQUIRE(da != nullptr);
-      auto daNumTuples = da->getNumberOfTuples();
+      auto daNumTuples = RequireTupleCount(da->getNumberOfTuples());
       auto daNumComponents = da->getNumberOfComponents();
       usize totalArrayValues = daNumTuples * daNumComponents;
       REQUIRE(totalArrayValues == tDimsProduct * cDimsProduct);
@@ -750,7 +750,7 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
   SECTION("Ignored tuple string and inherited zero tuples")
   {
     const bool empty = GENERATE(false, true);
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {empty ? usize{0} : usize{2}}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType({empty ? usize{0} : usize{2}})) != nullptr);
     parent = DataPath({"Parent"});
     info.data_set_path = empty ? "/Empty" : "/Values";
     info.tuple_dimensions = "-1,invalid";
@@ -780,7 +780,7 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
     REQUIRE(result.output_actions.value().actions.size() == 1);
     const auto* actionPtr = dynamic_cast<const CreateArrayAction*>(result.output_actions.value().actions[0].get());
     REQUIRE(actionPtr != nullptr);
-    REQUIRE(actionPtr->dims() == ShapeType{empty ? usize{0} : usize{2}});
+    REQUIRE(actionPtr->dims().requireDimensions() == ShapeType{empty ? usize{0} : usize{2}});
     REQUIRE(actionPtr->componentDims() == ShapeType{3});
   }
 }

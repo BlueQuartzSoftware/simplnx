@@ -84,7 +84,7 @@ void TestImpl(unit_test::AlgorithmTestScope& scope, const std::vector<uint64>& g
   usize maxValue = featureIds[featureIdsMaxIdx];
   auto imageGeomId = dataStructure.getId(k_FeatureGeometryPath);
   REQUIRE(imageGeomId.has_value());
-  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, std::vector<usize>{maxValue + 1}, imageGeomId);
+  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, TupleShapeType({maxValue + 1}), imageGeomId);
 
   rbrArgs.insertOrAssign(ReadRawBinaryFilter::k_InputFile_Key, fs::path(unit_test::k_TestFilesDir.str()).append(exemplaryFileName));
   rbrArgs.insertOrAssign(ReadRawBinaryFilter::k_ScalarType_Key, NumericType::int8);
@@ -143,7 +143,7 @@ void BuildBlockFeatureIds(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath featureIdsPath = DataPath({k_BenchGeomName, constants::k_CellData, constants::k_FeatureIds});
@@ -169,7 +169,7 @@ void BuildBlockFeatureIds(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(fidsRefWriteResult);
   }
 
-  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, {static_cast<usize>(k_NumBlockFeatures + 1)}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, TupleShapeType({static_cast<usize>(k_NumBlockFeatures + 1)}), imageGeomPtr->getId());
 }
 } // namespace
 
@@ -213,7 +213,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceFeaturesFilter: 3D", "[SimplnxCore][Comput
     const BoolArrayType& featureArrayExemplary = dataStructure.getDataRefAs<BoolArrayType>(exemplaryDataPath);
 
     const UInt8ArrayType& createdFeatureArray = dataStructure.getDataRefAs<UInt8ArrayType>(computedSurfaceFeaturesPath);
-    REQUIRE(createdFeatureArray.getNumberOfTuples() == featureArrayExemplary.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(createdFeatureArray.getNumberOfTuples()) == RequireTupleCount(featureArrayExemplary.getNumberOfTuples()));
 
     for(usize i = 0; i < featureArrayExemplary.getSize(); i++)
     {
@@ -344,7 +344,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceFeatures: Geometry cell tuple count", "[Si
   Arguments args;
   args.insertOrAssign(FilterType::k_FeatureGeometryPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
   args.insertOrAssign(FilterType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(inputPath));
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
   args.insertOrAssign(FilterType::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Grid", "Feature Data"})));
 

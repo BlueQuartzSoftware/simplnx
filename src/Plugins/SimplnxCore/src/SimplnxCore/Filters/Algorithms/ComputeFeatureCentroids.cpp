@@ -120,7 +120,12 @@ Result<> ComputeFeatureCentroids::operator()()
   }
 
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
-  const usize totalFeatures = centroids.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(centroids.getNumberOfTuples(), "centroids");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   const usize xPoints = imageGeom.getNumXCells();
   const usize yPoints = imageGeom.getNumYCells();
   const usize zPoints = imageGeom.getNumZCells();

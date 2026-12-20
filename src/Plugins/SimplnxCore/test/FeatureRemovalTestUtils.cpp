@@ -13,12 +13,12 @@ ParentIds BuildInput(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_GeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {4}, imageGeomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({4}), imageGeomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Cells", shape, imageGeomPtr->getId());
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Cells", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(otherPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", shape, {1}, cellsPtr->getId()) != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Other Values", shape, {1}, otherPtr->getId()) != nullptr);
@@ -26,7 +26,7 @@ ParentIds BuildInput(DataStructure& dataStructure)
   REQUIRE(unit_test::CreateTestDataArray<T>(dataStructure, "Cell Feature Values", shape, {1}, cellsPtr->getId()) != nullptr);
   auto* elsewherePtr = DataGroup::Create(dataStructure, "Elsewhere");
   REQUIRE(elsewherePtr != nullptr);
-  auto* externalFeaturesPtr = AttributeMatrix::Create(dataStructure, "External Features", {4}, elsewherePtr->getId());
+  auto* externalFeaturesPtr = AttributeMatrix::Create(dataStructure, "External Features", TupleShapeType({4}), elsewherePtr->getId());
   REQUIRE(externalFeaturesPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<T>(dataStructure, "Feature Values", {4}, {1}, externalFeaturesPtr->getId()) != nullptr);
   return {.cells = cellsPtr->getId(), .elsewhere = elsewherePtr->getId()};
@@ -68,7 +68,7 @@ void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureVal
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_GeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
   REQUIRE(dataStructure.setAdditionalParent(cellsPtr->getId(), earlierParentPtr->getId()));
@@ -92,7 +92,7 @@ void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureVal
   auto* externalMarkerPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "External Marker", {3}, {1}, earlierParentPtr->getId());
   REQUIRE(featureValuesPtr != nullptr);
   REQUIRE(externalMarkerPtr != nullptr);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {3}, imageGeomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({3}), imageGeomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   REQUIRE(dataStructure.setAdditionalParent(featureValuesPtr->getId(), featuresPtr->getId()));
   auto* markerPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Marker", {3}, {1}, featuresPtr->getId());
@@ -136,7 +136,7 @@ void CheckCompaction(const DataStructure& dataStructure)
   const DataPath featurePath = k_FeatureValuesPath.getParent();
   const auto* featuresPtr = dataStructure.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
-  CHECK(featuresPtr->getNumberOfTuples() == 2);
+  CHECK(RequireTupleCount(featuresPtr->getNumberOfTuples()) == 2);
   CHECK(ReadInt32(dataStructure, featurePath.createChildPath("Marker")) == std::vector<int32>{0, 11});
   CHECK(ReadInt32(dataStructure, DataPath({"Earlier Parent", "External Marker"})) == std::vector<int32>{90, 91, 92});
 }
@@ -170,7 +170,7 @@ std::vector<int32> ReadInt32(const DataStructure& dataStructure, const DataPath&
   const auto* arrayPtr = dataStructure.getDataAs<Int32ArrayType>(path);
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(arrayPtr->getNumberOfComponents() == 1);
-  std::vector<int32> values(arrayPtr->getNumberOfTuples());
+  std::vector<int32> values(RequireTupleCount(arrayPtr->getNumberOfTuples()));
   const auto result = arrayPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   return values;

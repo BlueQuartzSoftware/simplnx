@@ -98,7 +98,9 @@ IFilter::PreflightResult ComputeFeaturePhasesFilter::preflightImpl(const DataStr
 
   const auto* cellPhasesArrayPtr = dataStructure.getDataAs<IDataArray>(pCellPhasesArrayPathValue);
   const auto* featureIdsArrayPtr = dataStructure.getDataAs<IDataArray>(pFeatureIdsArrayPathValue);
-  if(featureIdsArrayPtr->getNumberOfTuples() != cellPhasesArrayPtr->getNumberOfTuples())
+  const auto featureIdsArrayCount = featureIdsArrayPtr->getNumberOfTuples();
+  const auto cellPhasesArrayCount = cellPhasesArrayPtr->getNumberOfTuples();
+  if(featureIdsArrayCount.has_value() && cellPhasesArrayCount.has_value() && featureIdsArrayCount->value != cellPhasesArrayCount->value)
   {
     return MakePreflightErrorResult(-61860, "Size mismatch between cell feature indices and cell phases arrays.");
   }

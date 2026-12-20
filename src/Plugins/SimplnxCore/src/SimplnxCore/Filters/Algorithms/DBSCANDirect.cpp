@@ -246,7 +246,7 @@ public:
                     const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask)
   : HyperGridBitMap()
   {
-    const usize numTuples = inputArray.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(inputArray.getNumberOfTuples());
     const usize numComps = inputArray.getNumberOfComponents();
 
     messageHandler.sendInfoMessage(" - Determining bounds...");
@@ -472,7 +472,7 @@ public:
                     const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask)
   : HyperGridBitMap()
   {
-    const usize numTuples = inputArray.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(inputArray.getNumberOfTuples());
     const usize numComps = inputArray.getNumberOfComponents();
 
     messageHandler.sendInfoMessage(" - Determining bounds...");

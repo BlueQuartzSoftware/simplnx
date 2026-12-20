@@ -39,7 +39,12 @@ struct FindThresholdFunctor
   Result<> operator()(const IDataArray* inputObject, const Float32AbstractDataStoreType& gradMag, BoolAbstractDataStoreType& maskStore, const std::atomic_bool& shouldCancel)
   {
     const auto& inputData = inputObject->template getIDataStoreRefAs<AbstractDataStore<T>>();
-    const usize numTuples = inputData.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(inputData.getNumberOfTuples(), "input");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     constexpr usize k_TuplesPerBatch = 65536;
     auto inputBuffer = std::make_unique<T[]>(k_TuplesPerBatch);
     auto gradientBuffer = std::make_unique<float32[]>(k_TuplesPerBatch);

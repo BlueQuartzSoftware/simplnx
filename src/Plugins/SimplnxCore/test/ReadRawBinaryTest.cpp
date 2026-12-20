@@ -428,7 +428,7 @@ TEST_CASE("SimplnxCore::ReadRawBinaryFilter(Case6_AMPlacement)", "[SimplnxCore][
   DataStructure dataStructure;
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
   imageGeomPtr->setDimensions({k_XDim, k_YDim, k_ZDim});
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_ZDim, k_YDim, k_XDim}, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_ZDim, k_YDim, k_XDim}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   DataPath outputPath = DataPath({"ImageGeom", "CellData", "BinaryData"});
@@ -453,7 +453,7 @@ TEST_CASE("SimplnxCore::ReadRawBinaryFilter(Case6_AMPlacement)", "[SimplnxCore][
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<int32>>(outputPath));
   const auto& createdData = dataStructure.getDataRefAs<DataArray<int32>>(outputPath);
-  REQUIRE(createdData.getNumberOfTuples() == k_TupleCount);
+  REQUIRE(RequireTupleCount(createdData.getNumberOfTuples()) == k_TupleCount);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -496,7 +496,7 @@ TEST_CASE("SimplnxCore::ReadRawBinaryFilter(Case7_MultiCompDims)", "[SimplnxCore
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<float32>>(k_CreatedArrayPath));
   const auto& createdData = dataStructure.getDataRefAs<DataArray<float32>>(k_CreatedArrayPath);
-  REQUIRE(createdData.getNumberOfTuples() == k_TupleCount);
+  REQUIRE(RequireTupleCount(createdData.getNumberOfTuples()) == k_TupleCount);
   REQUIRE(createdData.getNumberOfComponents() == k_NumComp);
 
   const auto& store = createdData.getDataStoreRef();
@@ -636,7 +636,7 @@ TEST_CASE("SimplnxCore::ReadRawBinary: Dimension fixed-only tuples and inherited
     const usize count = GENERATE(usize{0}, usize{2});
     const bool useDimensions = GENERATE(false, true);
     DataStructure dataStructure;
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {count}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType({count})) != nullptr);
     auto args = filter.getDefaultArguments();
     const fs::path input = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadRawBinaryDimensionsBoundary.txt";
     {
@@ -654,7 +654,7 @@ TEST_CASE("SimplnxCore::ReadRawBinary: Dimension fixed-only tuples and inherited
     auto applied = result.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(path));
-    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape() == ShapeType{count});
+    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape().copyDimensions() == ShapeType{count});
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }

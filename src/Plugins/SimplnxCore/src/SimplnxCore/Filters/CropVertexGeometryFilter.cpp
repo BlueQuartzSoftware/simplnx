@@ -157,8 +157,12 @@ IFilter::PreflightResult CropVertexGeometryFilter::preflightImpl(const DataStruc
     return {.output_actions = MakeErrorResult<OutputActions>(-58556, fmt::format("Could not find vertex data AttributeMatrix in Vertex Geometry at path '{}'.", vertexGeomPath.toString())),
             .output_values = {}};
   }
-  auto tupleShape = vertexAmPtr->getShape();
-  usize numTuples = std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
+  auto count = ResolveTupleCount(vertexAmPtr->getNumberOfTuples(), vertexAmPtr->getName());
+  if(count.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(count))};
+  }
+  const usize numTuples = count.value();
   auto action = std::make_unique<CreateVertexGeometryAction>(croppedGeomPath, numTuples, vertexDataName, VertexGeom::k_SharedVertexListName, vertexGeom.getUnits());
   DataPath croppedVertexDataPath = action->getVertexDataPath();
   actions.appendAction(std::move(action));
@@ -168,9 +172,10 @@ IFilter::PreflightResult CropVertexGeometryFilter::preflightImpl(const DataStruc
     const auto& targetArray = dataStructure.getDataRefAs<IDataArray>(targetArrayPath);
 
     DataType type = targetArray.getDataType();
-    auto tDims = targetArray.getNumberOfTuples();
+    const auto numTuplesToCopy = targetArray.getNumberOfTuples();
     auto cDims = targetArray.getComponentShape();
-    auto createArrayAction = std::make_unique<CreateArrayAction>(type, std::vector<usize>{tDims}, cDims, croppedVertexDataPath.createChildPath(targetArrayPath.getTargetName()));
+    auto createArrayAction = std::make_unique<CreateArrayAction>(type, numTuplesToCopy.has_value() ? TupleShapeType({numTuplesToCopy->value}) : TupleShapeType::ExecutionDependent(), cDims,
+                                                                 croppedVertexDataPath.createChildPath(targetArrayPath.getTargetName()));
     actions.appendAction(std::move(createArrayAction));
   }
 

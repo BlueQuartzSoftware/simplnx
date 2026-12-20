@@ -48,10 +48,10 @@ inline std::vector<nx::core::usize> BuildSparseFeatureSurfaceData(nx::core::Data
   REQUIRE(geomPtr != nullptr);
   geomPtr->setDimensions({cellShape[2], cellShape[1], cellShape[0]});
   REQUIRE(geomPtr->setSpacing({2.0f, 3.0f, 5.0f}).valid());
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), cellShape, geomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType::FromStorage(cellShape), geomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   geomPtr->setCellData(*cellAMPtr);
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, featurePath.getTargetName(), featureShape, geomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, featurePath.getTargetName(), TupleShapeType::FromStorage(featureShape), geomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
 
   auto idsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, idsPath, cellShape, {1});
@@ -128,7 +128,7 @@ void CheckSparseFeatureSurfaceMetrics(ScopeT& scope, nx::core::usize numFeatures
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ratioPath));
   const auto& ratios = dataStructure.getDataRefAs<Float32ArrayType>(ratioPath);
   scope.requireExpectedStore(ratios);
-  CHECK(ratios.getTupleShape() == ShapeType{numFeatures});
+  CHECK(ratios.getTupleShape().copyDimensions() == ShapeType{numFeatures});
   CHECK(ratios.getComponentShape() == ShapeType{1});
   std::vector<float32> values(numFeatures);
   const auto ratioRead = ratios.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(values.data(), values.size()));
@@ -152,7 +152,7 @@ void CheckSparseFeatureSurfaceMetrics(ScopeT& scope, nx::core::usize numFeatures
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath));
     const auto& sphericity = dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath);
     scope.requireExpectedStore(sphericity);
-    CHECK(sphericity.getTupleShape() == ShapeType{numFeatures});
+    CHECK(sphericity.getTupleShape().copyDimensions() == ShapeType{numFeatures});
     CHECK(sphericity.getComponentShape() == ShapeType{1});
     const auto sphericityRead = sphericity.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(sphericityRead);
@@ -210,10 +210,10 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
   imageGeomPtr->setDimensions(dimensions);
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
-  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   REQUIRE(cellAttributeMatrixPtr != nullptr);
   imageGeomPtr->setCellData(*cellAttributeMatrixPtr);
-  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", featureShape, imageGeomPtr->getId());
+  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType::FromStorage(featureShape), imageGeomPtr->getId());
   REQUIRE(featureAttributeMatrixPtr != nullptr);
 
   auto idsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, idsPath, cellShape, componentShape);
@@ -271,7 +271,7 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ratioPath));
   const auto& ratios = dataStructure.getDataRefAs<Float32ArrayType>(ratioPath);
   scope.requireExpectedStore(ratios);
-  CHECK(ratios.getTupleShape() == featureShape);
+  CHECK(ratios.getTupleShape().copyDimensions() == featureShape);
   CHECK(ratios.getComponentShape() == componentShape);
   std::array<float32, 3> ratioValues = {};
   auto ratiosRead = ratios.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(ratioValues.data(), ratioValues.size()));
@@ -296,7 +296,7 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath));
     const auto& sphericity = dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath);
     scope.requireExpectedStore(sphericity);
-    CHECK(sphericity.getTupleShape() == featureShape);
+    CHECK(sphericity.getTupleShape().copyDimensions() == featureShape);
     CHECK(sphericity.getComponentShape() == componentShape);
     auto sphericityRead = sphericity.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(sphericityValues.data(), sphericityValues.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(sphericityRead);
@@ -335,9 +335,9 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
   SIMPLNX_RESULT_REQUIRE_VALID(countsRead);
   CHECK(actualLabels == labels);
   CHECK(actualCounts == counts);
-  CHECK(ids.getTupleShape() == cellShape);
+  CHECK(ids.getTupleShape().copyDimensions() == cellShape);
   CHECK(ids.getComponentShape() == componentShape);
-  CHECK(numCells.getTupleShape() == featureShape);
+  CHECK(numCells.getTupleShape().copyDimensions() == featureShape);
   CHECK(numCells.getComponentShape() == componentShape);
   CHECK(ids.getDataFormat() == idsFormat);
   CHECK(numCells.getDataFormat() == countsFormat);
@@ -350,8 +350,8 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
   CHECK(finalGeom.getDimensions() == dimensions);
   CHECK(finalGeom.getSpacing() == spacing);
   CHECK(finalGeom.getOrigin() == origin);
-  CHECK(cellAttributeMatrixPtr->getShape() == cellShape);
-  CHECK(featureAttributeMatrixPtr->getShape() == featureShape);
+  CHECK(cellAttributeMatrixPtr->getShape().requireDimensions() == cellShape);
+  CHECK(featureAttributeMatrixPtr->getShape().requireDimensions() == featureShape);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   return sphericityValues;
 }
@@ -430,10 +430,10 @@ void CheckConnectedCombSurfaceMetrics(ScopeT& scope, const nx::core::FloatVec3Ty
   imageGeomPtr->setDimensions(dimensions);
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
-  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   REQUIRE(cellAttributeMatrixPtr != nullptr);
   imageGeomPtr->setCellData(*cellAttributeMatrixPtr);
-  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", featureShape, imageGeomPtr->getId());
+  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType::FromStorage(featureShape), imageGeomPtr->getId());
   REQUIRE(featureAttributeMatrixPtr != nullptr);
   auto idsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, idsPath, cellShape, componentShape);
   auto countsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, countsPath, featureShape, componentShape);
@@ -477,7 +477,7 @@ void CheckConnectedCombSurfaceMetrics(ScopeT& scope, const nx::core::FloatVec3Ty
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ratioPath));
   const auto& ratios = dataStructure.getDataRefAs<Float32ArrayType>(ratioPath);
   scope.requireExpectedStore(ratios);
-  CHECK(ratios.getTupleShape() == featureShape);
+  CHECK(ratios.getTupleShape().copyDimensions() == featureShape);
   CHECK(ratios.getComponentShape() == componentShape);
   std::array<float32, 2> ratioValues = {};
   auto ratiosRead = ratios.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(ratioValues.data(), ratioValues.size()));
@@ -489,7 +489,7 @@ void CheckConnectedCombSurfaceMetrics(ScopeT& scope, const nx::core::FloatVec3Ty
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath));
     const auto& sphericity = dataStructure.getDataRefAs<Float32ArrayType>(sphericityPath);
     scope.requireExpectedStore(sphericity);
-    CHECK(sphericity.getTupleShape() == featureShape);
+    CHECK(sphericity.getTupleShape().copyDimensions() == featureShape);
     CHECK(sphericity.getComponentShape() == componentShape);
     std::array<float32, 2> values = {};
     auto sphericityRead = sphericity.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(values.data(), values.size()));
@@ -511,9 +511,9 @@ void CheckConnectedCombSurfaceMetrics(ScopeT& scope, const nx::core::FloatVec3Ty
   SIMPLNX_RESULT_REQUIRE_VALID(countsRead);
   CHECK(actualLabels == labels);
   CHECK(actualCounts == counts);
-  CHECK(ids.getTupleShape() == cellShape);
+  CHECK(ids.getTupleShape().copyDimensions() == cellShape);
   CHECK(ids.getComponentShape() == componentShape);
-  CHECK(numCells.getTupleShape() == featureShape);
+  CHECK(numCells.getTupleShape().copyDimensions() == featureShape);
   CHECK(numCells.getComponentShape() == componentShape);
   CHECK(ids.getDataFormat() == idsFormat);
   CHECK(numCells.getDataFormat() == countsFormat);
@@ -526,8 +526,8 @@ void CheckConnectedCombSurfaceMetrics(ScopeT& scope, const nx::core::FloatVec3Ty
   CHECK(finalGeom.getDimensions() == dimensions);
   CHECK(finalGeom.getSpacing() == spacing);
   CHECK(finalGeom.getOrigin() == origin);
-  CHECK(cellAttributeMatrixPtr->getShape() == cellShape);
-  CHECK(featureAttributeMatrixPtr->getShape() == featureShape);
+  CHECK(cellAttributeMatrixPtr->getShape().requireDimensions() == cellShape);
+  CHECK(featureAttributeMatrixPtr->getShape().requireDimensions() == featureShape);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace surface_area_to_volume_test

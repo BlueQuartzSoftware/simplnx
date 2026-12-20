@@ -86,7 +86,7 @@ IFilter::PreflightResult ArrayCalculatorFilter::preflightImpl(const DataStructur
   // Parse and validate the expression
   const std::atomic_bool mShouldCancel(false);
   ArrayCalculatorParser parser(dataStructure, pInfixEquationValue.m_selected_group, pInfixEquationValue.equation, mShouldCancel);
-  std::vector<usize> calculatedTupleShape;
+  auto calculatedTupleShape = TupleShapeType::ExecutionDependent();
   std::vector<usize> calculatedComponentShape;
   Result<> parseResult = parser.parseAndValidate(calculatedTupleShape, calculatedComponentShape);
 
@@ -100,7 +100,7 @@ IFilter::PreflightResult ArrayCalculatorFilter::preflightImpl(const DataStructur
 
   // If the result is a scalar (1 tuple) and the output is in an AttributeMatrix,
   // use the AttributeMatrix's shape instead
-  if(calculatedTupleShape.size() == 1 && calculatedTupleShape[0] == 1)
+  if(calculatedTupleShape.compareShape(TupleShapeType({1})) == ShapeComparison::Equal)
   {
     if(const auto* attributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(outputGroupPath); attributeMatrixPtr != nullptr)
     {

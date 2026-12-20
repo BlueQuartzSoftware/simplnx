@@ -39,7 +39,12 @@ Result<> RequireMinimumSizeFeatures::operator()()
   auto* featurePhasesPtr = m_InputValues->apply_single_phase ? m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_phases_path)->getDataStore() : nullptr;
   if(m_InputValues->apply_single_phase && featurePhasesPtr != nullptr)
   {
-    usize numFeatures = featurePhasesPtr->getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(featurePhasesPtr->getNumberOfTuples(), "feature phases");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
     bool unavailablePhase = true;
     for(usize i = 0; i < numFeatures; i++)
     {
@@ -88,7 +93,12 @@ Result<> RequireMinimumSizeFeatures::operator()()
     return {};
   }
   DataPath cellFeatureGroupPath = m_InputValues->feature_num_cells_path.getParent();
-  usize currentFeatureCount = featureNumCellsStoreRef.getNumberOfTuples();
+  auto currentFeatureCountResult = ResolveTupleCount(featureNumCellsStoreRef.getNumberOfTuples(), "feature cell counts");
+  if(currentFeatureCountResult.invalid())
+  {
+    return ConvertResult(std::move(currentFeatureCountResult));
+  }
+  const usize currentFeatureCount = currentFeatureCountResult.value();
 
   int32 count = 0;
   for(const auto& value : activeObjects)
@@ -126,11 +136,11 @@ Result<std::vector<bool>> RequireMinimumSizeFeatures::removeSmallFeatures(Int32A
   const IFilter::MessageHandler& messageHandler = m_MessageHandler;
   messageHandler.sendInfoMessage(fmt::format("Removing small features...."));
 
-  usize totalPoints = featureIdsStoreRef.getNumberOfTuples();
+  usize totalPoints = RequireTupleCount(featureIdsStoreRef.getNumberOfTuples());
 
   bool good = false;
 
-  usize totalFeatures = featureNumCellsStoreRef.getNumberOfTuples();
+  usize totalFeatures = RequireTupleCount(featureNumCellsStoreRef.getNumberOfTuples());
 
   std::vector<bool> activeObjects(totalFeatures, true);
 

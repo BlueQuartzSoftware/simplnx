@@ -300,14 +300,14 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
         auto newArrayPath = newCellDataPath.createChildPath(name);
         auto arrayType = inputDataArrayPtr != nullptr ? inputDataArrayPtr->getArrayType() : destDataArrayPtr->getArrayType();
         auto destGeomDimsVec = destGeomDims.toContainer<std::vector<usize>>();
-        std::vector<usize> destCellDataDims(destGeomDimsVec.rbegin(), destGeomDimsVec.rend());
+        const ShapeType destCellDataDims(destGeomDimsVec.rbegin(), destGeomDimsVec.rend());
+        const TupleShapeType cellDataDims(pSaveAsNewGeometry ? newCellDataDims : destCellDataDims);
         if(arrayType == IArray::ArrayType::DataArray)
         {
           const auto* inputIDataArrayPtr = dataStructure.getDataAs<IDataArray>(inputDataArrayPath);
           const auto* destIDataArrayPtr = dataStructure.getDataAs<IDataArray>(destDataArrayPath);
           auto dataType = inputIDataArrayPtr != nullptr ? inputIDataArrayPtr->getDataType() : destIDataArrayPtr->getDataType();
           auto compShape = inputDataArrayPtr != nullptr ? inputDataArrayPtr->getComponentShape() : destDataArrayPtr->getComponentShape();
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateArrayAction>(dataType, cellDataDims, compShape, cellArrayPath, "", pDefaultValue);
           resultOutputActions.value().appendAction(std::move(createArrayAction));
@@ -317,14 +317,12 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
           const auto* inputINeighborlistPtr = dataStructure.getDataAs<INeighborList>(inputDataArrayPath);
           const auto* destINeighborlistPtr = dataStructure.getDataAs<INeighborList>(destDataArrayPath);
           auto dataType = inputINeighborlistPtr != nullptr ? inputINeighborlistPtr->getDataType() : destINeighborlistPtr->getDataType();
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataType, cellDataDims, cellArrayPath);
           resultOutputActions.value().appendAction(std::move(createArrayAction));
         }
         if(arrayType == IArray::ArrayType::StringArray)
         {
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateStringArrayAction>(cellDataDims, cellArrayPath, pDefaultValue);
           resultOutputActions.value().appendAction(std::move(createArrayAction));

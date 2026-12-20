@@ -56,12 +56,12 @@ DataStructure CreateTestDataStructure()
   imageGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
   // AttributeMatrix tuple shape is slowest-to-fastest (Z, Y, X)
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, std::vector<usize>{4, 1, 2}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({4, 1, 2}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_DataArrayName, {4, 1, 2}, {1}, cellAmPtr->getId());
   auto& dataStore = dataArrayPtr->getDataStoreRef();
-  for(usize i = 0; i < dataStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(dataStore.getNumberOfTuples()); i++)
   {
     dataStore[i] = static_cast<int32>(i);
   }
@@ -70,7 +70,7 @@ DataStructure CreateTestDataStructure()
   // the loose-child copy path in preflight.
   auto* looseArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_LooseArrayName, {4}, {1}, imageGeomPtr->getId());
   auto& looseStore = looseArrayPtr->getDataStoreRef();
-  for(usize i = 0; i < looseStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(looseStore.getNumberOfTuples()); i++)
   {
     looseStore[i] = static_cast<int32>(100 + i);
   }
@@ -106,10 +106,10 @@ DataStructure CreateFeatureRegularizeFixture()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{4, 1, 1}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({4, 1, 1}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellDataPtr->getShape(), {1}, cellDataPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellDataPtr->getShape().requireDimensions(), {1}, cellDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   for(usize z = 0; z < 4; ++z)
   {
@@ -235,7 +235,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Valid Execution (New Geometry)
   const auto& outStore = dataStructure.getDataRefAs<Int32ArrayType>(outputArrayPath).getDataStoreRef();
 
   const std::vector<int32> expected = {0, 1, 2, 3, 4, 5, 4, 5, 6, 7};
-  REQUIRE(outStore.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(outStore.getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
     INFO(fmt::format("tuple index {}", i));
@@ -246,7 +246,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Valid Execution (New Geometry)
   const DataPath outputLoosePath = k_OutputGeometryPath.createChildPath(k_LooseArrayName);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(outputLoosePath));
   const auto& outLooseStore = dataStructure.getDataRefAs<Int32ArrayType>(outputLoosePath).getDataStoreRef();
-  REQUIRE(outLooseStore.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(outLooseStore.getNumberOfTuples()) == 4);
   for(usize i = 0; i < 4; i++)
   {
     REQUIRE(outLooseStore[i] == static_cast<int32>(100 + i));
@@ -371,7 +371,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Valid Execution (Spacing Excee
   const DataPath outputArrayPath = k_OutputGeometryPath.createChildPath(k_CellDataName).createChildPath(k_DataArrayName);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(outputArrayPath));
   const auto& outStore = dataStructure.getDataRefAs<Int32ArrayType>(outputArrayPath).getDataStoreRef();
-  REQUIRE(outStore.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(outStore.getNumberOfTuples()) == 2);
   REQUIRE(outStore[0] == 0);
   REQUIRE(outStore[1] == 1);
 }
@@ -651,11 +651,11 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF preflig
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
   const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
   REQUIRE(amPtr != nullptr);
-  CHECK(amPtr->getShape() == ShapeType{5});
+  CHECK(amPtr->getShape().requireDimensions() == ShapeType{5});
   CHECK(amPtr->getSize() == 0);
   const auto* ensemblePtr = dataStructure.getDataAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"}));
   REQUIRE(ensemblePtr != nullptr);
-  REQUIRE(ensemblePtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ensemblePtr->getNumberOfTuples()) == 2);
   CHECK((*ensemblePtr)[0] == 999);
   CHECK((*ensemblePtr)[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -689,7 +689,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF ignores stored renum
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
   REQUIRE(amPtr != nullptr);
-  CHECK(amPtr->getShape() == ShapeType{5});
+  CHECK(amPtr->getShape().requireDimensions() == ShapeType{5});
   CHECK(amPtr->getSize() == 3);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   REQUIRE(result.output_actions.warnings().size() == 1);
@@ -707,7 +707,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: StrictFeatureIds preflight", "
   REQUIRE(cellDataPtr != nullptr);
   auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", cellDataPtr->getShape(), imageGeomPtr->getId());
   REQUIRE(otherDataPtr != nullptr);
-  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape(), {1}, otherDataPtr->getId());
+  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape().requireDimensions(), {1}, otherDataPtr->getId());
   REQUIRE(misplacedIdsPtr != nullptr);
   misplacedIdsPtr->fill(1);
 
@@ -747,7 +747,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: StrictFeatureIds preflight", "
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     const auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"}));
     REQUIRE(idsPtr != nullptr);
-    REQUIRE(idsPtr->getNumberOfTuples() == 2);
+    REQUIRE(RequireTupleCount(idsPtr->getNumberOfTuples()) == 2);
     CHECK((*idsPtr)[0] == 1);
     CHECK((*idsPtr)[1] == 2);
   }
@@ -794,7 +794,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON Feature AM errors", "
   unit_test::LoadPlugins();
   DataStructure dataStructure = CreateFeatureRegularizeFixture();
   // An Attribute Matrix that is not a child of "Image".
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", std::vector<usize>{5}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", TupleShapeType({5})) != nullptr);
   RegularizeZSpacingFilter filter;
 
   Arguments args = MakeFeatureRegularizeArgs(true, false);
@@ -838,10 +838,10 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON accepts shared parent
   REQUIRE_NOTHROW(ds.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"})));
   const auto& am = ds.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getNumberOfTuples() == (renumber ? 3 : 5));
+  CHECK(RequireTupleCount(am.getNumberOfTuples()) == (renumber ? 3 : 5));
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"})));
   const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == 1);
   CHECK(ids[1] == (renumber ? 2 : 3));
   CHECK(featureAmPtr->getSize() == 3);
@@ -857,12 +857,12 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF execute
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 0);
   // The cell FeatureIds keep their original values (1 and 3 for source Z slices 0 and 2).
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 3};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -871,7 +871,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF execute
   // The Ensemble AM is copied unchanged.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   // The source geometry is untouched (debugging route).
@@ -896,11 +896,11 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute"
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
   // Features 1 and 3 remain, plus row 0.
-  CHECK(am.getShape() == std::vector<usize>{3});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3});
   CHECK(am.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -908,7 +908,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute"
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -925,7 +925,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Featu
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Feature Data", "NumElements"})));
   const auto& numElements = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Feature Data", "NumElements"}));
-  REQUIRE(numElements.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(numElements.getNumberOfTuples()) == 5);
   const std::array<int32, 5> expectedNumElements = {0, 1, 1, 1, 1};
   for(usize i = 0; i < expectedNumElements.size(); ++i)
   {
@@ -933,12 +933,12 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Featu
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Regularized", "Cell Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 3);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Regularized", "Cell Feature Data", "NeighborList"})));
   const auto& neighbors = dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Regularized", "Cell Feature Data", "NeighborList"}));
   const std::vector<std::vector<int32>> expectedNeighbors = {{}, {2}, {1, 3}, {2, 4}, {3}};
-  REQUIRE(neighbors.getNumberOfTuples() == expectedNeighbors.size());
+  REQUIRE(RequireTupleCount(neighbors.getNumberOfTuples()) == expectedNeighbors.size());
   for(usize i = 0; i < expectedNeighbors.size(); ++i)
   {
     CHECK(neighbors.getList(static_cast<int32>(i)) == expectedNeighbors[i]);
@@ -946,7 +946,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Featu
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(DataPath({"Regularized", "Cell Feature Data", "Names"})));
   const auto& names = dataStructure.getDataRefAs<StringArray>(DataPath({"Regularized", "Cell Feature Data", "Names"}));
   const std::array<std::string, 5> expectedNames = {"Background", "One", "Two", "Three", "Four"};
-  REQUIRE(names.getNumberOfTuples() == expectedNames.size());
+  REQUIRE(RequireTupleCount(names.getNumberOfTuples()) == expectedNames.size());
   for(usize i = 0; i < expectedNames.size(); ++i)
   {
     CHECK(names[i] == expectedNames[i]);
@@ -954,7 +954,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Featu
   // The stored renumber=true is ignored.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Regularized", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 3};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -962,7 +962,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Featu
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Regularized", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -980,13 +980,13 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON in place", "[SimplnxC
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image", "Cell Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getShape() == std::vector<usize>{3});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(DataPath({"Image"})));
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(DataPath({"Image"}));
   CHECK(imageGeom.getDimensions() == SizeVec3Type(1, 1, 2));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -997,7 +997,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON in place", "[SimplnxC
   CHECK(dataStructure.getData(DataPath({".regularized_image_geometry"})) == nullptr);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Image", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Image", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1035,8 +1035,8 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Reject nonnumeric Feature Ids"
   const auto idsPath = DataPath({"Image", "Cell Data", "FeatureIds"});
   const auto* originalPtr = ds.getDataAs<Int32ArrayType>(idsPath);
   REQUIRE(originalPtr != nullptr);
-  const auto shape = originalPtr->getTupleShape();
-  const auto tuples = originalPtr->getNumberOfTuples();
+  const auto shape = originalPtr->getTupleShape().copyDimensions();
+  const auto tuples = RequireTupleCount(originalPtr->getNumberOfTuples());
   const auto parentId = ds.getData(idsPath.getParent())->getId();
   REQUIRE(ds.removeData(idsPath));
   if(strings)
@@ -1155,7 +1155,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Transfer failure preserves sou
   }
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(DataPath({"Image", "Cell Feature Data"}));
   REQUIRE(featuresPtr != nullptr);
-  CHECK(featuresPtr->getNumberOfTuples() == 5);
+  CHECK(RequireTupleCount(featuresPtr->getNumberOfTuples()) == 5);
   CHECK(featuresPtr->getSize() == 3);
   // The successful first slice remains in the temporary output, without compaction.
   const auto* partialIdsPtr = ds.getDataAs<Int32ArrayType>(DataPath({".regularized_image_geometry", "Cell Data", "FeatureIds"}));
@@ -1164,5 +1164,5 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Transfer failure preserves sou
   CHECK((*partialIdsPtr)[1] == 0);
   const auto* partialFeaturesPtr = ds.getDataAs<AttributeMatrix>(DataPath({".regularized_image_geometry", "Cell Feature Data"}));
   REQUIRE(partialFeaturesPtr != nullptr);
-  CHECK(partialFeaturesPtr->getNumberOfTuples() == 5);
+  CHECK(RequireTupleCount(partialFeaturesPtr->getNumberOfTuples()) == 5);
 }

@@ -60,7 +60,7 @@ public:
    */
   void operator()()
   {
-    const usize numTuples = m_InputData.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_InputData.getNumberOfTuples());
     const usize numCompDims = m_InputData.getNumberOfComponents();
     const usize totalClusters = m_NumClusters + 1;
     std::vector<float64> inClusterDist(numTuples, 0.0);
@@ -163,8 +163,14 @@ Result<> SilhouetteDirect::operator()()
   // Dense indices keep sparse Cluster Ids within the distance table. Cluster zero retains index zero.
   const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getDataStoreRef();
   std::unordered_map<int32, usize> clusterIndices;
-  std::vector<usize> denseFeatureIds(featureIds.getNumberOfTuples(), 0);
-  for(usize tupleIdx = 0; tupleIdx < featureIds.getNumberOfTuples(); tupleIdx++)
+  auto featureIdsTuplesResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(featureIdsTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(featureIdsTuplesResult));
+  }
+  const usize featureIdsTuples = featureIdsTuplesResult.value();
+  std::vector<usize> denseFeatureIds(featureIdsTuples, 0);
+  for(usize tupleIdx = 0; tupleIdx < featureIdsTuples; tupleIdx++)
   {
     const int32 clusterId = featureIds[tupleIdx];
     if(clusterId < 0)

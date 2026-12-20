@@ -96,7 +96,7 @@ IFilter::PreflightResult IterativeClosestPointFilter::preflightImpl(const DataSt
     return {.output_actions = MakeErrorResult<OutputActions>(k_BadNumIterations, ss)};
   }
 
-  auto action = std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{4, 4}, std::vector<usize>{1}, transformArrayPath);
+  auto action = std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({4, 4}), std::vector<usize>{1}, transformArrayPath);
 
   nx::core::Result<OutputActions> resultOutputActions;
   resultOutputActions.value().appendAction(std::move(action));

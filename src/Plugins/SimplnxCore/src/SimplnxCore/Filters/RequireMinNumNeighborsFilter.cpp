@@ -165,9 +165,10 @@ IFilter::PreflightResult RequireMinNumNeighborsFilter::preflightImpl(const DataS
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(k_InconsistentTupleCount,
+                                    fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   // Report arrays that the filter modifies in place.

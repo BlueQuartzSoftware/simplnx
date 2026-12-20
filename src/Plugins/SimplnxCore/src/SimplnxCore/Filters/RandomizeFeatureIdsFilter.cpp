@@ -132,10 +132,15 @@ Result<> RandomizeFeatureIdsFilter::executeImpl(DataStructure& dataStructure, co
   const usize totalFeatures = static_cast<usize>(maxFeatureId) + 1;
 
   const auto* featureAmPtr = dataStructure.getDataAs<AttributeMatrix>(featureAMPath);
-  if(totalFeatures > featureAmPtr->getNumberOfTuples())
+  auto featureCount = ResolveTupleCount(featureAmPtr->getNumberOfTuples(), featureAMPath.toString());
+  if(featureCount.invalid())
   {
-    return MakeErrorResult(
-        -82640, fmt::format("The number of tuples in the supplied Attribute Matrix ({}) is less than the max feature in the Feature Ids Array ({})", featureAmPtr->getNumberOfTuples(), maxFeatureId));
+    return ConvertResult(std::move(featureCount));
+  }
+  if(totalFeatures > featureCount.value())
+  {
+    return MakeErrorResult(-82640,
+                           fmt::format("The number of tuples in the supplied Attribute Matrix ({}) is less than the max feature in the Feature Ids Array ({})", featureCount.value(), maxFeatureId));
   }
 
   std::optional<std::vector<DataPath>> amChildPaths = GetAllChildArrayDataPaths(dataStructure, featureAMPath);

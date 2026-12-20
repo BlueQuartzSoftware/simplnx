@@ -171,7 +171,7 @@ TEST_CASE("SimplnxCore::CreateDataGroupFilter rejects a path below an Attribute 
   DataStructure dataStructure;
   auto* imagePtr = DataGroup::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1}), imagePtr->getId()) != nullptr);
 
   CreateDataGroupFilter filter;
   Arguments args;

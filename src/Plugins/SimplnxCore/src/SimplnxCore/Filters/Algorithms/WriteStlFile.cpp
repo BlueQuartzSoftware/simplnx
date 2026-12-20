@@ -351,7 +351,7 @@ private:
 std::unordered_map<int32, std::vector<usize>> BuildTrianglesByLabel(const Int32AbstractDataStoreType& labels)
 {
   const usize numComps = labels.getNumberOfComponents();
-  const usize numTriangles = labels.getNumberOfTuples();
+  const usize numTriangles = RequireTupleCount(labels.getNumberOfTuples());
 
   std::unordered_map<int32, std::vector<usize>> trianglesByLabel;
   for(usize triangle = 0; triangle < numTriangles; triangle++)

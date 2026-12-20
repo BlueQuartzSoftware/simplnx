@@ -136,24 +136,17 @@ IFilter::PreflightResult ComputeGroupingDensityFilter::preflightImpl(const DataS
   std::vector<PreflightValue> preflightUpdatedValues;
 
   // Selection parameters auto-validate existence, so use references directly
-  const auto& parentIds = dataStructure.getDataRefAs<IDataArray>(pParentIdsPath);
-  const auto& featureVolumes = dataStructure.getDataRefAs<IDataArray>(pFeatureVolumesPath);
-  const auto& contiguousNL = dataStructure.getDataRefAs<INeighborList>(pContiguousNLPath);
-
-  // Make sure all these arrays and neighbor lists all come from the same attribute matrix or at least have the same number of tuples
-  if(parentIds.getNumberOfTuples() != featureVolumes.getNumberOfTuples() || parentIds.getNumberOfTuples() != contiguousNL.getNumberOfTuples())
+  const std::vector<DataPath> featurePaths = {pParentIdsPath, pFeatureVolumesPath, pContiguousNLPath};
+  if(auto check = dataStructure.validateNumberOfTuples(featurePaths); check.invalid())
   {
-    return MakePreflightErrorResult(-15671, fmt::format("All Input Feature level data arrays and neighbor lists MUST have the same number of tuples.\n{}: {}\n{}: {}\n{}: {}",
-                                                        pParentIdsPath.toString(), parentIds.getNumberOfTuples(), pFeatureVolumesPath.toString(), featureVolumes.getNumberOfTuples(),
-                                                        pContiguousNLPath.toString(), contiguousNL.getNumberOfTuples()));
+    return MakePreflightErrorResult(-15671, check.errors().front().message);
   }
   if(pUseNonContiguousNeighbors)
   {
-    const auto& nonContiguousNL = dataStructure.getDataRefAs<INeighborList>(pNonContiguousNLPath);
-    if(parentIds.getNumberOfTuples() != nonContiguousNL.getNumberOfTuples())
+    auto check = dataStructure.validateNumberOfTuples({pParentIdsPath, pFeatureVolumesPath, pContiguousNLPath, pNonContiguousNLPath});
+    if(check.invalid())
     {
-      return MakePreflightErrorResult(-15672, fmt::format("All Input Feature level data arrays and neighbor lists MUST have the same number of tuples.\n{}: {}\n{}: {}", pParentIdsPath.toString(),
-                                                          parentIds.getNumberOfTuples(), pNonContiguousNLPath.toString(), nonContiguousNL.getNumberOfTuples()));
+      return MakePreflightErrorResult(-15672, check.errors().front().message);
     }
   }
 
@@ -175,7 +168,7 @@ IFilter::PreflightResult ComputeGroupingDensityFilter::preflightImpl(const DataS
   else
   {
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, ShapeType{1}, ShapeType{1}, k_ThrowawayCheckedFeatures);
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), ShapeType{1}, k_ThrowawayCheckedFeatures);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
     {
@@ -190,7 +183,7 @@ IFilter::PreflightResult ComputeGroupingDensityFilter::preflightImpl(const DataS
   if(!pUseNonContiguousNeighbors)
   {
     {
-      auto createArrayAction = std::make_unique<CreateNeighborListAction>(nx::core::DataType::int32, ShapeType{1}, k_ThrowawayNonContiguous);
+      auto createArrayAction = std::make_unique<CreateNeighborListAction>(nx::core::DataType::int32, TupleShapeType({1}), k_ThrowawayNonContiguous);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
     {

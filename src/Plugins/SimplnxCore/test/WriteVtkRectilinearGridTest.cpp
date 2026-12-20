@@ -235,12 +235,12 @@ BoolArrayType& CreateBulkBoolInput(DataStructure& dataStructure, std::shared_ptr
   imagePtr->setDimensions({k_BoolCount, 1, 1});
   REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), ShapeType{1, 1, k_BoolCount}, imagePtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), TupleShapeType({1, 1, k_BoolCount}), imagePtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imagePtr->setCellData(*cellAmPtr);
   if(store == nullptr)
   {
-    store = std::make_shared<DataStore<bool>>(cellAmPtr->getShape(), ShapeType{1}, false);
+    store = std::make_shared<DataStore<bool>>(cellAmPtr->getShape().requireDimensions(), ShapeType{1}, false);
   }
   auto* valuesPtr = BoolArrayType::Create(dataStructure, k_BulkBoolPath.getTargetName(), std::move(store), cellAmPtr->getId());
   REQUIRE(valuesPtr != nullptr);
@@ -392,7 +392,7 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: ASCII small coordinates",
   imagePtr->setDimensions({3, 3, 3});
   REQUIRE(imagePtr->setSpacing({1.0e-7F, 1.0e-7F, 1.0e-7F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), ShapeType{3, 3, 3}, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType({3, 3, 3}), imagePtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imagePtr->setCellData(*cellDataPtr);
   auto store = data_store_utilities::CreateDataStore<float32>(dataStructure, valuesPath, {3, 3, 3}, {1});
@@ -463,7 +463,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: ASCII floating p
   imagePtr->setDimensions({4, 1, 1});
   REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), tupleShape, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imagePtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imagePtr->setCellData(*cellDataPtr);
   auto store = data_store_utilities::CreateDataStore<TestType>(dataStructure, valuesPath, tupleShape, {1});
@@ -687,7 +687,7 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy scalar component l
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({1, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{1, 1, 1}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 1, 1}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   const DataPath arrayPath({"Image", "Cells", "Values"});
@@ -738,7 +738,7 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy header dimension l
   // Use metadata only. For the rejected cases no matching value buffer is needed.
   auto storeResult = EmptyDataStore<bool>::Create({tuples}, {1}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(storeResult);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), {tuples}, imagePtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), TupleShapeType({tuples}), imagePtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imagePtr->setCellData(*cellAmPtr);
   std::shared_ptr<AbstractDataStore<bool>> store = std::move(storeResult.value());

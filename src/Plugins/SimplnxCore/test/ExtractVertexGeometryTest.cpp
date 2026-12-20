@@ -62,7 +62,7 @@ DataStructure CreateDataStructure()
 
   // Create the Cell AttributeMatrix
   auto cellAttrMatrixDims = std::vector<usize>(dims.rbegin(), dims.rend());
-  AttributeMatrix* cellAttrMatPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatName, cellAttrMatrixDims, imageGeomPtr->getId());
+  AttributeMatrix* cellAttrMatPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatName, TupleShapeType::FromStorage(cellAttrMatrixDims), imageGeomPtr->getId());
 
   // Generate a "mask"
   BoolArrayType* maskDataPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_MaskArrayName, cellAttrMatrixDims, {1}, cellAttrMatPtr->getId());
@@ -73,7 +73,7 @@ DataStructure CreateDataStructure()
   (*maskDataPtr)[13] = false;
   (*maskDataPtr)[14] = false;
 
-  AttributeMatrix* cellAttrMat2Ptr = AttributeMatrix::Create(dataStructure, k_CellAttrMat2Name, cellAttrMatrixDims, imageGeomPtr->getId());
+  AttributeMatrix* cellAttrMat2Ptr = AttributeMatrix::Create(dataStructure, k_CellAttrMat2Name, TupleShapeType::FromStorage(cellAttrMatrixDims), imageGeomPtr->getId());
 
   // Create a cell attribute array
   Float32ArrayType* f32DataPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, cellAttrMatrixDims, {1}, cellAttrMatPtr->getId());
@@ -82,7 +82,7 @@ DataStructure CreateDataStructure()
   Float32ArrayType* f32Data2Ptr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, cellAttrMatrixDims, {1}, cellAttrMat2Ptr->getId());
   f32Data2Ptr->fill(45.243f);
 
-  AttributeMatrix* wrongTuplesAttrMatrixPtr = AttributeMatrix::Create(dataStructure, k_WrongAttrMatName, {3}, imageGeomPtr->getId());
+  AttributeMatrix* wrongTuplesAttrMatrixPtr = AttributeMatrix::Create(dataStructure, k_WrongAttrMatName, TupleShapeType({3}), imageGeomPtr->getId());
 
   Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, {3}, {1}, wrongTuplesAttrMatrixPtr->getId());
 

@@ -182,7 +182,12 @@ Result<> ComputeNeighborListStatistics::operator()()
     return MakeErrorResult(k_BoolTypeNeighborList, fmt::format("ComputeNeighborListStatisticsFilter::NeighborList {} was of type boolean, and thus cannot be processed", inputINeighborList.getName()));
   }
 
-  usize numTuples = inputINeighborList.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(inputINeighborList.getNumberOfTuples(), inputINeighborList.getName());
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   if(numTuples == 0)
   {
     return MakeErrorResult(k_EmptyNeighborList, fmt::format("ComputeNeighborListStatisticsFilter::NeighborList {} was empty", inputINeighborList.getName()));

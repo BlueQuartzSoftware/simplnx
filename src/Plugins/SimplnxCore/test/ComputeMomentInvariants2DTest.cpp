@@ -53,7 +53,7 @@ DataStructure CreateInvalidTestData()
   dims[0] = 5;
   dims[1] = 5;
   dims[2] = 5;
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIds, dims, std::vector<usize>{1}, cellAmPtr->getId());
   featureIdsPtr->fill(0);
@@ -69,7 +69,7 @@ DataStructure CreateInvalidTestData()
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, dims, imageGeomPtr->getId());
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   // Feature IDs in the z = 0 slice.
   // 0 0 0 0 0
@@ -103,7 +103,7 @@ DataStructure CreateTestData()
   dims[0] = 1;
   dims[1] = 5;
   dims[2] = 5;
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIds, dims, std::vector<usize>{1}, cellAmPtr->getId());
   featureIdsPtr->fill(0);
@@ -119,7 +119,7 @@ DataStructure CreateTestData()
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, dims, imageGeomPtr->getId());
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   // Feature IDs in the z = 0 slice.
   // 0 0 0 0 0
@@ -156,10 +156,10 @@ DataStructure CreateUnusedFeatureTestData(int32 liveId)
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
   imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, k_CellData, ShapeType{1, 5, 5}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType({1, 5, 5}), imageGeomPtr->getId());
   REQUIRE((cellAMPtr != nullptr));
   imageGeomPtr->setCellData(*cellAMPtr);
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, ShapeType{65537}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, TupleShapeType({65537}), imageGeomPtr->getId());
   REQUIRE((featureAMPtr != nullptr));
   auto featureIdsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, ShapeType{1, 5, 5}, ShapeType{1});
   REQUIRE((featureIdsStorePtr != nullptr));
@@ -469,7 +469,7 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Geometry cell tuple cou
   Arguments args;
   args.insertOrAssign(FilterType::k_ImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
   args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(inputPath));
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
   args.insertOrAssign(FilterType::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Grid", "Feature Data"})));
   REQUIRE(DataArray<uint32>::Create(dataStructure, "Feature Rect", std::make_shared<DataStore<uint32>>(ShapeType{2}, ShapeType{6}, 0), featureAMPtr->getId()) != nullptr);

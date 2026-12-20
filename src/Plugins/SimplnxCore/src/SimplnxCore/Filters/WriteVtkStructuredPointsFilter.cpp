@@ -101,20 +101,23 @@ IFilter::PreflightResult WriteVtkStructuredPointsFilter::preflightImpl(const Dat
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(pSelectedDataArrayPathsValue);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
-  usize numTuples = dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPathsValue[0]).getNumberOfTuples();
   usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getNumberOfCells();
-  if(numCells != numTuples)
+  for(const auto& path : pSelectedDataArrayPathsValue)
   {
-    return MakePreflightErrorResult(
-        -2072,
-        fmt::format("The selected data arrays do not have the same number of tuples as the number of cells in the selected geometry ({}). Make sure your selected arrays are cell level data arrays",
-                    pImageGeometryPathValue.toString()));
+    const auto numTuples = dataStructure.getDataRefAs<IDataArray>(path).getNumberOfTuples();
+    if(numTuples.has_value() && numCells != numTuples->value)
+    {
+      return MakePreflightErrorResult(
+          -2072,
+          fmt::format("The selected data arrays do not have the same number of tuples as the number of cells in the selected geometry ({}). Make sure your selected arrays are cell level data arrays",
+                      pImageGeometryPathValue.toString()));
+    }
   }
 
   return {};

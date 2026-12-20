@@ -217,7 +217,7 @@ TEST_CASE("SimplnxCore::CreateDataArray: Dimension fixed-only tuples and inherit
     const usize count = GENERATE(usize{0}, usize{2});
     const bool useDimensions = GENERATE(false, true);
     DataStructure dataStructure;
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {count}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType({count})) != nullptr);
     auto args = filter.getDefaultArguments();
 
     const DataPath path({"Parent", "Dimensions"});
@@ -229,7 +229,7 @@ TEST_CASE("SimplnxCore::CreateDataArray: Dimension fixed-only tuples and inherit
     auto applied = result.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(path));
-    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape() == ShapeType{count});
+    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape().copyDimensions() == ShapeType{count});
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }

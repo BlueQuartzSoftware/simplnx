@@ -48,7 +48,7 @@ DataStructure CreateFeatureRemovalFixture()
   auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, VertexGeom::k_SharedVertexListName, {8}, {3}, vertexGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   vertexGeomPtr->setVertices(*verticesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{8}, vertexGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({8}), vertexGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {8}, {1}, vertexDataPtr->getId());
@@ -62,7 +62,7 @@ DataStructure CreateFeatureRemovalFixture()
     vertexGeomPtr->setVertexCoordinate(i, {static_cast<float32>(i), 0.0F, 0.0F});
   }
 
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Feature Data", ShapeType{5}, vertexGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Feature Data", TupleShapeType({5}), vertexGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto* numElementsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumElements", {5}, {1}, featureDataPtr->getId());
   REQUIRE(numElementsPtr != nullptr);
@@ -73,7 +73,7 @@ DataStructure CreateFeatureRemovalFixture()
   neighborsPtr->setLists({{}, {2}, {1, 3}, {2, 4}, {3}});
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", ShapeType{5}, {"Background", "One", "Two", "Three", "Four"}, featureDataPtr->getId()) != nullptr);
 
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Ensemble Data", ShapeType{2}, vertexGeomPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Ensemble Data", TupleShapeType({2}), vertexGeomPtr->getId());
   REQUIRE(ensembleDataPtr != nullptr);
   auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleDataPtr->getId());
   REQUIRE(crystalStructuresPtr != nullptr);
@@ -176,7 +176,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   Float32ArrayType* coordsPtr = unit_test::CreateTestDataArray<float>(dataStructure, "coords", vertexTupleDims, vertexCompDims, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*coordsPtr); // Add the vertices to the VertexGeom object
 
-  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexDataGroupName, vertexTupleDims, vertexGeomPtr->getId());
+  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(vertexTupleDims), vertexGeomPtr->getId());
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
 
   Int32ArrayType* slipVectorPtr = unit_test::CreateTestDataArray<int32>(dataStructure, constants::k_SlipVector, vertexTupleDims, vertexCompDims, vertexAttributeMatrixPtr->getId());
@@ -229,10 +229,10 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   REQUIRE(reducedTupleCount == vertexTupleDims[0] - removedCount);
 
   auto& reducedFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(reducedVertexAMPath.createChildPath(constants::k_FeatureIds));
-  REQUIRE(reducedFeatureIds.getNumberOfTuples() == reducedTupleCount);
+  REQUIRE(RequireTupleCount(reducedFeatureIds.getNumberOfTuples()) == reducedTupleCount);
 
   auto& reducedSlipVectors = dataStructure.getDataRefAs<Int32ArrayType>(reducedVertexAMPath.createChildPath(constants::k_SlipVector));
-  REQUIRE(reducedSlipVectors.getNumberOfTuples() == reducedTupleCount);
+  REQUIRE(RequireTupleCount(reducedSlipVectors.getNumberOfTuples()) == reducedTupleCount);
 
   for(size_t i = 0; i < reducedTupleCount; i++)
   {
@@ -337,7 +337,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: SIMPL Backwards Compatibili
   auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, VertexGeom::k_SharedVertexListName, {3}, {3}, vertexGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   vertexGeomPtr->setVertices(*verticesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{3}, vertexGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({3}), vertexGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
   REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "TestArray", {3}, {1}, vertexDataPtr->getId()) != nullptr);
@@ -360,7 +360,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVertices: Child names containing the geomet
   REQUIRE(verticesPtr != nullptr);
   verticesPtr->fill(0.0F);
   geomPtr->setVertices(*verticesPtr);
-  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, geomPtr->getId());
+  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), geomPtr->getId());
   REQUIRE(elementAmPtr != nullptr);
   geomPtr->setVertexAttributeMatrix(*elementAmPtr);
   auto* maskPtr = BoolArrayType::Create(dataStructure, "Mask", data_store_utilities::CreateDataStore<bool>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Mask"), {3}, {1}),
@@ -368,12 +368,13 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVertices: Child names containing the geomet
   REQUIRE(maskPtr != nullptr);
   maskPtr->fill(false);
   (*maskPtr)[0] = true;
-  auto* dataPtr = Int32ArrayType::Create(dataStructure, "Data",
-                                         data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape(), {1}),
-                                         elementAmPtr->getId());
+  auto* dataPtr = Int32ArrayType::Create(
+      dataStructure, "Data",
+      data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape().requireDimensions(), {1}),
+      elementAmPtr->getId());
   REQUIRE(dataPtr != nullptr);
   dataPtr->fill(7);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", {2}, geomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto* valuesPtr = Int32ArrayType::Create(
       dataStructure, "Geom Values", data_store_utilities::CreateDataStore<int32>(dataStructure, featureAmPtr->getDataPaths().front().createChildPath("Geom Values"), {2}, {1}), featureAmPtr->getId());
@@ -486,7 +487,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: StrictFeatureIds preflight"
   REQUIRE(vertexDataPtr != nullptr);
   auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Vertex Data", vertexDataPtr->getShape(), vertexGeomPtr->getId());
   REQUIRE(otherDataPtr != nullptr);
-  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape(), {1}, otherDataPtr->getId());
+  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape().requireDimensions(), {1}, otherDataPtr->getId());
   REQUIRE(misplacedIdsPtr != nullptr);
   misplacedIdsPtr->fill(1);
 
@@ -520,7 +521,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: StrictFeatureIds preflight"
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
     const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-    REQUIRE(ids.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
     const std::array<int32, 4> expectedIds = {1, 2, 1, 2};
     for(usize i = 0; i < expectedIds.size(); ++i)
     {
@@ -541,7 +542,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON Feature AM errors"
   unit_test::LoadPlugins();
   DataStructure dataStructure = CreateFeatureRemovalFixture();
   // An Attribute Matrix that is not a child of "Vertex".
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", std::vector<usize>{5}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", TupleShapeType({5})) != nullptr);
   RemoveFlaggedVerticesFilter filter;
 
   Arguments args = MakeFeatureRemovalArgs(true, false);
@@ -585,10 +586,10 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON accepts shared par
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getNumberOfTuples() == 3); // features 3 and 4 remain, plus row 0
+  CHECK(RequireTupleCount(am.getNumberOfTuples()) == 3); // features 3 and 4 remain, plus row 0
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
   const std::array<int32, 4> expectedIds = {1, 2, 1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -606,12 +607,12 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON, renumber OFF exec
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 0);
   // Retained vertices keep their original Feature Ids (3 and 4).
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
   const std::array<int32, 4> expectedIds = {3, 4, 3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -620,7 +621,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON, renumber OFF exec
   // The Ensemble AM is copied unchanged.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   // The source geometry is untouched (debugging route).
@@ -692,11 +693,11 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON, renumber ON execu
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
   CHECK(am.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
   const std::array<int32, 4> expectedIds = {1, 2, 1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -704,7 +705,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON, renumber ON execu
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -721,7 +722,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF execute copies Fe
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Feature Data", "NumElements"})));
   const auto& numElements = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Feature Data", "NumElements"}));
-  REQUIRE(numElements.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(numElements.getNumberOfTuples()) == 5);
   const std::array<int32, 5> expectedNumElements = {0, 2, 2, 2, 2};
   for(usize i = 0; i < expectedNumElements.size(); ++i)
   {
@@ -729,12 +730,12 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF execute copies Fe
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 3);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Reduced", "Vertex Feature Data", "NeighborList"})));
   const auto& neighbors = dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Reduced", "Vertex Feature Data", "NeighborList"}));
   const std::vector<std::vector<int32>> expectedNeighbors = {{}, {2}, {1, 3}, {2, 4}, {3}};
-  REQUIRE(neighbors.getNumberOfTuples() == expectedNeighbors.size());
+  REQUIRE(RequireTupleCount(neighbors.getNumberOfTuples()) == expectedNeighbors.size());
   for(usize i = 0; i < expectedNeighbors.size(); ++i)
   {
     CHECK(neighbors.getList(static_cast<int32>(i)) == expectedNeighbors[i]);
@@ -742,7 +743,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF execute copies Fe
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(DataPath({"Reduced", "Vertex Feature Data", "Names"})));
   const auto& names = dataStructure.getDataRefAs<StringArray>(DataPath({"Reduced", "Vertex Feature Data", "Names"}));
   const std::array<std::string, 5> expectedNames = {"Background", "One", "Two", "Three", "Four"};
-  REQUIRE(names.getNumberOfTuples() == expectedNames.size());
+  REQUIRE(RequireTupleCount(names.getNumberOfTuples()) == expectedNames.size());
   for(usize i = 0; i < expectedNames.size(); ++i)
   {
     CHECK(names[i] == expectedNames[i]);
@@ -750,7 +751,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF execute copies Fe
   // The stored renumber=true is ignored.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
   const std::array<int32, 4> expectedIds = {3, 4, 3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -758,7 +759,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF execute copies Fe
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Reduced", "Vertex Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -822,11 +823,11 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON renumber preserves
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"})));
   const auto& featureAm = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Reduced", "Vertex Feature Data"}));
-  CHECK(featureAm.getNumberOfTuples() == (removeAll ? 1 : 3));
+  CHECK(RequireTupleCount(featureAm.getNumberOfTuples()) == (removeAll ? 1 : 3));
   CHECK(featureAm.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Reduced", "Vertex Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == (removeAll ? 0 : 4));
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == (removeAll ? 0 : 4));
   if(!removeAll)
   {
     const std::array<int32, 4> expectedIds = {0, 2, 1, 2};
@@ -851,7 +852,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Feature AM nested alias reg
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
   const auto featureId = featuresPtr->getId();
-  const auto shape = featuresPtr->getShape();
+  const auto shape = featuresPtr->getShape().requireDimensions();
   const auto countsPath = featurePath.createChildPath("NumElements");
   const auto& counts = ds.getDataRefAs<Int32ArrayType>(countsPath);
   std::vector<int32> originalCounts(counts.getSize());
@@ -906,7 +907,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Feature AM nested alias reg
   CHECK(ds.getDataRefAs<Int32ArrayType>(outputPath.createChildPath("Misc").createChildPath("Keep"))[0] == 123);
   CHECK(ds.getData(featurePath)->getId() == featureId);
   CHECK(ds.getData(featurePath)->getParentIds() == parents);
-  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getShape() == shape);
+  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getShape().requireDimensions() == shape);
   CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getSize() == 3);
   CHECK(ds.getData(DataPath({"Outside", "Misc", "Vertex Feature Data"}))->getId() == featureId);
   for(usize i = 0; i < originalCounts.size(); ++i)
@@ -927,8 +928,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Reject nonnumeric Feature I
   const auto idsPath = DataPath({"Vertex", "Vertex Data", "FeatureIds"});
   const auto* originalPtr = ds.getDataAs<Int32ArrayType>(idsPath);
   REQUIRE(originalPtr != nullptr);
-  const auto shape = originalPtr->getTupleShape();
-  const auto tuples = originalPtr->getNumberOfTuples();
+  const auto shape = originalPtr->getTupleShape().copyDimensions();
+  const auto tuples = RequireTupleCount(originalPtr->getNumberOfTuples());
   const auto parentId = ds.getData(idsPath.getParent())->getId();
   REQUIRE(ds.removeData(idsPath));
   if(strings)
@@ -959,7 +960,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Reject another geometry ele
   REQUIRE(featuresPtr != nullptr);
   auto* otherPtr = VertexGeom::Create(ds, "OtherGeometry");
   REQUIRE(otherPtr != nullptr);
-  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {featuresPtr->getNumberOfTuples()}, {3}, otherPtr->getId());
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {RequireTupleCount(featuresPtr->getNumberOfTuples())}, {3}, otherPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   otherPtr->setVertices(*verticesPtr);
   REQUIRE(ds.setAdditionalParent(featuresPtr->getId(), otherPtr->getId()));

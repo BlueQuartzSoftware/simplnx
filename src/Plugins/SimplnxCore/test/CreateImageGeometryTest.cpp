@@ -96,7 +96,7 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Creation count boundaries", "
     CHECK(geom.getDimensions() == SizeVec3Type{2, 3, 1});
     CHECK(geom.getSpacing() == FloatVec3Type{2, 3, 4});
     CHECK(geom.getOrigin() == FloatVec3Type{-1, 0, 1});
-    CHECK(geom.getCellDataRef().getShape() == ShapeType{1, 3, 2});
+    CHECK(geom.getCellDataRef().getShape().requireDimensions() == ShapeType{1, 3, 2});
     const auto bounds = geom.getBoundingBoxf();
     CHECK(bounds.getMinPoint() == FloatVec3Type{-1, 0, 1});
     CHECK(bounds.getMaxPoint() == FloatVec3Type{3, 9, 5});

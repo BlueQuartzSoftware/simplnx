@@ -58,7 +58,7 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({-10.0f, 2.0f, 5.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({0.5f, 1.5f, 2.0f}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_BenchmarkFeatureIdsPath, cellTupleShape, {1});
@@ -84,7 +84,7 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }
 
-  AttributeMatrix::Create(dataStructure, k_BenchmarkFeatureDataName, {k_BenchmarkFeatureCount + 1}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_BenchmarkFeatureDataName, TupleShapeType({k_BenchmarkFeatureCount + 1}), imageGeomPtr->getId());
 }
 } // namespace
 
@@ -102,7 +102,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
   imageGeomPtr->setDimensions({4, 3, 2});
   REQUIRE(imageGeomPtr->setOrigin({1, 2, 3}).valid());
   REQUIRE(imageGeomPtr->setSpacing({0.5f, 1, 2}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 3, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 3, 4}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Feature Ids", {2, 3, 4}, {1}, cellAmPtr->getId());
@@ -113,7 +113,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
   {
     (*featureIdsPtr)[cellIdx] = 3;
   }
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", {4}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({4}), imageGeomPtr->getId()) != nullptr);
 
   ComputeFeatureBoundsFilter filter;
   Arguments args;
@@ -138,8 +138,8 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
 
   SECTION("Box counts and coordinates")
   {
-    REQUIRE(vertices.getNumberOfTuples() == 16);
-    REQUIRE(edges.getNumberOfTuples() == 24);
+    REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) == 16);
+    REQUIRE(RequireTupleCount(edges.getNumberOfTuples()) == 24);
     const std::array<usize, 4> vertexIndices = {0, 6, 8, 14};
     const std::array<std::array<float32, 3>, 4> expectedVertices = {{{1, 2, 3}, {1.5f, 3, 5}, {2, 3, 5}, {3, 5, 7}}};
     for(usize vertexIdx = 0; vertexIdx < vertexIndices.size(); vertexIdx++)
@@ -156,12 +156,12 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
   }
   SECTION("Source Feature Ids")
   {
-    REQUIRE(edgeFeatureIds.getNumberOfTuples() >= 12);
+    REQUIRE(RequireTupleCount(edgeFeatureIds.getNumberOfTuples()) >= 12);
     for(usize edgeIdx = 0; edgeIdx < 12; edgeIdx++)
     {
       REQUIRE(edgeFeatureIds[edgeIdx] == 1);
     }
-    REQUIRE(edgeFeatureIds.getNumberOfTuples() == 24);
+    REQUIRE(RequireTupleCount(edgeFeatureIds.getNumberOfTuples()) == 24);
     for(usize edgeIdx = 12; edgeIdx < 24; edgeIdx++)
     {
       REQUIRE(edgeFeatureIds[edgeIdx] == 3);
@@ -188,7 +188,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Feature AM Larger Than Max I
   {
     (*verticesPtr)[valueIdx] = coordinates[valueIdx];
   }
-  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, vertexGeomPtr->getId());
+  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), vertexGeomPtr->getId());
   REQUIRE(vertexAmPtr != nullptr);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAmPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Feature Ids", {3}, {1}, vertexAmPtr->getId());
@@ -196,7 +196,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Feature AM Larger Than Max I
   (*featureIdsPtr)[0] = 0;
   (*featureIdsPtr)[1] = 1;
   (*featureIdsPtr)[2] = 1;
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", {5}, vertexGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({5}), vertexGeomPtr->getId()) != nullptr);
 
   ComputeFeatureBoundsFilter filter;
   Arguments args;
@@ -211,7 +211,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Feature AM Larger Than Max I
   const DataPath boundsPath({"VertexGeom", "Feature Data", "Bounds"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(boundsPath));
   const auto& bounds = dataStructure.getDataRefAs<Float32ArrayType>(boundsPath);
-  REQUIRE(bounds.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(bounds.getNumberOfTuples()) == 5);
   REQUIRE(bounds.getNumberOfComponents() == 6);
   const std::array<float32, 12> expectedBounds = {-1, 0.5f, 7, -1, 0.5f, 7, 1, 2, 3, 4, 6, 9};
   for(usize valueIdx = 0; valueIdx < expectedBounds.size(); valueIdx++)
@@ -238,13 +238,13 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Reject Multi Component Featu
   imageGeomPtr->setDimensions({1, 1, 1});
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 1}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 1}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Feature Ids", {1, 1, 1}, {2}, cellAmPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   featureIdsPtr->fill(0);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", {1}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({1}), imageGeomPtr->getId()) != nullptr);
 
   ComputeFeatureBoundsFilter filter;
   Arguments args;
@@ -282,7 +282,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Output Edge Geom Test - Imag
 
   const std::string kCellAmName = "Cell Data";
   const DataPath kCellAmPath = kGeomPath.createChildPath(kCellAmName);
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "feature_ids", dims, std::vector<usize>{1}, cellAmPtr->getId());
   featureIdsPtr->fill(-1);
@@ -298,7 +298,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Output Edge Geom Test - Imag
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -350,14 +350,14 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Output Edge Geom Test - Imag
   const auto& sharedEdgeList = edgeGeom.getEdgesRef();
   const auto& edgeFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"EdgeGeom", "EdgeAM", "feature_ids"}));
 
-  for(usize i = 0; i < sharedVertList.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(sharedVertList.getNumberOfTuples()); i++)
   {
     REQUIRE(sharedVertList[(i * 3) + 0] == k_ExpectedVertices[i][0]);
     REQUIRE(sharedVertList[(i * 3) + 1] == k_ExpectedVertices[i][1]);
     REQUIRE(sharedVertList[(i * 3) + 2] == k_ExpectedVertices[i][2]);
   }
 
-  for(usize i = 0; i < sharedEdgeList.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(sharedEdgeList.getNumberOfTuples()); i++)
   {
     // Feature 0 is reserved, so begin comparisons at feature 1.
     REQUIRE(edgeFeatureIds[i] == 1);
@@ -394,7 +394,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Unified", 
 
   const std::string kCellAmName = "Cell Data";
   const DataPath kCellAmPath = kGeomPath.createChildPath(kCellAmName);
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "feature_ids", dims, std::vector<usize>{1}, cellAmPtr->getId());
   featureIdsPtr->fill(0);
@@ -410,7 +410,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Unified", 
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -467,7 +467,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Split", "[
 
   const std::string kCellAmName = "Cell Data";
   const DataPath kCellAmPath = kGeomPath.createChildPath(kCellAmName);
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, kCellAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "feature_ids", dims, std::vector<usize>{1}, cellAmPtr->getId());
   featureIdsPtr->fill(0);
@@ -483,7 +483,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Split", "[
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -533,7 +533,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Unified",
   auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {k_TupleCount}, {3}, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*vertexArrayPtr);
 
-  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, {k_TupleCount}, vertexGeomPtr->getId());
+  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, TupleShapeType({k_TupleCount}), vertexGeomPtr->getId());
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {k_TupleCount}, {1}, vertexAttributeMatrixPtr->getId());
@@ -547,7 +547,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Unified",
     vertices[i * 3 + 2] = i;
   }
 
-  AttributeMatrix::Create(dataStructure, "feature_data", {2 + 1}, vertexGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "feature_data", TupleShapeType({2 + 1}), vertexGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -571,7 +571,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Unified",
 
   const auto& unified = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"VertexGeom", "feature_data", "unified"}));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < unified.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(unified.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -592,7 +592,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Split", "
   auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {k_TupleCount}, {3}, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*vertexArrayPtr);
 
-  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, {k_TupleCount}, vertexGeomPtr->getId());
+  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, TupleShapeType({k_TupleCount}), vertexGeomPtr->getId());
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {k_TupleCount}, {1}, vertexAttributeMatrixPtr->getId());
@@ -606,7 +606,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Split", "
     vertices[i * 3 + 2] = i;
   }
 
-  AttributeMatrix::Create(dataStructure, "feature_data", {2 + 1}, vertexGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "feature_data", TupleShapeType({2 + 1}), vertexGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -632,7 +632,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Split", "
   const auto& min = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"VertexGeom", "feature_data", "min"}));
   const auto& max = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"VertexGeom", "feature_data", "max"}));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < min.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(min.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -671,7 +671,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Unified", "
 
   const std::string kEdgeAmName = "Edge Data";
   const DataPath kEdgeAmPath = kGeomPath.createChildPath(kEdgeAmName);
-  auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kEdgeAmName, {k_TupleCount}, geomPtr->getId());
+  auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kEdgeAmName, TupleShapeType({k_TupleCount}), geomPtr->getId());
   geomPtr->setEdgeAttributeMatrix(*edgeAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {k_TupleCount}, {1}, edgeAttributeMatrixPtr->getId());
@@ -689,7 +689,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Unified", "
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {2 + 1}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({2 + 1}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -713,7 +713,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Unified", "
 
   const auto& unified = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("unified"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < unified.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(unified.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -745,7 +745,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Split", "[S
 
   const std::string kEdgeAmName = "Edge Data";
   const DataPath kEdgeAmPath = kGeomPath.createChildPath(kEdgeAmName);
-  auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kEdgeAmName, {k_TupleCount}, geomPtr->getId());
+  auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kEdgeAmName, TupleShapeType({k_TupleCount}), geomPtr->getId());
   geomPtr->setEdgeAttributeMatrix(*edgeAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {k_TupleCount}, {1}, edgeAttributeMatrixPtr->getId());
@@ -763,7 +763,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Split", "[S
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {2 + 1}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({2 + 1}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -789,7 +789,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Split", "[S
   const auto& min = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("min"));
   const auto& max = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("max"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < min.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(min.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -828,7 +828,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Unified
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {2}, {1}, faceAttributeMatrixPtr->getId());
@@ -845,7 +845,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Unified
   dataStore[0] = 1;
   dataStore[1] = 2;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {2 + 1}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({2 + 1}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -869,7 +869,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Unified
 
   const auto& unified = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("unified"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < unified.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(unified.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -901,7 +901,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Split",
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {2}, {1}, faceAttributeMatrixPtr->getId());
@@ -918,7 +918,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Split",
   dataStore[0] = 1;
   dataStore[1] = 2;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {3}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({3}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -944,7 +944,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Split",
   const auto& min = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("min"));
   const auto& max = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("max"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < min.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(min.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -983,7 +983,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Unified", "
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {2}, {1}, faceAttributeMatrixPtr->getId());
@@ -1000,7 +1000,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Unified", "
   dataStore[0] = 1;
   dataStore[1] = 2;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {2 + 1}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({2 + 1}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -1024,7 +1024,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Unified", "
 
   const auto& unified = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("unified"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < unified.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(unified.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -1056,7 +1056,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Split", "[S
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {2}, {1}, faceAttributeMatrixPtr->getId());
@@ -1073,7 +1073,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Split", "[S
   dataStore[0] = 1;
   dataStore[1] = 2;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {2 + 1}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({2 + 1}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -1099,7 +1099,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Split", "[S
   const auto& min = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("min"));
   const auto& max = dataStructure.getDataRefAs<Float32ArrayType>(kFeatureAmPath.createChildPath("max"));
   // Start from 1 because feature 0 is junk
-  for(usize i = 1; i < min.getNumberOfTuples(); i++)
+  for(usize i = 1; i < RequireTupleCount(min.getNumberOfTuples()); i++)
   {
     for(usize j = 0; j < 6; j++)
     {
@@ -1135,12 +1135,12 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Preflight - Unexpect
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {4}, {1});
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {3}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({3}), geomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -1182,7 +1182,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Execute - Feature AM
 
   const std::string kFaceAmName = "Face Data";
   const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
-  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({2}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {2}, {1}, faceAttributeMatrixPtr->getId());
@@ -1199,7 +1199,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Execute - Feature AM
   dataStore[0] = 1;
   dataStore[1] = 4;
 
-  AttributeMatrix::Create(dataStructure, kFeatureAmName, {3}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({3}), geomPtr->getId());
 
   {
     // Configure the filter arguments.

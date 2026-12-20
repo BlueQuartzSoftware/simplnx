@@ -269,8 +269,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Transfer com
   }
   trianglesPtr->setVertices(*coordinatesPtr);
   trianglesPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {numTriangles}, trianglesPtr->getId());
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3 * numTriangles}, trianglesPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({numTriangles}), trianglesPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3 * numTriangles}), trianglesPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   REQUIRE(vertexDataPtr != nullptr);
   trianglesPtr->setFaceAttributeMatrix(*faceDataPtr);
@@ -324,7 +324,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Transfer com
   const auto& output = dataStructure.getDataRefAs<VertexGeom>(outputPath);
   const auto& outputValues = dataStructure.getDataRefAs<DataArray<TestType>>(outputValuesPath);
   REQUIRE(output.getNumberOfVertices() == static_cast<usize>(numSamples));
-  REQUIRE(outputValues.getNumberOfTuples() == static_cast<usize>(numSamples));
+  REQUIRE(RequireTupleCount(outputValues.getNumberOfTuples()) == static_cast<usize>(numSamples));
   REQUIRE(outputValues.getNumberOfComponents() == numComponents);
   for(usize sample = 0; sample < static_cast<usize>(numSamples); ++sample)
   {
@@ -423,7 +423,7 @@ void CreateCountTriangle(DataStructure& ds)
   geom.getFacesRef()[2] = 2;
   for(const auto& name : {"Area", "Value"})
   {
-    result = CreateArrayAction(DataType::float64, {1}, {1}, DataPath({"Triangle", "Face Data", name})).apply(ds, IDataAction::Mode::Execute);
+    result = CreateArrayAction(DataType::float64, TupleShapeType({1}), {1}, DataPath({"Triangle", "Face Data", name})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Triangle", "Face Data", name})));
     ds.getDataRefAs<Float64ArrayType>(DataPath({"Triangle", "Face Data", name}))[0] = std::string(name) == "Area" ? 0.5 : 7;
@@ -469,7 +469,7 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     const auto& geom = ds.getDataRefAs<VertexGeom>(DataPath({"Samples"}));
     CHECK(geom.getUnits() == IGeometry::LengthUnit::Micrometer);
     CHECK(geom.getNumberOfVertices() == static_cast<usize>(count));
-    CHECK(geom.getVertexAttributeMatrixRef().getNumberOfTuples() == static_cast<usize>(count));
+    CHECK(RequireTupleCount(geom.getVertexAttributeMatrixRef().getNumberOfTuples()) == static_cast<usize>(count));
     std::vector<float32> coordinates;
     for(usize index = 0; index < geom.getNumberOfVertices(); ++index)
     {
@@ -488,8 +488,9 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     {
       REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"})));
       const auto& values = ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"}));
-      CHECK(values.getNumberOfTuples() == static_cast<usize>(count));
-      for(usize index = 0; index < values.getNumberOfTuples(); ++index)
+      CHECK(RequireTupleCount(values.getNumberOfTuples())) == static_cast<usize>(count));
+      for(usize index = 0; index < RequireTupleCount(values.getNumberOfTuples()))
+        ; ++index)
       {
         CHECK(values[index] == 7);
       }

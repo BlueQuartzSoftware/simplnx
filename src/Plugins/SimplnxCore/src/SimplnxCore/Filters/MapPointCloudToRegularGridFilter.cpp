@@ -340,7 +340,7 @@ IFilter::PreflightResult MapPointCloudToRegularGridFilter::preflightImpl(const D
     auto maskArrayPath = filterArgs.value<DataPath>(k_InputMaskPath_Key);
     const auto numMaskTuples = dataStructure.getDataRefAs<IDataArray>(maskArrayPath).getNumberOfTuples();
     const auto numVoxelTuples = vertexDataPtr->getNumberOfTuples();
-    if(numMaskTuples != numVoxelTuples)
+    if(numMaskTuples.has_value() && numVoxelTuples.has_value() && numMaskTuples->value != numVoxelTuples->value)
     {
       return MakePreflightErrorResult(k_IncompatibleMaskVoxelArrays,
                                       fmt::format("The voxel indices array created in attribute matrix '{}' and the mask array at path '{}' have mismatching number of tuples.",

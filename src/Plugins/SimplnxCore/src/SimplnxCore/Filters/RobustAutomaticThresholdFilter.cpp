@@ -86,14 +86,14 @@ IFilter::PreflightResult RobustAutomaticThresholdFilter::preflightImpl(const Dat
   dataPaths.push_back(inputArrayPath);
   dataPaths.push_back(gradientArrayPath);
 
-  ShapeType tupleDims = {inputArray.getTupleShape()};
+  TupleShapeType tupleDims = {inputArray.getTupleShape()};
   usize numComponents = inputArray.getNumberOfComponents();
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(k_InconsistentTupleCount,
-                                                             fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
   auto action = std::make_unique<CreateArrayAction>(DataType::boolean, tupleDims, std::vector<usize>{numComponents}, createdMaskPath);

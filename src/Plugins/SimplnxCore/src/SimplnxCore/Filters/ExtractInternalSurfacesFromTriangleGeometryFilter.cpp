@@ -154,9 +154,9 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     vertexArrays.push_back(nodeTypesArrayPath);
 
     auto tupleValidityCheck = dataStructure.validateNumberOfTuples(vertexArrays);
-    if(!tupleValidityCheck)
+    if(tupleValidityCheck.invalid())
     {
-      return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+      return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
     }
   }
   else
@@ -167,9 +167,9 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     faceArrays.push_back(faceLabelsArrayPath);
 
     auto tupleValidityCheck = dataStructure.validateNumberOfTuples(faceArrays);
-    if(!tupleValidityCheck)
+    if(tupleValidityCheck.invalid())
     {
-      return MakePreflightErrorResult(-2072, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+      return MakePreflightErrorResult(-2072, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
     }
   }
 
@@ -199,13 +199,14 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     DataPath copyPath = internalVertexDataPath.createChildPath(dataArray.getTargetName());
     auto numTuples = targetDataArrayPtr.getNumberOfTuples();
     auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
+    auto action =
+        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   copiedArrays.clear();
@@ -219,13 +220,14 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     DataPath copyPath = internalFaceDataPath.createChildPath(dataArray.getTargetName());
     auto numTuples = targetDataArrayPtr.getNumberOfTuples();
     auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
+    auto action =
+        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
   tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   return {.output_actions = {std::move(actions)}};

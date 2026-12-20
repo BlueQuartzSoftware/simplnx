@@ -85,7 +85,12 @@ Result<> ComputeBounds(const GeomT& geom, const Int32AbstractDataStoreType& feat
 {
   static_assert(std::is_same_v<ImageGeom, GeomT> || std::is_base_of_v<INodeGeometry0D, GeomT> || std::is_base_of_v<INodeGeometry1D, GeomT> || std::is_base_of_v<INodeGeometry2D, GeomT>);
 
-  const usize numElements = featureIds.getNumberOfTuples();
+  auto numElementsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(numElementsResult.invalid())
+  {
+    return ConvertResult(std::move(numElementsResult));
+  }
+  const usize numElements = numElementsResult.value();
   if constexpr(std::is_same_v<ImageGeom, GeomT>)
   {
     const usize xPoints = geom.getNumXCells();
@@ -318,10 +323,16 @@ Result<> ComputeFeatureBoundsScanline::operator()()
   }
 
   const int32 numFeatures = maxFeatureId + 1;
-  if(numFeatures > featureAM.getNumberOfTuples())
+  auto featureAMTuplesResult = ResolveTupleCount(featureAM.getNumberOfTuples(), featureAM.getName());
+  if(featureAMTuplesResult.invalid())
   {
-    return MakeErrorResult(-89471, fmt::format("{} Attribute Matrix size ({}) doesn't align with number of features ({}) in {} array", m_InputValues->feature_am_path.getTargetName(),
-                                               featureAM.getNumberOfTuples(), numFeatures, m_InputValues->feature_ids_array_path.getTargetName()));
+    return ConvertResult(std::move(featureAMTuplesResult));
+  }
+  const usize featureAMTuples = featureAMTuplesResult.value();
+  if(numFeatures > featureAMTuples)
+  {
+    return MakeErrorResult(-89471, fmt::format("{} Attribute Matrix size ({}) doesn't align with number of features ({}) in {} array", m_InputValues->feature_am_path.getTargetName(), featureAMTuples,
+                                               numFeatures, m_InputValues->feature_ids_array_path.getTargetName()));
   }
 
   const auto& geom = m_DataStructure.getDataRefAs<IGeometry>(m_InputValues->geometry_path);
@@ -331,7 +342,7 @@ Result<> ComputeFeatureBoundsScanline::operator()()
     return {};
   }
 
-  std::vector<float32> bounds(featureAM.getNumberOfTuples() * 6, std::numeric_limits<float32>::quiet_NaN());
+  std::vector<float32> bounds(featureAMTuples * 6, std::numeric_limits<float32>::quiet_NaN());
   Result<> computeResult = ExecuteComputeBounds(geom, featureIds, bounds, featureIdBuffer.get(), m_ShouldCancel);
   if(computeResult.invalid())
   {
@@ -351,7 +362,13 @@ Result<> ComputeFeatureBoundsScanline::operator()()
   case ComputeFeatureBounds::OutputDataType::Split: {
     auto& minBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->min_array_path).getDataStoreRef();
     auto& maxBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->max_array_path).getDataStoreRef();
-    for(usize i = 0; i < minBounds.getNumberOfTuples(); i++)
+    auto minBoundsTuplesResult = ResolveTupleCount(minBounds.getNumberOfTuples(), "min bounds");
+    if(minBoundsTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(minBoundsTuplesResult));
+    }
+    const usize minBoundsTuples = minBoundsTuplesResult.value();
+    for(usize i = 0; i < minBoundsTuples; i++)
     {
       usize activeIndex = i * 6;
       minBounds.setValue((i * 3) + 0, bounds[activeIndex + 0]);
@@ -366,7 +383,13 @@ Result<> ComputeFeatureBoundsScanline::operator()()
   }
   case ComputeFeatureBounds::OutputDataType::Unified: {
     auto& unifiedBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->unified_array_path).getDataStoreRef();
-    for(usize i = 0; i < unifiedBounds.getNumberOfTuples(); i++)
+    auto unifiedBoundsTuplesResult = ResolveTupleCount(unifiedBounds.getNumberOfTuples(), "unified bounds");
+    if(unifiedBoundsTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(unifiedBoundsTuplesResult));
+    }
+    const usize unifiedBoundsTuples = unifiedBoundsTuplesResult.value();
+    for(usize i = 0; i < unifiedBoundsTuples; i++)
     {
       usize activeIndex = i * 6;
       unifiedBounds.setValue(activeIndex + 0, bounds[activeIndex + 0]);

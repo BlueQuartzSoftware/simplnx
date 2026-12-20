@@ -85,24 +85,26 @@ IFilter::PreflightResult ComputeFeatureRectFilter::preflightImpl(const DataStruc
   DataPath featureRectArrayPath = pFeatureDataAttributeMatrixPathValue.createChildPath(pFeatureRectArrayNameValue);
 
   const auto& attrMatrix = dataStructure.getDataRefAs<AttributeMatrix>(pFeatureDataAttributeMatrixPathValue);
-  ShapeType tDims = attrMatrix.getShape();
+  const auto& tDims = attrMatrix.getShape();
 
   /*
    * This output Feature Rect array assumes that the original dataset has dimensions that are no larger than uint32.
    * This may not be true in the future, and should probably be reviewed and updated later.
    */
-  for(usize i = 0; i < tDims.size(); i++)
+  if(const auto dims = tDims.dimensions(); dims.has_value())
   {
-    const auto& dim = tDims[i];
-    if(dim > std::numeric_limits<uint32>::max())
+    for(usize i = 0; i < dims->size(); i++)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -2000,
-                  fmt::format("Data Object at '{}': Dimension {} has a value of {}, which is larger than the maximum uint32 value ({}).  Please contact BlueQuartz Software for further information.",
-                              featureRectArrayPath.toString(), i + 1, dim, std::numeric_limits<uint32>::max()))};
+      const auto dim = (*dims)[i];
+      if(dim > std::numeric_limits<uint32>::max())
+      {
+        return {.output_actions = MakeErrorResult<OutputActions>(
+                    -2000,
+                    fmt::format("Data Object at '{}': Dimension {} has a value of {}, which is larger than the maximum uint32 value ({}).  Please contact BlueQuartz Software for further information.",
+                                featureRectArrayPath.toString(), i + 1, dim, std::numeric_limits<uint32>::max()))};
+      }
     }
   }
-
   nx::core::Result<OutputActions> resultOutputActions;
   auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::uint32, tDims, std::vector<usize>{6}, featureRectArrayPath);
   resultOutputActions.value().appendAction(std::move(createArrayAction));

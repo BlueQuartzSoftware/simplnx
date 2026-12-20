@@ -101,7 +101,7 @@ IFilter::PreflightResult ReadStringDataArrayFilter::preflightImpl(const DataStru
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  ShapeType tupleDims = {};
+  auto tupleDims = TupleShapeType::ExecutionDependent();
 
   const auto* parentAmPtr = dataStructure.getDataAs<AttributeMatrix>(arrayPath.getParent());
   if(parentAmPtr == nullptr)
@@ -118,7 +118,12 @@ IFilter::PreflightResult ReadStringDataArrayFilter::preflightImpl(const DataStru
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
     }
-    tupleDims = std::move(dimensions.value());
+    auto shapeResult = TupleShapeType::Create(dimensions.value(), arrayPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult.value());
   }
   else
   {

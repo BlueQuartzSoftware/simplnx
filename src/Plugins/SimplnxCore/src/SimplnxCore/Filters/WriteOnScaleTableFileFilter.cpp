@@ -117,7 +117,8 @@ IFilter::PreflightResult WriteOnScaleTableFileFilter::preflightImpl(const DataSt
 
   const auto phaseNamesPath = filterArgs.value<ArraySelectionParameter::ValueType>(k_PhaseNamesArrayPath_Key);
   const auto& phaseNames = dataStructure.getDataRefAs<StringArray>(phaseNamesPath);
-  if(phaseNames.getNumberOfTuples() == 0)
+  const auto phaseNamesCount = phaseNames.getNumberOfTuples();
+  if(phaseNamesCount.has_value() && phaseNamesCount->value == 0)
   {
     resultOutputActions.warnings().push_back(
         Warning{.code = -12038, .message = fmt::format("The phase names StringArray '{}' has 0 tuples. Every name will be written as 'Phase_<id>'.", phaseNamesPath.toString())});

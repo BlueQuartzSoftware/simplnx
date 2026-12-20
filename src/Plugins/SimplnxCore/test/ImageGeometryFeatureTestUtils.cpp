@@ -18,7 +18,7 @@ namespace nx::core::image_geometry_feature_test
 {
 void AddFourFeatureData(DataStructure& dataStructure, const ImageGeom& imageGeom, int32 cellsPerFeature)
 {
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Cell Feature Data", ShapeType{5}, imageGeom.getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Cell Feature Data", TupleShapeType({5}), imageGeom.getId());
   REQUIRE(featureDataPtr != nullptr);
   auto* numElementsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumElements", {5}, {1}, featureDataPtr->getId());
   REQUIRE(numElementsPtr != nullptr);
@@ -29,7 +29,7 @@ void AddFourFeatureData(DataStructure& dataStructure, const ImageGeom& imageGeom
   neighborsPtr->setLists({{}, {2}, {1, 3}, {2, 4}, {3}});
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", ShapeType{5}, {"Background", "One", "Two", "Three", "Four"}, featureDataPtr->getId()) != nullptr);
 
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", ShapeType{2}, imageGeom.getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", TupleShapeType({2}), imageGeom.getId());
   REQUIRE(ensembleDataPtr != nullptr);
   auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleDataPtr->getId());
   REQUIRE(crystalStructuresPtr != nullptr);
@@ -47,10 +47,10 @@ DataStructure CreateFourColumnImage()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 4, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellDataPtr->getShape(), {1}, cellDataPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellDataPtr->getShape().requireDimensions(), {1}, cellDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   for(usize y = 0; y < 4; ++y)
   {
@@ -70,7 +70,7 @@ FeatureAliasSnapshot AddNestedFeatureAlias(DataStructure& ds, const DataPath& so
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
   const auto featureId = featuresPtr->getId();
-  const auto shape = featuresPtr->getShape();
+  const auto shape = featuresPtr->getShape().requireDimensions();
   const auto countsPath = featurePath.createChildPath("NumElements");
   const auto* countsPtr = ds.getDataAs<Int32ArrayType>(countsPath);
   REQUIRE(countsPtr != nullptr);
@@ -135,7 +135,7 @@ void CheckNestedFeatureAlias(const DataStructure& ds, const DataPath& sourcePath
   REQUIRE(sourcePtr != nullptr);
   CHECK(sourcePtr->getId() == original.feature_id);
   CHECK(sourcePtr->getParentIds() == original.parents);
-  CHECK(sourcePtr->getShape() == original.shape);
+  CHECK(sourcePtr->getShape().requireDimensions() == original.shape);
   CHECK(sourcePtr->getSize() == 3);
   const auto* outsideAliasPtr = ds.getData(DataPath({"Outside", "Misc", "Cell Feature Data"}));
   REQUIRE(outsideAliasPtr != nullptr);
@@ -164,7 +164,7 @@ VertexGeom& ShareFeatureMatrixWithVertexGeometry(DataStructure& ds, const Attrib
 {
   auto* otherPtr = VertexGeom::Create(ds, "OtherGeometry");
   REQUIRE(otherPtr != nullptr);
-  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {features.getNumberOfTuples()}, {3}, otherPtr->getId());
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {RequireTupleCount(features.getNumberOfTuples())}, {3}, otherPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   otherPtr->setVertices(*verticesPtr);
   REQUIRE(ds.setAdditionalParent(features.getId(), otherPtr->getId()));
@@ -179,14 +179,15 @@ void CreateImageWithGeometryNameInChildren(DataStructure& ds)
   geomPtr->setDimensions({2, 2, 2});
   REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* elementAmPtr = AttributeMatrix::Create(ds, "Cell Data", {2, 2, 2}, geomPtr->getId());
+  auto* elementAmPtr = AttributeMatrix::Create(ds, "Cell Data", TupleShapeType({2, 2, 2}), geomPtr->getId());
   REQUIRE(elementAmPtr != nullptr);
   geomPtr->setCellData(*elementAmPtr);
-  auto* dataPtr = Int32ArrayType::Create(ds, "Data", data_store_utilities::CreateDataStore<int32>(ds, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape(), {1}),
-                                         elementAmPtr->getId());
+  auto* dataPtr = Int32ArrayType::Create(
+      ds, "Data", data_store_utilities::CreateDataStore<int32>(ds, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape().requireDimensions(), {1}),
+      elementAmPtr->getId());
   REQUIRE(dataPtr != nullptr);
   dataPtr->fill(7);
-  auto* featureAmPtr = AttributeMatrix::Create(ds, "Geom Feature Data", {2}, geomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(ds, "Geom Feature Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto* valuesPtr =
       Int32ArrayType::Create(ds, "Geom Values", data_store_utilities::CreateDataStore<int32>(ds, featureAmPtr->getDataPaths().front().createChildPath("Geom Values"), {2}, {1}), featureAmPtr->getId());

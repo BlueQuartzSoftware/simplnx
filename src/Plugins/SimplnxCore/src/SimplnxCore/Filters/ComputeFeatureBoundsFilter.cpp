@@ -139,15 +139,16 @@ IFilter::PreflightResult ComputeFeatureBoundsFilter::preflightImpl(const DataStr
   usize expectedFeatureSize = geom.getNumberOfCells();
 
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
-  if(featureIds.getNumberOfTuples() != expectedFeatureSize)
+  const auto featureIdsCount = featureIds.getNumberOfTuples();
+  if(featureIdsCount.has_value() && featureIdsCount->value != expectedFeatureSize)
   {
-    return MakePreflightErrorResult(-89474, fmt::format("Expected Feature Ids size: {} | Actual Feature Ids size: {} | Feature Ids should be equivalent to the number of cells.", expectedFeatureSize,
-                                                        featureIds.getNumberOfTuples()));
+    return MakePreflightErrorResult(
+        -89474, fmt::format("Expected Feature Ids size: {} | Actual Feature Ids size: {} | Feature Ids should be equivalent to the number of cells.", expectedFeatureSize, featureIdsCount->value));
   }
 
   nx::core::Result<OutputActions> resultOutputActions;
   const auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(pFeatureAMPathValue);
-  ShapeType tupleShape = featureAM.getShape();
+  const auto& tupleShape = featureAM.getShape();
   switch(static_cast<ComputeFeatureBounds::OutputDataType>(pOutputTypeValue))
   {
   case ComputeFeatureBounds::OutputDataType::Split: {
@@ -180,7 +181,7 @@ IFilter::PreflightResult ComputeFeatureBoundsFilter::preflightImpl(const DataStr
                                                                                EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, geom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
 
-    std::vector<size_t> tDims = {1};
+    const TupleShapeType tDims({1});
     const std::vector<size_t> compDims = {1};
 
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pFeatureIdsArrayName);

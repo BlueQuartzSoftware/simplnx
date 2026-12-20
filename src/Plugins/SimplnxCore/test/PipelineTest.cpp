@@ -110,7 +110,7 @@ protected:
                                 const ExecutionContext& /*executionContext*/) const override
   {
     OutputActions outputActions;
-    outputActions.appendAction(std::make_unique<CreateArrayAction>(DataType::int32, std::vector<usize>{10}, std::vector<usize>{1}, k_DeferredActionPath));
+    outputActions.appendAction(std::make_unique<CreateArrayAction>(DataType::int32, TupleShapeType({10}), std::vector<usize>{1}, k_DeferredActionPath));
     outputActions.appendDeferredAction(std::make_unique<DeleteDataAction>(k_DeferredActionPath));
     return {.output_actions = {std::move(outputActions)}};
   }

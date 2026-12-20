@@ -47,10 +47,10 @@ void BuildTriangleGeom(DataStructure& dataStructure, const std::vector<float32>&
   REQUIRE(triangleGeomPtr != nullptr);
   triangleGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {faces.size() / 3}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({faces.size() / 3}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, {verts.size() / 3}, triangleGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, TupleShapeType({verts.size() / 3}), triangleGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   triangleGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
 
@@ -132,12 +132,12 @@ TEST_CASE("SliceTriangleGeometryFilter: Adjacent triangles share one slice verte
   const DataPath edgeDataPath = k_ComputedEdgeGeometryPath.createChildPath(k_EdgeData);
   const auto* sliceIdsPtr = dataStructure.getDataAs<Int32ArrayType>(edgeDataPath.createChildPath(k_SliceIds));
   REQUIRE(sliceIdsPtr != nullptr);
-  REQUIRE(sliceIdsPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(sliceIdsPtr->getNumberOfTuples()) == 2);
   REQUIRE((*sliceIdsPtr)[0] == 0);
   REQUIRE((*sliceIdsPtr)[1] == 0);
   const auto* edgeRegionIdsPtr = dataStructure.getDataAs<Int32ArrayType>(edgeDataPath.createChildPath(k_RegionIdsName));
   REQUIRE(edgeRegionIdsPtr != nullptr);
-  REQUIRE(edgeRegionIdsPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(edgeRegionIdsPtr->getNumberOfTuples()) == 2);
   REQUIRE((*edgeRegionIdsPtr)[0] == 7);
   REQUIRE((*edgeRegionIdsPtr)[1] == 11);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -163,14 +163,14 @@ TEST_CASE("SliceTriangleGeometryFilter: Full Range includes the top slice", "[Si
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 20);
   const auto* sliceIdsPtr = dataStructure.getDataAs<Int32ArrayType>(k_ComputedEdgeGeometryPath.createChildPath(k_EdgeData).createChildPath(k_SliceIds));
   REQUIRE(sliceIdsPtr != nullptr);
-  REQUIRE(sliceIdsPtr->getNumberOfTuples() == 10);
+  REQUIRE(RequireTupleCount(sliceIdsPtr->getNumberOfTuples()) == 10);
   for(usize edgeIdx = 0; edgeIdx < 10; edgeIdx++)
   {
     REQUIRE((*sliceIdsPtr)[edgeIdx] == static_cast<int32>(edgeIdx + 1));
   }
   const auto* sliceDataPtr = dataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
   REQUIRE(sliceDataPtr != nullptr);
-  REQUIRE(sliceDataPtr->getNumberOfTuples() == 11);
+  REQUIRE(RequireTupleCount(sliceDataPtr->getNumberOfTuples()) == 11);
 
   const auto& edges = edgeGeomPtr->getEdgesRef();
   const auto& vertices = edgeGeomPtr->getVerticesRef();
@@ -225,12 +225,12 @@ TEST_CASE("SliceTriangleGeometryFilter: Full Range includes the top slice for a 
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 10000);
   const auto* sliceDataPtr = dataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
   REQUIRE(sliceDataPtr != nullptr);
-  REQUIRE(sliceDataPtr->getNumberOfTuples() == 10001);
+  REQUIRE(RequireTupleCount(sliceDataPtr->getNumberOfTuples()) == 10001);
 
   const usize lastEdgeIdx = edgeGeomPtr->getNumberOfEdges() - 1;
   const auto* sliceIdsPtr = dataStructure.getDataAs<Int32ArrayType>(k_ComputedEdgeGeometryPath.createChildPath(k_EdgeData).createChildPath(k_SliceIds));
   REQUIRE(sliceIdsPtr != nullptr);
-  REQUIRE(sliceIdsPtr->getNumberOfTuples() == 10000);
+  REQUIRE(RequireTupleCount(sliceIdsPtr->getNumberOfTuples()) == 10000);
   REQUIRE((*sliceIdsPtr)[lastEdgeIdx] == 10000);
 
   const auto& edges = edgeGeomPtr->getEdgesRef();
@@ -275,10 +275,10 @@ TEST_CASE("SliceTriangleGeometryFilter: An empty geometry produces a warning", "
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 0);
   const auto* sliceDataPtr = dataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
   REQUIRE(sliceDataPtr != nullptr);
-  REQUIRE(sliceDataPtr->getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(sliceDataPtr->getNumberOfTuples()) == 0);
   const auto* sliceIdsPtr = dataStructure.getDataAs<Int32ArrayType>(k_ComputedEdgeGeometryPath.createChildPath(k_EdgeData).createChildPath(k_SliceIds));
   REQUIRE(sliceIdsPtr != nullptr);
-  REQUIRE(sliceIdsPtr->getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(sliceIdsPtr->getNumberOfTuples()) == 0);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -295,13 +295,13 @@ TEST_CASE("SliceTriangleGeometryFilter: Slices a QuickSurfaceMesh output in a pi
   imageGeomPtr->setDimensions({4, 4, 4});
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), {4, 4, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), TupleShapeType({4, 4, 4}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, featureIdsPath.getTargetName(), {4, 4, 4}, {1}, cellDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   // Split the voxels along x into two features with a vertical interface.
-  for(usize voxelIdx = 0; voxelIdx < featureIdsPtr->getNumberOfTuples(); voxelIdx++)
+  for(usize voxelIdx = 0; voxelIdx < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); voxelIdx++)
   {
     (*featureIdsPtr)[voxelIdx] = voxelIdx % 4 < 2 ? 1 : 2;
   }
@@ -354,7 +354,7 @@ TEST_CASE("SliceTriangleGeometryFilter: Slices a QuickSurfaceMesh output in a pi
   REQUIRE(edgeGeomPtr->getNumberOfEdges() > 0);
   const auto* sliceDataPtr = dataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
   REQUIRE(sliceDataPtr != nullptr);
-  REQUIRE(sliceDataPtr->getNumberOfTuples() > 0);
+  REQUIRE(RequireTupleCount(sliceDataPtr->getNumberOfTuples()) > 0);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

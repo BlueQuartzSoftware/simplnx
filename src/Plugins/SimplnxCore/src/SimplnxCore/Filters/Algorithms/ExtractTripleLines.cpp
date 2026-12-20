@@ -109,7 +109,7 @@ Result<> CopyTripleLineVertices(const Float32AbstractDataStoreType& source, Floa
   const bool copyNodes = sourceNodes != nullptr;
   const usize bytesPerVertex = (6 * sizeof(float32)) + (copyNodes ? 2 * sizeof(int8) : 0);
   const usize maximum = std::numeric_limits<usize>::max();
-  if(indices.size() > maximum / bytesPerVertex || source.getNumberOfTuples() > maximum / 3)
+  if(indices.size() > maximum / bytesPerVertex || RequireTupleCount(source.getNumberOfTuples()) > maximum / 3)
   {
     return MakeErrorResult(-57407, "Triple line vertex transfer sizes exceed addressable memory. Reduce the mesh size before extracting triple lines.");
   }
@@ -145,7 +145,7 @@ Result<> CopyTripleLineVertices(const Float32AbstractDataStoreType& source, Floa
         if(original >= pageEnd)
         {
           pageBegin = original;
-          const usize pageCount = std::min(capacity, source.getNumberOfTuples() - pageBegin);
+          const usize pageCount = std::min(capacity, RequireTupleCount(source.getNumberOfTuples()) - pageBegin);
           pageEnd = pageBegin + pageCount;
           // Keep accumulated diagnostics until both the transfer and its merge succeed.
           auto readResult = source.copyIntoBuffer(pageBegin * 3, {page->data(), pageCount * 3});

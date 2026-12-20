@@ -72,7 +72,12 @@ struct CombineAttributeArraysImpl
       maxInputComponents = std::max(maxInputComponents, componentCount);
     }
 
-    const usize numTuples = inputArrays[0]->getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(inputArrays[0]->getNumberOfTuples(), inputArrays[0]->getName());
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     const usize stackedDims = outputStore.getNumberOfComponents();
     const usize tuplesPerChunk = std::max<usize>(1, k_ChunkValues / std::max<usize>(1, stackedDims));
     auto inputBuffer = std::make_unique<DataType[]>(tuplesPerChunk * maxInputComponents);

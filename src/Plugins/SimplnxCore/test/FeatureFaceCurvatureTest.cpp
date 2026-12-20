@@ -180,7 +180,7 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: NaN patch data", "[FeatureFa
   DataStructure dataStructure;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {9}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({9}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{19}, ShapeType{3}, 0.0F), geomPtr->getId());
@@ -291,7 +291,7 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Single triangle face", "[Sim
   DataStructure dataStructure;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {1}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({1}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{3}, ShapeType{3}, 0.0F), geomPtr->getId());
@@ -352,7 +352,7 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Single triangle face", "[Sim
   {
     const auto* outputPtr = dataStructure.getDataAs<Float64ArrayType>(facePath.createChildPath("Output" + std::to_string(i)));
     REQUIRE(outputPtr != nullptr);
-    REQUIRE(outputPtr->getNumberOfTuples() == 1);
+    REQUIRE(RequireTupleCount(outputPtr->getNumberOfTuples()) == 1);
     for(usize c = 0; c < outputPtr->getNumberOfComponents(); ++c)
     {
       CAPTURE(i, c);
@@ -384,7 +384,7 @@ DataStructure ExecutePatchFit(const std::vector<PatchSampleType>& samples, bool 
   DataStructure dataStructure;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {faceCount}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({faceCount}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{2 * faceCount + 1}, ShapeType{3}, 0.0F), geomPtr->getId());
@@ -596,7 +596,7 @@ Arguments CreateCurvatureFixture(DataStructure& dataStructure, bool incidence, b
 {
   auto* geometryPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {9}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({9}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto& vertices = CreateSupportFixtureArray<float32>(dataStructure, k_MeshGeomPath.createChildPath("Vertices"), 19, 3, geometryPtr->getId());
@@ -673,8 +673,8 @@ void CheckCurvatureInputs(const DataStructure& dataStructure)
   REQUIRE(idsPtr != nullptr);
   REQUIRE(normalsPtr != nullptr);
   REQUIRE(centroidsPtr != nullptr);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 19);
-  REQUIRE(facesPtr->getNumberOfTuples() == 9);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 19);
+  REQUIRE(RequireTupleCount(facesPtr->getNumberOfTuples()) == 9);
   for(usize c = 0; c < 3; ++c)
   {
     CHECK(verticesPtr->getDataStoreRef().getComponentValue(0, c) == 0.0F);
@@ -716,7 +716,7 @@ std::vector<float64> CheckCurvatureOutputs(const DataStructure& dataStructure, b
   {
     const auto* outputPtr = dataStructure.getDataAs<Float64ArrayType>(CurvatureOutputPath(i));
     REQUIRE(outputPtr != nullptr);
-    REQUIRE(outputPtr->getNumberOfTuples() == 9);
+    REQUIRE(RequireTupleCount(outputPtr->getNumberOfTuples()) == 9);
     for(usize j = 0; j < outputPtr->getSize(); ++j)
     {
       const float64 value = (*outputPtr)[j];
@@ -816,7 +816,7 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: closed cube tangent frames",
   DataStructure data;
   auto* geometryPtr = TriangleGeom::Create(data, "Triangles");
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(data, "FaceData", {12}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(data, "FaceData", TupleShapeType({12}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto& vertices = CreateSupportFixtureArray<float32>(data, k_MeshGeomPath.createChildPath("Vertices"), 8, 3, geometryPtr->getId());
@@ -1032,7 +1032,7 @@ Arguments CreateCountCurvatureFixture(DataStructure& dataStructure)
 
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {9}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({9}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{19}, ShapeType{3}, 0.0F), geomPtr->getId());
@@ -1158,7 +1158,7 @@ void CheckMultiFeatureCurvature(bool diskBacked, bool optionalOutputs)
   DataStructure dataStructure;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {k_FaceCount}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({k_FaceCount}), geomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices",

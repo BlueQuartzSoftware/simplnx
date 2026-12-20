@@ -56,7 +56,12 @@ template <typename T, typename ValueGenerator>
 Result<> WriteGeneratedValues(AbstractDataStore<T>& dataStore, const ValueGenerator& generateValue, const std::atomic_bool& shouldCancel)
 {
   const usize numComponents = dataStore.getNumberOfComponents();
-  const usize numTuples = dataStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(dataStore.getNumberOfTuples(), "data");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   if(numComponents == 0 || numTuples == 0)
   {
     return {};

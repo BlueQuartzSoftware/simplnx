@@ -229,8 +229,8 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
   }
 
   // The ImageGeometryDimensions go from Fastest to Slowest, XYZ.
-  std::vector<usize> destArrayDims = {destGeomDims[2], destGeomDims[1], destGeomDims[0]}; // The DataArray shape goes slowest to fastest (ZYX)
-  std::vector<DataPath> ignorePaths;                                                      // already copied over so skip these when collecting child paths to finish copying over later
+  const TupleShapeType destArrayDims({destGeomDims[2], destGeomDims[1], destGeomDims[0]}); // The DataArray shape goes slowest to fastest (ZYX)
+  std::vector<DataPath> ignorePaths;                                                       // already copied over so skip these when collecting child paths to finish copying over later
 
   if(pPerformInPlace)
   {

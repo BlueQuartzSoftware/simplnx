@@ -100,7 +100,7 @@ void CheckTransformDescendantPaths(unit_test::AlgorithmTestScope* algorithmTestS
   REQUIRE((dataPtr != nullptr));
   auto* detailsPtr = DataGroup::Create(dataStructure, "Grain Details", dataPtr->getId());
   REQUIRE((detailsPtr != nullptr));
-  auto* metricsPtr = AttributeMatrix::Create(dataStructure, "Grain Metrics", {2}, detailsPtr->getId());
+  auto* metricsPtr = AttributeMatrix::Create(dataStructure, "Grain Metrics", TupleShapeType({2}), detailsPtr->getId());
   REQUIRE((metricsPtr != nullptr));
   auto valuesStore = data_store_utilities::CreateDataStore<float32>(dataStructure, valuesPath, {2}, {1});
   REQUIRE((valuesStore != nullptr));
@@ -186,11 +186,11 @@ void CheckTransformDescendantPaths(unit_test::AlgorithmTestScope* algorithmTestS
   const auto& outputPixels = unit_test::GetRequiredData<Int32ArrayType>(dataStructure, cellPath);
   const auto& outputValues = unit_test::GetRequiredData<Float32ArrayType>(dataStructure, valuesPath);
   const auto& outputDirect = unit_test::GetRequiredData<Float32ArrayType>(dataStructure, directPath);
-  REQUIRE((outputPixels.getTupleShape() == ShapeType{2, 2, 2}));
+  REQUIRE((outputPixels.getTupleShape().copyDimensions() == ShapeType{2, 2, 2}));
   REQUIRE((outputPixels.getNumberOfComponents() == 1));
-  REQUIRE((outputValues.getNumberOfTuples() == 2));
+  REQUIRE((RequireTupleCount(outputValues.getNumberOfTuples()) == 2));
   REQUIRE((outputValues.getNumberOfComponents() == 1));
-  REQUIRE((outputDirect.getNumberOfTuples() == 2));
+  REQUIRE((RequireTupleCount(outputDirect.getNumberOfTuples()) == 2));
   REQUIRE((outputDirect.getNumberOfComponents() == 1));
   for(usize index = 0; index < k_ExpectedPixels.size(); ++index)
   {
@@ -298,7 +298,7 @@ void CompareImageGeometries(const DataStructure& dataStructure, const ImageGeom&
   REQUIRE_NOTHROW(calculatedGeom.getCellDataRef());
   const auto& exemplaryAM = exemplaryGeom.getCellDataRef();
   const auto& calculatedAM = calculatedGeom.getCellDataRef();
-  REQUIRE(exemplaryAM.getShape() == calculatedAM.getShape());
+  REQUIRE(exemplaryAM.getShape().requireDimensions() == calculatedAM.getShape().requireDimensions());
 
   const DataPath exemplarPath({exemplaryGeom.getName(), k_CellDataWithSpaces, exemplaryDataName});
   const DataPath calculatedPath({calculatedGeom.getName(), k_CellDataWithSpaces, "Data"});
@@ -400,7 +400,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry matrix contract", "[Simpln
     auto* geometryPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
     REQUIRE(geometryPtr != nullptr);
     geometryPtr->setDimensions({1, 1, 1});
-    auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 1}, geometryPtr->getId());
+    auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 1}), geometryPtr->getId());
     REQUIRE(cellsPtr != nullptr);
     geometryPtr->setCellData(*cellsPtr);
     createMatrix(dataStructure, 3, 1);
@@ -617,7 +617,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter:Scale: Origin_And_Sp
   }
   REQUIRE(geomPtr->setOrigin(origin).valid());
   REQUIRE(geomPtr->setSpacing(spacing).valid());
-  AttributeMatrix::Create(dataStructure, "Cell Data", {}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage({}), geomPtr->getId());
 
   const ApplyTransformationToGeometryFilter filter;
   Arguments args;
@@ -1090,7 +1090,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Uneven scaling keep
   imagePtr->setDimensions({2, 2, 2});
   REQUIRE(imagePtr->setSpacing({2.0F, 3.0F, 5.0F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataWithSpaces, {2, 2, 2}, imagePtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataWithSpaces, TupleShapeType({2, 2, 2}), imagePtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imagePtr->setCellData(*cellAmPtr);
   auto* valuesPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Data", {2, 2, 2}, {1}, cellAmPtr->getId());
@@ -1235,14 +1235,14 @@ ImageGeom* MakeValidationImage(DataStructure& dataStructure, const SizeVec3Type&
   geomPtr->setDimensions(dims);
   REQUIRE(geomPtr->setSpacing(spacing).valid());
   REQUIRE(geomPtr->setOrigin(origin).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {dims[2], dims[1], dims[0]}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({dims[2], dims[1], dims[0]}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"ValidationImage", "Cells", "Samples"}), {dims[2], dims[1], dims[0]}, {1});
   REQUIRE(store != nullptr);
   auto* samplesPtr = Int32ArrayType::Create(dataStructure, "Samples", store, cellsPtr->getId());
   REQUIRE(samplesPtr != nullptr);
-  for(usize index = 0; index < samplesPtr->getNumberOfTuples(); ++index)
+  for(usize index = 0; index < RequireTupleCount(samplesPtr->getNumberOfTuples()); ++index)
   {
     (*samplesPtr)[index] = static_cast<int32>(index + 1);
   }
@@ -1807,7 +1807,7 @@ DataStructure CreateTransformFeatureFixture(bool node = false)
     REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
     geomPtr = imagePtr;
   }
-  auto* elementsPtr = AttributeMatrix::Create(dataStructure, "Element Data", node ? ShapeType{3} : ShapeType{1, 1, 3}, geomPtr->getId());
+  auto* elementsPtr = AttributeMatrix::Create(dataStructure, "Element Data", TupleShapeType::FromStorage(node ? ShapeType{3} : ShapeType{1, 1, 3}), geomPtr->getId());
   REQUIRE(elementsPtr != nullptr);
   if(node)
   {
@@ -1817,14 +1817,14 @@ DataStructure CreateTransformFeatureFixture(bool node = false)
   {
     dynamic_cast<ImageGeom*>(geomPtr)->setCellData(*elementsPtr);
   }
-  auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", elementsPtr->getShape(), {1}, elementsPtr->getId());
+  auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", elementsPtr->getShape().requireDimensions(), {1}, elementsPtr->getId());
   REQUIRE(idsPtr != nullptr);
   (*idsPtr)[0] = 1;
   (*idsPtr)[1] = 3;
   (*idsPtr)[2] = 5;
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2, 3}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2, 3}), geomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
-  auto* valuesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", featuresPtr->getShape(), {1}, featuresPtr->getId());
+  auto* valuesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", featuresPtr->getShape().requireDimensions(), {1}, featuresPtr->getId());
   REQUIRE(valuesPtr != nullptr);
   for(usize i = 0; i < 6; ++i)
   {
@@ -1836,7 +1836,7 @@ DataStructure CreateTransformFeatureFixture(bool node = false)
   neighborsPtr->setList(1, std::vector<int32>{3});
   neighborsPtr->setList(3, std::vector<int32>{1, 5});
   neighborsPtr->setList(5, std::vector<int32>{3});
-  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Ensemble", ShapeType{2}, geomPtr->getId());
+  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Ensemble", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(ensemblePtr != nullptr);
   auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {2}, {1}, ensemblePtr->getId());
   REQUIRE(phasesPtr != nullptr);
@@ -1866,7 +1866,7 @@ void CheckTransformFeatureData(const DataStructure& dataStructure, bool clear, c
 {
   const auto* featuresPtr = dataStructure.getDataAs<AttributeMatrix>(k_FeatureAMPath);
   REQUIRE(featuresPtr != nullptr);
-  CHECK(featuresPtr->getShape() == shape);
+  CHECK(featuresPtr->getShape().requireDimensions() == shape);
   CHECK(featuresPtr->getSize() == (clear ? 0 : 3));
   if(!clear)
   {
@@ -1894,7 +1894,7 @@ void CheckTransformFeatureData(const DataStructure& dataStructure, bool clear, c
   }
   const auto* phasesPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Geometry", "Ensemble", "Phases"}));
   REQUIRE(phasesPtr != nullptr);
-  REQUIRE(phasesPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(phasesPtr->getNumberOfTuples()) == 2);
   CHECK((*phasesPtr)[0] == 42);
   CHECK((*phasesPtr)[1] == 99);
   CHECK(dataStructure.getData(DataPath({".Geometry"})) == nullptr);
@@ -1930,7 +1930,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM replacem
   CheckTransformFeatureData(ds, clear, {2, 3});
   const auto* idsPtr = ds.getDataAs<Int32ArrayType>(k_TransformFeatureIdsPath);
   REQUIRE(idsPtr != nullptr);
-  REQUIRE(idsPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(idsPtr->getNumberOfTuples()) == 3);
   CHECK((*idsPtr)[0] == 1);
   CHECK((*idsPtr)[1] == 3);
   CHECK((*idsPtr)[2] == 5);
@@ -1963,7 +1963,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Renumber read failu
 {
   auto ds = CreateTransformFeatureFixture();
   auto& ids = ds.getDataRefAs<Int32ArrayType>(k_TransformFeatureIdsPath);
-  auto store = std::make_shared<FailOnRenumberReadStore>(ids.getTupleShape(), ShapeType{1}, int32{0});
+  auto store = std::make_shared<FailOnRenumberReadStore>(ids.getTupleShape().copyDimensions(), ShapeType{1}, int32{0});
   const std::array<int32, 3> inputIds = {1, 3, 5};
   const auto writeResult = store->copyFromBuffer(0, inputIds);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
@@ -2004,7 +2004,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM rotation
   const std::vector<int32> expected = {1, 0, 0, 0, renumber ? 2 : 3, 0, 0, 0, 0};
   const auto* idsPtr = ds.getDataAs<Int32ArrayType>(k_TransformFeatureIdsPath);
   REQUIRE(idsPtr != nullptr);
-  REQUIRE(idsPtr->getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(idsPtr->getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); ++i)
   {
     CHECK((*idsPtr)[i] == expected[i]);
@@ -2111,7 +2111,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM errors",
   int32 expectedCode = 0;
   SECTION("Feature AM outside geometry")
   {
-    REQUIRE(AttributeMatrix::Create(ds, "Outside", ShapeType{6}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(ds, "Outside", TupleShapeType({6})) != nullptr);
     args.insertOrAssign(ApplyTransformationToGeometryFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Outside"})));
     expectedCode = -67451;
   }
@@ -2122,7 +2122,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM errors",
   }
   SECTION("Feature IDs outside geometry")
   {
-    auto* outsidePtr = AttributeMatrix::Create(ds, "Outside", ShapeType{3});
+    auto* outsidePtr = AttributeMatrix::Create(ds, "Outside", TupleShapeType({3}));
     REQUIRE(outsidePtr != nullptr);
     REQUIRE(unit_test::CreateTestDataArray<int32>(ds, "Ids", {3}, {1}, outsidePtr->getId()) != nullptr);
     args.insertOrAssign(ApplyTransformationToGeometryFilter::k_FeatureIdsPath_Key, std::make_any<DataPath>(DataPath({"Outside", "Ids"})));
@@ -2226,7 +2226,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM nested a
   CHECK((*copiedPtr)[0] == 123);
   const auto* originalPtr = ds.getDataAs<AttributeMatrix>(DataPath({"Outside", "Misc", "Feature Data"}));
   REQUIRE(originalPtr != nullptr);
-  CHECK(originalPtr->getShape() == ShapeType{2, 3});
+  CHECK(originalPtr->getShape().requireDimensions() == ShapeType{2, 3});
   CHECK(originalPtr->getSize() == 3);
 }
 
@@ -2366,7 +2366,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: StrictFeatureIds pr
   unit_test::LoadPlugins();
   auto ds = CreateTransformFeatureFixture(true);
   // A direct child AM with one tuple per vertex that is not the registered Vertex AM.
-  auto* otherDataPtr = AttributeMatrix::Create(ds, "Other Data", ShapeType{3}, ds.getData(k_FeatureGeomPath)->getId());
+  auto* otherDataPtr = AttributeMatrix::Create(ds, "Other Data", TupleShapeType({3}), ds.getData(k_FeatureGeomPath)->getId());
   REQUIRE(otherDataPtr != nullptr);
   auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(ds, "MisplacedFeatureIds", {3}, {1}, otherDataPtr->getId());
   REQUIRE(misplacedIdsPtr != nullptr);
@@ -2450,8 +2450,8 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Reject nonnumeric F
   const auto idsPath = k_TransformFeatureIdsPath;
   const auto* originalPtr = ds.getDataAs<Int32ArrayType>(idsPath);
   REQUIRE(originalPtr != nullptr);
-  const auto shape = originalPtr->getTupleShape();
-  const auto tuples = originalPtr->getNumberOfTuples();
+  const auto shape = originalPtr->getTupleShape().copyDimensions();
+  const auto tuples = RequireTupleCount(originalPtr->getNumberOfTuples());
   const auto parentId = ds.getData(idsPath.getParent())->getId();
   REQUIRE(ds.removeData(idsPath));
   if(strings)
@@ -2512,7 +2512,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Reject another geom
   REQUIRE(featuresPtr != nullptr);
   auto* otherPtr = VertexGeom::Create(ds, "OtherGeometry");
   REQUIRE(otherPtr != nullptr);
-  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {featuresPtr->getNumberOfTuples()}, {3}, otherPtr->getId());
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {RequireTupleCount(featuresPtr->getNumberOfTuples())}, {3}, otherPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   otherPtr->setVertices(*verticesPtr);
   REQUIRE(ds.setAdditionalParent(featuresPtr->getId(), otherPtr->getId()));

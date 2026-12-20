@@ -203,7 +203,7 @@ inline Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<float32, 3>
   REQUIRE(imageGeomPtr->setOrigin({origin[0], origin[1], origin[2]}).valid());
 
   const ShapeType cellTupleShape{dimZ, dimY, dimX};
-  auto* cellAmPtr = AttributeMatrix::Create(s.ds, k_CellAMName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(s.ds, k_CellAMName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* featureIdsPtr = CreateTestDataArray<int32>(s.ds, k_FeatureIdsName, cellTupleShape, {1}, cellAmPtr->getId());
@@ -213,7 +213,7 @@ inline Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<float32, 3>
     (*featureIdsPtr)[i] = featureIdValues[i];
   }
 
-  AttributeMatrix::Create(s.ds, k_FeatureAMName, ShapeType{numFeatures}, imageGeomPtr->getId());
+  AttributeMatrix::Create(s.ds, k_FeatureAMName, TupleShapeType({numFeatures}), imageGeomPtr->getId());
 
   s.geom_path = DataPath({k_GeomName});
   s.feature_ids_path = s.geom_path.createChildPath(k_CellAMName).createChildPath(k_FeatureIdsName);
@@ -1107,7 +1107,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: Geometry cell tuple count
   Arguments args;
   args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
   args.insertOrAssign(FilterType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(inputPath));
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId()) != nullptr);
   args.insertOrAssign(FilterType::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Image", "Feature Data"})));
 
   const auto result = filter.preflight(dataStructure, args);

@@ -82,7 +82,12 @@ Result<> ExecuteScanline(DataStructure& dataStructure, const std::atomic_bool& s
   const auto& inputStore = inputArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   const auto& featureStore = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.feature_ids_array_path).getDataStoreRef();
   auto& outputStore = dataStructure.getDataRefAs<Float64ArrayType>(inputValues.silhouette_array_path).getDataStoreRef();
-  const usize tupleCount = featureStore.getNumberOfTuples();
+  auto tupleCountResult = ResolveTupleCount(featureStore.getNumberOfTuples(), "feature");
+  if(tupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(tupleCountResult));
+  }
+  const usize tupleCount = tupleCountResult.value();
   const usize componentCount = inputStore.getNumberOfComponents();
 
   // Map sparse positive Feature IDs to dense accumulator columns.

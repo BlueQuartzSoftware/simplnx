@@ -41,8 +41,8 @@ const DataPath k_InputArrayPath({k_AttributeMatrixName, k_DataArrayName});
 template <class K>
 void CompareSplitArray(const K& original, const K& split, const std::vector<usize>& srcStart)
 {
-  const auto& srcShape = original.getTupleShape();
-  const auto& destShape = split.getTupleShape();
+  const auto& srcShape = original.getTupleShape().copyDimensions();
+  const auto& destShape = split.getTupleShape().copyDimensions();
 
   const usize rank = srcShape.size();
   const usize comps = original.getNumberOfComponents();
@@ -86,7 +86,7 @@ void FillDataArray(DataArray<T>& inputArray)
 {
   const usize numComps = inputArray.getNumberOfComponents();
   T value = 0;
-  for(int32 i = 0; i < inputArray.getNumberOfTuples(); i++)
+  for(int32 i = 0; i < RequireTupleCount(inputArray.getNumberOfTuples()); i++)
   {
     for(int c = 0; c < numComps; ++c)
     {
@@ -101,7 +101,7 @@ DataStructure CreateDataStructure(const ShapeType& tupleShape, const ShapeType& 
 {
   DataStructure dataStructure;
 
-  auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, tupleShape);
+  auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, TupleShapeType::FromStorage(tupleShape));
 
   auto* arrayPtr = DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, k_DataArrayName, tupleShape, compShape, amPtr->getId());
   FillDataArray<T>(*arrayPtr);
@@ -155,11 +155,11 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)})));
       const auto& arr3 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)}));
 
-      REQUIRE(arr1.getNumberOfTuples() == 5);
+      REQUIRE(RequireTupleCount(arr1.getNumberOfTuples()) == 5);
       REQUIRE(arr1.getNumberOfComponents() == 2);
-      REQUIRE(arr2.getNumberOfTuples() == 2);
+      REQUIRE(RequireTupleCount(arr2.getNumberOfTuples()) == 2);
       REQUIRE(arr2.getNumberOfComponents() == 2);
-      REQUIRE(arr3.getNumberOfTuples() == 3);
+      REQUIRE(RequireTupleCount(arr3.getNumberOfTuples()) == 3);
       REQUIRE(arr3.getNumberOfComponents() == 2);
 
       CompareSplitArray(inputArray, arr1, {0});
@@ -205,11 +205,11 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingDGName, MakeArrayName(k_DataArrayName, 3, 3)})));
       const auto& arr3 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingDGName, MakeArrayName(k_DataArrayName, 3, 3)}));
 
-      REQUIRE(arr1.getNumberOfTuples() == 5);
+      REQUIRE(RequireTupleCount(arr1.getNumberOfTuples()) == 5);
       REQUIRE(arr1.getNumberOfComponents() == 2);
-      REQUIRE(arr2.getNumberOfTuples() == 2);
+      REQUIRE(RequireTupleCount(arr2.getNumberOfTuples()) == 2);
       REQUIRE(arr2.getNumberOfComponents() == 2);
-      REQUIRE(arr3.getNumberOfTuples() == 3);
+      REQUIRE(RequireTupleCount(arr3.getNumberOfTuples()) == 3);
       REQUIRE(arr3.getNumberOfComponents() == 2);
 
       REQUIRE(arr1[0] == inputArrayVals[0]);
@@ -261,18 +261,18 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({k_NewAMName})));
       const auto& splitAM = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({k_NewAMName}));
-      REQUIRE(splitAM.getShape() == std::vector<usize>{4, 8, 2});
+      REQUIRE(splitAM.getShape().requireDimensions() == std::vector<usize>{4, 8, 2});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath));
       const auto& inputArray = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath);
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewAMName, MakeArrayName(k_DataArrayName, 1, 2)})));
       const auto& arr1 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewAMName, MakeArrayName(k_DataArrayName, 1, 2)}));
-      REQUIRE(arr1.getTupleShape() == std::vector<usize>{4, 8, 2});
+      REQUIRE(arr1.getTupleShape().copyDimensions() == std::vector<usize>{4, 8, 2});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewAMName, MakeArrayName(k_DataArrayName, 2, 2)})));
       const auto& arr2 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewAMName, MakeArrayName(k_DataArrayName, 2, 2)}));
-      REQUIRE(arr2.getTupleShape() == std::vector<usize>{4, 8, 2});
+      REQUIRE(arr2.getTupleShape().copyDimensions() == std::vector<usize>{4, 8, 2});
 
       CompareSplitArray(inputArray, arr1, {0, 0, 0});
       CompareSplitArray(inputArray, arr2, {0, 0, 2});
@@ -283,7 +283,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
     SECTION("Existing Attribute Matrix")
     {
       DataStructure dataStructure = CreateDataStructure<T>({10, 15, 20}, {2});
-      AttributeMatrix::Create(dataStructure, k_ExistingAMName, {10, 3, 20});
+      AttributeMatrix::Create(dataStructure, k_ExistingAMName, TupleShapeType({10, 3, 20}));
 
       args.insertOrAssign(SplitDataArrayByTupleFilter::k_DeleteOriginal_Key, std::make_any<bool>(false));
       args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer,
@@ -299,30 +299,30 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({k_ExistingAMName})));
       const auto& splitAM = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({k_ExistingAMName}));
-      REQUIRE(splitAM.getShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(splitAM.getShape().requireDimensions() == std::vector<usize>{10, 3, 20});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath));
       const auto& inputArray = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath);
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 1, 5)})));
       const auto& arr1 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 1, 5)}));
-      REQUIRE(arr1.getTupleShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(arr1.getTupleShape().copyDimensions() == std::vector<usize>{10, 3, 20});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 2, 5)})));
       const auto& arr2 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 2, 5)}));
-      REQUIRE(arr2.getTupleShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(arr2.getTupleShape().copyDimensions() == std::vector<usize>{10, 3, 20});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 3, 5)})));
       const auto& arr3 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 3, 5)}));
-      REQUIRE(arr3.getTupleShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(arr3.getTupleShape().copyDimensions() == std::vector<usize>{10, 3, 20});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 4, 5)})));
       const auto& arr4 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 4, 5)}));
-      REQUIRE(arr4.getTupleShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(arr4.getTupleShape().copyDimensions() == std::vector<usize>{10, 3, 20});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 5, 5)})));
       const auto& arr5 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_ExistingAMName, MakeArrayName(k_DataArrayName, 5, 5)}));
-      REQUIRE(arr5.getTupleShape() == std::vector<usize>{10, 3, 20});
+      REQUIRE(arr5.getTupleShape().copyDimensions() == std::vector<usize>{10, 3, 20});
 
       CompareSplitArray(inputArray, arr1, {0, 0, 0});
       CompareSplitArray(inputArray, arr2, {0, 3, 0});
@@ -357,15 +357,15 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 1, 3)})));
       const auto& arr1 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 1, 3)}));
-      REQUIRE(arr1.getTupleShape() == std::vector<usize>{10, 5});
+      REQUIRE(arr1.getTupleShape().copyDimensions() == std::vector<usize>{10, 5});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 2, 3)})));
       const auto& arr2 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 2, 3)}));
-      REQUIRE(arr2.getTupleShape() == std::vector<usize>{10, 6});
+      REQUIRE(arr2.getTupleShape().copyDimensions() == std::vector<usize>{10, 6});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)})));
       const auto& arr3 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)}));
-      REQUIRE(arr3.getTupleShape() == std::vector<usize>{10, 4});
+      REQUIRE(arr3.getTupleShape().copyDimensions() == std::vector<usize>{10, 4});
 
       CompareSplitArray(inputArray, arr1, {0, 0});
       CompareSplitArray(inputArray, arr2, {0, 5});
@@ -398,15 +398,15 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 1, 3)})));
       const auto& arr1 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 1, 3)}));
-      REQUIRE(arr1.getTupleShape() == std::vector<usize>{10, 10, 7});
+      REQUIRE(arr1.getTupleShape().copyDimensions() == std::vector<usize>{10, 10, 7});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 2, 3)})));
       const auto& arr2 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 2, 3)}));
-      REQUIRE(arr2.getTupleShape() == std::vector<usize>{10, 10, 2});
+      REQUIRE(arr2.getTupleShape().copyDimensions() == std::vector<usize>{10, 10, 2});
 
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)})));
       const auto& arr3 = dataStructure.getDataRefAs<DataArray<T>>(DataPath({k_NewDGName, MakeArrayName(k_DataArrayName, 3, 3)}));
-      REQUIRE(arr3.getTupleShape() == std::vector<usize>{10, 10, 1});
+      REQUIRE(arr3.getTupleShape().copyDimensions() == std::vector<usize>{10, 10, 1});
 
       CompareSplitArray(inputArray, arr1, {0, 0, 0});
       CompareSplitArray(inputArray, arr2, {0, 0, 7});
@@ -419,8 +419,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
   SECTION("NeighborList")
   {
     DataStructure dataStructure;
-    auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, {10});
-    auto* nlPtr = NeighborList<T>::Create(dataStructure, "Input NL", amPtr->getShape(), amPtr->getId());
+    auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, TupleShapeType({10}));
+    auto* nlPtr = NeighborList<T>::Create(dataStructure, "Input NL", amPtr->getShape().requireDimensions(), amPtr->getId());
     for(usize i = 0; i < 10; ++i)
     {
       nlPtr->setList(i, std::vector<T>{static_cast<T>(i), static_cast<T>(i + 1)});
@@ -470,14 +470,14 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
   SECTION("String Array")
   {
     DataStructure dataStructure;
-    auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, {10});
+    auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, TupleShapeType({10}));
     auto strings = StringArray::CollectionType();
     strings.reserve(10);
     for(usize i = 0; i < 10; ++i)
     {
       strings.push_back(fmt::format("str{}", i));
     }
-    auto* strArrayPtr = StringArray::CreateWithValues(dataStructure, "Input Strings", amPtr->getShape(), strings, amPtr->getId());
+    auto* strArrayPtr = StringArray::CreateWithValues(dataStructure, "Input Strings", amPtr->getShape().requireDimensions(), strings, amPtr->getId());
 
     // Execute filter
     args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(DataPath({k_AttributeMatrixName, "Input Strings"})));
@@ -502,8 +502,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Valid Execution",
 
     REQUIRE(outSA1Ptr != nullptr);
     REQUIRE(outSA2Ptr != nullptr);
-    REQUIRE(outSA1Ptr->getNumberOfTuples() == 4);
-    REQUIRE(outSA2Ptr->getNumberOfTuples() == 6);
+    REQUIRE(RequireTupleCount(outSA1Ptr->getNumberOfTuples()) == 4);
+    REQUIRE(RequireTupleCount(outSA2Ptr->getNumberOfTuples()) == 6);
 
     for(usize i = 0; i < 4; ++i)
     {
@@ -610,7 +610,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - Invalid Execution", "[Simp
   SECTION("Existing Attribute Matrix tuple shape does not divide input")
   {
     DataStructure dataStructure = CreateDataStructure<uint32>({10}, {2});
-    AttributeMatrix::Create(dataStructure, k_BadExistingAMName, {3});
+    AttributeMatrix::Create(dataStructure, k_BadExistingAMName, TupleShapeType({3}));
 
     args.insertOrAssign(SplitDataArrayByTupleFilter::k_DeleteOriginal_Key, std::make_any<bool>(false));
     args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer,
@@ -727,7 +727,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTuple: Dimension inactive tables and exa
     const DataPath path({"Split", MakeArrayName(k_DataArrayName, static_cast<int32>(outputIndex + 1), 2)});
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(path));
     const auto& array = ds.getDataRefAs<Int32ArrayType>(path);
-    REQUIRE(array.getTupleShape() == ShapeType{2});
+    REQUIRE(array.getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(array[0] == static_cast<int32>(outputIndex * 2));
     REQUIRE(array[1] == static_cast<int32>(outputIndex * 2 + 1));
   }
@@ -754,7 +754,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
   {
     auto ds = CreateDataStructure<uint8>({1}, {1});
     DataGroup::Create(ds, k_ExistingDGName);
-    AttributeMatrix::Create(ds, k_ExistingAMName, {1});
+    AttributeMatrix::Create(ds, k_ExistingAMName, TupleShapeType({1}));
     args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<NumberParameter<uint64>::ValueType>(1));
     auto preflight = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
@@ -773,7 +773,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
   {
     auto ds = CreateDataStructure<uint8>({}, {1});
     DataGroup::Create(ds, k_ExistingDGName);
-    AttributeMatrix::Create(ds, k_ExistingAMName, {1});
+    AttributeMatrix::Create(ds, k_ExistingAMName, TupleShapeType({1}));
     args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<NumberParameter<uint64>::ValueType>(0));
     const auto preflight = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
@@ -789,7 +789,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
     if(container == SplitDataArrayByTuple::OutputContainer::NewAttrMatrix || container == SplitDataArrayByTuple::OutputContainer::ExistingAttrMatrix)
     {
       auto ds = CreateDataStructure<uint8>({1, 1}, {1});
-      AttributeMatrix::Create(ds, k_ExistingAMName, {1});
+      AttributeMatrix::Create(ds, k_ExistingAMName, TupleShapeType({1}));
       args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<NumberParameter<uint64>::ValueType>(1));
       auto preflight = filter.preflight(ds, args);
       SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
@@ -805,7 +805,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
     if(container == SplitDataArrayByTuple::OutputContainer::NewAttrMatrix || container == SplitDataArrayByTuple::OutputContainer::ExistingAttrMatrix)
     {
       auto ds = CreateDataStructure<uint8>({3}, {1});
-      AttributeMatrix::Create(ds, k_ExistingAMName, {2});
+      AttributeMatrix::Create(ds, k_ExistingAMName, TupleShapeType({2}));
       args.insertOrAssign(SplitDataArrayByTupleFilter::k_AttrMatrixTupleShape_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{2}}));
       args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<NumberParameter<uint64>::ValueType>(0));
       auto preflight = filter.preflight(ds, args);

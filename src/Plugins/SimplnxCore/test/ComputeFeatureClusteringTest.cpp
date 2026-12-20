@@ -33,9 +33,9 @@ Arguments CreateBinCountClusteringFixture(DataStructure& dataStructure, int32 nu
   imageGeomPtr->setDimensions({4, 4, 4});
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {4}, imageGeomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({4}), imageGeomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", {2}, imageGeomPtr->getId());
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(ensemblesPtr != nullptr);
   const DataPath featuresPath({"BinCountGeometry", "Features"});
   auto phasesStore = data_store_utilities::CreateDataStore<int32>(dataStructure, featuresPath.createChildPath("Phases"), {4}, {1});
@@ -314,9 +314,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureClusteringFilter: Complete reference pair 
   REQUIRE(geometryPtr != nullptr);
   geometryPtr->setDimensions({1, 1, 1});
   REQUIRE(geometryPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {4}, geometryPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({4}), geometryPtr->getId());
   REQUIRE(featuresPtr != nullptr);
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", {2}, geometryPtr->getId());
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", TupleShapeType({2}), geometryPtr->getId());
   REQUIRE(ensemblesPtr != nullptr);
   auto* phasesPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Phases", {4}, {1}, featuresPtr->getId());
   auto* centroidsPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Centroids", {4}, {3}, featuresPtr->getId());

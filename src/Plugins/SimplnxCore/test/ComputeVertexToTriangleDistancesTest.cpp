@@ -101,7 +101,7 @@ TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: Triangle Normals
   (*facesPtr)[1] = 1;
   (*facesPtr)[2] = 2;
   triangleGeomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {1}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({1}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   unit_test::CreateTestDataArray<float64>(dataStructure, "Normals", {1}, {1}, faceDataPtr->getId());
@@ -110,7 +110,7 @@ TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: Triangle Normals
   auto* queryVerticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {1}, {3}, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*queryVerticesPtr);
   vertexGeomPtr->setVertexCoordinate(0, {0.25F, 0.25F, 1.0F});
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {1}, vertexGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({1}), vertexGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
 

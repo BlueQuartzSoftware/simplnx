@@ -154,9 +154,9 @@ TEST_CASE("SimplnxCore::ReadVtkStructuredPointsFilter: Singleton and Zero Dimens
       CHECK(geom.getUnits() == IGeometry::LengthUnit::Unspecified);
       REQUIRE(geom.getDimensions() == (points ? pointDims : cellDims));
       const auto& values = dataStructure.getDataRefAs<Int32ArrayType>(geomPath.createChildPath(points ? "Vertex Data" : "Cell Data").createChildPath("Values"));
-      REQUIRE(values.getNumberOfTuples() == (points ? pointValues.size() : cellValues.size()));
+      REQUIRE(RequireTupleCount(values.getNumberOfTuples()) == (points ? pointValues.size() : cellValues.size()));
       REQUIRE(values.getNumberOfComponents() == 1);
-      for(usize index = 0; index < values.getNumberOfTuples(); index++)
+      for(usize index = 0; index < RequireTupleCount(values.getNumberOfTuples()); index++)
       {
         REQUIRE(values[index] == static_cast<int32>(index) + (points ? 1 : 100));
       }
@@ -275,12 +275,12 @@ TEST_CASE("SimplnxCore::ReadVtkStructuredPointsFilter: Singleton Axis Physical P
         CHECK(center[axis] == expectedCenters[grid][axis]);
       }
       const auto& values = dataStructure.getDataRefAs<Int32ArrayType>(geomPath.createChildPath(points ? "Vertex Data" : "Cell Data").createChildPath("Values"));
-      REQUIRE(values.getNumberOfTuples() == (points ? pointValues.size() : cellValues.size()));
+      REQUIRE(RequireTupleCount(values.getNumberOfTuples()) == (points ? pointValues.size() : cellValues.size()));
       REQUIRE(values.getNumberOfComponents() == 1);
       if(!preflight)
       {
         // Values must match the literal sequence written above, regardless of origin.
-        for(usize index = 0; index < values.getNumberOfTuples(); index++)
+        for(usize index = 0; index < RequireTupleCount(values.getNumberOfTuples()); index++)
         {
           REQUIRE(values[index] == static_cast<int32>(index) + (points ? 1 : 100));
         }
@@ -354,9 +354,9 @@ TEST_CASE("SimplnxCore::ReadVtkStructuredPointsFilter: Section Selection", "[Sim
     REQUIRE(vectorsPtr != nullptr);
     const auto expectedScalars = pointSection ? nonstd::span<const int16>(pointScalars) : nonstd::span<const int16>(cellScalars);
     const auto expectedVectors = pointSection ? nonstd::span<const int32>(pointVectors) : nonstd::span<const int32>(cellVectors);
-    REQUIRE(scalarsPtr->getNumberOfTuples() == expectedScalars.size());
+    REQUIRE(RequireTupleCount(scalarsPtr->getNumberOfTuples()) == expectedScalars.size());
     REQUIRE(scalarsPtr->getNumberOfComponents() == 1);
-    REQUIRE(vectorsPtr->getNumberOfTuples() == expectedScalars.size());
+    REQUIRE(RequireTupleCount(vectorsPtr->getNumberOfTuples()) == expectedScalars.size());
     REQUIRE(vectorsPtr->getNumberOfComponents() == 3);
     for(usize index = 0; index < expectedScalars.size(); index++)
     {

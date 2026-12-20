@@ -116,10 +116,11 @@ IFilter::PreflightResult ComputeLargestCrossSectionsFilter::preflightImpl(const 
 
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
   const usize numCells = imageGeom.getNumberOfCells();
-  if(featureIds.getNumberOfTuples() != numCells)
+  const auto featureIdsCount = featureIds.getNumberOfTuples();
+  if(featureIdsCount.has_value() && featureIdsCount->value != numCells)
   {
     return MakePreflightErrorResult(-3711, fmt::format("The Feature Ids DataArray '{}' has {} tuples, but Image Geometry '{}' has {} cells. The tuple count must equal the cell count.",
-                                                       pFeatureIdsArrayPathValue.toString(), featureIds.getNumberOfTuples(), pImageGeometryPath.toString(), numCells));
+                                                       pFeatureIdsArrayPathValue.toString(), featureIdsCount->value, pImageGeometryPath.toString(), numCells));
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

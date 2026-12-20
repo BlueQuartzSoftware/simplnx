@@ -176,7 +176,7 @@ void BuildGraph(DataStructure& dataStructure, GeometryKind kind, const NodeTypes
   REQUIRE(geometryPtr != nullptr);
   auto* verticesPtr = CreateInputArray(dataStructure, k_VerticesPath, geometryPtr->getId(), 4, 3, k_InputCoordinates);
   geometryPtr->setVertices(*verticesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {4}, geometryPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), geometryPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   geometryPtr->setVertexAttributeMatrix(*vertexDataPtr);
   CreateInputArray(dataStructure, k_NodeTypesPath, vertexDataPtr->getId(), 4, 1, nodeTypes);
@@ -258,9 +258,9 @@ void CheckResult(const DataStructure& dataStructure, GeometryKind kind, const No
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<INodeGeometry1D>(k_GeometryPath));
   const auto& geometry = dataStructure.getDataRefAs<INodeGeometry1D>(k_GeometryPath);
   CHECK(geometry.getVertices() == &vertices);
-  REQUIRE(vertices.getTupleShape() == ShapeType{4});
+  REQUIRE(vertices.getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(vertices.getComponentShape() == ShapeType{3});
-  REQUIRE(nodes.getTupleShape() == ShapeType{4});
+  REQUIRE(nodes.getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(nodes.getComponentShape() == ShapeType{1});
   for(usize vertexIdx = 0; vertexIdx < 4; ++vertexIdx)
   {
@@ -281,7 +281,7 @@ void CheckResult(const DataStructure& dataStructure, GeometryKind kind, const No
       }
     }
   }
-  REQUIRE(connectivity.getTupleShape() == ShapeType{kind == GeometryKind::Triangle ? usize{4} : usize{6}});
+  REQUIRE(connectivity.getTupleShape().copyDimensions() == ShapeType{kind == GeometryKind::Triangle ? usize{4} : usize{6}});
   REQUIRE(connectivity.getComponentShape() == ShapeType{kind == GeometryKind::Triangle ? usize{3} : usize{2}});
   const auto& expectedConnectivity = kind == GeometryKind::Triangle ? k_Faces : k_Edges;
   for(usize valueIdx = 0; valueIdx < expectedConnectivity.size(); ++valueIdx)

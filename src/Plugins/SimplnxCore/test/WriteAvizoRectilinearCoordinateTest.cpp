@@ -40,7 +40,7 @@ TEST_CASE("SimplnxCore::WriteAvizoRectilinearCoordinateFilter: Cell centers and 
   SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
 
   const ShapeType shape = {1, 2, 3};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   const DataPath labelsPath({"Image", "Cells", "Labels"});

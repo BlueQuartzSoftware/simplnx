@@ -167,7 +167,7 @@ IFilter::PreflightResult ReadDeformKeyFileV12Filter::preflightImpl(const DataStr
     }
 
     {
-      auto createAction = std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{daMetadata.tuple_count}, std::vector<usize>{daMetadata.component_count}, daMetadata.path);
+      auto createAction = std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({daMetadata.tuple_count}), std::vector<usize>{daMetadata.component_count}, daMetadata.path);
       resultOutputActions.value().appendAction(std::move(createAction));
     }
   }

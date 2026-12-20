@@ -207,7 +207,7 @@ DataStructure CreateFixture()
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{0.0F, 0.0F, 0.0F}).valid());
 
   // The AttributeMatrix tuple shape uses slowest-to-fastest {Z, Y, X} order.
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, std::vector<usize>{1, 3, 4}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({1, 3, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellFeatureIdsArrayName, {1, 3, 4}, {1}, cellAMPtr->getId());
@@ -217,7 +217,7 @@ DataStructure CreateFixture()
     featureIdsStoreRef[i] = k_FeatureIds[i];
   }
 
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureDataName, std::vector<usize>{4}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureDataName, TupleShapeType({4}), imageGeomPtr->getId());
 
   auto* avgTempPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_AvgTempName, {4}, {1}, featureAMPtr->getId());
   auto& avgTempStoreRef = avgTempPtr->getDataStoreRef();
@@ -330,7 +330,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Preflight Error - 
   DataStructure dataStructure = analytical_fixtures::CreateFixture();
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(analytical_fixtures::k_FeatureAMPath));
   auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(analytical_fixtures::k_FeatureAMPath);
-  auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", featureAM.getShape(), featureAM.getId());
+  auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", featureAM.getShape().requireDimensions(), featureAM.getId());
   REQUIRE(neighborListPtr != nullptr);
 
   CopyFeatureArrayToElementArrayFilter filter;
@@ -417,7 +417,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Analytical Oracle 
   // The V&V report derives `out[i * C + c] = source[FeatureIds[i] * C + c]`.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(analytical_fixtures::k_AvgTempCellPath));
   const auto& avgTempCellRef = dataStructure.getDataRefAs<Float32ArrayType>(analytical_fixtures::k_AvgTempCellPath).getDataStoreRef();
-  REQUIRE(avgTempCellRef.getNumberOfTuples() == numCells);
+  REQUIRE(RequireTupleCount(avgTempCellRef.getNumberOfTuples()) == numCells);
   REQUIRE(avgTempCellRef.getNumberOfComponents() == 1);
   for(usize i = 0; i < analytical_fixtures::k_ExpectedAvgTempCell.size(); i++)
   {
@@ -427,7 +427,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Analytical Oracle 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_RGBCellPath));
   const auto& rgbCellRef = dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_RGBCellPath).getDataStoreRef();
-  REQUIRE(rgbCellRef.getNumberOfTuples() == numCells);
+  REQUIRE(RequireTupleCount(rgbCellRef.getNumberOfTuples()) == numCells);
   REQUIRE(rgbCellRef.getNumberOfComponents() == analytical_fixtures::k_RGBComponentCount);
   for(usize i = 0; i < analytical_fixtures::k_ExpectedRGBCell.size(); i++)
   {
@@ -437,7 +437,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Analytical Oracle 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(analytical_fixtures::k_ActiveCellPath));
   const auto& activeCellRef = dataStructure.getDataRefAs<BoolArrayType>(analytical_fixtures::k_ActiveCellPath).getDataStoreRef();
-  REQUIRE(activeCellRef.getNumberOfTuples() == numCells);
+  REQUIRE(RequireTupleCount(activeCellRef.getNumberOfTuples()) == numCells);
   REQUIRE(activeCellRef.getNumberOfComponents() == 1);
   for(usize i = 0; i < analytical_fixtures::k_ExpectedActiveCell.size(); i++)
   {
@@ -500,7 +500,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: genuine HDF5 65536
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(outputPath));
   const auto& output = dataStructure.getDataRefAs<Int32ArrayType>(outputPath);
   REQUIRE(output.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-  REQUIRE(output.getTupleShape() == ShapeType{k_BlockTuples + 1});
+  REQUIRE(output.getTupleShape().copyDimensions() == ShapeType{k_BlockTuples + 1});
   REQUIRE(output.getComponentShape() == ShapeType{3});
   const std::array<usize, 3> witnessIndices = {0, k_BlockTuples - 1, k_BlockTuples};
   const std::array<std::array<int32, 3>, 3> expected = {{{1, 2, 3}, {40, 50, 60}, {-7, 8, -9}}};
@@ -620,7 +620,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Pre-cancelled Scan
   std::atomic_bool shouldCancel = true;
   auto copyFeatureArrayToElementArrayScanlineResult = CopyFeatureArrayToElementArrayScanline(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)();
   SIMPLNX_RESULT_REQUIRE_VALID(copyFeatureArrayToElementArrayScanlineResult);
-  for(usize i = 0; i < outputPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(outputPtr->getNumberOfTuples()); i++)
   {
     REQUIRE(outputPtr->getValue(i) == -42.0F);
   }
@@ -647,7 +647,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Cancellation after
   auto copyFeatureArrayToElementArrayScanlineResult2 = CopyFeatureArrayToElementArrayScanline(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)();
   SIMPLNX_RESULT_REQUIRE_VALID(copyFeatureArrayToElementArrayScanlineResult2);
   REQUIRE(shouldCancel);
-  for(usize i = 0; i < outputPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(outputPtr->getNumberOfTuples()); i++)
   {
     REQUIRE(outputPtr->getValue(i) == -42.0F);
   }
@@ -761,7 +761,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Over-provisioned F
 
   auto* featureValuesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_FeatureTemperatureName, {8}, {1});
   auto& featureValuesStoreRef = featureValuesPtr->getDataStoreRef();
-  for(usize i = 0; i < featureValuesStoreRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureValuesStoreRef.getNumberOfTuples()); i++)
   {
     featureValuesStoreRef[i] = static_cast<float32>(i) * 2.0F + 1.0F; // [1, 3, 5, 7, 9, 11, 13, 15]
   }
@@ -825,7 +825,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Zero-tuple Feature
   const DataPath createdPath({k_FeatureTemperatureName + k_CellTempArraySuffix});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(createdPath));
   const auto& createdRef = dataStructure.getDataRefAs<Float32ArrayType>(createdPath).getDataStoreRef();
-  REQUIRE(createdRef.getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(createdRef.getNumberOfTuples()) == 0);
 }
 
 using ListOfTypesType = std::tuple<int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, float64>;
@@ -890,8 +890,8 @@ TEMPLATE_LIST_TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Vali
   const auto& createdElementTempArray = dataStructure.getDataRefAs<DataArray<TestType>>(k_CellTempArrayPath);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<TestType>>(k_CellFeatureArrayPath));
   const auto& createdElementFeatureArray = dataStructure.getDataRefAs<DataArray<TestType>>(k_CellFeatureArrayPath);
-  REQUIRE(createdElementTempArray.getNumberOfTuples() == createdElementFeatureArray.getNumberOfTuples());
-  for(usize i = 0; i < createdElementTempArray.getNumberOfTuples(); i++)
+  REQUIRE(RequireTupleCount(createdElementTempArray.getNumberOfTuples()) == RequireTupleCount(createdElementFeatureArray.getNumberOfTuples()));
+  for(usize i = 0; i < RequireTupleCount(createdElementTempArray.getNumberOfTuples()); i++)
   {
     CAPTURE(i);
     int32 featureId = cellFeatureIds[i];

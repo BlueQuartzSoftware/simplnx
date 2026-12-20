@@ -76,7 +76,7 @@ std::ostream& operator<<(std::ostream& os, const GeometryInitOptions& opts)
 template <typename T>
 DataArray<T>* CreateDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName, const std::vector<usize>& cDims)
 {
-  return DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, arrayName, {attrMatrix.getNumberOfTuples()}, cDims, attrMatrix.getId());
+  return DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, arrayName, {RequireTupleCount(attrMatrix.getNumberOfTuples())}, cDims, attrMatrix.getId());
 }
 
 template <typename T, usize CompCount>
@@ -96,7 +96,8 @@ void AddDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 
 StringArray* CreateStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName)
 {
-  return StringArray::CreateWithValues(dataStructure, arrayName, attrMatrix.getShape(), std::vector<std::string>(attrMatrix.getNumberOfTuples()), attrMatrix.getId());
+  return StringArray::CreateWithValues(dataStructure, arrayName, attrMatrix.getShape().requireDimensions(), std::vector<std::string>(RequireTupleCount(attrMatrix.getNumberOfTuples())),
+                                       attrMatrix.getId());
 }
 
 void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
@@ -110,7 +111,7 @@ void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 template <typename T>
 NeighborList<T>* CreateNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& nlName)
 {
-  return NeighborList<T>::Create(dataStructure, nlName, attrMatrix.getShape(), attrMatrix.getId());
+  return NeighborList<T>::Create(dataStructure, nlName, attrMatrix.getShape().requireDimensions(), attrMatrix.getId());
 }
 
 template <typename T>
@@ -119,7 +120,7 @@ void AddNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
   DataType dataType = GetDataType<T>();
   std::string dataTypeStr = DataTypeToString(dataType);
   auto nlPtr = CreateNeighborList<T>(attrMatrix, dataStructure, fmt::format("{}_NeighborList", dataTypeStr));
-  for(usize i = 0; i < attrMatrix.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(attrMatrix.getNumberOfTuples()); i++)
   {
     typename NeighborList<T>::SharedVectorType inputList(new std::vector<T>(k_NeighborListListSize));
     std::iota(inputList->begin(), inputList->end(), static_cast<T>(0));
@@ -164,7 +165,7 @@ void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 
 AttributeMatrix* CreateNodeAttributeMatrix(IGeometry& geom, DataStructure& dataStructure, const std::string& attrMatrixName, usize numElements)
 {
-  return AttributeMatrix::Create(dataStructure, attrMatrixName, {numElements}, geom.getId());
+  return AttributeMatrix::Create(dataStructure, attrMatrixName, TupleShapeType({numElements}), geom.getId());
 }
 
 template <typename TGeom, typename TSetAttrMatrix>
@@ -279,7 +280,7 @@ struct ValidateDataArraysImpl
     auto& inputArray2 = dataStructure.getDataRefAs<DataArray<T>>(inputArrayPath2);
     auto& combinedArray = dataStructure.getDataRefAs<DataArray<T>>(combinedArrayPath);
 
-    REQUIRE(combinedArray.getNumberOfTuples() == inputArray1.getNumberOfTuples() + inputArray2.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(combinedArray.getNumberOfTuples()) == RequireTupleCount(inputArray1.getNumberOfTuples()) + RequireTupleCount(inputArray2.getNumberOfTuples()));
     REQUIRE(std::equal(inputArray1.begin(), inputArray1.end(), combinedArray.begin()));
     REQUIRE(std::equal(inputArray2.begin(), inputArray2.end(), combinedArray.begin() + inputArray1.size()));
   }
@@ -316,7 +317,7 @@ void ValidateStringArraysImpl(const DataStructure& dataStructure, const DataPath
   const auto& inputStringArray2 = dataStructure.getDataRefAs<StringArray>(inputArrayPath2);
   const auto& combinedStringArray = dataStructure.getDataRefAs<StringArray>(combinedArrayPath);
 
-  REQUIRE(combinedStringArray.getNumberOfTuples() == inputStringArray1.getNumberOfTuples() + inputStringArray2.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(combinedStringArray.getNumberOfTuples()) == RequireTupleCount(inputStringArray1.getNumberOfTuples()) + RequireTupleCount(inputStringArray2.getNumberOfTuples()));
   REQUIRE(std::equal(inputStringArray1.begin(), inputStringArray1.end(), combinedStringArray.begin()));
   REQUIRE(std::equal(inputStringArray2.begin(), inputStringArray2.end(), combinedStringArray.begin() + inputStringArray1.size()));
 }
@@ -385,7 +386,7 @@ void ValidateElementsArray(const DataArray<T>* elementsArray1Ptr, const DataArra
     auto& elementsArray2 = *elementsArray2Ptr;
     auto& combinedElementsArray = *combinedElementsArrayPtr;
 
-    REQUIRE(combinedElementsArray.getNumberOfTuples() == elementsArray1.getNumberOfTuples() + elementsArray2.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(combinedElementsArray.getNumberOfTuples()) == RequireTupleCount(elementsArray1.getNumberOfTuples()) + RequireTupleCount(elementsArray2.getNumberOfTuples()));
     REQUIRE(combinedElementsArray.getNumberOfComponents() == elementsArray1.getNumberOfComponents());
     REQUIRE(combinedElementsArray.getNumberOfComponents() == elementsArray2.getNumberOfComponents());
     REQUIRE(std::equal(elementsArray1.begin(), elementsArray1.end(), combinedElementsArray.begin()));
@@ -405,7 +406,7 @@ void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, const Att
 
   bool allMatricesExist = (attrMatrix1 != nullptr && attrMatrix2 != nullptr && combinedAttrMatrix != nullptr);
   REQUIRE(allMatricesExist);
-  REQUIRE(combinedAttrMatrix->getNumberOfTuples() == attrMatrix1->getNumberOfTuples() + attrMatrix2->getNumberOfTuples());
+  REQUIRE(RequireTupleCount(combinedAttrMatrix->getNumberOfTuples()) == RequireTupleCount(attrMatrix1->getNumberOfTuples()) + RequireTupleCount(attrMatrix2->getNumberOfTuples()));
 
   for(const auto& [combinedId, combinedObj] : *combinedAttrMatrix)
   {
@@ -462,7 +463,7 @@ void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPa
     auto* inputEdges1Ptr = inputGeom1Ptr->getEdges();
     auto* inputEdges2Ptr = inputGeom2Ptr->getEdges();
     auto* combinedEdgesPtr = combinedGeomPtr->getEdges();
-    ValidateElementsArray(inputEdges1Ptr, inputEdges2Ptr, combinedEdgesPtr, inputVertices1Ptr->getNumberOfTuples());
+    ValidateElementsArray(inputEdges1Ptr, inputEdges2Ptr, combinedEdgesPtr, RequireTupleCount(inputVertices1Ptr->getNumberOfTuples()));
 
     auto* edgesAM1Ptr = inputGeom1Ptr->getEdgeAttributeMatrix();
     auto* edgesAM2Ptr = inputGeom2Ptr->getEdgeAttributeMatrix();
@@ -474,7 +475,7 @@ void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPa
     auto* inputFaces1Ptr = inputGeom1Ptr->getFaces();
     auto* inputFaces2Ptr = inputGeom2Ptr->getFaces();
     auto* combinedFacesPtr = combinedGeomPtr->getFaces();
-    ValidateElementsArray(inputFaces1Ptr, inputFaces2Ptr, combinedFacesPtr, inputVertices1Ptr->getNumberOfTuples());
+    ValidateElementsArray(inputFaces1Ptr, inputFaces2Ptr, combinedFacesPtr, RequireTupleCount(inputVertices1Ptr->getNumberOfTuples()));
 
     auto* facesAM1Ptr = inputGeom1Ptr->getFaceAttributeMatrix();
     auto* facesAM2Ptr = inputGeom2Ptr->getFaceAttributeMatrix();
@@ -486,7 +487,7 @@ void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPa
     auto* inputPolyhedra1Ptr = inputGeom1Ptr->getPolyhedra();
     auto* inputPolyhedra2Ptr = inputGeom2Ptr->getPolyhedra();
     auto* combinedPolyhedraPtr = combinedGeomPtr->getPolyhedra();
-    ValidateElementsArray(inputPolyhedra1Ptr, inputPolyhedra2Ptr, combinedPolyhedraPtr, inputVertices1Ptr->getNumberOfTuples());
+    ValidateElementsArray(inputPolyhedra1Ptr, inputPolyhedra2Ptr, combinedPolyhedraPtr, RequireTupleCount(inputVertices1Ptr->getNumberOfTuples()));
 
     auto* polyAM1Ptr = inputGeom1Ptr->getPolyhedraAttributeMatrix();
     auto* polyAM2Ptr = inputGeom2Ptr->getPolyhedraAttributeMatrix();

@@ -169,14 +169,14 @@ TEST_CASE("SimplnxCore::LaplacianSmoothingFilter: Smoothing preserves input edge
   SIMPLNX_RESULT_REQUIRE_VALID(faceResult);
   geometryPtr->setVertices(*verticesPtr);
   geometryPtr->setFaceList(*facesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, geometryPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), geometryPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   geometryPtr->setVertexDataId(vertexDataPtr->getId());
   const DataPath nodePath({"Mesh", "Vertex Data", "Node Types"});
   auto* nodesPtr = Int8ArrayType::Create(dataStructure, "Node Types", data_store_utilities::CreateDataStore<int8>(dataStructure, nodePath, {3}, {1}), vertexDataPtr->getId());
   REQUIRE(nodesPtr != nullptr);
   nodesPtr->fill(node_type::k_Default);
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "CustomEdges", {3}, geometryPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "CustomEdges", TupleShapeType({3}), geometryPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   geometryPtr->setEdgeDataId(edgeDataPtr->getId());
   const DataPath markerPath({"Mesh", "CustomEdges", "Marker"});

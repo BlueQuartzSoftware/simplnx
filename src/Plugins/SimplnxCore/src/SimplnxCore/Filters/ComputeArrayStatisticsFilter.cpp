@@ -53,7 +53,7 @@ struct IsIntegerType
  * Per-index output uses the supplied tuple dimensions. Standardized output
  * retains the input tuple count.
  */
-OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const Arguments& filterArgs, const ShapeType& tupleDims)
+OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const Arguments& filterArgs, const TupleShapeType& tupleDims)
 {
   auto findLength = filterArgs.value<bool>(ComputeArrayStatisticsFilter::k_FindLength_Key);
   auto findMin = filterArgs.value<bool>(ComputeArrayStatisticsFilter::k_FindMin_Key);
@@ -147,7 +147,9 @@ OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const A
   if(standardizeDataValue)
   {
     auto arrayPath = filterArgs.value<std::string>(ComputeArrayStatisticsFilter::k_StandardizedArrayName_Key);
-    auto action = std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{inputArrayPtr->getNumberOfTuples()}, std::vector<usize>{1}, inputArrayPath.replaceName(arrayPath));
+    const auto outputCount = inputArrayPtr->getNumberOfTuples();
+    auto action = std::make_unique<CreateArrayAction>(DataType::float32, outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{1},
+                                                      inputArrayPath.replaceName(arrayPath));
     actions.appendAction(std::move(action));
   }
   if(pFindNumUniqueValuesValue)
@@ -356,13 +358,13 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
 
   inputDataArrayPaths.push_back(pSelectedArrayPathValue);
 
-  ShapeType tupleDims = {1};
+  TupleShapeType tupleDims({1});
   if(pComputeByIndexValue)
   {
     auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key);
     inputDataArrayPaths.push_back(pFeatureIdsArrayPathValue);
 
-    tupleDims = {0};
+    tupleDims = TupleShapeType({0});
 
     switch(static_cast<ComputeArrayStatistics::FeatureIdRangeControls>(pRangeTypeValue))
     {
@@ -427,9 +429,9 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(inputDataArrayPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(-57212, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(-57212, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   resultOutputActions.value().actions = CreateCompatibleArrays(dataStructure, filterArgs, tupleDims).actions;

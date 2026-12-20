@@ -293,8 +293,18 @@ Result<> CropEdgeGeometry::operator()()
   auto& destVertices = destEdgeGeom.getVerticesRef();
   auto& destEdges = destEdgeGeom.getEdgesRef();
 
-  usize numVertices = srcVertices.getNumberOfTuples();
-  usize numEdges = srcEdges.getNumberOfTuples();
+  auto numVerticesResult = ResolveTupleCount(srcVertices.getNumberOfTuples(), srcVertices.getName());
+  if(numVerticesResult.invalid())
+  {
+    return ConvertResult(std::move(numVerticesResult));
+  }
+  const usize numVertices = numVerticesResult.value();
+  auto numEdgesResult = ResolveTupleCount(srcEdges.getNumberOfTuples(), srcEdges.getName());
+  if(numEdgesResult.invalid())
+  {
+    return ConvertResult(std::move(numEdgesResult));
+  }
+  const usize numEdges = numEdgesResult.value();
 
   auto behavior = static_cast<BoundaryIntersectionBehavior>(m_InputValues->boundary_intersection_behavior);
 

@@ -152,17 +152,10 @@ IFilter::PreflightResult MultiThresholdObjectsFilter::preflightImpl(const DataSt
   DataPath firstDataPath = *(thresholdPaths.begin());
   const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(firstDataPath);
 
-  // Check for same number of tuples and components
-  usize numTuples = dataArray.getNumberOfTuples();
-  for(const auto& dataPath : thresholdPaths)
+  const std::vector<DataPath> paths(thresholdPaths.begin(), thresholdPaths.end());
+  if(auto check = dataStructure.validateNumberOfTuples(paths); check.invalid())
   {
-    const auto& currentDataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
-    usize currentNumTuples = currentDataArray.getNumberOfTuples();
-    if(currentNumTuples != numTuples)
-    {
-      auto errorMessage = fmt::format("Data Arrays do not have same equal number of tuples. '{}:{}' and '{}:{}'", firstDataPath.toString(), numTuples, dataPath.toString(), currentNumTuples);
-      return MakePreflightErrorResult(to_underlying(ErrorCodes::UnequalTuples), errorMessage);
-    }
+    return MakePreflightErrorResult(to_underlying(ErrorCodes::UnequalTuples), check.errors().front().message);
   }
 
   Result<> componentIndicesResult = CheckComponentIndicesInThresholds(thresholdsObject, dataStructure);

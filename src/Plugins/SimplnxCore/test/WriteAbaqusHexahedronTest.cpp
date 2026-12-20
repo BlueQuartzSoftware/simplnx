@@ -41,7 +41,7 @@ DataStructure CreateIntegrationTypeTestDataStructure()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
 
   const ShapeType cellShape = {1, 1, 1};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_TestCellDataPath.getTargetName(), cellShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_TestCellDataPath.getTargetName(), TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_TestFeatureIdsPath, cellShape, {1});

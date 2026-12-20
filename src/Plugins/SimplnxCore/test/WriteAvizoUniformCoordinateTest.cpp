@@ -40,13 +40,13 @@ DataPath CreateUniformWriterInput(DataStructure& dataStructure, const SizeVec3Ty
   REQUIRE(geometryPtr->setSpacing({2, 3, 4}).valid());
   REQUIRE(geometryPtr->setOrigin({10, -5, 2}).valid());
   const ShapeType shape = {dims[2], dims[1], dims[0]};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(cellsPtr->getId());
   const DataPath labelsPath({"Image", "Cells", "Labels"});
   auto* arrayPtr = Int32ArrayType::Create(dataStructure, "Labels", data_store_utilities::CreateDataStore<int32>(dataStructure, labelsPath, shape, {1}), cellsPtr->getId());
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(labels.size() == arrayPtr->getNumberOfTuples());
+  REQUIRE(labels.size() == RequireTupleCount(arrayPtr->getNumberOfTuples()));
   auto writeResult = arrayPtr->getDataStoreRef().copyFromBuffer(0, labels);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   return labelsPath;

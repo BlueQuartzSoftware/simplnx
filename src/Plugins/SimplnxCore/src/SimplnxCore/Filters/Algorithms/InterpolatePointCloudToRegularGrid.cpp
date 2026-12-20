@@ -342,7 +342,7 @@ struct ExtractAsFloat64Functor
   std::vector<float64> operator()(IDataArray* sourceArray)
   {
     auto& store = sourceArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
-    usize numTuples = store.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(store.getNumberOfTuples());
     std::vector<float64> result(numTuples);
     for(usize i = 0; i < numTuples; i++)
     {

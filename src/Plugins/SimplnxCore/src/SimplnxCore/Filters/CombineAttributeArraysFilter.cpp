@@ -110,8 +110,7 @@ IFilter::PreflightResult CombineAttributeArraysFilter::preflightImpl(const DataS
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-66006, "All selected arrays must be of the same type")};
   }
-  result = nx::core::CheckArraysHaveSameTupleCount(dataStructure, selectedDataArrayPathsValue);
-  if(!result)
+  if(nx::core::CheckArraysHaveSameTupleCount(dataStructure, selectedDataArrayPathsValue) == ShapeComparison::Different)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-66007, "All selected arrays must have the same number of tuples")};
   }

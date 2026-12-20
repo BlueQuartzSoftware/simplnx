@@ -404,15 +404,16 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Child names containing the geometry na
   geomPtr->setDimensions({2, 2, 2});
   REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, geomPtr->getId());
+  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), geomPtr->getId());
   REQUIRE(elementAmPtr != nullptr);
   geomPtr->setCellData(*elementAmPtr);
-  auto* dataPtr = Int32ArrayType::Create(dataStructure, "Data",
-                                         data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape(), {1}),
-                                         elementAmPtr->getId());
+  auto* dataPtr = Int32ArrayType::Create(
+      dataStructure, "Data",
+      data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape().requireDimensions(), {1}),
+      elementAmPtr->getId());
   REQUIRE(dataPtr != nullptr);
   dataPtr->fill(7);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", {2}, geomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto* valuesPtr = Int32ArrayType::Create(
       dataStructure, "Geom Values", data_store_utilities::CreateDataStore<int32>(dataStructure, featureAmPtr->getDataPaths().front().createChildPath("Geom Values"), {2}, {1}), featureAmPtr->getId());
@@ -469,7 +470,7 @@ ImageGeom* MakeValidationImage(DataStructure& dataStructure, const SizeVec3Type&
   geomPtr->setDimensions(dims);
   REQUIRE(geomPtr->setSpacing(spacing).valid());
   REQUIRE(geomPtr->setOrigin(origin).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {dims[2], dims[1], dims[0]}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({dims[2], dims[1], dims[0]}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   return geomPtr;
@@ -705,7 +706,7 @@ DataStructure CreatePadFeatureFixture(bool addFeatureAm, bool addEnsembleAm)
   geomPtr->setDimensions({2, 2, 2});
   REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, geomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), geomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   geomPtr->setCellData(*cellAmPtr);
   auto* featureIdsPtr =
@@ -715,11 +716,11 @@ DataStructure CreatePadFeatureFixture(bool addFeatureAm, bool addEnsembleAm)
   featureIdsPtr->fill(1);
   if(addFeatureAm)
   {
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", {2}, geomPtr->getId()) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), geomPtr->getId()) != nullptr);
   }
   if(addEnsembleAm)
   {
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", {2}, geomPtr->getId()) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({2}), geomPtr->getId()) != nullptr);
   }
   return dataStructure;
 }
@@ -900,7 +901,7 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Zero padding on enabled axes preserves
   geomPtr->setDimensions({2, 2, 1});
   REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 2, 2}, geomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 2, 2}), geomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   geomPtr->setCellData(*cellAmPtr);
   const DataPath cellPath({"Geom", "Cell Data"});
@@ -958,7 +959,7 @@ TEST_CASE("SimplnxCore::PadImageGeometryFilter: Nested Feature AM padding warnin
   REQUIRE(geomPtr != nullptr);
   auto* groupPtr = DataGroup::Create(ds, "Nested", geomPtr->getId());
   REQUIRE(groupPtr != nullptr);
-  auto* featuresPtr = AttributeMatrix::Create(ds, "Feature Data", {2}, groupPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(ds, "Feature Data", TupleShapeType({2}), groupPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<float32>(ds, "Centroids", {2}, {3}, featuresPtr->getId()) != nullptr);
   PadImageGeometryFilter filter;

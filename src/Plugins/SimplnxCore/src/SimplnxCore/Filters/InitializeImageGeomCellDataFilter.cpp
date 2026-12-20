@@ -242,7 +242,7 @@ IFilter::PreflightResult InitializeImageGeomCellDataFilter::preflightImpl(const 
   nx::core::Result<OutputActions> resultOutputActions;
 
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

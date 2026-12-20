@@ -40,7 +40,12 @@ Result<> ComputeSurfaceAreaToVolumeDirect::operator()()
   {
     return validateNumFeatResult;
   }
-  const usize numFeatures = numCells.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(numCells.getNumberOfTuples(), "cell counts");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   SizeVec3Type dims = imageGeom.getDimensions();
   FloatVec3Type spacing = imageGeom.getSpacing();
 

@@ -68,7 +68,7 @@ std::vector<T> ReadBulkValues(const DataStructure& dataStructure, const DataPath
 template <typename T, bool Standardized = false>
 void BoundsCheck(const DataArray<T>& dataArray, const std::vector<T>& compBounds)
 {
-  usize numTup = dataArray.getNumberOfTuples();
+  usize numTup = RequireTupleCount(dataArray.getNumberOfTuples());
   usize numComp = dataArray.getNumberOfComponents();
 
   REQUIRE(compBounds.size() == numComp * 2);

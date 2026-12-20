@@ -32,7 +32,7 @@ struct IsIntegerType
   }
 };
 
-void CreateCompatibleArrays(Result<OutputActions>& resultOutputActions, const DataStructure& dataStructure, const Arguments& filterArgs, const ShapeType& tupleDims, const DataPath& outputAMPath)
+void CreateCompatibleArrays(Result<OutputActions>& resultOutputActions, const DataStructure& dataStructure, const Arguments& filterArgs, const TupleShapeType& tupleDims, const DataPath& outputAMPath)
 {
   auto calculateLength = filterArgs.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateLength_Key);
   auto calculateMin = filterArgs.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateMin_Key);
@@ -280,10 +280,12 @@ IFilter::PreflightResult ComputeBoundingBoxStatsFilter::preflightImpl(const Data
   {
     outputAMPath = filterArgs.value<DataPath>(k_OutputAMPath_Key);
     const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(outputAMPath);
-    if(unifiedBoundsPtr->getNumberOfTuples() != amPtr->getNumberOfTuples())
+    const auto unifiedBoundsCount = unifiedBoundsPtr->getNumberOfTuples();
+    const auto amCount = amPtr->getNumberOfTuples();
+    if(unifiedBoundsCount.has_value() && amCount.has_value() && unifiedBoundsCount->value != amCount->value)
     {
-      return MakePreflightErrorResult(-59201, fmt::format("The number of tuples in the Unified Bounds Array ({}) does not match supplied Attribute Matrix tuple count ({})",
-                                                          unifiedBoundsPtr->getNumberOfTuples(), amPtr->getNumberOfTuples()));
+      return MakePreflightErrorResult(
+          -59201, fmt::format("The number of tuples in the Unified Bounds Array ({}) does not match supplied Attribute Matrix tuple count ({})", unifiedBoundsCount->value, amCount->value));
     }
   }
 

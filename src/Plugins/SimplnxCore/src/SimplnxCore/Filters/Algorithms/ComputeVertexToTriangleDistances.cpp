@@ -277,7 +277,7 @@ public:
     int64 counter = 0;
     auto progIncrement = static_cast<int64>((end - start) / 100);
 
-    const size_t numTuples = m_SharedTriangleList.getNumberOfTuples();
+    const size_t numTuples = RequireTupleCount(m_SharedTriangleList.getNumberOfTuples());
     for(usize v = start; v < end; v++)
     {
       if(m_Filter->getCancel())

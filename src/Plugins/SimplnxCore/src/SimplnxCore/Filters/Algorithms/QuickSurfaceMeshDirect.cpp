@@ -310,9 +310,10 @@ Result<> QuickSurfaceMeshDirect::operator()()
   {
     if(triangleGeom.getNumberOfFaces() == 0)
     {
-      return MergeResults(std::move(windingResult), meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
-                                                                                            m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples(),
-                                                                                            triangleGeom.getNumberOfVertices()));
+      return MergeResults(std::move(windingResult),
+                          meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
+                                                                  RequireTupleCount(m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples()),
+                                                                  triangleGeom.getNumberOfVertices()));
     }
     if(suppressedFaceCount == 0)
     {
@@ -872,7 +873,12 @@ Result<> QuickSurfaceMeshDirect::createNodesAndTriangles(std::vector<MeshIndexTy
 
   // The largest Feature Id must be a valid tuple index in every selected feature DataArray.
   usize numFeatures = 0;
-  usize numTuples = featureIds.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   for(usize i = 0; i < numTuples; i++)
   {
     const usize featureId = featureIds[i];
@@ -884,11 +890,16 @@ Result<> QuickSurfaceMeshDirect::createNodesAndTriangles(std::vector<MeshIndexTy
   for(const auto& featureArrayPath : m_InputValues->selected_feature_data_array_paths)
   {
     const auto& featureArray = m_DataStructure.getDataRefAs<IDataArray>(featureArrayPath);
-    if(numFeatures >= featureArray.getNumberOfTuples())
+    auto arrayCount = ResolveTupleCount(featureArray.getNumberOfTuples(), featureArray.getName());
+    if(arrayCount.invalid())
+    {
+      return ConvertResult(std::move(arrayCount));
+    }
+    if(numFeatures >= arrayCount.value())
     {
       return MakeErrorResult(
           -62073, fmt::format("Feature Id {} in DataArray '{}' is outside the selected feature DataArray '{}' with {} tuples. The number of tuples must be greater than the largest Feature Id.",
-                              numFeatures, m_InputValues->feature_ids_array_path.toString(), featureArrayPath.toString(), featureArray.getNumberOfTuples()));
+                              numFeatures, m_InputValues->feature_ids_array_path.toString(), featureArrayPath.toString(), arrayCount.value()));
     }
   }
 

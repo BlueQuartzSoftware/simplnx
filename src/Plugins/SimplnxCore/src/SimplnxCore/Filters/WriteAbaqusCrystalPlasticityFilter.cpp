@@ -179,10 +179,11 @@ IFilter::PreflightResult WriteAbaqusCrystalPlasticityFilter::preflightImpl(const
   {
     const auto arrayPath = filterArgs.value<DataPath>(arrayKey);
     const auto& array = dataStructure.getDataRefAs<IDataArray>(arrayPath);
-    if(array.getNumberOfTuples() != cellCount)
+    const auto arrayCount = array.getNumberOfTuples();
+    if(arrayCount.has_value() && arrayCount->value != cellCount)
     {
       return MakePreflightErrorResult(
-          errorCode, fmt::format("The array '{}' has {} tuples, but the Image Geometry '{}' has {} cells.", arrayPath.toString(), array.getNumberOfTuples(), imageGeometryPath.toString(), cellCount));
+          errorCode, fmt::format("The array '{}' has {} tuples, but the Image Geometry '{}' has {} cells.", arrayPath.toString(), arrayCount->value, imageGeometryPath.toString(), cellCount));
     }
   }
 

@@ -148,14 +148,14 @@ IFilter::PreflightResult ReadStlFileFilter::preflightImpl(const DataStructure& /
     auto faceNormalsPath = createTriangleGeometryAction->getFaceDataPath().createChildPath(faceNormalsName);
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
     // Create the face Normals DataArray action and store it
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, ShapeType{numTriangles}, ShapeType{3}, faceNormalsPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({numTriangles}), ShapeType{3}, faceNormalsPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
     // If the user wants to label the faces
     if(createFaceLabels)
     {
       DataPath faceAttributeMatrixDataPath = pTriangleGeometryPath.createChildPath(faceMatrixName);
       auto facePath = faceAttributeMatrixDataPath.createChildPath(faceLabelsName);
-      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, ShapeType{numTriangles}, ShapeType{2}, facePath);
+      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({numTriangles}), ShapeType{2}, facePath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }
@@ -195,7 +195,12 @@ Result<> ReadStlFileFilter::executeImpl(DataStructure& dataStructure, const Argu
   {
     auto faceLabelsName = filterArgs.value<std::string>(k_FaceLabelsName_Key);
     auto* faceLabelDataStorePtr = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.face_group_path.createChildPath(faceLabelsName)).getDataStore();
-    usize numTuples = faceLabelDataStorePtr->getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(faceLabelDataStorePtr->getNumberOfTuples(), "face labels");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
 
     for(usize idx = 0; idx < numTuples; idx++)
     {

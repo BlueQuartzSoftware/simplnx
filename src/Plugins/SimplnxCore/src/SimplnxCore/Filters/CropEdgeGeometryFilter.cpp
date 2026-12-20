@@ -37,15 +37,15 @@ void CreateCroppedArrayActions(const AttributeMatrix& source, const DataPath& de
     const auto path = destination.createChildPath(object->getName());
     if(const auto* arrayPtr = dynamic_cast<const IDataArray*>(object.get()); arrayPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), ShapeType{1}, arrayPtr->getIDataStoreRef().getComponentShape(), path));
+      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), TupleShapeType({1}), arrayPtr->getIDataStoreRef().getComponentShape(), path));
     }
     else if(dynamic_cast<const StringArray*>(object.get()) != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateStringArrayAction>(ShapeType{1}, path));
+      actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({1}), path));
     }
     else if(const auto* neighborsPtr = dynamic_cast<const INeighborList*>(object.get()); neighborsPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), ShapeType{1}, path));
+      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), TupleShapeType({1}), path));
     }
   }
 }
@@ -307,11 +307,12 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     if(shouldRenumberFeatures)
     {
       const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
-      if(featureIds.getNumberOfTuples() != srcEdgeGeom.getNumberOfEdges())
+      const auto featureIdsCount = featureIds.getNumberOfTuples();
+      if(featureIdsCount.has_value() && featureIdsCount->value != srcEdgeGeom.getNumberOfEdges())
       {
         return {.output_actions = MakeErrorResult<OutputActions>(
                     -67414, fmt::format("**Edge Feature Ids** DataArray '{}' has {} tuples, but the selected Edge Geometry '{}' has {} edges. Select a DataArray with one tuple per edge.",
-                                        featureIdsPath.toString(), featureIds.getNumberOfTuples(), srcEdgeGeomPath.toString(), srcEdgeGeom.getNumberOfEdges())),
+                                        featureIdsPath.toString(), featureIdsCount->value, srcEdgeGeomPath.toString(), srcEdgeGeom.getNumberOfEdges())),
                 .output_values = preflightUpdatedValues};
       }
     }

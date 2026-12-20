@@ -172,7 +172,7 @@ IFilter::PreflightResult RegularGridSampleSurfaceMeshFilter::preflightImpl(const
   std::vector<PreflightValue> preflightUpdatedValues;
 
   DataPath cellAttributeMatrixPath;
-  ShapeType tupleDims;
+  auto tupleDims = TupleShapeType::ExecutionDependent();
 
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryPathValue);
   const auto* faceAttributeMatrixPtr = triangleGeom.getFaceAttributeMatrix();
@@ -186,18 +186,18 @@ IFilter::PreflightResult RegularGridSampleSurfaceMeshFilter::preflightImpl(const
 
   if(geometryOptionIndex == GeometryOption::Create)
   {
-    tupleDims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};
+    const ShapeType imageDims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};
 
     auto createDataGroupAction =
-        std::make_unique<CreateImageGeometryAction>(pImageGeomPathValue, tupleDims, std::vector<float32>(pOriginValue), std::vector<float32>(pSpacingValue), pCellAMNameValue, triangleGeom.getUnits());
+        std::make_unique<CreateImageGeometryAction>(pImageGeomPathValue, imageDims, std::vector<float32>(pOriginValue), std::vector<float32>(pSpacingValue), pCellAMNameValue, triangleGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createDataGroupAction));
 
     cellAttributeMatrixPath = pImageGeomPathValue.createChildPath(pCellAMNameValue);
 
     preflightUpdatedValues.push_back(
-        {"Input Geometry Info", geometry_helpers::description::GenerateGeometryInfo(tupleDims, pSpacingValue, pOriginValue, IGeometry::GetLengthUnitFromChoiceIndex(pLengthUnitValue))});
+        {"Input Geometry Info", geometry_helpers::description::GenerateGeometryInfo(imageDims, pSpacingValue, pOriginValue, IGeometry::GetLengthUnitFromChoiceIndex(pLengthUnitValue))});
     // Flip the dimensions
-    tupleDims = {static_cast<usize>(pDimensionsValue[2]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[0])};
+    tupleDims = TupleShapeType({static_cast<usize>(pDimensionsValue[2]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[0])});
   }
   else
   {

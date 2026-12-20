@@ -133,12 +133,12 @@ IFilter::PreflightResult ComputeKMedoidsFilter::preflightImpl(const DataStructur
   if(filterArgs.value<bool>(k_UseMask_Key))
   {
     const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    if(!CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, maskPath}))
+    if(CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, maskPath}) == ShapeComparison::Different)
     {
       const auto& maskArray = dataStructure.getDataRefAs<IArray>(maskPath);
       return MakePreflightErrorResult(
           -7589, fmt::format("**Attribute Array to Cluster** DataArray '{}' has {} tuples, but **Mask Array** DataArray '{}' has {} tuples. Select DataArrays with the same number of tuples.",
-                             pSelectedArrayPathValue.toString(), clusterArray.getNumberOfTuples(), maskPath.toString(), maskArray.getNumberOfTuples()));
+                             pSelectedArrayPathValue.toString(), FormatTupleCount(clusterArray.getNumberOfTuples()), maskPath.toString(), FormatTupleCount(maskArray.getNumberOfTuples())));
     }
   }
 
@@ -148,7 +148,7 @@ IFilter::PreflightResult ComputeKMedoidsFilter::preflightImpl(const DataStructur
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 
-  auto tupDims = std::vector<usize>{pInitClustersValue + 1};
+  const TupleShapeType tupDims({pInitClustersValue + 1});
   {
     auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, tupDims);
     resultOutputActions.value().appendAction(std::move(createAction));
@@ -159,7 +159,7 @@ IFilter::PreflightResult ComputeKMedoidsFilter::preflightImpl(const DataStructur
   }
 
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

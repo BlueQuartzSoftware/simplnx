@@ -267,15 +267,15 @@ Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const DataPath& outp
   switch(arrayInfo.array_type)
   {
   case IArray::ArrayType::DataArray: {
-    actions.appendAction(std::make_unique<CreateArrayAction>(dataType, std::vector<usize>{1}, arrayInfo.comp_dims, outputArrayPath));
+    actions.appendAction(std::make_unique<CreateArrayAction>(dataType, TupleShapeType({1}), arrayInfo.comp_dims, outputArrayPath));
     break;
   }
   case IArray::ArrayType::StringArray: {
-    actions.appendAction(std::make_unique<CreateStringArrayAction>(std::vector<usize>{1}, outputArrayPath));
+    actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({1}), outputArrayPath));
     break;
   }
   case IArray::ArrayType::NeighborListArray: {
-    actions.appendAction(std::make_unique<CreateNeighborListAction>(dataType, std::vector<usize>{1}, outputArrayPath));
+    actions.appendAction(std::make_unique<CreateNeighborListAction>(dataType, TupleShapeType({1}), outputArrayPath));
     break;
   }
   case IArray::ArrayType::Any: {
@@ -310,11 +310,11 @@ Result<> CreateINodeGeometry1DObjects(const DataPath& outputGeomPath, bool edges
     // Create Edge Attribute Matrix and Edges Array
     if(edgeAttrMatrixExists)
     {
-      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry1D::k_EdgeAttributeMatrixName), ShapeType{1}));
+      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry1D::k_EdgeAttributeMatrixName), TupleShapeType({1})));
     }
     if(edgesArrayExists)
     {
-      actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{2}, outputGeomPath.createChildPath(INodeGeometry1D::k_SharedEdgeListName)));
+      actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{2}, outputGeomPath.createChildPath(INodeGeometry1D::k_SharedEdgeListName)));
     }
   }
 
@@ -339,18 +339,18 @@ Result<> CreateINodeGeometry2DObjects(const DataPath& outputGeomPath, bool faces
     // Create Face Attribute Matrix and Faces Array
     if(faceAttrMatrixExists)
     {
-      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName), ShapeType{1}));
+      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName), TupleShapeType({1})));
     }
     if(facesArrayExists)
     {
       if constexpr(std::is_same_v<TetrahedralGeom, NodeGeom>)
       {
-        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{TetrahedralGeom::k_NumFaceVerts},
+        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{TetrahedralGeom::k_NumFaceVerts},
                                                                  outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
       }
       else if constexpr(std::is_same_v<HexahedralGeom, NodeGeom>)
       {
-        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{HexahedralGeom::k_NumFaceVerts},
+        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{HexahedralGeom::k_NumFaceVerts},
                                                                  outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
       }
     }

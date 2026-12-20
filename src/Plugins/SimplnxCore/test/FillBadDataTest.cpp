@@ -42,7 +42,7 @@ void BuildFillBadDataTestData(DataStructure& dataStructure, usize dimX, usize di
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath featureIdsPath = DataPath({"DataContainer", "CellData", "FeatureIds"});
@@ -126,7 +126,7 @@ void CheckFillExemplar(std::string_view fixture, int32 minDefectSize, bool store
     const auto* actualPtr = dataStructure.getDataAs<Int32ArrayType>(path);
     REQUIRE(referencePtr != nullptr);
     REQUIRE(actualPtr != nullptr);
-    REQUIRE(actualPtr->getTupleShape() == referencePtr->getTupleShape());
+    REQUIRE(actualPtr->getTupleShape().copyDimensions() == referencePtr->getTupleShape().copyDimensions());
     REQUIRE(actualPtr->getComponentShape() == referencePtr->getComponentShape());
     unit_test::CompareDataArrays<int32>(*referencePtr, *actualPtr);
   }
@@ -276,7 +276,7 @@ TEST_CASE("SimplnxCore::FillBadDataFilter:: Invalid Preflight Min Defect Size", 
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({1, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 1, 1}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 1}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 1}, {1}, cellDataPtr->getId());
 
@@ -312,7 +312,7 @@ TEST_CASE("SimplnxCore::FillBadData::AllBadData_TerminatesWithoutHang", "[Core][
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({3, 3, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 3, 3}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 3, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 3, 3}, {1}, cellDataPtr->getId());
   auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1, 3, 3}, {1}, cellDataPtr->getId());
@@ -350,8 +350,8 @@ TEST_CASE("SimplnxCore::FillBadData::AllBadData_TerminatesWithoutHang", "[Core][
   const auto* finalPhasesPtr = dataStructure.getDataAs<Int32ArrayType>(kPhasesPath);
   REQUIRE(finalIdsPtr != nullptr);
   REQUIRE(finalPhasesPtr != nullptr);
-  REQUIRE(finalIdsPtr->getNumberOfTuples() == 9);
-  REQUIRE(finalPhasesPtr->getNumberOfTuples() == 9);
+  REQUIRE(RequireTupleCount(finalIdsPtr->getNumberOfTuples()) == 9);
+  REQUIRE(RequireTupleCount(finalPhasesPtr->getNumberOfTuples()) == 9);
   REQUIRE(finalIdsPtr->getNumberOfComponents() == 1);
   REQUIRE(finalPhasesPtr->getNumberOfComponents() == 1);
   for(usize index = 0; index < 9; ++index)
@@ -380,7 +380,7 @@ TEST_CASE("SimplnxCore::FillBadData: real HDF5 cross-slice defect oracle", "[Sim
   auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
   auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(phasesPath);
   auto& cells = dataStructure.getDataRefAs<AttributeMatrix>(payloadPath.getParent());
-  auto payloadStore = data_store_utilities::CreateDataStore<float32>(dataStructure, payloadPath, cells.getShape(), {2});
+  auto payloadStore = data_store_utilities::CreateDataStore<float32>(dataStructure, payloadPath, cells.getShape().requireDimensions(), {2});
   auto* payloadPtr = Float32ArrayType::Create(dataStructure, "Payload", payloadStore, cells.getId());
   REQUIRE(payloadPtr != nullptr);
   featureIds.fill(1);
@@ -421,11 +421,11 @@ TEST_CASE("SimplnxCore::FillBadData: real HDF5 cross-slice defect oracle", "[Sim
   REQUIRE(finalIdsPtr != nullptr);
   REQUIRE(finalPhasesPtr != nullptr);
   REQUIRE(finalPayloadPtr != nullptr);
-  REQUIRE(finalIdsPtr->getNumberOfTuples() == 125);
+  REQUIRE(RequireTupleCount(finalIdsPtr->getNumberOfTuples()) == 125);
   REQUIRE(finalIdsPtr->getNumberOfComponents() == 1);
-  REQUIRE(finalPhasesPtr->getNumberOfTuples() == 125);
+  REQUIRE(RequireTupleCount(finalPhasesPtr->getNumberOfTuples()) == 125);
   REQUIRE(finalPhasesPtr->getNumberOfComponents() == 1);
-  REQUIRE(finalPayloadPtr->getNumberOfTuples() == 125);
+  REQUIRE(RequireTupleCount(finalPayloadPtr->getNumberOfTuples()) == 125);
   REQUIRE(finalPayloadPtr->getNumberOfComponents() == 2);
   for(usize voxelIdx = 0; voxelIdx < 125; voxelIdx++)
   {
@@ -527,7 +527,7 @@ TEST_CASE("SimplnxCore::FillBadData: 200x200x200 Ignored Arrays", "[Core][FillBa
   // Add an extra "IgnoredArray" filled with a sentinel value
   auto& cellAM = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"DataContainer", "CellData"}));
   const DataPath ignoredArrayPath = DataPath({"DataContainer", "CellData", "IgnoredArray"});
-  auto ignoredDataStore = data_store_utilities::CreateDataStore<int32>(dataStructure, ignoredArrayPath, cellAM.getShape(), {1});
+  auto ignoredDataStore = data_store_utilities::CreateDataStore<int32>(dataStructure, ignoredArrayPath, cellAM.getShape().requireDimensions(), {1});
   auto* ignoredArrayPtr = DataArray<int32>::Create(dataStructure, "IgnoredArray", ignoredDataStore, cellAM.getId());
   auto& ignoredStore = ignoredArrayPtr->getDataStoreRef();
   ignoredStore.fill(k_Sentinel);
@@ -535,7 +535,7 @@ TEST_CASE("SimplnxCore::FillBadData: 200x200x200 Ignored Arrays", "[Core][FillBa
   // Record bad-voxel count before fill using bulk reads
   const auto& featureIdsBefore = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"DataContainer", "CellData", "FeatureIds"}));
   const auto& fidsStore = featureIdsBefore.getDataStoreRef();
-  const usize totalTuples = fidsStore.getNumberOfTuples();
+  const usize totalTuples = RequireTupleCount(fidsStore.getNumberOfTuples());
   usize badCount = 0;
   {
     constexpr usize k_Chunk = 40000;
@@ -662,7 +662,7 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Strict Feature Ids", "[SimplnxCore][F
   SECTION("Modified Cell Phases in the Cell Attribute Matrix")
   {
     const auto phasesPath = cell_data_alias_test::k_StrictCells.createChildPath("Phases");
-    REQUIRE(Int32ArrayType::Create(dataStructure, "Phases", std::make_shared<DataStore<int32>>(cells.getShape(), ShapeType{1}, 1), cells.getId()) != nullptr);
+    REQUIRE(Int32ArrayType::Create(dataStructure, "Phases", std::make_shared<DataStore<int32>>(cells.getShape().requireDimensions(), ShapeType{1}, 1), cells.getId()) != nullptr);
     args.insertOrAssign(FillBadDataFilter::k_StoreAsNewPhase_Key, std::make_any<bool>(true));
     args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(phasesPath));
   }

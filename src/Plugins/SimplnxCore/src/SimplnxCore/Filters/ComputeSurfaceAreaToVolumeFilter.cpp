@@ -127,7 +127,7 @@ IFilter::PreflightResult ComputeSurfaceAreaToVolumeFilter::preflightImpl(const D
                                                         "located in the cell feature attribute matrix of the selected geometry",
                                                         pNumCellsArrayPathValue.toString()));
   }
-  ShapeType tupleShape = cellFeatureDataPtr->getShape();
+  const auto& tupleShape = cellFeatureDataPtr->getShape();
   // Create the SurfaceAreaVolumeRatio
   {
     auto arrayPath = pNumCellsArrayPathValue.replaceName(filterArgs.value<std::string>(k_SurfaceAreaVolumeRatioArrayName_Key));

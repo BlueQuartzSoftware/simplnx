@@ -44,7 +44,7 @@ std::set<int8> CollectNodeTypeValues(const surface_meshing_test::MeshResult& mes
   const auto& nodeTypesRef = meshResult.structure.getDataRefAs<Int8ArrayType>(nodeTypesPath).getDataStoreRef();
 
   std::set<int8> distinctValues;
-  for(usize i = 0; i < nodeTypesRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(nodeTypesRef.getNumberOfTuples()); i++)
   {
     distinctValues.insert(nodeTypesRef[i]);
   }
@@ -114,14 +114,14 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Node Types agree with QuickSurfaceMes
   // coordinate to carry the identical Node Type value. This is the check that proves the
   // equivalence argument in the design spec rather than trusting it.
   std::map<std::tuple<float32, float32, float32>, int8> qsmTypeByCoord;
-  for(usize i = 0; i < qsmTypesRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(qsmTypesRef.getNumberOfTuples()); i++)
   {
     qsmTypeByCoord[{qsmVertsRef[i * 3], qsmVertsRef[i * 3 + 1], qsmVertsRef[i * 3 + 2]}] = qsmTypesRef[i];
   }
 
   usize mismatchCount = 0;
   std::ostringstream firstMismatch;
-  for(usize i = 0; i < snTypesRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(snTypesRef.getNumberOfTuples()); i++)
   {
     const std::tuple<float32, float32, float32> coord = {snVertsRef[i * 3], snVertsRef[i * 3 + 1], snVertsRef[i * 3 + 2]};
     REQUIRE(qsmTypeByCoord.count(coord) == 1);
@@ -135,7 +135,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Node Types agree with QuickSurfaceMes
       mismatchCount++;
     }
   }
-  INFO("Total mismatching vertices: " << mismatchCount << " / " << snTypesRef.getNumberOfTuples() << (mismatchCount > 0 ? (" -- first mismatch at " + firstMismatch.str()) : std::string{}));
+  INFO("Total mismatching vertices: " << mismatchCount << " / " << RequireTupleCount(snTypesRef.getNumberOfTuples())
+                                      << (mismatchCount > 0 ? (" -- first mismatch at " + firstMismatch.str()) : std::string{}));
   REQUIRE(mismatchCount == 0);
 
   unit_test::CheckArraysInheritTupleDims(surfaceNetsResult.structure);

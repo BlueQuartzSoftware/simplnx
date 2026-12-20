@@ -96,7 +96,7 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Repeated unmasked execution c
 
     const auto* colorsPtr = dataStructure.getDataAs<UInt8ArrayType>(colorsPath);
     REQUIRE(colorsPtr != nullptr);
-    CHECK(colorsPtr->getTupleShape() == ShapeType{2});
+    CHECK(colorsPtr->getTupleShape().copyDimensions() == ShapeType{2});
     CHECK(colorsPtr->getComponentShape() == ShapeType{3});
     std::array<uint8, 6> actualColors = {};
     const auto readResult = colorsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint8>(actualColors.data(), actualColors.size()));

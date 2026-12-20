@@ -94,10 +94,10 @@ struct SurfaceNetsFixture
     auto* imagePtr = ImageGeom::Create(dataStructure, std::string(k_SmallGeomName));
     REQUIRE(imagePtr != nullptr);
     imagePtr->setDimensions(SizeVec3Type{4, 3, 2});
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallCellName), k_CellShape, imagePtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallCellName), TupleShapeType::FromStorage(k_CellShape), imagePtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     imagePtr->setCellData(*cellDataPtr);
-    auto* featureDataPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallFeatureName), k_FeatureShape, imagePtr->getId());
+    auto* featureDataPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallFeatureName), TupleShapeType::FromStorage(k_FeatureShape), imagePtr->getId());
     REQUIRE(featureDataPtr != nullptr);
 
     std::shared_ptr<AbstractDataStore<int32>> featureIdsStore;
@@ -219,10 +219,10 @@ void RequireSmallOutputValues(const DataStructure& dataStructure)
   // The 4x3x2 box has 52 exterior voxel faces. Its labels add 12
   // internal y-faces and four internal x-faces. Each face gives two triangles.
   constexpr usize k_TriangleCount = 2ULL * (52 + 12 + 4);
-  REQUIRE(faces.getNumberOfTuples() == k_TriangleCount);
+  REQUIRE(RequireTupleCount(faces.getNumberOfTuples()) == k_TriangleCount);
   REQUIRE(faces.getNumberOfComponents() == 3);
   REQUIRE(vertices.getNumberOfComponents() == 3);
-  REQUIRE(vertices.getNumberOfTuples() > 0);
+  REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) > 0);
   REQUIRE(labels.getSize() == 2 * k_TriangleCount);
   REQUIRE(ints.getSize() == 4 * k_TriangleCount);
   REQUIRE(floats.getSize() == 6 * k_TriangleCount);
@@ -237,7 +237,7 @@ void RequireSmallOutputValues(const DataStructure& dataStructure)
     CAPTURE(faceIdx);
     for(usize compIdx = 0; compIdx < 3; ++compIdx)
     {
-      REQUIRE(faces[3 * faceIdx + compIdx] < vertices.getNumberOfTuples());
+      REQUIRE(faces[3 * faceIdx + compIdx] < RequireTupleCount(vertices.getNumberOfTuples()));
       CHECK(faces[3 * faceIdx + compIdx] != faces[3 * faceIdx + (compIdx + 1) % 3]);
     }
     std::array<int32, 2> sourceLabels = {};
@@ -379,7 +379,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Feature DataArray tuple bounds", "[Si
   imageGeomPtr->setDimensions({2, 1, 1});
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallCellName), {1, 1, 2}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallCellName), TupleShapeType({1, 1, 2}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_SmallFeatureIdsPath, {1, 1, 2}, {1});
@@ -387,7 +387,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Feature DataArray tuple bounds", "[Si
   REQUIRE(featureIdsPtr != nullptr);
   (*featureIdsPtr)[0] = 1;
   (*featureIdsPtr)[1] = 2;
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallFeatureName), {2}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_SmallFeatureName), TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto featureStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_SmallFeatureVectorPath, {2}, {3});
   auto* featureValuesPtr = Float32ArrayType::Create(dataStructure, "FeatureVector", featureStore, featureAmPtr->getId());
@@ -417,7 +417,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Cell Data tuple count validation", "[
 
   SECTION("Cell Feature Ids have too few tuples")
   {
-    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", ShapeType{12});
+    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", TupleShapeType({12}));
     REQUIRE(otherAmPtr != nullptr);
     auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Other Feature Ids", ShapeType{12}, {1}, otherAmPtr->getId());
     REQUIRE(featureIdsPtr != nullptr);
@@ -426,7 +426,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Cell Data tuple count validation", "[
   }
   SECTION("Selected cell DataArray has too few tuples")
   {
-    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", ShapeType{12});
+    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", TupleShapeType({12}));
     REQUIRE(otherAmPtr != nullptr);
     auto* cellValuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Other Cell Values", ShapeType{12}, {1}, otherAmPtr->getId());
     REQUIRE(cellValuesPtr != nullptr);
@@ -464,7 +464,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Cell arrays in another Attribute Matr
   const DataPath otherDataPath({"Other Cell Data"});
   const DataPath featureIdsPath = otherDataPath.createChildPath("Other Feature Ids");
   const DataPath cellValuesPath = otherDataPath.createChildPath("Other Cell Values");
-  auto* otherAmPtr = AttributeMatrix::Create(dataStructure, otherDataPath.getTargetName(), SurfaceNetsFixture::k_CellShape);
+  auto* otherAmPtr = AttributeMatrix::Create(dataStructure, otherDataPath.getTargetName(), TupleShapeType::FromStorage(SurfaceNetsFixture::k_CellShape));
   REQUIRE(otherAmPtr != nullptr);
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, featureIdsPath, SurfaceNetsFixture::k_CellShape, {1});
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, featureIdsPath.getTargetName(), featureIdsStore, otherAmPtr->getId());
@@ -488,7 +488,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Cell arrays in another Attribute Matr
   REQUIRE(triangleGeomPtr->getNumberOfFaces() > 0);
   const auto* copiedValuesPtr = dataStructure.getDataAs<Int32ArrayType>(k_SmallOutputPath.createChildPath(k_FaceDataGroupName).createChildPath(cellValuesPath.getTargetName()));
   REQUIRE(copiedValuesPtr != nullptr);
-  REQUIRE(copiedValuesPtr->getNumberOfTuples() == triangleGeomPtr->getNumberOfFaces());
+  REQUIRE(RequireTupleCount(copiedValuesPtr->getNumberOfTuples()) == triangleGeomPtr->getNumberOfFaces());
   REQUIRE(copiedValuesPtr->getNumberOfComponents() == 2);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -647,8 +647,8 @@ TEST_CASE("SimplnxCore::SurfaceNets: pre-cancelled scanline does not write", "[S
   auto result = SurfaceNetsScanline(dataStructure, {}, shouldCancel, &values)();
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(k_SmallOutputPath);
-  REQUIRE(geometry.getVertices()->getNumberOfTuples() == 1);
-  REQUIRE(geometry.getFaces()->getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(geometry.getVertices()->getNumberOfTuples()) == 1);
+  REQUIRE(RequireTupleCount(geometry.getFaces()->getNumberOfTuples()) == 0);
 }
 
 TEST_CASE("SimplnxCore::TupleTransfer: large-component direct fallback", "[SimplnxCore][SurfaceNetsFilter][OOC]")
@@ -827,8 +827,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Default", "[SimplnxCore][SurfaceNetsF
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex and triangle lists.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath));
@@ -935,8 +935,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Smoothing", "[SimplnxCore][SurfaceNet
     TriangleGeom& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(computedTriangleGeomPath);
     IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
     IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
-    REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-    REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+    REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+    REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
   }
 
   // Compare the shared vertex and triangle lists.
@@ -1044,8 +1044,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Winding", "[SimplnxCore][SurfaceNetsF
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex and triangle lists.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath));
@@ -1152,8 +1152,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Winding Smoothing", "[SimplnxCore][Su
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex and triangle lists.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath));

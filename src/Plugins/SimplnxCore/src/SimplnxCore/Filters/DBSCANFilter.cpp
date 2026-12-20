@@ -155,12 +155,12 @@ IFilter::PreflightResult DBSCANFilter::preflightImpl(const DataStructure& dataSt
   if(filterArgs.value<bool>(k_UseMask_Key))
   {
     const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    if(!CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, maskPath}))
+    if(CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, maskPath}) == ShapeComparison::Different)
     {
       const auto& maskArray = dataStructure.getDataRefAs<IArray>(maskPath);
       return MakePreflightErrorResult(
           -7587, fmt::format("**Attribute Array to Cluster** DataArray '{}' has {} tuples, but **Cell Mask Array** DataArray '{}' has {} tuples. Select DataArrays with the same number of tuples.",
-                             pSelectedArrayPathValue.toString(), clusterArray.getNumberOfTuples(), maskPath.toString(), maskArray.getNumberOfTuples()));
+                             pSelectedArrayPathValue.toString(), FormatTupleCount(clusterArray.getNumberOfTuples()), maskPath.toString(), FormatTupleCount(maskArray.getNumberOfTuples())));
     }
   }
 
@@ -172,14 +172,14 @@ IFilter::PreflightResult DBSCANFilter::preflightImpl(const DataStructure& dataSt
 
   // The algorithm resizes the cluster AttributeMatrix after it determines the cluster count.
   {
-    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, std::vector<usize>{1});
+    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, TupleShapeType({1}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 
   // Randomized parse-order modes create a top-level seed output.
   if(static_cast<DBSCAN::ParseOrder>(filterArgs.value<ChoicesParameter::ValueType>(k_ParseOrderIndex_Key)) != DBSCAN::ParseOrder::LowDensityFirst)
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 
