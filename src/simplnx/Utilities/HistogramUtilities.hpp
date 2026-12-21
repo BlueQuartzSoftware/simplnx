@@ -2,383 +2,35 @@
 
 #include "simplnx/simplnx_export.hpp"
 
-#include "simplnx/Common/Range.hpp"
-#include "simplnx/Common/Result.hpp"
-#include "simplnx/DataStructure/IDataArray.hpp"
+#include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/Utilities/MaskCompareUtilities.hpp"
-#include "simplnx/Utilities/Math/StatisticsCalculations.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <limits>
+#include <map>
+#include <memory>
+#include <tuple>
 #include <vector>
 
 namespace nx::core::histogram_utilities
 {
 namespace serial
 {
-template <typename Type>
-float32 CalculateIncrement(Type min, Type max, int32 numBins)
-{
-  return static_cast<float32>(max - min) / static_cast<float32>(numBins);
-}
-
 /**
- * @brief Returns the lower-bound index in the paired bin-range array.
- * @param bin Identifies the histogram bin.
- * @return Element index of the bin's inclusive lower bound.
- * @pre The array contains two elements per bin and bin is a valid bin index.
+ * @brief Returns the lower-bound offset in a row of paired histogram ranges.
+ * @param bin Zero-based histogram bin index.
+ * @pre The row contains two elements per bin and bin is a valid index in the row.
  */
 constexpr usize BinRangeIndex(usize bin)
 {
   return bin * 2;
 }
-
-/**
- * @brief Fills the paired inclusive lower and exclusive upper bounds for each histogram bin.
- * @tparam Type Specifies the range value type.
- * @tparam Container Supports indexed writes of Type values.
- * @param outputContainer Receives two elements per bin, in lower-bound then upper-bound order.
- * @param rangeMinMax Specifies the inclusive minimum and exclusive maximum of the overall histogram range.
- * @param numBins Specifies the number of histogram bins.
- * @param increment Specifies the uniform bin width in input units.
- * @pre outputContainer contains at least 2 * numBins elements.
- * @pre The caller checks that the bounds fit Type.
- * @note Integer bounds can be truncated. CalculateBin determines bin membership.
- */
-template <typename Type, class Container>
-void FillBinRanges(Container& outputContainer, const std::pair<Type, Type>& rangeMinMax, const int32 numBins, const float32 increment)
-{
-  if(numBins == 1) // if one bin, just set the range to the inputs
-  {
-    outputContainer[0] = rangeMinMax.first;
-    outputContainer[1] = rangeMinMax.second;
-    return;
-  }
-
-  // Each tuple contains the bin's inclusive lower bound and exclusive upper bound.
-  for(int32 i = 0; i < numBins; i++)
-  {
-    const usize lowerIndex = BinRangeIndex(static_cast<usize>(i));
-    outputContainer[lowerIndex] = rangeMinMax.first + static_cast<Type>(increment * i);
-    outputContainer[lowerIndex + 1] = rangeMinMax.first + static_cast<Type>(increment * (i + 1.0F));
-  }
-}
-
-/**
- * @brief Fills paired histogram bin bounds with a calculated uniform width.
- * @tparam Type Specifies the range value type.
- * @tparam Container Supports indexed writes of Type values.
- * @param outputContainer Receives two elements per bin, in lower-bound then upper-bound order.
- * @param rangeMinMax Specifies the inclusive minimum and exclusive maximum of the overall histogram range.
- * @param numBins Specifies the number of histogram bins.
- * @pre outputContainer contains at least 2 * numBins elements.
- * @pre The caller checks that the bounds fit Type.
- */
-template <typename Type, class Container>
-void FillBinRanges(Container& outputContainer, const std::pair<Type, Type>& rangeMinMax, const int32 numBins)
-{
-  // DEV NOTE: this function also serves to act as a jumping off point for implementing logarithmic histograms down the line
-
-  // Uniform Bin Sizes
-  const float32 increment = CalculateIncrement(rangeMinMax.first, rangeMinMax.second, numBins);
-
-  FillBinRanges(outputContainer, rangeMinMax, numBins, increment);
-}
-
-template <typename Type>
-auto CalculateBin(Type value, Type min, float32 increment)
-{
-  return statistics_calculations::CalculateBin(value, min, increment);
-}
-
-/**
- * @function GenerateHistogram
- * @brief This function creates a uniform histogram (logarithmic possible, but not currently implemented) it fills two arrays one with the ranges for each bin and one for bin counts
- * See FillBinRanges function for details on the high level structuring of the bin ranges array
- * @tparam Type this the end type of the function in that it is the scalar type of the input and by extension range data
- * @tparam SizeType this is the scalar type of the bin counts container
- * @tparam InputContainer this is the type of object the values are read from:
- * !!! In current implementation it is expected that this class is either AbstractDataStore or std::vector !!!
- * @tparam RangesContainer this is the type of object the ranges are stored/written to:
- * !!! In current implementation it is expected that this class is either AbstractDataStore or std::vector and whose scalar type matches Type !!!
- * @tparam CountsContainer this is the type of object the counts are stored/written to:
- * !!! In current implementation it is expected that this class is either AbstractDataStore or std::vector !!!
- * @param inputStore this is the container holding the data that will be binned
- * @param binRangesStore this is the object that the ranges will be loaded into.
- * @param rangeMinMax this is assumed to be the inclusive minimum value and exclusive maximum value for the overall histogram bins. FORMAT: [minimum, maximum)
- * @param shouldCancel this is an atomic value that will determine whether execution ends early; `true` cancels algorithm
- * @param numBins this is the total number of bin ranges being calculated and by extension the indexing value for the ranges
- * @param histogramCountsStore this is the container that will hold the counts for each bin (variable type sizing)
- * @param overflow this is an atomic counter for the number of values that fall outside the bin range
- */
-template <typename Type, class InputContainer, class RangesContainer, class CountsContainer>
-Result<> GenerateHistogram(const InputContainer& inputStore, RangesContainer& binRangesStore, const std::pair<Type, Type>& rangeMinMax, const std::atomic_bool& shouldCancel, const int32 numBins,
-                           CountsContainer& histogramCountsStore, std::atomic<usize>& overflow)
-{
-  static_assert(std::is_same_v<typename InputContainer::value_type, typename RangesContainer::value_type>,
-                "HistogramUtilities::GenerateHistogram: inputStore and binRangesStore must be of the same type. HistogramUtilities:99");
-
-  if(binRangesStore.size() < numBins * 2)
-  {
-    return MakeErrorResult(-23761, fmt::format("GenerateHistogram: binRangesStore is too small to hold ranges. Needed: {} | Current Size: {}", numBins + 1, binRangesStore.size()));
-  }
-  if(histogramCountsStore.size() < numBins)
-  {
-    return MakeErrorResult(-23762, fmt::format("GenerateHistogram: histogramCountsStore is too small to hold counts. Needed: {} | Current Size: {}", numBins, histogramCountsStore.size()));
-  }
-
-  const float32 increment = CalculateIncrement(rangeMinMax.first, rangeMinMax.second, numBins);
-
-  // Fill Bins
-  FillBinRanges(binRangesStore, rangeMinMax, numBins, increment);
-
-  for(usize i = 0; i < inputStore.size(); i++)
-  {
-    if(shouldCancel)
-    {
-      return MakeErrorResult(-23763, "GenerateHistogram: Signal Interrupt Received.");
-    }
-    const auto bin = CalculateBin(static_cast<Type>(inputStore[i]), rangeMinMax.first, increment);
-    if((bin >= 0) && (bin < numBins))
-    {
-      histogramCountsStore[bin].inc();
-    }
-    else
-    {
-      overflow++;
-    }
-  }
-
-  if(overflow > 0)
-  {
-    return MakeWarningVoidResult(-23764, fmt::format("GenerateHistogram: Overflow detected: overflow count {}", overflow.load()));
-  }
-
-  return {};
-}
-
-/**
- * @function GenerateHistogram
- * @brief [Runs over specific component] This function creates a uniform histogram (logarithmic possible, but not currently implemented) it fills two arrays,
- * one with the ranges for each bin and one for bin counts
- * See FillBinRanges function for details on the high level structuring of the bin ranges array
- * @tparam Type this the end type of the function in that it is the scalar type of the input and by extension range data
- * @tparam RangesContainer this is the type of object the ranges are stored/written to:
- * !!! In current implementation it is expected that this class is either AbstractDataStore or std::vector and whose scalar type matches Type !!!
- * @tparam CountsContainer this is the type of object the counts are stored/written to:
- * !!! In current implementation it is expected that this class is either AbstractDataStore or std::vector !!!
- * @param inputStore this is the container holding the data that will be binned
- * @param binRangesStore this is the object that the ranges will be loaded into.
- * @param rangeMinMax this is assumed to be the inclusive minimum value and exclusive maximum value for the overall histogram bins. FORMAT: [minimum, maximum)
- * @param shouldCancel this is an atomic value that will determine whether execution ends early; `true` cancels algorithm
- * @param numBins this is the total number of bin ranges being calculated and by extension the indexing value for the ranges
- * @param histogramCountsStore this is the container that will hold the counts for each bin (variable type sizing)
- * @param overflow this is an atomic counter for the number of values that fall outside the bin range
- */
-template <typename Type, class RangesContainer, class CountsContainer>
-Result<> GenerateHistogramAtComponent(const AbstractDataStore<Type>& inputStore, RangesContainer& binRangesStore, const std::pair<Type, Type>& rangeMinMax, const std::atomic_bool& shouldCancel,
-                                      const int32 numBins, CountsContainer& histogramCountsStore, std::atomic<usize>& overflow, usize componentIndex)
-{
-  static_assert(std::is_same_v<Type, typename RangesContainer::value_type>,
-                "HistogramUtilities::GenerateHistogramAtComponent: inputStore and binRangesStore must be of the same type. HistogramUtilities:163");
-
-  usize numComp = inputStore.getNumberOfComponents();
-  if(componentIndex > numComp)
-  {
-    return MakeErrorResult(-23765,
-                           fmt::format("GenerateHistogramAtComponent: supplied component index is larger than component size of input array. Needed: x < {} | Currently: {}", numComp, componentIndex));
-  }
-
-  if(binRangesStore.size() < numBins + 1)
-  {
-    return MakeErrorResult(-23761, fmt::format("GenerateHistogramAtComponent: binRangesStore is too small to hold ranges. Needed: {} | Current Size: {}", numBins + 1, binRangesStore.size()));
-  }
-  if(histogramCountsStore.size() < numBins)
-  {
-    return MakeErrorResult(-23762, fmt::format("GenerateHistogramAtComponent: histogramCountsStore is too small to hold counts. Needed: {} | Current Size: {}", numBins, histogramCountsStore.size()));
-  }
-
-  const float32 increment = CalculateIncrement(rangeMinMax.first, rangeMinMax.second, numBins);
-
-  // Fill Bins
-  FillBinRanges(binRangesStore, rangeMinMax, numBins, increment);
-
-  for(usize i = 0; i < inputStore.getNumberOfTuples(); i++)
-  {
-    if(shouldCancel)
-    {
-      return MakeErrorResult(-23763, "GenerateHistogramAtComponent: Signal Interrupt Received.");
-    }
-    const auto bin = CalculateBin(inputStore[i * numComp + componentIndex], rangeMinMax.first, increment);
-    if((bin >= 0) && (bin < numBins))
-    {
-      histogramCountsStore[bin]++;
-    }
-    else
-    {
-      overflow++;
-    }
-  }
-
-  if(overflow > 0)
-  {
-    return MakeWarningVoidResult(-23764, fmt::format("GenerateHistogramAtComponent: Overflow detected: overflow count {}", overflow.load()));
-  }
-
-  return {};
-}
-
-/**
- * @class GenerateHistogramFunctor
- * @brief This is a compatibility functor that leverages existing typecasting functions to execute GenerateHistogram() cleanly. In it there are two
- * definitions for the `()` operator that allows for implicit calculation of range, predicated whether a range is passed in or not
- */
-struct GenerateHistogramFunctor
-{
-  template <typename Type, class... ArgsT>
-  Result<> operator()(const IDataArray* inputArray, IDataArray* binRangesArray, ArgsT&&... args) const
-  {
-    const auto& inputStore = inputArray->template getIDataStoreRefAs<AbstractDataStore<Type>>();
-
-    auto minMax = std::minmax_element(inputStore.begin(), inputStore.end());
-
-    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(), std::make_pair(*minMax.first, *minMax.second + static_cast<Type>(1.0)),
-                             std::forward<ArgsT>(args)...);
-  }
-
-  template <typename Type, class... ArgsT>
-  Result<> operator()(const IDataArray* inputArray, IDataArray* binRangesArray, std::pair<float64, float64>&& rangeMinMax, ArgsT&&... args) const
-  {
-    const auto& inputStore = inputArray->template getIDataStoreRefAs<AbstractDataStore<Type>>();
-
-    // check range ordering : should be min, max
-    if(rangeMinMax.first > rangeMinMax.second)
-    {
-      return MakeErrorResult(-23760, fmt::format("GenerateHistogramFunctor: The range min value is larger than the max value. Min value: {} | Max Value: {}", rangeMinMax.first, rangeMinMax.second));
-    }
-
-    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(), std::pair<Type, Type>{std::move(rangeMinMax)}, std::forward<ArgsT>(args)...);
-  }
-};
 } // namespace serial
 
 namespace concurrent
 {
-/**
- * @class GenerateHistogramImpl
- * @brief This class is a pseudo-wrapper for the serial::GenerateHistogram, the reason for this class' existence is to hold/define ownership of objects in each thread
- * @tparam Type this the end type of the function in that the container and data values are of this type
- * @tparam SizeType this is the scalar type of the bin counts container
- */
-template <typename Type, std::integral SizeType>
-class GenerateHistogramImpl
-{
-public:
-  /**
-   * @function constructor
-   * @brief This constructor requires a defined range and creates the object
-   * @param inputStore this is the AbstractDataStore holding the data that will be binned
-   * @param binRangesStore this is the AbstractDataStore that the ranges will be loaded into.
-   * @param rangeMinMax this is assumed to be the inclusive minimum value and exclusive maximum value for the overall histogram bins. FORMAT: [minimum, maximum)
-   * @param shouldCancel this is an atomic value that will determine whether execution ends early
-   * @param numBins this is the total number of bin ranges being calculated and by extension the indexing value for the ranges
-   * @param histogramStore this is the AbstractDataStore that will hold the counts for each bin (variable type sizing)
-   * @param overflow this is an atomic counter for the number of values that fall outside the bin range
-   */
-  GenerateHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, const std::pair<float64, float64>& rangeMinMax, const std::atomic_bool& shouldCancel,
-                        const int32 numBins, AbstractDataStore<SizeType>& histogramStore, AbstractDataStore<SizeType>& mostPopulatedStore,
-                        const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask, std::atomic<usize>& overflow)
-  : m_Range(std::make_pair(static_cast<Type>(rangeMinMax.first), static_cast<Type>(rangeMinMax.second)))
-  , m_InputStore(inputStore)
-  , m_ShouldCancel(shouldCancel)
-  , m_NumBins(numBins)
-  , m_BinRangesStore(binRangesStore)
-  , m_HistogramStore(histogramStore)
-  , m_MostPopulatedStore(mostPopulatedStore)
-  , m_Mask(mask)
-  , m_Overflow(overflow)
-  {
-  }
-
-  /**
-   * @function constructor
-   * @brief This constructor constructs the object then calculates and stores the range implicitly
-   * @param inputStore this is the AbstractDataStore holding the data that will be binned
-   * @param binRangesStore this is the AbstractDataStore that the ranges will be loaded into.
-   * @param shouldCancel this is an atomic value that will determine whether execution ends early
-   * @param numBins this is the total number of bin ranges being calculated and by extension the indexing value for the ranges
-   * @param histogramStore this is the AbstractDataStore that will hold the counts for each bin (variable type sizing)
-   * @param overflow this is an atomic counter for the number of values that fall outside the bin range
-   */
-  GenerateHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, const std::atomic_bool& shouldCancel, const int32 numBins,
-                        AbstractDataStore<SizeType>& histogramStore, AbstractDataStore<SizeType>& mostPopulatedStore, const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask,
-                        std::atomic<usize>& overflow)
-  : m_InputStore(inputStore)
-  , m_ShouldCancel(shouldCancel)
-  , m_NumBins(numBins)
-  , m_BinRangesStore(binRangesStore)
-  , m_HistogramStore(histogramStore)
-  , m_MostPopulatedStore(mostPopulatedStore)
-  , m_Mask(mask)
-  , m_Overflow(overflow)
-  {
-    auto minMax = std::minmax_element(m_InputStore.begin(), m_InputStore.end());
-    m_Range = std::make_pair(*minMax.first, *minMax.second + static_cast<Type>(1.0));
-  }
-
-  ~GenerateHistogramImpl() = default;
-
-  /**
-   * @function operator()
-   * @brief This function serves as the execute method
-   */
-  void operator()() const
-  {
-    if(m_Mask)
-    {
-      // This section extracts out the data into a separate storage class. Note that
-      // this could get real ugly for an out-of-core DataArray
-      const usize numTuples = m_InputStore.getNumberOfTuples();
-      std::vector<Type> data;
-      data.reserve(numTuples);
-      for(usize i = 0; i < numTuples; i++)
-      {
-        if(m_Mask->isTrue(i))
-        {
-          data.push_back(m_InputStore[i]);
-        }
-      }
-      data.shrink_to_fit();
-
-      auto minMax = std::minmax_element(data.begin(), data.end());
-      std::pair<Type, Type> range = std::make_pair(*minMax.first, *minMax.second + static_cast<Type>(1.0));
-      serial::GenerateHistogram(data, m_BinRangesStore, range, m_ShouldCancel, m_NumBins, m_HistogramStore, m_Overflow);
-    }
-    else
-    {
-      serial::GenerateHistogram(m_InputStore, m_BinRangesStore, m_Range, m_ShouldCancel, m_NumBins, m_HistogramStore, m_Overflow);
-    }
-
-    // Calculate most populated array
-    auto maxElementIt = std::max_element(m_HistogramStore.begin(), m_HistogramStore.end());
-    uint64 index = std::distance(m_HistogramStore.begin(), maxElementIt);
-    m_MostPopulatedStore.setComponent(0, 0, index);
-    m_MostPopulatedStore.setComponent(0, 1, m_HistogramStore[index]);
-  }
-
-private:
-  const std::atomic_bool& m_ShouldCancel;
-  const int32 m_NumBins = 1;
-  std::pair<Type, Type> m_Range = {static_cast<Type>(0.0), static_cast<Type>(0.0)};
-  const AbstractDataStore<Type>& m_InputStore;
-  AbstractDataStore<Type>& m_BinRangesStore;
-  AbstractDataStore<SizeType>& m_HistogramStore;
-  AbstractDataStore<SizeType>& m_MostPopulatedStore;
-  const std::unique_ptr<mask_compare_utilities::MaskCompare>& m_Mask;
-  std::atomic<usize>& m_Overflow;
-};
-
 template <typename T>
 using FeatureHasDataStatsType = std::tuple<std::vector<uint64>, std::vector<T>, std::vector<T>, std::vector<float32>, std::vector<std::map<T, uint64>>>;
 
@@ -442,19 +94,5 @@ FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<
 
   return {std::make_tuple(length, min, max, summation, modalMaps)};
 }
-
-/**
- * @class InstantiateHistogramImplFunctor
- * @brief This is a compatibility functor that leverages existing typecasting functions to create the appropriately typed GenerateHistogramImpl() cleanly.
- * Designed for compatibility with the existing parallel execution classes.
- */
-struct InstantiateHistogramImplFunctor
-{
-  template <typename T, class... ArgsT>
-  auto operator()(const IDataArray* inputArray, IDataArray* binRangesArray, ArgsT&&... args)
-  {
-    return GenerateHistogramImpl(inputArray->template getIDataStoreRefAs<AbstractDataStore<T>>(), binRangesArray->template getIDataStoreRefAs<AbstractDataStore<T>>(), std::forward<ArgsT>(args)...);
-  }
-};
 } // namespace concurrent
 } // namespace nx::core::histogram_utilities

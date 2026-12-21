@@ -31,17 +31,22 @@ struct SIMPLNXCORE_EXPORT ComputeArrayHistogramInputValues
  * @class ComputeArrayHistogram
  * @brief Counts finite values from selected tuples in uniform bins.
  *
- * Automatic bounds include the maximum in the last bin. A constant goes in bin
- * zero. Custom ranges include the lower bound and exclude the upper bound.
- * Counts and winning bin information use UInt64. Float64 range pairs can round
- * even when the native integer values counted in different bins are distinct.
- * Both modal paths use the same classifier and copy the assigned pair per mode.
+ * Automatic bounds include the maximum in the last bin. An automatic constant
+ * goes in bin zero. Custom ranges include the lower bound and exclude the upper
+ * bound. Counts and the first winning index and count use UInt64.
+ * Counting and both modal paths use the same prepared classifier. Interior
+ * starts use the stored Float64 edge, except that Int64 and UInt64 boundaries
+ * outside [-2^53, 2^53] use the exact boundary before rounding. Each tied
+ * in-range mode contributes its stored pair in ascending native value order.
  *
- * Input and mask reads use sequential 65,536-value pages. The resident modal
- * calculation stores one count per distinct finite value. The external merge
- * sort can require two temporary files proportional to the selected value count.
- * Cancellation returns success and removes temporary files. Outputs from prior
- * arrays and earlier passes remain.
+ * Input and mask reads use sequential 65,536-value pages. For Int8 and UInt8,
+ * one pass records native frequencies for both range selection and counting.
+ * The resident modal calculation stores one count per distinct finite value.
+ * The external merge sort can require two temporary files proportional to the
+ * selected value count.
+ * The filter reports cancellation after the algorithm stops. Temporary files
+ * are removed on exit. Failure or cancellation can leave partial outputs,
+ * including earlier arrays, completed pages and some modal pairs.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayHistogram
 {

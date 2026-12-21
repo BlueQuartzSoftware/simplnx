@@ -1,1349 +1,1047 @@
 #include "ComputeArrayHistogramByFeature.hpp"
 
-#include "SimplnxCore/Filters/ComputeArrayHistogramByFeatureFilter.hpp"
+#include "simplnx/Common/Uuid.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
-#include "simplnx/DataStructure/DataGroup.hpp"
-#include "simplnx/DataStructure/INeighborList.hpp"
+#include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
 #include "simplnx/DataStructure/IO/Generic/IExternalSort.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
-#include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
-#include "simplnx/Utilities/HistogramUtilities.hpp"
-#include "simplnx/Utilities/ParallelAlgorithmUtilities.hpp"
-#include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
-#include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
-#include "simplnx/Utilities/ThrottledMessageHandler.hpp"
+#include "simplnx/Utilities/Histogram/HistogramBins.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
+#include "simplnx/Utilities/MemoryUtilities.hpp"
 
-#include <algorithm>
+#include <fmt/format.h>
 #include <nonstd/span.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstring>
-#include <functional>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <tuple>
-#include <type_traits>
+#include <stdexcept>
 #include <vector>
 
 using namespace nx::core;
-
+namespace fs = std::filesystem;
 namespace
 {
-/**
- * @brief Discovers the output feature count with a single bounded scan of FeatureIds.
- * @param featureIdsStore Feature identifier store.
- * @param shouldCancel Cancellation flag.
- * @return One greater than the largest nonnegative identifier, zero for cancellation
- * or no nonnegative identifiers, or a bulk-read or conversion error.
- *
- * Fixed pages avoid a FeatureIds-sized resident buffer.
- */
-Result<usize> FindFeatureCount(const AbstractDataStore<int32>& featureIdsStore, const std::atomic_bool& shouldCancel)
+constexpr usize k_Page = 65536;
+constexpr uint64 k_Fixed = 64ULL * 1024;
+constexpr int32 k_RowLimit = -23815;
+constexpr int32 k_ShortRead = -23811;
+constexpr int32 k_WorkingMemory = -23821;
+constexpr int32 k_OutputOverflow = -23822;
+constexpr int32 k_ResidentLimit = -23823;
+constexpr int32 k_FileLimit = -23824;
+constexpr int32 k_InvalidId = -23825;
+constexpr int32 k_ListLimit = -23826;
+constexpr int32 k_Allocation = -23827;
+constexpr int32 k_TempLocation = -23828;
+constexpr int32 k_TempRead = -23829;
+constexpr int32 k_TempWrite = -23830;
+constexpr int32 k_SortCount = -23831;
+constexpr int32 k_NullProvider = -23832;
+constexpr int32 k_StoreException = -23833;
+constexpr int32 k_ModeOverflow = -23834;
+
+using ReservationType = CacheMemoryBudgetManager::WorkingMemoryReservation;
+
+uint64 AvailableMemory()
 {
-  constexpr usize k_ChunkTuples = 65536;
-  const usize numTuples = featureIdsStore.getNumberOfTuples();
-  std::vector<int32> buffer(k_ChunkTuples);
-  int32 maxFeatureId = -1;
-  for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
-  {
-    if(shouldCancel)
-    {
-      return {usize{0}};
-    }
-    const usize count = std::min(k_ChunkTuples, numTuples - offset);
-    Result<> readResult = featureIdsStore.copyIntoBuffer(offset, nonstd::span<int32>(buffer.data(), count));
-    if(readResult.invalid())
-    {
-      return ConvertInvalidResult<usize>(std::move(readResult));
-    }
-    for(usize index = 0; index < count; ++index)
-    {
-      maxFeatureId = std::max(maxFeatureId, buffer[index]);
-    }
-  }
-  if(maxFeatureId < 0)
-  {
-    return {usize{0}};
-  }
-  if(static_cast<uint64>(maxFeatureId) >= std::numeric_limits<usize>::max() - 1)
-  {
-    return MakeErrorResult<usize>(-23802, fmt::format("ComputeArrayHistogramByFeature: largest non-negative FeatureId ({}) cannot be converted to a feature count on this platform.", maxFeatureId));
-  }
-  return {static_cast<usize>(maxFeatureId) + 1};
+  const auto memory = memory_utilities::GetSystemMemoryInfo();
+  return static_cast<uint64>(std::max(0.0, memory.total_gb - memory.used_gb) * 0x1p30);
 }
-} // namespace
 
-/**
- * @class GenerateFeatureHistogramImpl
- * @brief Computes resident histograms for one parallel feature range.
- * @tparam Type Input and bin-range value type.
- * @tparam SizeType Histogram count value type.
- *
- * Each worker borrows the resident stores and owns only its feature-scale
- * buffers. Precomputed bin geometry lets one bounded cell scan update all
- * features in the worker range.
- */
-template <typename Type, std::integral SizeType>
-class GenerateFeatureHistogramImpl
+struct Execution
 {
-public:
-  /**
-   * @brief Creates a resident worker with modal-range output.
-   * @param inputStore Input values.
-   * @param binRangesStore Receives bin ranges.
-   * @param modalBinRangesList Receives modal bin ranges.
-   * @param featureIdsStore Maps tuples to features.
-   * @param histMin User-defined histogram minimum.
-   * @param histMax User-defined histogram maximum.
-   * @param histFullRange True to derive each feature range from its values.
-   * @param shouldCancel Cancellation flag.
-   * @param numBins Number of histogram bins.
-   * @param histogramStore Receives bin counts.
-   * @param mostPopulatedStore Receives most-populated bin data.
-   * @param mask Selects accepted tuples.
-   * @param overflow Counts values outside configured ranges.
-   * @param reportProgress Reports progress.
-   * @param taskResult Stores the first bulk-I/O error from all feature workers.
-   * @pre Referenced stores, mask, and progress callback outlive this worker.
-   */
-  GenerateFeatureHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, NeighborList<Type>* modalBinRangesList,
-                               const AbstractDataStore<int32>& featureIdsStore, float64 histMin, float64 histMax, bool histFullRange, const std::atomic_bool& shouldCancel, const int32 numBins,
-                               AbstractDataStore<SizeType>& histogramStore, AbstractDataStore<SizeType>& mostPopulatedStore, const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask,
-                               std::atomic<usize>& overflow, const std::function<void(usize)>& reportProgress, copy_from_array::ParallelTaskResult& taskResult)
-  : m_InputStore(inputStore)
-  , m_ShouldCancel(shouldCancel)
-  , m_NumBins(numBins)
-  , m_BinRangesStore(binRangesStore)
-  , m_ModalBinRangesList(modalBinRangesList)
-  , m_HistMin(histMin)
-  , m_HistMax(histMax)
-  , m_HistFullRange(histFullRange)
-  , m_HistogramStore(histogramStore)
-  , m_MostPopulatedStore(mostPopulatedStore)
-  , m_FeatureIdsStore(featureIdsStore)
-  , m_Mask(mask)
-  , m_Overflow(overflow)
-  , m_ReportProgress(reportProgress)
-  , m_TaskResult(taskResult)
+  const std::atomic_bool& cancel;
+  ThrottledMessageHandler& progress;
+  Result<> status;
+  // Created arrays and list buffers can outlive the pass over a single input.
+  // Account for those results across the whole invocation.
+  uint64 resident_remaining = AvailableMemory();
+  std::vector<ReservationType> retained;
+
+  bool admitResident(uint64 count, uint64 bytesEach)
   {
-  }
-
-  /**
-   * @brief Creates a resident worker without modal-range output.
-   * @param inputStore Input values.
-   * @param binRangesStore Receives bin ranges.
-   * @param featureIdsStore Maps tuples to features.
-   * @param histMin User-defined histogram minimum.
-   * @param histMax User-defined histogram maximum.
-   * @param histFullRange True to derive each feature range from its values.
-   * @param shouldCancel Cancellation flag.
-   * @param numBins Number of histogram bins.
-   * @param histogramStore Receives bin counts.
-   * @param mostPopulatedStore Receives most-populated bin data.
-   * @param mask Selects accepted tuples.
-   * @param overflow Counts values outside configured ranges.
-   * @param reportProgress Reports progress.
-   * @param taskResult Stores the first bulk-I/O error from all feature workers.
-   * @pre Referenced stores, mask, and progress callback outlive this worker.
-   */
-  GenerateFeatureHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, const AbstractDataStore<int32>& featureIdsStore, float64 histMin, float64 histMax,
-                               bool histFullRange, const std::atomic_bool& shouldCancel, const int32 numBins, AbstractDataStore<SizeType>& histogramStore,
-                               AbstractDataStore<SizeType>& mostPopulatedStore, const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask, std::atomic<usize>& overflow,
-                               const std::function<void(usize)>& reportProgress, copy_from_array::ParallelTaskResult& taskResult)
-  : m_InputStore(inputStore)
-  , m_ShouldCancel(shouldCancel)
-  , m_NumBins(numBins)
-  , m_BinRangesStore(binRangesStore)
-  , m_ModalBinRangesList(nullptr)
-  , m_HistMin(histMin)
-  , m_HistMax(histMax)
-  , m_HistFullRange(histFullRange)
-  , m_HistogramStore(histogramStore)
-  , m_MostPopulatedStore(mostPopulatedStore)
-  , m_FeatureIdsStore(featureIdsStore)
-  , m_Mask(mask)
-  , m_Overflow(overflow)
-  , m_ReportProgress(reportProgress)
-  , m_TaskResult(taskResult)
-  {
-  }
-
-  /**
-   * @brief Destroys the resident histogram worker.
-   */
-  ~GenerateFeatureHistogramImpl() = default;
-
-  /**
-   * @brief Computes one parallel feature range.
-   * @param range Inclusive-exclusive feature range.
-   */
-  void operator()(const Range& range) const
-  {
-    compute(range.min(), range.max());
-  }
-
-  /**
-   * @brief Computes histograms for an inclusive-exclusive feature range.
-   * @param start First feature identifier.
-   * @param end One past the last feature identifier.
-   *
-   * The method first builds feature-scale bin geometry. One fixed-page cell scan
-   * then routes every accepted tuple to its feature. Finalization writes counts,
-   * ranges, most-populated bins, and optional modal ranges.
-   */
-  void compute(usize start, usize end) const
-  {
-    const usize numTuples = m_FeatureIdsStore.getNumberOfTuples();
-    const usize numCurrentFeatures = end - start;
-
-    auto [length, min, max, summation, modalMaps] = histogram_utilities::concurrent::CalculateFeatureHasDataStats(m_InputStore, m_FeatureIdsStore, start, end, m_Mask, {}, m_ShouldCancel);
-    if(m_ShouldCancel)
+    if(bytesEach != 0 && count > resident_remaining / bytesEach)
     {
-      return;
+      return check(
+          MakeErrorResult(k_ResidentLimit, fmt::format("The resident outputs need {} entries of {} bytes but only {} bytes remain. Reduce Number of Bins, renumber feature IDs or use disk storage.",
+                                                       count, bytesEach, resident_remaining)));
     }
-
-    // Precompute feature-scale bin data so one cell scan updates every histogram.
-    std::vector<Type> histMinPerFeature(numCurrentFeatures, static_cast<Type>(0));
-    std::vector<float32> incrementPerFeature(numCurrentFeatures, 0.0F);
-    std::vector<std::vector<Type>> rangesPerFeature(numCurrentFeatures);
-    std::vector<std::vector<uint64>> histogramPerFeature(numCurrentFeatures);
-
-    for(usize localFeatureIndex = 0; localFeatureIndex < numCurrentFeatures; localFeatureIndex++)
-    {
-      if(m_ShouldCancel || m_TaskResult.shouldAbort())
-      {
-        return;
-      }
-
-      rangesPerFeature[localFeatureIndex] = std::vector<Type>(m_NumBins * 2);
-      histogramPerFeature[localFeatureIndex] = std::vector<uint64>(m_NumBins, 0);
-
-      if(length[localFeatureIndex] == 0)
-      {
-        continue; // Empty features retain zeroed output values.
-      }
-
-      auto histMin = static_cast<Type>(m_HistMin);
-      auto histMax = static_cast<Type>(m_HistMax);
-      if(m_HistFullRange)
-      {
-        histMin = min[localFeatureIndex];
-        histMax = max[localFeatureIndex] + static_cast<Type>(1.0);
-      }
-
-      histogram_utilities::serial::FillBinRanges(rangesPerFeature[localFeatureIndex], std::make_pair(histMin, histMax), m_NumBins);
-
-      const float32 increment = histogram_utilities::serial::CalculateIncrement(histMin, histMax, m_NumBins);
-      histMinPerFeature[localFeatureIndex] = histMin;
-      incrementPerFeature[localFeatureIndex] = increment;
-
-      // A near-zero increment places all accepted values in bin zero.
-      if(std::fabs(increment) < 1E-10)
-      {
-        histogramPerFeature[localFeatureIndex][0] = length[localFeatureIndex];
-      }
-    }
-
-    // Fixed pages route each accepted tuple without a per-feature cell rescan.
-    constexpr usize k_ChunkTuples = 65536;
-    auto featureIdsBuffer = std::make_unique<int32[]>(k_ChunkTuples);
-    auto valueBuffer = std::make_unique<Type[]>(k_ChunkTuples);
-
-    for(usize chunkStart = 0; chunkStart < numTuples; chunkStart += k_ChunkTuples)
-    {
-      if(m_ShouldCancel)
-      {
-        return;
-      }
-
-      const usize chunkTupleCount = std::min(k_ChunkTuples, numTuples - chunkStart);
-      Result<> readResult = m_FeatureIdsStore.copyIntoBuffer(chunkStart, nonstd::span<int32>(featureIdsBuffer.get(), chunkTupleCount));
-      if(readResult.invalid())
-      {
-        m_TaskResult.store(std::move(readResult));
-        return;
-      }
-      readResult = m_InputStore.copyIntoBuffer(chunkStart, nonstd::span<Type>(valueBuffer.get(), chunkTupleCount));
-      if(readResult.invalid())
-      {
-        m_TaskResult.store(std::move(readResult));
-        return;
-      }
-
-      for(usize cellIdx = 0; cellIdx < chunkTupleCount; cellIdx++)
-      {
-        const usize globalIdx = chunkStart + cellIdx;
-        if(m_Mask != nullptr && !m_Mask->isTrue(globalIdx))
-        {
-          continue;
-        }
-
-        const int32 featureId = featureIdsBuffer[cellIdx];
-        if(featureId < static_cast<int32>(start) || featureId >= static_cast<int32>(end))
-        {
-          continue; // Another worker owns this feature.
-        }
-
-        const usize localFeatureIndex = static_cast<usize>(featureId) - start;
-        if(length[localFeatureIndex] == 0)
-        {
-          continue;
-        }
-
-        const float32 increment = incrementPerFeature[localFeatureIndex];
-        if(std::fabs(increment) < 1E-10)
-        {
-          continue; // The first pass already counted this degenerate feature in bin zero.
-        }
-
-        // vector<bool> yields a proxy, so CalculateBin needs a concrete Type value.
-        const Type histMin = histMinPerFeature[localFeatureIndex];
-        const Type value = valueBuffer[cellIdx];
-        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
-        const auto bin = static_cast<int32>(histogram_utilities::serial::CalculateBin(value, histMin, increment));
-        if((bin >= 0) && (bin < m_NumBins))
-        {
-          histogramPerFeature[localFeatureIndex][bin]++;
-        }
-        else
-        {
-          m_Overflow++;
-        }
-      }
-    }
-
-    // Finalize feature-scale outputs after the cell scan completes.
-    usize progressIncrement = numCurrentFeatures / 100;
-    usize progressCount = 0;
-    for(usize j = start; j < end; j++)
-    {
-      if(m_ShouldCancel || m_TaskResult.shouldAbort())
-      {
-        return;
-      }
-      const usize localFeatureIndex = j - start;
-      const std::vector<uint64>& histogram = histogramPerFeature[localFeatureIndex];
-      const std::vector<Type>& ranges = rangesPerFeature[localFeatureIndex];
-
-      if(length[localFeatureIndex] > 0)
-      {
-        const Type histMin = histMinPerFeature[localFeatureIndex];
-        const float32 increment = incrementPerFeature[localFeatureIndex];
-
-        // Boolean input cannot produce modal NeighborList output.
-        if constexpr(!std::is_same_v<Type, bool>)
-        {
-          if(m_ModalBinRangesList != nullptr)
-          {
-            if(std::fabs(increment) < 1E-10)
-            {
-              // Use this feature's histogram bounds for the degenerate modal range.
-              m_ModalBinRangesList->addEntry(j, ranges.front());
-              m_ModalBinRangesList->addEntry(j, ranges.back());
-            }
-            else if(!modalMaps[localFeatureIndex].empty())
-            {
-              auto pr = std::max_element(modalMaps[localFeatureIndex].begin(), modalMaps[localFeatureIndex].end(), [](const auto& x, const auto& y) { return x.second < y.second; });
-              int maxCount = pr->second;
-
-              for(const auto& modalPair : modalMaps[localFeatureIndex])
-              {
-                if(modalPair.second == maxCount)
-                {
-                  const Type mode = modalPair.first;
-                  const auto modalRange = statistics_calculations::FindModalBinRange(mode, histMin, increment, m_NumBins, nonstd::span<const Type>(ranges.data(), ranges.size()));
-                  if(modalRange.has_value())
-                  {
-                    m_ModalBinRangesList->addEntry(j, modalRange->first);
-                    m_ModalBinRangesList->addEntry(j, modalRange->second);
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
-      for(usize k = 0; k < histogram.size(); k++)
-      {
-        m_HistogramStore.setComponent(j, k, histogram[k]);
-      }
-      for(usize k = 0; k < ranges.size(); k++)
-      {
-        m_BinRangesStore.setComponent(j, k, ranges[k]);
-      }
-
-      auto maxElementIt = std::ranges::max_element(histogram);
-      uint64 index = std::distance(histogram.begin(), maxElementIt);
-      m_MostPopulatedStore.setComponent(j, 0, index);
-      m_MostPopulatedStore.setComponent(j, 1, histogram[index]);
-
-      progressCount++;
-      if(progressCount > progressIncrement)
-      {
-        m_ReportProgress(progressCount);
-        progressCount = 0;
-      }
-    }
-
-    m_ReportProgress(progressCount);
+    resident_remaining -= count * bytesEach;
+    return running();
   }
 
-private:
-  const std::atomic_bool& m_ShouldCancel;
-  float64 m_HistMin;
-  float64 m_HistMax;
-  bool m_HistFullRange;
-  int32 m_NumBins;
-  const std::unique_ptr<mask_compare_utilities::MaskCompare>& m_Mask;
-  const AbstractDataStore<Type>& m_InputStore;
-  const AbstractDataStore<int32>& m_FeatureIdsStore;
-  AbstractDataStore<SizeType>& m_HistogramStore;
-  AbstractDataStore<Type>& m_BinRangesStore;
-  AbstractDataStore<uint64>& m_MostPopulatedStore;
-  NeighborList<Type>* m_ModalBinRangesList;
-  std::atomic<usize>& m_Overflow;
-  const std::function<void(usize)>& m_ReportProgress;
-  copy_from_array::ParallelTaskResult& m_TaskResult;
-};
-
-/**
- * @struct InstantiateHistogramByFeatureImplFunctor
- * @brief Creates a typed resident histogram worker for parallel execution.
- */
-struct InstantiateHistogramByFeatureImplFunctor
-{
-  /**
-   * @brief Creates a worker with modal-range output.
-   * @tparam T Input and bin-range value type.
-   * @tparam ArgsT Forwarded worker argument types.
-   * @param modalBinRangesNL Untyped modal-range list.
-   * @param inputArray Input array.
-   * @param binRangesArray Bin-range output array.
-   * @param args Forwarded worker arguments.
-   * @return Typed resident histogram worker.
-   */
-  template <typename T, class... ArgsT>
-  auto operator()(INeighborList* modalBinRangesNL, const IDataArray* inputArray, IDataArray* binRangesArray, ArgsT&&... args)
+  bool retain(uint64 bytes)
   {
-    return GenerateFeatureHistogramImpl(inputArray->template getIDataStoreRefAs<AbstractDataStore<T>>(), binRangesArray->template getIDataStoreRefAs<AbstractDataStore<T>>(),
-                                        dynamic_cast<NeighborList<T>*>(modalBinRangesNL), std::forward<ArgsT>(args)...);
+    auto grant = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(bytes);
+    if(!fits(bytes, grant.sizeBytes()))
+    {
+      return false;
+    }
+    retained.push_back(std::move(grant));
+    return true;
+  }
+  bool running() const
+  {
+    return status.valid() && !cancel;
   }
 
-  /**
-   * @brief Creates a worker without modal-range output.
-   * @tparam T Input and bin-range value type.
-   * @tparam ArgsT Forwarded worker argument types.
-   * @param inputArray Input array.
-   * @param binRangesArray Bin-range output array.
-   * @param args Forwarded worker arguments.
-   * @return Typed resident histogram worker.
-   */
-  template <typename T, class... ArgsT>
-  auto operator()(const IDataArray* inputArray, IDataArray* binRangesArray, ArgsT&&... args)
+  bool check(Result<>&& transfer)
   {
-    return GenerateFeatureHistogramImpl(inputArray->template getIDataStoreRefAs<AbstractDataStore<T>>(), binRangesArray->template getIDataStoreRefAs<AbstractDataStore<T>>(),
-                                        std::forward<ArgsT>(args)...);
+    image_processing::AccumulateTransferResult(status, std::move(transfer));
+    return running();
+  }
+
+  bool fits(uint64 required, uint64 grant)
+  {
+    if(required > grant)
+    {
+      return check(MakeErrorResult(
+          k_WorkingMemory,
+          fmt::format("Feature histogram buffers need {} bytes but only {} bytes are available. Reduce Number of Bins, disable Calculate Modal Bin Ranges or increase the cache budget.", required,
+                      grant)));
+    }
+    return running();
   }
 };
 
-namespace
+usize FindRows(Execution& run, const AbstractDataStore<int32>& ids)
 {
-constexpr usize k_HistogramChunkTuples = 65536; // Bounds each scanline input page.
-
-/**
- * @brief Multiplies two allocation dimensions without usize overflow.
- * @param lhs First dimension.
- * @param rhs Second dimension.
- * @param product Receives the product when representable.
- * @return True when the product fits usize.
- */
-bool CheckedMultiply(usize lhs, usize rhs, usize& product)
-{
-  if(lhs != 0 && rhs > std::numeric_limits<usize>::max() / lhs)
-  {
-    return false;
-  }
-  product = lhs * rhs;
-  return true;
-}
-
-template <typename T>
-constexpr uint64 k_ModalRecordSize = sizeof(int32) + sizeof(T) + sizeof(uint64); // Feature, value, and tuple identifier bytes.
-
-/**
- * @brief Serializes a modal candidate as (feature ID, value, original tuple).
- * @tparam T Modal value type.
- * @param bytes Destination record bytes.
- * @param featureId Feature identifier.
- * @param value Modal candidate value.
- * @param originalTupleIndex Source tuple identifier.
- *
- * The tuple identifier provides deterministic ordering for equal values.
- */
-template <typename T>
-void EncodeModalRecord(nonstd::span<std::byte> bytes, int32 featureId, T value, uint64 originalTupleIndex)
-{
-  std::memcpy(bytes.data(), &featureId, sizeof(featureId));
-  std::memcpy(bytes.data() + sizeof(featureId), &value, sizeof(value));
-  std::memcpy(bytes.data() + sizeof(featureId) + sizeof(value), &originalTupleIndex, sizeof(originalTupleIndex));
-}
-
-/**
- * @brief Deserializes one modal candidate record.
- * @tparam T Modal value type.
- * @param bytes Source record bytes.
- * @param featureId Receives the feature identifier.
- * @param value Receives the modal candidate value.
- * @param originalTupleIndex Receives the source tuple identifier.
- */
-template <typename T>
-void DecodeModalRecord(nonstd::span<const std::byte> bytes, int32& featureId, T& value, uint64& originalTupleIndex)
-{
-  std::memcpy(&featureId, bytes.data(), sizeof(featureId));
-  std::memcpy(&value, bytes.data() + sizeof(featureId), sizeof(value));
-  std::memcpy(&originalTupleIndex, bytes.data() + sizeof(featureId) + sizeof(value), sizeof(originalTupleIndex));
-}
-
-/**
- * @brief Orders modal records by feature, value, and tuple identifier.
- * @tparam T Modal value type.
- * @param left First serialized modal record.
- * @param right Second serialized modal record.
- * @return Negative, zero, or positive lexical comparison result.
- *
- * Equal values become contiguous while the tuple identifier keeps the order deterministic.
- */
-template <typename T>
-int32 CompareModalRecords(nonstd::span<const std::byte> left, nonstd::span<const std::byte> right)
-{
-  int32 leftFeature = 0;
-  int32 rightFeature = 0;
-  T leftValue{};
-  T rightValue{};
-  uint64 leftIndex = 0;
-  uint64 rightIndex = 0;
-  DecodeModalRecord(left, leftFeature, leftValue, leftIndex);
-  DecodeModalRecord(right, rightFeature, rightValue, rightIndex);
-  if(leftFeature != rightFeature)
-  {
-    return leftFeature < rightFeature ? -1 : 1;
-  }
-  if(leftValue < rightValue)
-  {
-    return -1;
-  }
-  if(rightValue < leftValue)
-  {
-    return 1;
-  }
-  if(leftIndex == rightIndex)
+  const usize size = ids.getNumberOfTuples();
+  if(size == 0 || !run.running())
   {
     return 0;
   }
-  return leftIndex < rightIndex ? -1 : 1;
-}
-
-/**
- * @brief Tests value equality with only operator<.
- * @tparam T Numeric value type.
- * @param left First value.
- * @param right Second value.
- * @return True when neither value is less than the other.
- */
-template <typename T>
-bool EquivalentModalValues(const T& left, const T& right)
-{
-  return !(left < right) && !(right < left);
-}
-
-/**
- * @brief Tests the histogram half-open range.
- * @tparam T Numeric value type.
- * @param value Value to test.
- * @param minimum Inclusive lower bound.
- * @param maximum Exclusive upper bound.
- * @return True when value is in [minimum, maximum).
- */
-template <typename T>
-bool IsInHistogramRange(const T& value, const T& minimum, const T& maximum)
-{
-  return !(value < minimum) && value < maximum;
-}
-
-/**
- * @brief Streams sorted modal records and reports each feature/value run.
- * @tparam T Modal value type.
- * @tparam GroupFunction Callable that accepts feature, value, and count.
- * @param externalSort Finished modal-record sorter.
- * @param shouldCancel Cancellation flag.
- * @param groupFunction Receives each contiguous modal-value run.
- * @return Sort I/O or cancellation result.
- *
- * Reading in fixed record pages bounds memory while the external sorter keeps
- * exact modal grouping from requiring the full input in RAM.
- */
-template <typename T, typename GroupFunction>
-Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::atomic_bool& shouldCancel, const GroupFunction& groupFunction)
-{
-  constexpr uint64 k_RecordsPerRead = k_HistogramChunkTuples;
-  std::vector<std::byte> bytes(static_cast<usize>(k_RecordsPerRead * k_ModalRecordSize<T>));
-  std::optional<int32> currentFeature;
-  // Meaningful only while currentFeature holds a value. The loop always sets the two together.
-  T currentValue{};
-  uint64 currentCount = 0;
-  const uint64 totalRecords = externalSort.recordCount();
-  for(uint64 offset = 0; offset < totalRecords; offset += k_RecordsPerRead)
+  auto grant = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(std::min(size, k_Page) * sizeof(int32));
+  if(!run.fits(sizeof(int32), grant.sizeBytes()))
   {
-    if(shouldCancel)
+    return 0;
+  }
+  std::vector<int32> page(grant.sizeBytes() / sizeof(int32));
+  int32 maximum = -1;
+  run.progress.reset(size, "Finding feature IDs");
+  for(usize offset = 0; offset < size;)
+  {
+    const usize count = std::min(size - offset, page.size());
+    if(!run.running() || !run.check(ids.copyIntoBuffer(offset, {page.data(), count})))
     {
-      return {};
+      return 0;
     }
-    const uint64 count = std::min(k_RecordsPerRead, totalRecords - offset);
-    Result<uint64> readResult = externalSort.read(offset, count, nonstd::span<std::byte>(bytes.data(), static_cast<usize>(count * k_ModalRecordSize<T>)), shouldCancel);
-    if(readResult.invalid())
+    maximum = std::max(maximum, *std::max_element(page.data(), page.data() + count));
+    offset += count;
+    run.progress.incrementPercent(count);
+  }
+  return maximum < 0 ? 0 : static_cast<usize>(maximum) + 1;
+}
+
+struct Outputs
+{
+  UInt64ArrayType& counts;
+  Float64ArrayType& ranges;
+  UInt64ArrayType& winners;
+  NeighborList<float64>* modes;
+
+  bool prepare(Execution& run, usize rows, usize bins) const
+  {
+    if(modes != nullptr && rows > static_cast<usize>(std::numeric_limits<int32>::max()))
     {
-      return ConvertResult(std::move(readResult));
+      return run.check(MakeErrorResult(k_RowLimit, fmt::format("The modal list needs {} rows, above its Int32 limit. Renumber the feature IDs or disable Calculate Modal Bin Ranges.", rows)));
     }
-    if(readResult.value() != count)
+    constexpr uint64 k_MaxBytes = std::numeric_limits<usize>::max();
+    const uint64 rowBytes = static_cast<uint64>(bins) * 24 + 16;
+    if(rows > k_MaxBytes / rowBytes)
     {
-      return MakeErrorResult(
-          -23811, fmt::format("ComputeArrayHistogramByFeature: external modal sort short read at record offset {}: requested {} records but received {}.", offset, count, readResult.value()));
+      return run.check(
+          MakeErrorResult(k_OutputOverflow, fmt::format("The byte count for {} feature rows of {} bins exceeds the platform limit. Reduce Number of Bins or renumber the feature IDs.", rows, bins)));
     }
-    for(uint64 index = 0; index < count; ++index)
+    if(rows != 0 && !run.fits(k_Fixed + rowBytes - 16, CacheMemoryBudgetManager::Instance().maximumWorkingMemoryBytes()))
     {
-      int32 feature = 0;
-      T value{};
-      uint64 originalIndex = 0;
-      const usize byteOffset = static_cast<usize>(index * k_ModalRecordSize<T>);
-      DecodeModalRecord(nonstd::span<const std::byte>(bytes.data() + byteOffset, k_ModalRecordSize<T>), feature, value, originalIndex);
-      if(currentFeature.has_value() && *currentFeature == feature && EquivalentModalValues(currentValue, value))
+      return false;
+    }
+    // The output actions have no data yet. Admit the combined resident allocations before growing any one of them.
+    uint64 resident = 0;
+    for(auto* outputPtr : std::array<IDataArray*, 3>{&counts, &ranges, &winners})
+    {
+      if(!IsOutOfCore(*outputPtr))
       {
-        if(currentCount == std::numeric_limits<uint64>::max())
-        {
-          return MakeErrorResult(-23812, fmt::format("ComputeArrayHistogramByFeature: modal-value count for FeatureId {} and value {} exceeds uint64.", *currentFeature, currentValue));
-        }
-        ++currentCount;
+        resident += outputPtr->getNumberOfComponents() * sizeof(uint64);
       }
-      else
+    }
+
+    const bool diskList = modes != nullptr && IsOutOfCore(*modes);
+    // A list store can retain every row, plus size and offset tables during
+    // transfer. Allow space for per-row allocation bookkeeping even for gaps.
+    constexpr uint64 k_ListRowBytes = sizeof(std::vector<float64>) + 2 * sizeof(uint64) + sizeof(int32) + 32;
+    const uint64 listMetadata = rows * k_ListRowBytes + 2 * sizeof(uint64);
+    if(modes != nullptr && !diskList)
+    {
+      resident += k_ListRowBytes;
+    }
+    if(!run.admitResident(rows, resident))
+    {
+      return false;
+    }
+    if(diskList && rows != 0)
+    {
+      // Check the capacity before changing any shape. Take the actual grant
+      // only after destination preparation so it cannot block that operation.
+      auto& manager = CacheMemoryBudgetManager::Instance();
+      const uint64 limit = manager.maximumWorkingMemoryBytes();
+      if(!run.fits(listMetadata, limit - std::min(limit, manager.reservedWorkingMemoryBytes())))
       {
-        if(currentFeature.has_value())
-        {
-          groupFunction(*currentFeature, currentValue, currentCount);
-        }
-        currentFeature = feature;
-        currentValue = value;
-        currentCount = 1;
+        return false;
       }
+    }
+    for(auto* outputPtr : std::array<IDataArray*, 3>{&counts, &ranges, &winners})
+    {
+      if(!run.running() || !run.check(outputPtr->resizeTuples({rows})))
+      {
+        return false;
+      }
+    }
+    if(rows != 0)
+    {
+      for(auto* outputPtr : std::array<IDataArray*, 3>{&counts, &ranges, &winners})
+      {
+        if(!run.running() || !run.check(PrepareStoreForWrite(outputPtr->getIDataStoreRef())))
+        {
+          return false;
+        }
+      }
+      if(diskList && !run.retain(listMetadata))
+      {
+        return false;
+      }
+    }
+    if(modes != nullptr && (!run.running() || !run.check(modes->resizeTuples({rows}))))
+    {
+      return false;
+    }
+    return rows != 0;
+  }
+};
+struct Input
+{
+  const IDataArray& values;
+  const Int32ArrayType& ids;
+  const IDataArray* mask = nullptr;
+  usize rows = 0;
+  usize bins = 0;
+  const ComputeArrayHistogramByFeatureInputValues& settings;
+  uint64 excluded = 0;
+};
+
+// Pages are measured in scalars. The first and last tuple may each be partial.
+template <class T, class VisitorT>
+void Visit(Execution& run, const Input& input, usize capacity, const VisitorT& visit)
+{
+  const auto& values = input.values.getIDataStoreRefAs<AbstractDataStore<T>>();
+  const auto& ids = input.ids.getDataStoreRef();
+  const usize components = values.getNumberOfComponents();
+  std::vector<T> page(capacity);
+  std::vector<int32> features(capacity);
+  const bool boolean = input.mask != nullptr && input.mask->getDataType() == DataType::boolean;
+  std::unique_ptr<bool[]> flags;
+  std::vector<uint8> bytes;
+  if(boolean)
+  {
+    flags = std::make_unique<bool[]>(capacity);
+  }
+  else if(input.mask != nullptr)
+  {
+    bytes.resize(capacity);
+  }
+  const usize size = values.getSize();
+  run.progress.reset(size, "Reading feature values");
+  for(usize offset = 0; offset < size && run.running();)
+  {
+    const usize count = std::min(size - offset, capacity);
+    const usize first = offset / components;
+    const usize tuples = (offset + count - 1) / components - first + 1;
+    if(!run.check(values.copyIntoBuffer(offset, {page.data(), count})) || !run.check(ids.copyIntoBuffer(first, {features.data(), tuples})))
+    {
+      return;
+    }
+    if(input.mask != nullptr)
+    {
+      auto result = boolean ? input.mask->getIDataStoreRefAs<AbstractDataStore<bool>>().copyIntoBuffer(first, {flags.get(), tuples}) :
+                              input.mask->getIDataStoreRefAs<AbstractDataStore<uint8>>().copyIntoBuffer(first, {bytes.data(), tuples});
+      if(!run.check(std::move(result)))
+      {
+        return;
+      }
+    }
+    for(usize i = 0; i < count; ++i)
+    {
+      const usize tuple = (offset + i) / components - first;
+      if(input.mask != nullptr && !(boolean ? flags[tuple] : bytes[tuple] != 0))
+      {
+        continue;
+      }
+      const int32 id = features[tuple];
+      if(id <= 0 || !std::isfinite(page[i]))
+      {
+        continue;
+      }
+      if(static_cast<usize>(id) >= input.rows)
+      {
+        run.check(MakeErrorResult(k_InvalidId,
+                                  fmt::format("Feature ID {} exceeds the {} rows discovered for '{}'. Check that the IDs did not change during execution.", id, input.rows, input.ids.getName())));
+        return;
+      }
+      if(!visit(id, page[i]))
+      {
+        return;
+      }
+    }
+    offset += count;
+    run.progress.incrementPercent(count);
+  }
+}
+
+template <class T>
+struct Domain
+{
+  histogram::BinDefinition definition;
+  histogram::PreparedBins<T> prepared;
+
+  bool build(Execution& run, const Input& input, const histogram::Extent& extent, usize edgeBudget)
+  {
+    const auto range = input.settings.user_defined_range ? histogram::Range::Custom(input.settings.min_range, input.settings.max_range) : histogram::Range::Automatic(extent);
+    auto bins = histogram::MakeBins(range, input.settings.number_of_bins, run.cancel, edgeBudget);
+    if(bins.valid())
+    {
+      definition = std::move(bins.value());
+    }
+    if(!run.check(ConvertResult(std::move(bins))) || !run.fits(definition.storageBytes(), edgeBudget))
+    {
+      return false;
+    }
+    const usize cutBudget = sizeof(T) == 1 ? 0 : edgeBudget - definition.storageBytes();
+    auto classifier = histogram::Prepare<T>(definition, cutBudget, run.cancel);
+    if(classifier.valid())
+    {
+      prepared = std::move(classifier.value());
+    }
+    return run.check(ConvertResult(std::move(classifier))) && run.fits(definition.storageBytes() + prepared.storageBytes(), edgeBudget);
+  }
+
+  // A single custom domain serves every feature. Only this domain can hold a
+  // byte table, and only after mandatory buffers have been admitted.
+  bool accelerateBytes(Execution& run, ReservationType& grant)
+  {
+    if constexpr(std::is_same_v<T, uint8> || std::is_same_v<T, int8>)
+    {
+      constexpr usize k_TableBytes = 256 * sizeof(int32);
+      grant = CacheMemoryBudgetManager::Instance().tryReserveWorkingMemoryWithoutEviction(k_TableBytes);
+      if(grant.sizeBytes() == k_TableBytes)
+      {
+        auto classifier = histogram::Prepare<T>(definition, k_TableBytes, run.cancel);
+        if(classifier.valid())
+        {
+          prepared = std::move(classifier.value());
+        }
+        return run.check(ConvertResult(std::move(classifier))) && run.fits(prepared.storageBytes(), grant.sizeBytes());
+      }
+    }
+    return run.running();
+  }
+};
+
+// Serial publication preserves completed prefixes and stops at the first failed transfer.
+bool Publish(Execution& run, const Outputs& output, usize row, nonstd::span<const uint64> counts, const histogram::BinDefinition* definition, std::vector<float64>& ranges)
+{
+  const usize offset = row * counts.size();
+  for(usize i = 0; i < counts.size(); ++i)
+  {
+    if(i % 4096 == 0 && !run.running())
+    {
+      return false;
+    }
+    const auto bounds = definition != nullptr ? definition->pair(i) : std::pair{std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::quiet_NaN()};
+    ranges[2 * i] = bounds.first;
+    ranges[2 * i + 1] = bounds.second;
+  }
+  const auto winner = histogram::FirstMaximum(counts, run.cancel);
+  return run.running() && run.check(output.counts.getDataStoreRef().copyFromBuffer(offset, counts)) &&
+         run.check(output.ranges.getDataStoreRef().copyFromBuffer(2 * offset, {ranges.data(), ranges.size()})) &&
+         run.check(output.winners.getDataStoreRef().copyFromBuffer(2 * row, {winner.data(), winner.size()}));
+}
+
+// Keep only a bounded set of counters. When all rows fit, the common mode-disabled
+// case needs one input pass for custom limits and two for independent automatic limits.
+template <class T>
+void CountResident(Execution& run, Input& input, const Outputs& output, usize capacity, usize edgeBudget)
+{
+  const bool custom = input.settings.user_defined_range;
+  ReservationType byteTable;
+  std::vector<Domain<T>> domains(custom ? 1 : input.rows);
+  if(custom)
+  {
+    if(!domains.front().build(run, input, {}, edgeBudget) || !domains.front().accelerateBytes(run, byteTable))
+    {
+      return;
     }
   }
-  if(currentFeature.has_value())
+  else
   {
-    groupFunction(*currentFeature, currentValue, currentCount);
-  }
-  return {};
-}
-
-/**
- * @brief Exact provider-free modal fallback for one feature.
- * @tparam T Input value type.
- * @tparam MaskT Mask value type.
- * @tparam GroupFunction Callable that accepts modal value and count.
- * @param inputStore Input values.
- * @param featureIdsStore Maps tuples to features.
- * @param maskStore Optional mask store.
- * @param tupleCount Input tuple count.
- * @param featureId Feature to scan.
- * @param shouldCancel Cancellation flag.
- * @param groupFunction Receives each distinct value and count.
- * @return Bulk-I/O, count-overflow, or cancellation result.
- *
- * Repeated bounded scans select the next distinct value and count it. This can
- * be slower than external sorting, but it preserves exact results without an
- * input-sized scratch allocation when no external-sort provider is registered.
- */
-template <typename T, typename MaskT, typename GroupFunction>
-Result<> ScanFallbackModalGroups(const AbstractDataStore<T>& inputStore, const AbstractDataStore<int32>& featureIdsStore, const AbstractDataStore<MaskT>* maskStore, usize tupleCount, int32 featureId,
-                                 const std::atomic_bool& shouldCancel, const GroupFunction& groupFunction)
-{
-  auto values = std::make_unique<T[]>(k_HistogramChunkTuples);
-  std::vector<int32> features(k_HistogramChunkTuples);
-  auto masks = maskStore == nullptr ? nullptr : std::make_unique<MaskT[]>(k_HistogramChunkTuples);
-  const auto scan = [&](auto&& valueFunction) -> Result<> {
-    for(usize offset = 0; offset < tupleCount; offset += k_HistogramChunkTuples)
-    {
-      if(shouldCancel)
-      {
-        return {};
-      }
-      const usize count = std::min(k_HistogramChunkTuples, tupleCount - offset);
-      Result<> result = featureIdsStore.copyIntoBuffer(offset, nonstd::span<int32>(features.data(), count));
-      if(result.invalid())
-      {
-        return result;
-      }
-      result = inputStore.copyIntoBuffer(offset, nonstd::span<T>(values.get(), count));
-      if(result.invalid())
-      {
-        return result;
-      }
-      if(maskStore != nullptr)
-      {
-        result = maskStore->copyIntoBuffer(offset, nonstd::span<MaskT>(masks.get(), count));
-        if(result.invalid())
-        {
-          return result;
-        }
-      }
-      for(usize index = 0; index < count; ++index)
-      {
-        if(features[index] == featureId && (maskStore == nullptr || static_cast<bool>(masks[index])))
-        {
-          valueFunction(values[index]);
-        }
-      }
-    }
-    return {};
-  };
-
-  std::optional<T> previous;
-  while(!shouldCancel)
-  {
-    std::optional<T> next;
-    Result<> result = scan([&](const T& value) {
-      if((!previous.has_value() || *previous < value) && (!next.has_value() || value < *next))
-      {
-        next = value;
-      }
+    std::vector<histogram::Extent> extents(input.rows);
+    Visit<T>(run, input, capacity, [&](int32 id, T value) {
+      extents[id].observe(value);
+      return true;
     });
-    if(result.invalid() || shouldCancel)
+    for(usize i = 1; i < input.rows && run.running(); ++i)
     {
-      return result;
-    }
-    if(!next.has_value())
-    {
-      break;
-    }
-    uint64 count = 0;
-    bool countOverflow = false;
-    result = scan([&](const T& value) {
-      if(EquivalentModalValues(value, *next))
+      if(extents[i].hasFinite() && !domains[i].build(run, input, extents[i], edgeBudget))
       {
-        if(count == std::numeric_limits<uint64>::max())
-        {
-          countOverflow = true;
-          return;
-        }
-        ++count;
+        return;
       }
-    });
-    if(result.invalid() || shouldCancel)
-    {
-      return result;
     }
-    if(countOverflow)
-    {
-      return MakeErrorResult(-23812, fmt::format("ComputeArrayHistogramByFeature: modal-value count for FeatureId {} and value {} exceeds uint64.", featureId, *next));
-    }
-    groupFunction(*next, count);
-    previous = next;
   }
-  return {};
+  if(!run.running())
+  {
+    return;
+  }
+  std::vector<uint64> counts(input.rows * input.bins);
+  Visit<T>(run, input, capacity, [&](int32 id, T value) {
+    const auto bin = domains[custom ? 0 : id].prepared.classify(value);
+    if(bin)
+    {
+      ++counts[static_cast<usize>(id) * input.bins + *bin];
+    }
+    else
+    {
+      ++input.excluded;
+    }
+    return true;
+  });
+  std::vector<float64> ranges(2 * input.bins);
+  run.progress.reset(input.rows, "Writing feature histograms");
+  for(usize i = 0; i < input.rows && run.running(); ++i)
+  {
+    const auto& definition = domains[custom ? 0 : i].definition;
+    if(!Publish(run, output, i, {counts.data() + i * input.bins, input.bins}, definition.size() == 0 ? nullptr : &definition, ranges))
+    {
+      return;
+    }
+    run.progress.incrementPercent(1);
+  }
 }
 
-/**
- * @brief Computes one bounded histogram for a type-dispatched input array.
- * @tparam T Input and bin-range value type.
- * @tparam MaskT Mask value type.
- * @param inputArray Input array.
- * @param binRangesArray Receives bin ranges.
- * @param featureIdsStore Maps tuples to features.
- * @param maskStore Optional mask store.
- * @param countsArray Receives histogram counts.
- * @param mostPopulatedArray Receives most-populated bin data.
- * @param modalBinRanges Optional modal-range list.
- * @param inputValues Histogram parameters.
- * @param numFeatures Number of discovered features.
- * @param overflow Counts values outside histogram ranges.
- * @param shouldCancel Cancellation flag.
- * @return Validation, bulk-I/O, sort, overflow, or cancellation result.
- *
- * The algorithm separates discovery, bin construction, counting, modal reduction,
- * and output writes. Cell scans use fixed pages. Feature-scale arrays depend on
- * feature and bin counts, not input tuple count. Exact modal values use external
- * sorting when available or repeated bounded scans otherwise. Cancellation before
- * final bulk writes leaves feature-scale output contents unwritten.
- */
-template <typename T, typename MaskT>
-Result<> GenerateScanlineHistogram(const IDataArray& inputArray, IDataArray& binRangesArray, const AbstractDataStore<int32>& featureIdsStore, const AbstractDataStore<MaskT>* maskStore,
-                                   DataArray<uint64>& countsArray, DataArray<uint64>& mostPopulatedArray, INeighborList* modalBinRanges, const ComputeArrayHistogramByFeatureInputValues& inputValues,
-                                   usize numFeatures, std::atomic<usize>& overflow, const std::atomic_bool& shouldCancel)
+// Pack precisely the feature and native value. Equal records are interchangeable
+// for a frequency reduction. No source ordinal or input-typed range is needed.
+template <class T>
+struct Record
 {
-  if constexpr(std::is_same_v<T, bool>)
+  std::array<std::byte, sizeof(int32) + sizeof(T)> data{};
+
+  Record() = default;
+  Record(int32 id, T value)
   {
-    if(modalBinRanges != nullptr)
-    {
-      return MakeErrorResult(-23813,
-                             fmt::format("ComputeArrayHistogramByFeature: Boolean input array '{}' cannot produce modal NeighborList output '{}'.", inputArray.getName(), modalBinRanges->getName()));
-    }
-  }
-  else if(modalBinRanges != nullptr && dynamic_cast<NeighborList<T>*>(modalBinRanges) == nullptr)
-  {
-    return MakeErrorResult(-23813, fmt::format("ComputeArrayHistogramByFeature: modal NeighborList '{}' is incompatible with input array '{}' and cannot store its modal bin ranges.",
-                                               modalBinRanges->getName(), inputArray.getName()));
-  }
-  const int32 numBins = inputValues.number_of_bins;
-  if(numBins <= 0)
-  {
-    return MakeErrorResult(-23803, fmt::format("ComputeArrayHistogramByFeature: NumberOfBins ({}) must be greater than zero for input array '{}'.", numBins, inputArray.getName()));
-  }
-  const usize bins = static_cast<usize>(numBins);
-  usize featureBins = 0;
-  usize rangeValues = 0;
-  if(!CheckedMultiply(numFeatures, bins, featureBins) || !CheckedMultiply(featureBins, 2, rangeValues))
-  {
-    return MakeErrorResult(
-        -23804, fmt::format("ComputeArrayHistogramByFeature: output shape for input array '{}' overflows the platform size type ({} features, {} bins).", inputArray.getName(), numFeatures, bins));
+    std::memcpy(data.data(), &id, sizeof(id));
+    std::memcpy(data.data() + sizeof(id), &value, sizeof(value));
   }
 
-  Result<> resizeResult = binRangesArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
+  int32 feature() const
   {
-    return resizeResult;
-  }
-  resizeResult = countsArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = mostPopulatedArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
+    int32 id = 0;
+    std::memcpy(&id, data.data(), sizeof(id));
+    return id;
   }
 
-  const auto& inputStore = inputArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  auto& binRangesStore = binRangesArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  auto& countsStore = countsArray.getDataStoreRef();
-  auto& mostPopulatedStore = mostPopulatedArray.getDataStoreRef();
-  const usize tupleCount = featureIdsStore.getNumberOfTuples();
-  if(inputStore.getNumberOfTuples() != tupleCount || (maskStore != nullptr && maskStore->getNumberOfTuples() != tupleCount))
+  T value() const
   {
-    return MakeErrorResult(-23805, fmt::format("ComputeArrayHistogramByFeature: input array '{}' has {} tuples, FeatureIds has {} tuples, and mask {} has {} tuples. These tuple counts must match.",
-                                               inputArray.getName(), inputStore.getNumberOfTuples(), tupleCount, maskStore == nullptr ? "is disabled" : "array",
-                                               maskStore == nullptr ? 0 : maskStore->getNumberOfTuples()));
+    T scalar{};
+    std::memcpy(&scalar, data.data() + sizeof(int32), sizeof(T));
+    return scalar;
   }
 
-  std::vector<uint64> lengths(numFeatures, 0);
-  auto minimums = std::make_unique<T[]>(numFeatures);
-  auto maximums = std::make_unique<T[]>(numFeatures);
-  std::vector<uint64> counts(featureBins, 0);
-  auto ranges = std::make_unique<T[]>(rangeValues);
-  std::fill_n(ranges.get(), rangeValues, T{});
-  auto valueBuffer = std::make_unique<T[]>(k_HistogramChunkTuples);
-  std::vector<int32> featureBuffer(k_HistogramChunkTuples);
-  auto maskBuffer = maskStore == nullptr ? nullptr : std::make_unique<MaskT[]>(k_HistogramChunkTuples);
-
-  std::unique_ptr<IExternalSort> externalSort;
-  std::vector<std::byte> modalRecordBytes;
-  if constexpr(!std::is_same_v<T, bool>)
+  bool operator<(const Record& other) const
   {
-    if(modalBinRanges != nullptr && data_store_utilities::GetIOCollection().hasExternalSortCapability())
+    return feature() == other.feature() ? value() < other.value() : feature() < other.feature();
+  }
+};
+
+// In the absence of a provider, keep a single batch resident. Larger populations
+// use two alternating files of sorted runs. Both merge cursors read sequentially.
+template <class T>
+class SortedRecords
+{
+  using RecordType = Record<T>;
+
+public:
+  SortedRecords(Execution& run, usize capacity, bool external)
+  : m_Run(run)
+  , m_Capacity(capacity)
+  {
+    if(external && data_store_utilities::GetIOCollection().hasExternalSortCapability())
     {
       ExternalSortConfig config;
-      config.record_size = k_ModalRecordSize<T>;
-      config.max_records_per_batch = k_HistogramChunkTuples;
-      config.compare = CompareModalRecords<T>;
-      Result<std::unique_ptr<IExternalSort>> sortResult = data_store_utilities::GetIOCollection().createExternalSort(config);
-      if(sortResult.invalid())
+      config.record_size = sizeof(RecordType);
+      config.max_records_per_batch = capacity;
+      config.compare = [](nonstd::span<const std::byte> lhs, nonstd::span<const std::byte> rhs) -> int32 {
+        RecordType left;
+        RecordType right;
+        std::memcpy(&left, lhs.data(), sizeof(left));
+        std::memcpy(&right, rhs.data(), sizeof(right));
+        return left < right ? -1 : (right < left ? 1 : 0);
+      };
+      auto provider = data_store_utilities::GetIOCollection().createExternalSort(config);
+      if(provider.valid())
       {
-        return ConvertResult(std::move(sortResult));
+        m_Provider = std::move(provider.value());
       }
-      externalSort = std::move(sortResult.value());
-      modalRecordBytes.resize(k_HistogramChunkTuples * k_ModalRecordSize<T>);
+      if(!run.check(ConvertResult(std::move(provider))))
+      {
+        return;
+      }
+      if(!m_Provider)
+      {
+        run.check(MakeErrorResult(k_NullProvider, "The selected storage provider did not create a feature sorter. Check the storage configuration."));
+        return;
+      }
     }
+    m_Batch.reserve(capacity);
   }
 
-  const auto readChunk = [&](usize offset, usize count) -> Result<> {
-    auto result = featureIdsStore.copyIntoBuffer(offset, nonstd::span<int32>(featureBuffer.data(), count));
-    if(result.invalid())
+  SortedRecords(const SortedRecords&) = delete;
+  SortedRecords(SortedRecords&&) = delete;
+  SortedRecords& operator=(const SortedRecords&) = delete;
+  SortedRecords& operator=(SortedRecords&&) = delete;
+  ~SortedRecords() noexcept = default;
+
+  bool add(int32 id, T value)
+  {
+    if(m_Batch.size() == m_Capacity && !flushBatch())
     {
-      return result;
+      return false;
     }
-    result = inputStore.copyIntoBuffer(offset, nonstd::span<T>(valueBuffer.get(), count));
-    if(result.invalid())
+    if(m_Count >= static_cast<uint64>(std::numeric_limits<std::streamoff>::max()) / sizeof(RecordType))
     {
-      return result;
+      return m_Run.check(MakeErrorResult(k_FileLimit, fmt::format("The feature sort exceeds the file offset limit after {} values. Select fewer tuples.", m_Count)));
     }
-    if(maskStore != nullptr)
+    m_Batch.emplace_back(id, value);
+    ++m_Count;
+    return true;
+  }
+
+  bool finish()
+  {
+    if(!m_Provider && m_Directory.path.empty())
     {
-      result = maskStore->copyIntoBuffer(offset, nonstd::span<MaskT>(maskBuffer.get(), count));
+      std::sort(m_Batch.begin(), m_Batch.end());
+      return m_Run.running();
     }
-    return result;
+    if(!m_Batch.empty() && !flushBatch())
+    {
+      return false;
+    }
+    std::vector<RecordType>().swap(m_Batch);
+    if(m_Provider)
+    {
+      if(!m_Run.check(m_Provider->finish(m_Run.cancel, {})))
+      {
+        return false;
+      }
+      if(m_Provider->recordCount() != m_Count)
+      {
+        return m_Run.check(MakeErrorResult(k_SortCount, fmt::format("The sorted feature data contains {} records instead of {}. Check the temporary storage.", m_Provider->recordCount(), m_Count)));
+      }
+      return true;
+    }
+    m_File.close();
+    if(!m_File)
+    {
+      return writeError();
+    }
+    auto source = m_Directory.path / "runs";
+    auto target = m_Directory.path / "merged";
+    for(usize length = m_Capacity; length<m_Count; length = length> m_Count / 2 ? m_Count : length * 2)
+    {
+      if(!m_Run.running() || !merge(source, target, length))
+      {
+        return false;
+      }
+      source.swap(target);
+    }
+    m_File.open(source, std::ios::binary | std::ios::in);
+    return m_File ? m_Run.running() : readError();
+  }
+
+  bool read(usize offset, nonstd::span<RecordType> page)
+  {
+    if(m_Provider)
+    {
+      auto result = m_Provider->read(offset, page.size(), {reinterpret_cast<std::byte*>(page.data()), page.size() * sizeof(RecordType)}, m_Run.cancel);
+      const auto received = result.valid() ? result.value() : 0;
+      if(!m_Run.check(ConvertResult(std::move(result))))
+      {
+        return false;
+      }
+      if(received != page.size())
+      {
+        return m_Run.check(MakeErrorResult(k_ShortRead, fmt::format("The feature sort returned {} of {} records at offset {}. Check the temporary storage.", received, page.size(), offset)));
+      }
+    }
+    else if(m_Directory.path.empty())
+    {
+      std::copy_n(m_Batch.data() + offset, page.size(), page.data());
+    }
+    else
+    {
+      m_File.seekg(static_cast<std::streamoff>(offset * sizeof(RecordType)));
+      if(!m_File.read(reinterpret_cast<char*>(page.data()), static_cast<std::streamsize>(page.size() * sizeof(RecordType))))
+      {
+        return readError();
+      }
+    }
+    return m_Run.running();
+  }
+  uint64 residentBytes() const
+  {
+    return m_Batch.capacity() * sizeof(RecordType);
+  }
+  usize size() const
+  {
+    return m_Count;
+  }
+
+private:
+  bool writeError()
+  {
+    return m_Run.check(MakeErrorResult(k_TempWrite, fmt::format("Cannot write feature sort data in '{}'. Check free space and permissions.", m_Directory.path.string())));
+  }
+  bool readError()
+  {
+    return m_Run.check(MakeErrorResult(k_TempRead, fmt::format("Cannot read feature sort data in '{}'. Check the temporary storage.", m_Directory.path.string())));
+  }
+
+  bool flushBatch()
+  {
+    const usize bytes = m_Batch.size() * sizeof(RecordType);
+    if(m_Provider)
+    {
+      if(!m_Run.check(m_Provider->append(m_Batch.size(), {reinterpret_cast<const std::byte*>(m_Batch.data()), bytes}, m_Run.cancel, {})))
+      {
+        return false;
+      }
+    }
+    else
+    {
+      if(m_Directory.path.empty())
+      {
+        std::error_code error;
+        const auto root = fs::temp_directory_path(error);
+        auto directory = root / fmt::format("simplnx-feature-histogram-{}", Uuid::GenerateV4().str());
+        if(error || !fs::create_directory(directory, error))
+        {
+          return m_Run.check(MakeErrorResult(k_TempLocation, fmt::format("Cannot create the temporary feature sort directory '{}'. Check permissions. {}", directory.string(), error.message())));
+        }
+        m_Directory.path = std::move(directory);
+        m_File.open(m_Directory.path / "runs", std::ios::binary | std::ios::out);
+      }
+      std::sort(m_Batch.begin(), m_Batch.end());
+      if(!m_Run.running())
+      {
+        return false;
+      }
+      if(!m_File.write(reinterpret_cast<const char*>(m_Batch.data()), static_cast<std::streamsize>(bytes)))
+      {
+        return writeError();
+      }
+    }
+    m_Batch.clear();
+    return m_Run.running();
+  }
+
+  bool merge(const fs::path& source, const fs::path& target, usize length)
+  {
+    std::ifstream left(source, std::ios::binary);
+    std::ifstream right(source, std::ios::binary);
+    std::ofstream output(target, std::ios::binary);
+    m_Run.progress.reset(m_Count, "Merging feature values");
+    for(usize start = 0; start < m_Count;)
+    {
+      const usize mid = start + std::min(length, m_Count - start);
+      const usize end = mid + std::min(length, m_Count - mid);
+      left.seekg(static_cast<std::streamoff>(start * sizeof(RecordType)));
+      right.seekg(static_cast<std::streamoff>(mid * sizeof(RecordType)));
+      RecordType a;
+      RecordType b;
+      auto next = [](auto& file, auto& record) { return static_cast<bool>(file.read(reinterpret_cast<char*>(&record), sizeof(record))); };
+      if(!next(left, a) || (mid < end && !next(right, b)))
+      {
+        return readError();
+      }
+      usize i = start;
+      usize j = mid;
+      while(i < mid || j < end)
+      {
+        if((i + j - mid) % 4096 == 0 && !m_Run.running())
+        {
+          return false;
+        }
+        const bool takeLeft = j == end || (i < mid && !(b < a));
+        const auto& record = takeLeft ? a : b;
+        if(!output.write(reinterpret_cast<const char*>(&record), sizeof(record)))
+        {
+          return writeError();
+        }
+        if(takeLeft ? (++i < mid && !next(left, a)) : (++j < end && !next(right, b)))
+        {
+          return readError();
+        }
+      }
+      m_Run.progress.incrementPercent(end - start);
+      start = end;
+    }
+    output.close();
+    return output ? m_Run.running() : writeError();
+  }
+
+  Execution& m_Run;
+  usize m_Capacity;
+  usize m_Count = 0;
+  std::unique_ptr<IExternalSort> m_Provider;
+  std::vector<RecordType> m_Batch;
+  // Declared before the stream so cancellation closes the file before cleanup.
+  struct Directory
+  {
+    fs::path path;
+    Directory() = default;
+    Directory(const Directory&) = delete;
+    Directory(Directory&&) = delete;
+    Directory& operator=(const Directory&) = delete;
+    Directory& operator=(Directory&&) = delete;
+    ~Directory() noexcept
+    {
+      if(!path.empty())
+      {
+        std::error_code error;
+        fs::remove_all(path, error);
+      }
+    }
   };
+  Directory m_Directory;
+  std::fstream m_File;
+};
 
-  // Discover each feature's sample count and extrema before range construction.
-  for(usize offset = 0; offset < tupleCount; offset += k_HistogramChunkTuples)
-  {
-    if(shouldCancel)
-    {
-      return {};
-    }
-    const usize count = std::min(k_HistogramChunkTuples, tupleCount - offset);
-    auto readResult = readChunk(offset, count);
-    if(readResult.invalid())
-    {
-      return readResult;
-    }
-    for(usize index = 0; index < count; ++index)
-    {
-      const int32 featureId = featureBuffer[index];
-      if(featureId < 0 || (maskStore != nullptr && !static_cast<bool>(maskBuffer[index])))
-      {
-        continue;
-      }
-      const usize feature = static_cast<usize>(featureId);
-      if(feature >= numFeatures)
-      {
-        return MakeErrorResult(-23806, fmt::format("ComputeArrayHistogramByFeature: FeatureId {} at tuple {} in input array '{}' exceeds the discovered feature count {}.", featureId, offset + index,
-                                                   inputArray.getName(), numFeatures));
-      }
-      const T value = valueBuffer[index];
-      if(lengths[feature] == 0)
-      {
-        minimums[feature] = value;
-        maximums[feature] = value;
-      }
-      else
-      {
-        minimums[feature] = std::min(static_cast<T>(minimums[feature]), value);
-        maximums[feature] = std::max(static_cast<T>(maximums[feature]), value);
-      }
-      if(lengths[feature] == std::numeric_limits<uint64>::max())
-      {
-        return MakeErrorResult(-23807, fmt::format("ComputeArrayHistogramByFeature: sample count for FeatureId {} in input array '{}' exceeds uint64.", feature, inputArray.getName()));
-      }
-      ++lengths[feature];
-    }
-  }
+// Two independent sequential cursors avoid rereading a page for every small feature.
+// The leader finds extrema and mode frequency. The follower classifies that same row.
+template <class T>
+struct Cursor
+{
+  SortedRecords<T>& records;
+  std::vector<Record<T>> page;
+  usize offset = 0;
+  usize index = 0;
+  usize count = 0;
 
-  // Build per-feature bin geometry once, before the counting pass. Feature-scale
-  // state stays resident because it is independent of the potentially huge cell count.
-  auto histogramMinimums = std::make_unique<T[]>(numFeatures);
-  std::vector<float32> increments(numFeatures, 0.0F);
-  for(usize feature = 0; feature < numFeatures; ++feature)
+  template <class ConsumerT>
+  bool groups(usize row, const ConsumerT& consume)
   {
-    if(shouldCancel)
+    T value{};
+    uint64 frequency = 0;
+    while(index < count || offset < records.size())
     {
-      return {};
-    }
-    if(lengths[feature] == 0)
-    {
-      continue;
-    }
-    T histMin = static_cast<T>(inputValues.min_range);
-    T histMax = static_cast<T>(inputValues.max_range);
-    if(!inputValues.user_defined_range)
-    {
-      histMin = minimums[feature];
-      if constexpr(std::is_integral_v<T> && !std::is_same_v<T, bool>)
+      if(index == count)
       {
-        if(maximums[feature] == std::numeric_limits<T>::max())
+        count = std::min(page.size(), records.size() - offset);
+        if(!records.read(offset, {page.data(), count}))
         {
-          return MakeErrorResult(-23808,
-                                 fmt::format("ComputeArrayHistogramByFeature: full-range maximum {} for FeatureId {} in input array '{}' cannot be incremented without overflowing the input type.",
-                                             maximums[feature], feature, inputArray.getName()));
+          return false;
         }
+        offset += count;
+        index = 0;
       }
-      histMax = maximums[feature] + static_cast<T>(1);
-    }
-    if constexpr(std::is_signed_v<T> && std::is_integral_v<T>)
-    {
-      if(histMax < histMin || (histMin < 0 && histMax > std::numeric_limits<T>::max() + histMin))
+      const auto& record = page[index];
+      if(static_cast<usize>(record.feature()) != row)
       {
-        return MakeErrorResult(-23810, fmt::format("ComputeArrayHistogramByFeature: histogram range [{}, {}) for FeatureId {} in input array '{}' cannot be represented without signed overflow.",
-                                                   histMin, histMax, feature, inputArray.getName()));
+        break;
       }
-    }
-    if constexpr(std::is_unsigned_v<T> && !std::is_same_v<T, bool>)
-    {
-      if(histMax < histMin)
+      if(frequency != 0 && record.value() != value)
       {
-        return MakeErrorResult(-23810, fmt::format("ComputeArrayHistogramByFeature: histogram maximum {} is smaller than minimum {} for FeatureId {} in input array '{}'.", histMax, histMin, feature,
-                                                   inputArray.getName()));
+        consume(value, frequency);
+        frequency = 0;
       }
+      value = record.value();
+      ++frequency;
+      ++index;
     }
-    const float32 increment = histogram_utilities::serial::CalculateIncrement(histMin, histMax, numBins);
-    histogramMinimums[feature] = histMin;
-    increments[feature] = increment;
-    auto range = nonstd::span<T>(ranges.get() + feature * bins * 2, bins * 2);
-    histogram_utilities::serial::FillBinRanges(range, std::make_pair(histMin, histMax), numBins, increment);
-    if(std::fabs(increment) < 1.0E-10F)
+    if(frequency != 0)
     {
-      counts[feature * bins] = lengths[feature];
+      consume(value, frequency);
     }
+    return true;
   }
+};
 
-  // Route each accepted tuple to its feature/bin and optionally append a modal record.
-  for(usize offset = 0; offset < tupleCount; offset += k_HistogramChunkTuples)
-  {
-    if(shouldCancel)
-    {
-      return {};
-    }
-    const usize count = std::min(k_HistogramChunkTuples, tupleCount - offset);
-    auto readResult = readChunk(offset, count);
-    if(readResult.invalid())
-    {
-      return readResult;
-    }
-    for(usize index = 0; index < count; ++index)
-    {
-      const int32 featureId = featureBuffer[index];
-      if(featureId < 0 || (maskStore != nullptr && !static_cast<bool>(maskBuffer[index])))
-      {
-        continue;
-      }
-      const usize feature = static_cast<usize>(featureId);
-      if(feature >= numFeatures)
-      {
-        return MakeErrorResult(-23806, fmt::format("ComputeArrayHistogramByFeature: FeatureId {} at tuple {} in input array '{}' exceeds the discovered feature count {}.", featureId, offset + index,
-                                                   inputArray.getName(), numFeatures));
-      }
-      const float32 increment = increments[feature];
-      const T& value = valueBuffer[index];
-      if constexpr(!std::is_same_v<T, bool>)
-      {
-        if(externalSort != nullptr && modalBinRanges != nullptr)
-        {
-          EncodeModalRecord<T>(nonstd::span<std::byte>(modalRecordBytes.data() + index * k_ModalRecordSize<T>, k_ModalRecordSize<T>), featureId, value, static_cast<uint64>(offset + index));
-        }
-      }
-      if(std::fabs(increment) < 1.0E-10F)
-      {
-        continue;
-      }
-      if(!IsInHistogramRange(value, histogramMinimums[feature], inputValues.user_defined_range ? static_cast<T>(inputValues.max_range) : static_cast<T>(maximums[feature] + static_cast<T>(1))))
-      {
-        ++overflow;
-        continue;
-      }
-      const auto bin = statistics_calculations::CalculateBin<statistics_calculations::HistogramBinPolicy::LegacyInt32>(value, histogramMinimums[feature], increment);
-      if(bin >= 0 && bin < numBins)
-      {
-        uint64& binCount = counts[feature * bins + static_cast<usize>(bin)];
-        if(binCount == std::numeric_limits<uint64>::max())
-        {
-          return MakeErrorResult(-23809,
-                                 fmt::format("ComputeArrayHistogramByFeature: histogram count for FeatureId {}, bin {}, in input array '{}' exceeds uint64.", feature, bin, inputArray.getName()));
-        }
-        ++binCount;
-      }
-      else
-      {
-        ++overflow;
-      }
-    }
-    if(externalSort != nullptr)
-    {
-      uint64 recordCount = 0;
-      for(usize index = 0; index < count; ++index)
-      {
-        const int32 featureId = featureBuffer[index];
-        if(featureId >= 0 && (maskStore == nullptr || static_cast<bool>(maskBuffer[index])))
-        {
-          const usize sourceOffset = index * k_ModalRecordSize<T>;
-          const usize destinationOffset = static_cast<usize>(recordCount) * k_ModalRecordSize<T>;
-          if(sourceOffset != destinationOffset)
-          {
-            std::memcpy(modalRecordBytes.data() + destinationOffset, modalRecordBytes.data() + sourceOffset, k_ModalRecordSize<T>);
-          }
-          ++recordCount;
-        }
-      }
-      if(recordCount > 0)
-      {
-        Result<> appendResult = externalSort->append(recordCount, nonstd::span<const std::byte>(modalRecordBytes.data(), static_cast<usize>(recordCount * k_ModalRecordSize<T>)), shouldCancel, {});
-        if(appendResult.invalid())
-        {
-          return appendResult;
-        }
-      }
-    }
-  }
+struct ModeSummary
+{
+  uint64 frequency = 0;
+  usize ties = 0;
 
-  // Finish all sort runs before scanning them; IExternalSort does not expose a
-  // globally ordered read view until finish() succeeds.
-  if(externalSort != nullptr)
+  template <class T>
+  void observe(T value, uint64 count, const Domain<T>& shared, bool custom)
   {
-    Result<> finishResult = externalSort->finish(shouldCancel, {});
-    if(finishResult.invalid() || shouldCancel)
+    if(count > frequency)
     {
-      return finishResult;
+      frequency = count;
+      ties = 0;
+    }
+    if(count == frequency && (!custom || shared.prepared.classify(value)))
+    {
+      ++ties;
     }
   }
+};
 
-  std::vector<uint64> mostPopulated(numFeatures * 2, 0);
-  for(usize feature = 0; feature < numFeatures; ++feature)
+// Determine actual list sizes before writing. The number of selected values
+// alone can overestimate the number of modes by orders of magnitude.
+template <class T>
+bool AdmitModes(Execution& run, const Input& input, const Outputs& output, const Domain<T>& shared, SortedRecords<T>& records, usize capacity, ReservationType& transient, ReservationType& grant,
+                uint64 retained)
+{
+  if(output.modes == nullptr)
   {
-    const auto first = counts.begin() + static_cast<ptrdiff_t>(feature * bins);
-    const auto highest = std::max_element(first, first + static_cast<ptrdiff_t>(bins));
-    mostPopulated[feature * 2] = static_cast<uint64>(std::distance(first, highest));
-    mostPopulated[feature * 2 + 1] = *highest;
+    return true;
   }
-
-  // Modal reduction follows counting because it needs globally grouped values.
-  if constexpr(!std::is_same_v<T, bool>)
+  uint64 total = 0;
+  uint64 largest = 0;
   {
-    if(modalBinRanges != nullptr)
+    Cursor<T> scan{.records = records, .page = std::vector<Record<T>>(capacity)};
+    run.progress.reset(input.rows, "Sizing feature modal lists");
+    for(usize row = 0; row < input.rows; ++row)
     {
-      auto& typedModalBinRanges = *dynamic_cast<NeighborList<T>*>(modalBinRanges);
-      resizeResult = typedModalBinRanges.resizeTuples({numFeatures});
-      if(resizeResult.invalid())
+      ModeSummary summary;
+      if(!run.running() || !scan.groups(row, [&](T value, uint64 count) { summary.observe(value, count, shared, input.settings.user_defined_range); }))
       {
-        return resizeResult;
+        return false;
       }
-      for(usize feature = 0; feature < numFeatures; ++feature)
+      constexpr usize k_MaxTies = std::min(static_cast<usize>(std::numeric_limits<int32>::max()) / 2, std::numeric_limits<usize>::max() / (4 * sizeof(float64)));
+      if(summary.ties > k_MaxTies)
       {
-        if(lengths[feature] > 0 && std::fabs(increments[feature]) < 1.0E-10F)
-        {
-          // Use this feature's histogram bounds for the degenerate modal range.
-          const usize rangeOffset = feature * bins * 2;
-          typedModalBinRanges.addEntry(static_cast<int32>(feature), ranges[rangeOffset]);
-          typedModalBinRanges.addEntry(static_cast<int32>(feature), ranges[rangeOffset + bins * 2 - 1]);
-        }
+        return run.check(
+            MakeErrorResult(k_ListLimit, fmt::format("Feature {} has {} tied modes, above the modal list limit. Disable Calculate Modal Bin Ranges or select fewer values.", row, summary.ties)));
       }
-      if(externalSort != nullptr)
+      const uint64 bytes = static_cast<uint64>(summary.ties) * 2 * sizeof(float64);
+      if(bytes > std::numeric_limits<usize>::max() - total)
       {
-        std::vector<uint64> maxCounts(numFeatures, 0);
-        Result<> scanResult = ScanSortedModalRecords<T>(*externalSort, shouldCancel, [&](int32 featureId, T, uint64 count) {
-          if(featureId >= 0 && static_cast<usize>(featureId) < numFeatures)
-          {
-            maxCounts[static_cast<usize>(featureId)] = std::max(maxCounts[static_cast<usize>(featureId)], count);
-          }
-        });
-        if(scanResult.invalid() || shouldCancel)
-        {
-          return scanResult;
-        }
-        scanResult = ScanSortedModalRecords<T>(*externalSort, shouldCancel, [&](int32 featureId, T value, uint64 count) {
-          const usize feature = static_cast<usize>(featureId);
-          if(featureId >= 0 && feature < numFeatures && std::fabs(increments[feature]) >= 1.0E-10F && count == maxCounts[feature])
-          {
-            const T maximum = inputValues.user_defined_range ? static_cast<T>(inputValues.max_range) : static_cast<T>(maximums[feature] + static_cast<T>(1));
-            if(IsInHistogramRange(value, histogramMinimums[feature], maximum))
-            {
-              const auto modalRange = statistics_calculations::FindModalBinRange<statistics_calculations::HistogramBinPolicy::LegacyInt32>(
-                  value, histogramMinimums[feature], increments[feature], numBins, nonstd::span<const T>(ranges.get() + feature * bins * usize{2}, bins * usize{2}));
-              if(modalRange.has_value())
-              {
-                typedModalBinRanges.addEntry(static_cast<int32>(feature), modalRange->first);
-                typedModalBinRanges.addEntry(static_cast<int32>(feature), modalRange->second);
-              }
-            }
-          }
-        });
-        if(scanResult.invalid() || shouldCancel)
-        {
-          return scanResult;
-        }
+        return run.check(MakeErrorResult(k_ModeOverflow, fmt::format("The modal lists for '{}' exceed the addressable byte count. Disable Calculate Modal Bin Ranges.", input.values.getName())));
       }
-      else
-      {
-        for(usize feature = 0; feature < numFeatures; ++feature)
-        {
-          if(lengths[feature] == 0 || std::fabs(increments[feature]) < 1.0E-10F)
-          {
-            continue;
-          }
-          uint64 maxCount = 0;
-          Result<> scanResult =
-              ScanFallbackModalGroups(inputStore, featureIdsStore, maskStore, tupleCount, static_cast<int32>(feature), shouldCancel, [&](T, uint64 count) { maxCount = std::max(maxCount, count); });
-          if(scanResult.invalid() || shouldCancel)
-          {
-            return scanResult;
-          }
-          scanResult = ScanFallbackModalGroups(inputStore, featureIdsStore, maskStore, tupleCount, static_cast<int32>(feature), shouldCancel, [&](T value, uint64 count) {
-            if(count == maxCount)
-            {
-              const T maximum = inputValues.user_defined_range ? static_cast<T>(inputValues.max_range) : static_cast<T>(maximums[feature] + static_cast<T>(1));
-              if(IsInHistogramRange(value, histogramMinimums[feature], maximum))
-              {
-                const auto modalRange = statistics_calculations::FindModalBinRange<statistics_calculations::HistogramBinPolicy::LegacyInt32>(
-                    value, histogramMinimums[feature], increments[feature], numBins, nonstd::span<const T>(ranges.get() + feature * bins * usize{2}, bins * usize{2}));
-                if(modalRange.has_value())
-                {
-                  typedModalBinRanges.addEntry(static_cast<int32>(feature), modalRange->first);
-                  typedModalBinRanges.addEntry(static_cast<int32>(feature), modalRange->second);
-                }
-              }
-            }
-          });
-          if(scanResult.invalid() || shouldCancel)
-          {
-            return scanResult;
-          }
-        }
-      }
+      largest = std::max(largest, bytes);
+      total += bytes;
+      run.progress.incrementPercent(1);
     }
   }
-  // Commit feature-scale outputs in bulk to avoid one disk transaction per bin.
-  auto writeResult = binRangesStore.copyFromBuffer(0, nonstd::span<const T>(ranges.get(), rangeValues));
-  if(writeResult.invalid())
+  grant.shrinkTo(retained);
+  // A disk-backed list can retain the entire result and need an additional
+  // contiguous copy on flush. Keep the retained grant across subsequent arrays.
+  const bool disk = IsOutOfCore(*output.modes);
+  if(!run.running() || !(disk ? run.retain(total) : run.admitResident(total, 1)))
   {
-    return writeResult;
+    return false;
   }
-  writeResult = countsStore.copyFromBuffer(0, nonstd::span<const uint64>(counts.data(), counts.size()));
-  if(writeResult.invalid())
-  {
-    return writeResult;
-  }
-  return mostPopulatedStore.copyFromBuffer(0, nonstd::span<const uint64>(mostPopulated.data(), mostPopulated.size()));
+  const uint64 scratch = disk ? total : 2 * largest;
+  transient = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(scratch);
+  return run.fits(scratch, transient.sizeBytes());
 }
 
-/**
- * @struct HistogramScanlineFunctor
- * @brief Dispatches bounded histograms by input and mask type.
- */
-struct HistogramScanlineFunctor
+template <class T>
+void CountSorted(Execution& run, Input& input, const Outputs& output, usize capacity, usize edgeBudget, bool external, ReservationType& grant, uint64 rowBytes)
 {
-  /**
-   * @brief Selects Boolean, UInt8, or absent mask storage for a bounded scan.
-   * @tparam T Input and bin-range value type.
-   * @param inputArray Input array.
-   * @param binRangesArray Receives bin ranges.
-   * @param featureIdsStore Maps tuples to features.
-   * @param maskArray Optional mask array.
-   * @param countsArray Receives histogram counts.
-   * @param mostPopulatedArray Receives most-populated bin data.
-   * @param modalBinRanges Optional modal-range list.
-   * @param inputValues Histogram parameters.
-   * @param numFeatures Number of discovered features.
-   * @param overflow Counts values outside histogram ranges.
-   * @param shouldCancel Cancellation flag.
-   * @return Result from the typed bounded scan.
-   */
-  template <typename T>
-  Result<> operator()(const IDataArray& inputArray, IDataArray& binRangesArray, const AbstractDataStore<int32>& featureIdsStore, const IDataArray* maskArray, DataArray<uint64>& countsArray,
-                      DataArray<uint64>& mostPopulatedArray, INeighborList* modalBinRanges, const ComputeArrayHistogramByFeatureInputValues& inputValues, usize numFeatures,
-                      std::atomic<usize>& overflow, const std::atomic_bool& shouldCancel) const
+  SortedRecords<T> records(run, capacity, external);
+  if(!run.running())
   {
-    if(maskArray == nullptr)
+    return;
+  }
+  Visit<T>(run, input, capacity, [&](int32 id, T value) { return records.add(id, value); });
+  if(!run.running() || !records.finish())
+  {
+    return;
+  }
+  const bool custom = input.settings.user_defined_range;
+  ReservationType byteTable;
+  Domain<T> shared;
+  if(custom && !shared.build(run, input, {}, edgeBudget))
+  {
+    return;
+  }
+  // The sizing pass uses just one cursor within the ingestion grant. Release
+  // its page before asking for modal space and splitting the rest between readers.
+  const uint64 retained = rowBytes + records.residentBytes();
+  ReservationType listScratch;
+  if(output.modes != nullptr)
+  {
+    if(!AdmitModes(run, input, output, shared, records, capacity, listScratch, grant, retained))
     {
-      return GenerateScanlineHistogram<T, uint8>(inputArray, binRangesArray, featureIdsStore, nullptr, countsArray, mostPopulatedArray, modalBinRanges, inputValues, numFeatures, overflow,
-                                                 shouldCancel);
+      return;
     }
-    if(maskArray->getDataType() == DataType::boolean)
+  }
+  else
+  {
+    grant.shrinkTo(retained);
+  }
+  constexpr uint64 k_ReaderBytes = 2 * sizeof(Record<T>);
+  auto pages = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(capacity * k_ReaderBytes);
+  if(!run.fits(k_ReaderBytes, pages.sizeBytes()))
+  {
+    return;
+  }
+  capacity = static_cast<usize>(pages.sizeBytes() / k_ReaderBytes);
+  if(custom && !shared.accelerateBytes(run, byteTable))
+  {
+    return;
+  }
+  Cursor<T> leader{.records = records, .page = std::vector<Record<T>>(capacity)};
+  Cursor<T> follower{.records = records, .page = std::vector<Record<T>>(capacity)};
+  std::vector<uint64> counts(input.bins);
+  std::vector<float64> ranges(2 * input.bins);
+  run.progress.reset(input.rows, "Reducing feature histograms");
+  for(usize row = 0; row < input.rows && run.running(); ++row)
+  {
+    histogram::Extent extent;
+    ModeSummary summary;
+    if(!leader.groups(row,
+                      [&](T value, uint64 frequency) {
+                        if(!custom)
+                        {
+                          extent.observe(value);
+                        }
+                        if(output.modes != nullptr)
+                        {
+                          summary.observe(value, frequency, shared, custom);
+                        }
+                      }) ||
+       !run.running())
     {
-      return GenerateScanlineHistogram<T, bool>(inputArray, binRangesArray, featureIdsStore, &maskArray->template getIDataStoreRefAs<AbstractDataStore<bool>>(), countsArray, mostPopulatedArray,
-                                                modalBinRanges, inputValues, numFeatures, overflow, shouldCancel);
+      return;
     }
-    return GenerateScanlineHistogram<T, uint8>(inputArray, binRangesArray, featureIdsStore, &maskArray->template getIDataStoreRefAs<AbstractDataStore<uint8>>(), countsArray, mostPopulatedArray,
-                                               modalBinRanges, inputValues, numFeatures, overflow, shouldCancel);
+    std::vector<float64> modes;
+    modes.reserve(2 * summary.ties);
+    if(!run.fits(modes.capacity() * sizeof(float64), listScratch.sizeBytes()))
+    {
+      return;
+    }
+    Domain<T> local;
+    if(!custom && extent.hasFinite() && !local.build(run, input, extent, edgeBudget))
+    {
+      return;
+    }
+    const auto& domain = custom ? shared : local;
+    std::ranges::fill(counts, 0);
+    // The total population is bounded by the validated flat input size. Disjoint
+    // groups therefore cannot overflow a UInt64 frequency, bin or exclusion count.
+    if(!follower.groups(row,
+                        [&](T value, uint64 frequency) {
+                          const auto bin = domain.prepared.classify(value);
+                          if(!bin)
+                          {
+                            input.excluded += frequency;
+                            return;
+                          }
+                          counts[*bin] += frequency;
+                          if(output.modes != nullptr && frequency == summary.frequency)
+                          {
+                            const auto pair = domain.definition.pair(*bin);
+                            modes.push_back(pair.first);
+                            modes.push_back(pair.second);
+                          }
+                        }) ||
+       !run.running())
+    {
+      return;
+    }
+    if(!Publish(run, output, row, {counts.data(), counts.size()}, domain.definition.size() != 0 ? &domain.definition : nullptr, ranges))
+    {
+      return;
+    }
+    if(output.modes != nullptr && run.running())
+    {
+      output.modes->setList(static_cast<int32>(row), modes);
+    }
+    run.progress.incrementPercent(1);
+  }
+  if(output.modes != nullptr && run.running())
+  {
+    run.check(output.modes->flushChecked());
+  }
+}
+
+struct Compute
+{
+  template <class T>
+  void operator()(Execution& run, Input& input, const Outputs& output, bool external) const
+  {
+    // Allow wide-boundary corrections and optional native cuts. Data held by the
+    // shared domain, stream buffers and the bounded sort stack have fixed allowances.
+    const uint64 edgeBudget = (static_cast<uint64>(input.bins) + 1) * (sizeof(float64) + sizeof(int16) + sizeof(T));
+    constexpr uint64 k_InputBytes = sizeof(T) + sizeof(int32) + std::max(sizeof(bool), sizeof(uint8));
+    constexpr uint64 k_SortBytes = std::max(k_InputBytes + sizeof(Record<T>) + 2 * sizeof(uint64), 3 * sizeof(Record<T>));
+    const uint64 rowBytes = 24 * static_cast<uint64>(input.bins) + edgeBudget + k_Fixed;
+    auto& manager = CacheMemoryBudgetManager::Instance();
+    const usize size = input.values.getIDataStoreRef().getSize();
+    const usize block = std::min(k_Page, std::max<usize>(size, 1));
+
+    if(output.modes == nullptr)
+    {
+      constexpr uint64 k_DenseLimit = 32ULL * 1024 * 1024;
+      const uint64 perDomain = sizeof(histogram::Extent) + sizeof(Domain<T>) + 256 + edgeBudget;
+      const uint64 perRow = sizeof(uint64) * static_cast<uint64>(input.bins) + (input.settings.user_defined_range ? 0 : perDomain);
+      const uint64 overhead = k_Fixed + 2 * sizeof(float64) * static_cast<uint64>(input.bins) + (input.settings.user_defined_range ? perDomain : 0);
+      if(overhead < k_DenseLimit && input.rows <= (k_DenseLimit - overhead) / perRow)
+      {
+        const uint64 fixed = overhead + perRow * input.rows;
+        auto grant = manager.reserveWorkingMemory(fixed + block * k_InputBytes);
+        if(grant.sizeBytes() >= fixed + k_InputBytes)
+        {
+          CountResident<T>(run, input, output, static_cast<usize>((grant.sizeBytes() - fixed) / k_InputBytes), static_cast<usize>(edgeBudget));
+          return;
+        }
+      }
+    }
+
+    // Page capacity covers input, ID, mask, encoded records, provider order and
+    // stable-sort scratch, or a resident batch and two simultaneous read cursors.
+    // Leave space for the modal pairs of one full batch even when a competing
+    // reservation reduces the grant. The actual row size is known only after sorting.
+    const uint64 perSample = k_SortBytes + (output.modes != nullptr ? 4 * sizeof(float64) : 0);
+    auto grant = manager.reserveWorkingMemory(rowBytes + block * perSample);
+    if(!run.fits(rowBytes + k_SortBytes, grant.sizeBytes()))
+    {
+      return;
+    }
+    const usize capacity = std::max<usize>(1, static_cast<usize>((grant.sizeBytes() - rowBytes) / perSample));
+    grant.shrinkTo(rowBytes + capacity * k_SortBytes);
+    CountSorted<T>(run, input, output, capacity, static_cast<usize>(edgeBudget), external, grant, rowBytes);
   }
 };
 
-/**
- * @class ComputeArrayHistogramByFeatureDirect
- * @brief Invokes the existing resident histogram implementation.
- */
-class ComputeArrayHistogramByFeatureDirect
+template <bool External>
+struct Calculate
 {
-public:
-  /**
-   * @brief Stores the direct callback for synchronous dispatch.
-   * @tparam ArgsT Additional dispatch argument types.
-   * @param executeDirect Resident implementation callback.
-   * @param args Forwarded arguments ignored by this wrapper.
-   * @pre executeDirect outlives this wrapper.
-   */
-  template <typename... ArgsT>
-  explicit ComputeArrayHistogramByFeatureDirect(const std::function<Result<>()>& executeDirect, ArgsT&&... /*args*/)
-  : m_ExecuteDirect(executeDirect)
-  {
-  }
+  Execution& run;
+  Input& input;
+  const Outputs& output;
 
-  /**
-   * @brief Executes the resident implementation callback.
-   * @return Callback result.
-   */
   Result<> operator()() const
   {
-    return m_ExecuteDirect();
+    if(output.prepare(run, input.rows, input.bins))
+    {
+      ExecuteDataFunctionNoBool(Compute{}, input.values.getDataType(), run, input, output, External);
+    }
+    return std::move(run.status);
   }
-
-private:
-  const std::function<Result<>()>& m_ExecuteDirect;
-};
-
-/**
- * @class ComputeArrayHistogramByFeatureScanline
- * @brief Stores borrowed inputs for the bounded histogram implementation.
- *
- * References remain owned by ComputeArrayHistogramByFeature and are used synchronously.
- */
-class ComputeArrayHistogramByFeatureScanline
-{
-public:
-  /**
-   * @brief Stores inputs and outputs for one bounded typed scan.
-   * @param executeDirect Resident callback ignored by the scanline wrapper.
-   * @param inputArray Input array.
-   * @param binRangesArray Receives bin ranges.
-   * @param featureIdsStore Maps tuples to features.
-   * @param maskArray Optional mask array.
-   * @param countsArray Receives histogram counts.
-   * @param mostPopulatedArray Receives most-populated bin data.
-   * @param modalBinRanges Optional modal-range list.
-   * @param inputValues Histogram parameters.
-   * @param numFeatures Number of discovered features.
-   * @param overflow Counts values outside histogram ranges.
-   * @param shouldCancel Cancellation flag.
-   * @pre Referenced arrays, stores, inputValues, overflow, and shouldCancel outlive this wrapper.
-   */
-  ComputeArrayHistogramByFeatureScanline(const std::function<Result<>()>& /*executeDirect*/, const IDataArray& inputArray, IDataArray& binRangesArray, const AbstractDataStore<int32>& featureIdsStore,
-                                         const IDataArray* maskArray, DataArray<uint64>& countsArray, DataArray<uint64>& mostPopulatedArray, INeighborList* modalBinRanges,
-                                         const ComputeArrayHistogramByFeatureInputValues& inputValues, usize numFeatures, std::atomic<usize>& overflow, const std::atomic_bool& shouldCancel)
-  : m_InputArray(inputArray)
-  , m_BinRangesArray(binRangesArray)
-  , m_FeatureIdsStore(featureIdsStore)
-  , m_MaskArray(maskArray)
-  , m_CountsArray(countsArray)
-  , m_MostPopulatedArray(mostPopulatedArray)
-  , m_ModalBinRanges(modalBinRanges)
-  , m_InputValues(inputValues)
-  , m_NumFeatures(numFeatures)
-  , m_Overflow(overflow)
-  , m_ShouldCancel(shouldCancel)
-  {
-  }
-
-  /**
-   * @brief Runtime-dispatches the bounded implementation by input value type.
-   * @return Result from the bounded typed scan.
-   */
-  Result<> operator()() const
-  {
-    return ExecuteDataFunction(HistogramScanlineFunctor{}, m_InputArray.getDataType(), m_InputArray, m_BinRangesArray, m_FeatureIdsStore, m_MaskArray, m_CountsArray, m_MostPopulatedArray,
-                               m_ModalBinRanges, m_InputValues, m_NumFeatures, m_Overflow, m_ShouldCancel);
-  }
-
-private:
-  const IDataArray& m_InputArray;
-  IDataArray& m_BinRangesArray;
-  const AbstractDataStore<int32>& m_FeatureIdsStore;
-  const IDataArray* m_MaskArray = nullptr;
-  DataArray<uint64>& m_CountsArray;
-  DataArray<uint64>& m_MostPopulatedArray;
-  INeighborList* m_ModalBinRanges = nullptr;
-  const ComputeArrayHistogramByFeatureInputValues& m_InputValues;
-  usize m_NumFeatures = 0;
-  std::atomic<usize>& m_Overflow;
-  const std::atomic_bool& m_ShouldCancel;
 };
 } // namespace
 
@@ -1361,141 +1059,38 @@ ComputeArrayHistogramByFeature::~ComputeArrayHistogramByFeature() noexcept = def
 
 Result<> ComputeArrayHistogramByFeature::operator()()
 {
-  const int32 numBins = m_InputValues->number_of_bins;
-  const std::vector<DataPath> selectedArrayPaths = m_InputValues->selected_array_paths;
-
-  const auto& featureIdsArray = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
-  const auto& featureIdsStore = featureIdsArray.getDataStoreRef();
-
-  // Discover the feature count before output changes so entry cancellation preserves existing output values.
-  Result<usize> featureCountResult = FindFeatureCount(featureIdsStore, m_ShouldCancel);
-  if(featureCountResult.invalid())
+  Execution run{.cancel = m_ShouldCancel, .progress = m_Throttle, .status = {}};
+  try
   {
-    return ConvertResult(std::move(featureCountResult));
-  }
-  if(m_ShouldCancel)
+    const auto& settings = *m_InputValues;
+    const auto& ids = m_DataStructure.getDataRefAs<Int32ArrayType>(settings.feature_ids_array_path);
+    const auto* maskPtr = settings.use_mask ? &m_DataStructure.getDataRefAs<IDataArray>(settings.mask_array_path) : nullptr;
+    const usize rows = FindRows(run, ids.getDataStoreRef());
+    for(usize i = 0; i < settings.selected_array_paths.size() && run.running(); ++i)
+    {
+      Input input{.values = m_DataStructure.getDataRefAs<IDataArray>(settings.selected_array_paths[i]),
+                  .ids = ids,
+                  .mask = maskPtr,
+                  .rows = rows,
+                  .bins = static_cast<usize>(settings.number_of_bins),
+                  .settings = settings};
+      Outputs output{.counts = m_DataStructure.getDataRefAs<UInt64ArrayType>(settings.created_histogram_counts_data_paths[i]),
+                     .ranges = m_DataStructure.getDataRefAs<Float64ArrayType>(settings.created_bin_range_data_paths[i]),
+                     .winners = m_DataStructure.getDataRefAs<UInt64ArrayType>(settings.created_bin_most_populated_data_paths[i]),
+                     .modes = settings.created_bin_modal_ranges_data_paths ? &m_DataStructure.getDataRefAs<NeighborList<float64>>((*settings.created_bin_modal_ranges_data_paths)[i]) : nullptr};
+      const AlgorithmArrayTargets targets{&input.values, &ids, maskPtr, &output.ranges, &output.counts, &output.winners, output.modes};
+      run.status = DispatchAlgorithm<Calculate<false>, Calculate<true>>(targets, run, input, output);
+      if(run.running() && input.excluded != 0)
+      {
+        m_MessageHandler.sendInfoMessage(fmt::format("{} values not categorized into bin for array {}", input.excluded, input.values.getName()));
+      }
+    }
+  } catch(const std::bad_alloc&)
   {
-    return {};
-  }
-  const usize numFeatures = featureCountResult.value();
-
-  const IFilter::MessageHandler& messageHandler = m_MessageHandler;
-
-  for(int32 i = 0; i < selectedArrayPaths.size(); i++)
+    run.check(MakeErrorResult(k_Allocation, "Cannot allocate feature histogram storage. Reduce Number of Bins, renumber feature IDs or disable Calculate Modal Bin Ranges."));
+  } catch(const std::exception& error)
   {
-    if(m_ShouldCancel)
-    {
-      return {};
-    }
-
-    const auto* inputDataPtr = m_DataStructure.getDataAs<IDataArray>(selectedArrayPaths[i]);
-    const IDataArray* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
-    auto* binRangesPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->created_bin_range_data_paths.at(i));
-    auto* countsArrayPtr = m_DataStructure.getDataAs<DataArray<uint64>>(m_InputValues->created_histogram_counts_data_paths.at(i));
-    auto* mostPopulatedArrayPtr = m_DataStructure.getDataAs<DataArray<uint64>>(m_InputValues->created_bin_most_populated_data_paths.at(i));
-    auto& counts = countsArrayPtr->getDataStoreRef();
-    auto& mostPopulated = mostPopulatedArrayPtr->getDataStoreRef();
-    INeighborList* modalBinRangesPtr = nullptr;
-    if(m_InputValues->created_bin_modal_ranges_data_paths.has_value())
-    {
-      modalBinRangesPtr = m_DataStructure.getDataAs<INeighborList>(m_InputValues->created_bin_modal_ranges_data_paths->at(i));
-    }
-
-    std::atomic<usize> overflow = 0;
-    const std::function<Result<>()> executeDirect = [&]() -> Result<> {
-      Result<> resizeResult = binRangesPtr->resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-      resizeResult = counts.resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-      resizeResult = mostPopulated.resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-
-      std::unique_ptr<mask_compare_utilities::MaskCompare> mask = nullptr;
-      if(m_InputValues->use_mask)
-      {
-        mask = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
-      }
-
-      ParallelDataAlgorithm dataAlg;
-      dataAlg.setRange(0, numFeatures);
-      const bool histFullRange = !m_InputValues->user_defined_range;
-      const std::function<void(usize)> reportProgress = [this](usize count) { sendThreadSafeProgressMessage(count); };
-      m_Throttle.reset(numFeatures, "Calculating feature histograms");
-      copy_from_array::ParallelTaskResult taskResult;
-
-      if(m_InputValues->created_bin_modal_ranges_data_paths.has_value())
-      {
-        resizeResult = modalBinRangesPtr->resizeTuples({numFeatures});
-        if(resizeResult.invalid())
-        {
-          return resizeResult;
-        }
-        ExecuteParallelFunctor<InstantiateHistogramByFeatureImplFunctor, NoBooleanType>(InstantiateHistogramByFeatureImplFunctor{}, inputDataPtr->getDataType(), dataAlg, modalBinRangesPtr,
-                                                                                        inputDataPtr, binRangesPtr, featureIdsStore, m_InputValues->min_range, m_InputValues->max_range, histFullRange,
-                                                                                        m_ShouldCancel, numBins, counts, mostPopulated, mask, overflow, reportProgress, taskResult);
-      }
-      else
-      {
-        ExecuteParallelFunctor(InstantiateHistogramByFeatureImplFunctor{}, inputDataPtr->getDataType(), dataAlg, inputDataPtr, binRangesPtr, featureIdsStore, m_InputValues->min_range,
-                               m_InputValues->max_range, histFullRange, m_ShouldCancel, numBins, counts, mostPopulated, mask, overflow, reportProgress, taskResult);
-      }
-      return taskResult.takeResult();
-    };
-
-    // Every read and created write target participates in storage-based dispatch.
-    // A disk-backed participant requires the bounded implementation.
-    Result<> executeResult;
-    if(maskArrayPtr != nullptr && modalBinRangesPtr != nullptr)
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, maskArrayPtr, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr}, executeDirect, *inputDataPtr, *binRangesPtr,
-          featureIdsStore, maskArrayPtr, *countsArrayPtr, *mostPopulatedArrayPtr, modalBinRangesPtr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else if(maskArrayPtr != nullptr)
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, maskArrayPtr, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore,
-          maskArrayPtr, *countsArrayPtr, *mostPopulatedArrayPtr, nullptr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else if(modalBinRangesPtr != nullptr)
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore,
-          nullptr, *countsArrayPtr, *mostPopulatedArrayPtr, modalBinRangesPtr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore, nullptr,
-          *countsArrayPtr, *mostPopulatedArrayPtr, nullptr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    if(executeResult.invalid())
-    {
-      return executeResult;
-    }
-
-    messageHandler.sendInfoMessage(fmt::format("Calculated {} feature histograms!", numFeatures));
-
-    if(overflow > 0)
-    {
-      messageHandler.sendInfoMessage(fmt::format("{} values not categorized into bin for array {}", overflow.load(), inputDataPtr->getName()));
-    }
+    run.check(MakeErrorResult(k_StoreException, fmt::format("Cannot complete the feature histograms. Check the data and temporary storage. {}", error.what())));
   }
-
-  return {};
-}
-
-void ComputeArrayHistogramByFeature::sendThreadSafeProgressMessage(usize counter)
-{
-  std::lock_guard<std::mutex> guard(m_ProgressMessageMutex);
-  m_Throttle.incrementPercent(counter);
+  return std::move(run.status);
 }

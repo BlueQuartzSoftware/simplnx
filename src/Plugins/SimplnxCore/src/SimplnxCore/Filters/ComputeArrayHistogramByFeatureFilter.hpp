@@ -8,8 +8,9 @@
 namespace nx::core
 {
 /**
- * @class ComputeArrayHistogramByFeature
- * @brief This filter calculate the frequency histogram of a data structure, by feature
+ * @class ComputeArrayHistogramByFeatureFilter
+ * @brief Count finite components of selected tuples by positive feature ID.
+ * @details Counts and (index, count) winners use UInt64. Stored boundary pairs and optional modal pairs use Float64.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayHistogramByFeatureFilter : public IFilter
 {

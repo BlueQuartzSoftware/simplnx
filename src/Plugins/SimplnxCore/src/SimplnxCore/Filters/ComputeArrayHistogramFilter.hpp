@@ -8,8 +8,15 @@
 namespace nx::core
 {
 /**
- * @class ComputeArrayHistogram
- * @brief This filter calculate the frequency histogram of a data structure
+ * @class ComputeArrayHistogramFilter
+ * @brief Compute a histogram of all selected finite components of each numeric array.
+ *
+ * Automatic ranges include the native maximum. Custom limits must be finite
+ * and strictly increasing and exclude the maximum. The filter returns UInt64
+ * counts, the first winning index and count, Float64 boundary pairs and,
+ * optionally, the pair for each in-range mode of the selected population.
+ * An empty automatic selection fails. Selected values with no finite samples
+ * give zero counts, no modes and NaN automatic bounds.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayHistogramFilter : public IFilter
 {

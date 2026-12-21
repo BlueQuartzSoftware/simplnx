@@ -20,6 +20,7 @@ using namespace nx::core;
 namespace
 {
 constexpr StringLiteralType k_ThrowMessage = "boom";
+constexpr int32 k_ExecuteWarningCode = -9974;
 constexpr int32 k_ExecuteErrorCode = -9975;
 constexpr StringLiteralType k_ExecuteErrorMessage = "the store rejected the write";
 constexpr int32 k_PreflightErrorCode = -9976;
@@ -198,33 +199,35 @@ protected:
 };
 
 /**
- * @class CancelAfterErrorFilter
- * @brief A filter that raises the cancellation flag and then reports a storage error.
+ * @class CancellingExecutionFilter
+ * @brief Raises the cancellation flag and returns a warning with an optional storage error.
  *
  * This is the shape of a real failure: the user presses Cancel while a store write is already
  * failing. The reported error has to stay the storage error, because "Filter cancelled" would
  * hide the cause.
  */
-class CancelAfterErrorFilter : public BackstopFilterBase<CancelAfterErrorFilter>
+class CancellingExecutionFilter : public BackstopFilterBase<CancellingExecutionFilter>
 {
 public:
-  static constexpr StringLiteralType k_FilterName = "CancelAfterErrorFilter";
+  static constexpr StringLiteralType k_FilterName = "CancellingExecutionFilter";
   static constexpr StringLiteralType k_FilterUuid = "84b1c0de-3f27-4a6b-9e15-0c7d2f38ab41";
 
   /**
    * @brief Selects the flag executeImpl raises.
    * @param cancelFlag Supplies the same flag the caller passes to execute(). The caller must keep
    * it alive for the filter lifetime.
+   * @param returnError Also report a storage error.
    */
-  void setCancelFlag(std::atomic_bool* cancelFlag)
+  void configure(std::atomic_bool* cancelFlag, bool returnError)
   {
     m_CancelFlag = cancelFlag;
+    m_ReturnError = returnError;
   }
 
 protected:
   /**
-   * @brief Raises the cancellation flag and reports a storage error.
-   * @return An error carrying k_ExecuteErrorCode.
+   * @brief Raises the cancellation flag and reports the execution diagnostics.
+   * @return A warning and an optional error carrying k_ExecuteErrorCode.
    */
   Result<> executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
                        const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
@@ -233,11 +236,14 @@ protected:
     {
       m_CancelFlag->store(true);
     }
-    return MakeErrorResult(k_ExecuteErrorCode, k_ExecuteErrorMessage.str());
+    Result<> result = m_ReturnError ? MakeErrorResult(k_ExecuteErrorCode, k_ExecuteErrorMessage.str()) : Result<>{};
+    result.warnings().push_back(Warning{.code = k_ExecuteWarningCode, .message = "Execution warning"});
+    return result;
   }
 
 private:
   std::atomic_bool* m_CancelFlag = nullptr;
+  bool m_ReturnError = false;
 };
 
 /**
@@ -572,12 +578,12 @@ TEST_CASE("IFilter: A non-standard exception thrown by executeImpl becomes an in
 
 TEST_CASE("IFilter: A cancellation does not replace an execution error", "[simplnx][IFilter]")
 {
-  CancelAfterErrorFilter filter;
+  CancellingExecutionFilter filter;
   DataStructure dataStructure;
   Arguments args;
 
   std::atomic_bool shouldCancel = false;
-  filter.setCancelFlag(&shouldCancel);
+  filter.configure(&shouldCancel, true);
 
   IFilter::ExecuteResult executeResult = filter.execute(dataStructure, args, nullptr, {}, shouldCancel);
 
@@ -588,6 +594,25 @@ TEST_CASE("IFilter: A cancellation does not replace an execution error", "[simpl
   const Error& error = executeResult.result.errors().front();
   REQUIRE(error.code == k_ExecuteErrorCode);
   REQUIRE(string_utilities::Contains(error.message, k_ExecuteErrorMessage.view()));
+}
+
+TEST_CASE("IFilter: Execution cancellation preserves preflight and execution warnings in order", "[simplnx][IFilter]")
+{
+  CancellingExecutionFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  args.insert("Unknown argument", std::make_any<int32>(1));
+  std::atomic_bool shouldCancel = false;
+  filter.configure(&shouldCancel, false);
+
+  const auto result = filter.execute(dataStructure, args, nullptr, {}, shouldCancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(shouldCancel.load());
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == -1);
+  REQUIRE(result.result.warnings().size() == 2);
+  CHECK(result.result.warnings().front().code == -1);
+  CHECK(result.result.warnings().back().code == k_ExecuteWarningCode);
 }
 
 TEST_CASE("IFilter: Preflight cancellation preserves diagnostics and output values", "[simplnx][IFilter]")

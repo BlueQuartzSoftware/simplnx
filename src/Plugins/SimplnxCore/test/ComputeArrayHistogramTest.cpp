@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/HistogramFixtures.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -23,12 +24,14 @@
 #include <memory>
 #include <nonstd/span.hpp>
 #include <optional>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 using namespace nx::core;
 namespace fs = std::filesystem;
+namespace fixtures = nx::core::unit_test::histogram;
 
 namespace
 {
@@ -427,7 +430,9 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: zero bins preflight", "[SimplnxCo
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: five bins control", "[SimplnxCore][ComputeArrayHistogram]")
 {
   DataStructure dataStructure;
-  const Arguments args = CreateBinCountHistogramFixture(dataStructure, 5);
+  auto args = CreateBinCountHistogramFixture(dataStructure, 5);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(std::numeric_limits<float64>::infinity()));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(std::numeric_limits<float64>::quiet_NaN()));
   ComputeArrayHistogramFilter filter;
   const auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
@@ -438,6 +443,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: five bins control", "[SimplnxCore
   const auto& counts = dataStructure.getDataRefAs<UInt64ArrayType>(outputPath.createChildPath("Counts"));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath("Ranges")));
   const auto& ranges = dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath("Ranges"));
+  CHECK_FALSE(dataStructure.containsData(outputPath.createChildPath("Modal Bin Ranges")));
   REQUIRE(counts.getSize() == 5);
   REQUIRE(ranges.getSize() == 10);
   const std::array<float64, 10> expectedRanges = {0, 1.8, 1.8, 3.6, 3.6, 5.4, 5.4, 7.2, 7.2, 9};
@@ -447,7 +453,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: five bins control", "[SimplnxCore
   }
   for(usize index = 0; index < expectedRanges.size(); index++)
   {
-    CHECK(ranges[index] == Approx(expectedRanges[index]));
+    CHECK(ranges[index] == expectedRanges[index]);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -498,20 +504,35 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: positive bin count domain", "[Sim
 
 namespace
 {
-class CancelAfterFirstReadStore : public DataStore<int32>
+template <typename T>
+class ByteReadStore : public DataStore<T>
 {
 public:
-  explicit CancelAfterFirstReadStore(std::atomic_bool& cancelled)
+  using DataStore<T>::DataStore;
+
+  Result<> copyIntoBuffer(usize startIndex, nonstd::span<T> buffer) const override
+  {
+    ++read_count;
+    return DataStore<T>::copyIntoBuffer(startIndex, buffer);
+  }
+
+  mutable usize read_count = 0;
+};
+
+class InterruptReadStore : public DataStore<int32>
+{
+public:
+  explicit InterruptReadStore(std::atomic_bool* cancelled)
   : DataStore<int32>({21846}, {3}, 0)
   , m_Cancelled(cancelled)
   {
   }
 
-  ~CancelAfterFirstReadStore() override = default;
-  CancelAfterFirstReadStore(const CancelAfterFirstReadStore&) = delete;
-  CancelAfterFirstReadStore(CancelAfterFirstReadStore&&) = delete;
-  CancelAfterFirstReadStore& operator=(const CancelAfterFirstReadStore&) = delete;
-  CancelAfterFirstReadStore& operator=(CancelAfterFirstReadStore&&) = delete;
+  ~InterruptReadStore() override = default;
+  InterruptReadStore(const InterruptReadStore&) = delete;
+  InterruptReadStore(InterruptReadStore&&) = delete;
+  InterruptReadStore& operator=(const InterruptReadStore&) = delete;
+  InterruptReadStore& operator=(InterruptReadStore&&) = delete;
 
   [[nodiscard]] Result<> copyIntoBuffer(usize startIndex, nonstd::span<int32> buffer) const override
   {
@@ -519,7 +540,18 @@ public:
     if(result.valid())
     {
       m_Reads.emplace_back(startIndex, buffer.size());
-      m_Cancelled.store(true);
+      if(startIndex == 0)
+      {
+        result.warnings().push_back(Warning{.code = 1, .message = "First page"});
+        if(m_Cancelled != nullptr)
+        {
+          m_Cancelled->store(true);
+        }
+      }
+      else
+      {
+        return {{nonstd::make_unexpected(std::vector<Error>{})}};
+      }
     }
     return result;
   }
@@ -530,7 +562,7 @@ public:
   }
 
 private:
-  std::atomic_bool& m_Cancelled;
+  std::atomic_bool* m_Cancelled;
   mutable std::vector<std::pair<usize, usize>> m_Reads;
 };
 
@@ -570,6 +602,67 @@ void C02CheckCounts(const DataStructure& dataStructure, const std::array<uint64,
   C02CheckExact(countsPtr->getDataStoreRef(), expected);
 }
 } // namespace
+
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: one pass over signed and unsigned bytes", "[SimplnxCore][ComputeArrayHistogram]", int8, uint8)
+{
+  const bool custom = GENERATE(false, true);
+  CAPTURE(custom);
+  constexpr usize k_Tuples = 21846;
+  constexpr int32 k_Min = std::is_signed_v<TestType> ? -128 : 0;
+  constexpr int32 k_Max = std::is_signed_v<TestType> ? 127 : 255;
+  DataStructure dataStructure;
+  auto store = std::make_shared<ByteReadStore<TestType>>(ShapeType{k_Tuples}, ShapeType{3}, TestType{0});
+  REQUIRE(DataArray<TestType>::Create(dataStructure, "Input", store) != nullptr);
+  auto* maskPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {k_Tuples}, {1});
+  REQUIRE(maskPtr != nullptr);
+  maskPtr->fill(2);
+  (*maskPtr)[0] = 0;
+
+  // The first page contains every native value 256 times. The mask removes
+  // one occurrence of the first three. Two more maxima finish the split tuple.
+  std::vector<TestType> values(3 * k_Tuples, static_cast<TestType>(k_Max));
+  for(usize i = 0; i < 65536; ++i)
+  {
+    values[i] = static_cast<TestType>(k_Min + static_cast<int32>(i % 256));
+  }
+  const auto write = store->copyFromBuffer(0, {values.data(), values.size()});
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+
+  auto args = C02HistogramArgs(custom);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_CalculateModalBinRanges_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_NumberOfBins_Key, std::make_any<int32>(255));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(k_Min));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(k_Max));
+  std::vector<std::string> exclusions;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.type == IFilter::Message::Type::Info && message.message.find("not categorized into bin") != std::string::npos)
+    {
+      exclusions.push_back(message.message);
+    }
+  }};
+  const auto result = ComputeArrayHistogramFilter{}.execute(dataStructure, args, nullptr, handler);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CHECK(store->read_count == 2);
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Bin Counts"));
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(countsPtr->getNumberOfTuples() == 255);
+  REQUIRE(countsPtr->getNumberOfComponents() == 1);
+  for(usize i = 0; i < 255; ++i)
+  {
+    CAPTURE(i);
+    const uint64 expected = i < 3 ? 255 : 256;
+    CHECK((*countsPtr)[i] == expected + (i == 254 && !custom ? 258 : 0));
+  }
+  if(custom)
+  {
+    CHECK(exclusions == std::vector<std::string>{"258 values not categorized into bin for array Input"});
+  }
+  else
+  {
+    CHECK(exclusions.empty());
+  }
+}
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: mask selects whole tuples", "[SimplnxCore][ComputeArrayHistogram]")
 {
@@ -840,13 +933,29 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: HDF5 tuple straddles page", "[Sim
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: preserve a warning before a failed read without error records", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  DataStructure dataStructure;
+  auto store = std::make_shared<InterruptReadStore>(nullptr);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Input", store) != nullptr);
+  auto args = C02HistogramArgs(false);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_CalculateModalBinRanges_Key, std::make_any<bool>(false));
+  const auto result = ComputeArrayHistogramFilter{}.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().empty());
+  REQUIRE(result.result.warnings().size() == 1);
+  CHECK(result.result.warnings().front().message == "First page");
+  CHECK(store->reads().size() == 2);
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: cancellation between value pages", "[SimplnxCore][ComputeArrayHistogram]")
 {
   const auto appPtr = Application::GetOrCreateInstance();
   REQUIRE(appPtr != nullptr);
   std::atomic_bool cancelled = false;
   DataStructure dataStructure;
-  auto inputStore = std::make_shared<CancelAfterFirstReadStore>(cancelled);
+  auto inputStore = std::make_shared<InterruptReadStore>(&cancelled);
   auto* inputPtr = Int32ArrayType::Create(dataStructure, "Input", inputStore);
   auto* maskPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {21846}, {1});
   REQUIRE(inputPtr != nullptr);
@@ -862,6 +971,8 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: cancellation between value pages"
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().front().code == -1);
   REQUIRE(cancelled.load());
+  REQUIRE(result.result.warnings().size() == 1);
+  CHECK(result.result.warnings().front().message == "First page");
   REQUIRE(inputStore->reads().size() == 1);
   REQUIRE(inputStore->reads().front().first == 0);
   REQUIRE(inputStore->reads().front().second == 65536);
@@ -968,7 +1079,8 @@ namespace
 {
 // The expected counts are hand-binned from the literal values below, independent of the classifier.
 template <typename T>
-void CheckHistogramCounts(unit_test::AlgorithmTestScope& scope, const std::vector<T>& values, const std::vector<uint64>& expected, std::optional<std::pair<float64, float64>> bounds = std::nullopt)
+void CheckHistogramCounts(unit_test::AlgorithmTestScope& scope, const std::vector<T>& values, const std::vector<uint64>& expected, std::optional<std::pair<float64, float64>> bounds = std::nullopt,
+                          const std::vector<float64>& edges = {}, const std::vector<float64>& modes = {})
 {
   DataStructure dataStructure;
   auto* inputPtr = DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, "Input", {values.size()}, {1});
@@ -988,7 +1100,33 @@ void CheckHistogramCounts(unit_test::AlgorithmTestScope& scope, const std::vecto
   const DataPath output({"Histograms", "\"Input\" Histogram"});
   const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Bin Counts"));
   REQUIRE(countsPtr != nullptr);
-  REQUIRE(countsPtr->getSize() == expected.size());
+  REQUIRE(countsPtr->getNumberOfTuples() == expected.size());
+  REQUIRE(countsPtr->getNumberOfComponents() == 1);
+  const auto* winnerPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Most Populated Bin"));
+  REQUIRE(winnerPtr != nullptr);
+  REQUIRE(winnerPtr->getNumberOfTuples() == 1);
+  REQUIRE(winnerPtr->getNumberOfComponents() == 2);
+  const auto winner = std::ranges::max_element(expected);
+  REQUIRE(winner != expected.end());
+  C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{static_cast<uint64>(winner - expected.begin()), *winner});
+  if(!edges.empty())
+  {
+    REQUIRE(edges.size() == expected.size() + 1);
+    const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+    const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+    REQUIRE(rangesPtr != nullptr);
+    REQUIRE(modesPtr != nullptr);
+    REQUIRE(rangesPtr->getNumberOfTuples() == expected.size());
+    REQUIRE(rangesPtr->getNumberOfComponents() == 2);
+    REQUIRE(modesPtr->getNumberOfTuples() == 1);
+    for(usize i = 0; i < expected.size(); ++i)
+    {
+      CAPTURE(i);
+      CHECK((*rangesPtr)[2 * i] == edges[i]);
+      CHECK((*rangesPtr)[2 * i + 1] == edges[i + 1]);
+    }
+    CHECK(modesPtr->getList(0) == modes);
+  }
   for(usize i = 0; i < expected.size(); ++i)
   {
     CAPTURE(i);
@@ -1002,6 +1140,27 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classificat
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
+  SECTION("A decimal lower edge belongs to the bin that starts there")
+  {
+    CheckHistogramCounts<float64>(scope, {fixtures::k_Tenths.begin(), fixtures::k_Tenths.end()}, {fixtures::k_TenthCounts.begin(), fixtures::k_TenthCounts.end()}, std::pair{0.0, 1.0},
+                                  {0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1}, {fixtures::k_TenthModes.begin(), fixtures::k_TenthModes.end()});
+  }
+  SECTION("The first boundary above 2^52 rounds to the next integer")
+  {
+    // The offsets are i*17/16 rounded to the nearest integer. At 8.5 the even offset is 8.
+    constexpr float64 k_Base = 0x1p52;
+    std::vector<float64> edges = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17};
+    for(auto& edge : edges)
+    {
+      edge += k_Base;
+    }
+    CheckHistogramCounts<uint64>(scope, {fixtures::k_Rounded.begin(), fixtures::k_Rounded.end()}, {1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}, std::nullopt, edges,
+                                 {k_Base, k_Base + 1, k_Base + 1, k_Base + 2, k_Base + 16, k_Base + 17});
+  }
+  SECTION("Distinct modes in one bin repeat the same pair")
+  {
+    CheckHistogramCounts<int32>(scope, {2, 1, 2, 1, 5}, {4, 1}, std::pair{0.0, 8.0}, {0, 4, 8}, {0, 4, 0, 4});
+  }
   SECTION("Maximum is in the last automatic bin")
   {
     CheckHistogramCounts<uint8>(scope, {0, 127, 128, 255}, {2, 2});
@@ -1010,7 +1169,9 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classificat
   {
     std::vector<uint64> expected(1000, 0);
     expected[900] = 1;
-    CheckHistogramCounts<uint8>(scope, {9, 10}, expected, std::pair{0.0, 10.0});
+    CheckHistogramCounts<uint8>(scope, {fixtures::k_FineBytes.begin(), fixtures::k_FineBytes.end()}, expected, std::pair{0.0, 10.0});
+    // UInt16 uses the general classifier for exactly the same native values.
+    CheckHistogramCounts<uint16>(scope, {fixtures::k_FineBytes.begin(), fixtures::k_FineBytes.end()}, expected, std::pair{0.0, 10.0});
   }
   SECTION("A value below Min does not wrap into the histogram")
   {
@@ -1031,7 +1192,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classificat
   SECTION("Wide native integer ranges keep adjacent samples distinct")
   {
     constexpr uint64 k_Max = std::numeric_limits<uint64>::max();
-    CheckHistogramCounts<uint64>(scope, {k_Max - 3, k_Max - 2, k_Max - 1, k_Max}, {1, 1, 2});
+    CheckHistogramCounts<uint64>(scope, {fixtures::k_Adjacent.begin(), fixtures::k_Adjacent.end()}, {1, 1, 2}, std::nullopt, std::vector<float64>(4, 0x1p64), std::vector<float64>(8, 0x1p64));
     CheckHistogramCounts<int64>(scope, {std::numeric_limits<int64>::lowest(), -1, 0, std::numeric_limits<int64>::max()}, {2, 2});
     CheckHistogramCounts<uint64>(scope, {0, k_Max / 2, k_Max / 2 + 1, k_Max}, {2, 2});
     CheckHistogramCounts<int32>(scope, {0, 100000000}, {1, 0, 0, 0, 0, 0, 0, 0, 0, 1});
@@ -1052,7 +1213,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classificat
   SECTION("Subnormal midpoint rounds to the even endpoint")
   {
     constexpr float64 k_Unit = std::numeric_limits<float64>::denorm_min();
-    // The exact edge is 1.5 units. Only the reported pair rounds to 2 units.
+    // The exact edge is 1.5 units. The stored boundary rounds to 2 units.
     CheckCustomModalHistogram<float64>(scope, {k_Unit, 2 * k_Unit, 2 * k_Unit}, 3 * k_Unit, {1, 2}, {0, 2 * k_Unit, 2 * k_Unit, 3 * k_Unit}, {2 * k_Unit, 3 * k_Unit});
   }
   SECTION("Modes outside the custom bounds contribute no pair")
