@@ -17,10 +17,13 @@
 
 #include "simplnx/Parameters/StringParameter.hpp"
 
+#include <limits>
+
 using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_OutputSizeOverflow = -57297;
 constexpr int32 k_InvalidCustomRange = -57298;
 constexpr int32 k_InvalidNumberOfBins = -57299;
 
@@ -29,6 +32,12 @@ Result<> ValidateNumberOfBins(int32 numberOfBins)
   if(numberOfBins < 1)
   {
     return MakeErrorResult(k_InvalidNumberOfBins, fmt::format("Number of Bins must be at least 1, but was {}.", numberOfBins));
+  }
+  // A pair of Float64 bounds is the largest per-bin output. This also covers
+  // the count array and the B+1 edges of every positive bin count.
+  if(static_cast<usize>(numberOfBins) > std::numeric_limits<usize>::max() / (2 * sizeof(float64)))
+  {
+    return MakeErrorResult(k_OutputSizeOverflow, fmt::format("The byte count for {} histogram boundary pairs exceeds the addressable size. Reduce Number of Bins.", numberOfBins));
   }
   return {};
 }
@@ -100,8 +109,8 @@ Parameters ComputeArrayHistogramFilter::parameters() const
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_CalculateModalBinRanges_Key, "Calculate Modal Bin Ranges",
                                                                  "Report the Float64 bounds of the bin containing each selected finite mode that falls in range.", false));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseMask_Key, "Use Mask Array", "Specifies whether or not to use a mask array", false));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask Array", "DataPath to the boolean mask array. Values that are true will mark that cell/point as usable.",
-                                                          DataPath{}, GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::boolean, DataType::uint8},
+  params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask Array", "A true Boolean or nonzero UInt8 value selects all components of the corresponding tuple.", DataPath{},
+                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::boolean, DataType::uint8},
                                                           ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Input Data"});
