@@ -84,6 +84,9 @@ TEST_CASE("simplnx::TupleShape: copying and moving preserve the complete shape",
   const TupleShapeType original(dimensions);
   auto copy = original;
   const auto moved = std::move(copy);
+  // Inspect the moved-from source to verify that both parts of the shape were cleared.
+  CHECK_FALSE(copy.dimensions().has_value()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+  CHECK_FALSE(copy.getNumberOfTuples().has_value());
   CHECK(moved.compareShape(original) == ShapeComparison::Equal);
   const auto view = moved.dimensions();
   CHECK((view.has_value() && std::ranges::equal(*view, dimensions)));
@@ -93,6 +96,15 @@ TEST_CASE("simplnx::TupleShape: copying and moving preserve the complete shape",
   auto assigned = TupleShapeType::ExecutionDependent();
   assigned = original;
   CHECK(assigned.compareShape(original) == ShapeComparison::Equal);
+  TupleShapeType source({2, 3, 5});
+  assigned = std::move(source);
+  // Move assignment must leave the same source state as move construction.
+  CHECK_FALSE(source.dimensions().has_value()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+  CHECK_FALSE(source.getNumberOfTuples().has_value());
+  CHECK(assigned.compareShape(TupleShapeType({2, 3, 5})) == ShapeComparison::Equal);
+  const auto assignedCount = assigned.getNumberOfTuples();
+  CHECK((assignedCount.has_value() && assignedCount->value == 30));
+
   assigned = TupleShapeType::ExecutionDependent();
   CHECK_FALSE(assigned.getNumberOfTuples().has_value());
   const auto pendingCopy = assigned;

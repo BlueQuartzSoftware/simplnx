@@ -107,20 +107,17 @@ public:
 
   ~TupleShapeType() noexcept = default;
   TupleShapeType(const TupleShapeType&) = default;
-  TupleShapeType& operator=(const TupleShapeType&) = default;
 
-  // Moving a vector can leave it empty. Disengage its cached count at the same time.
+  /** @brief Transfers the complete shape and leaves the source execution-dependent. */
   TupleShapeType(TupleShapeType&& other) noexcept
   : m_Known(std::exchange(other.m_Known, std::nullopt))
   {
   }
 
-  TupleShapeType& operator=(TupleShapeType&& other) noexcept
+  /** @brief Assigns a complete shape. A failed copy of the argument leaves this shape unchanged. */
+  TupleShapeType& operator=(TupleShapeType other) noexcept
   {
-    if(this != &other)
-    {
-      m_Known = std::exchange(other.m_Known, std::nullopt);
-    }
+    m_Known = std::exchange(other.m_Known, std::nullopt);
     return *this;
   }
 
