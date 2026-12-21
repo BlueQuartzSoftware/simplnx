@@ -362,7 +362,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: empty file list after preflight", 
   auto args = filter.getDefaultArguments();
   const auto output = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "missing_input.h5ebsd";
   args.insertOrAssign(EbsdToH5EbsdFilter::k_OutputPath_Key, output);
-  args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, KFileListInfo);
+  args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, k_FileListInfo);
   {
     const unit_test::TestFileSentinel input(unit_test::k_TestFilesDir, "Small_IN100.tar.gz", "Small_IN100");
     const auto preflight = filter.preflight(dataStructure, args);
@@ -374,7 +374,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: empty file list after preflight", 
   REQUIRE(preflight.output_actions.errors().front().code == -60801);
 
   EbsdToH5EbsdInputValues values{};
-  values.input_file_list_info = KFileListInfo;
+  values.input_file_list_info = k_FileListInfo;
   values.output_path = output;
   values.z_spacing = 1.0F;
   const std::atomic_bool shouldCancel = false;
