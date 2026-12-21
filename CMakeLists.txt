@@ -411,6 +411,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Common/ScratchBuffer.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/StringLiteral.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/StringLiteralFormatting.hpp
+  ${SIMPLNX_SOURCE_DIR}/Common/TupleShapeType.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/TypeTraits.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Types.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/TypesUtility.hpp
@@ -716,6 +717,7 @@ set(SIMPLNX_SRCS
   ${SIMPLNX_SOURCE_DIR}/Common/Range.cpp
   ${SIMPLNX_SOURCE_DIR}/Common/Range2D.cpp
   ${SIMPLNX_SOURCE_DIR}/Common/Range3D.cpp
+  ${SIMPLNX_SOURCE_DIR}/Common/TupleShapeType.cpp
 
   ${SIMPLNX_SOURCE_DIR}/Core/Application.cpp
   ${SIMPLNX_SOURCE_DIR}/Core/Preferences.cpp
