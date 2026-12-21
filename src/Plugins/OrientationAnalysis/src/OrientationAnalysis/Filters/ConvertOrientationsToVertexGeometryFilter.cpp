@@ -41,7 +41,7 @@ Uuid ConvertOrientationsToVertexGeometryFilter::uuid() const
 //------------------------------------------------------------------------------
 std::string ConvertOrientationsToVertexGeometryFilter::humanName() const
 {
-  return "Convert Orientations To Rodrigues Geometry";
+  return "Convert Orientations To Stereographic Geometry";
 }
 
 //------------------------------------------------------------------------------
@@ -66,7 +66,7 @@ Parameters ConvertOrientationsToVertexGeometryFilter::parameters() const
                                                           ArraySelectionParameter::AllowedComponentShapesType{{3}, {4}, {9}}));
 
   params.insert(std::make_unique<MultiArraySelectionParameter>(k_CopyVertexPaths_Key, "Copy Vertex Arrays",
-                                                               "Paths to vertex-related DataArrays that should be copied to the output rodrigues vertex geometry", std::vector<DataPath>{},
+                                                               "Paths to vertex-related DataArrays that should be copied to the output stereographic vertex geometry", std::vector<DataPath>{},
                                                                MultiArraySelectionParameter::AllowedArrayTypesType{IArray::ArrayType::DataArray}, GetAllDataTypes()));
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ConvertToFundamentalZone_Key, "Convert To Fundamental Zone", "Convert the orientations to the fundamental zone.", false));

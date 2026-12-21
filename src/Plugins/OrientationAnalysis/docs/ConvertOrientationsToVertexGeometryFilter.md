@@ -1,4 +1,4 @@
-# Convert Orientations To Rodrigues Geometry
+# Convert Orientations To Stereographic Geometry
 
 ## Group (Subgroup)
 
