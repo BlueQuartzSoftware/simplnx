@@ -2354,7 +2354,9 @@ struct BoundedCodecObservation
   uint64 peak = 0;
   uint64 acquired = 0;
   uint64 released = 0;
+  uint64 raw_read_attempts = 0;
   uint64 raw_reads = 0;
+  uint64 bounded_positional_reads = 0;
   uint64 decoded = 0;
   uint64 queries = 0;
   uint64 metadata_calls = 0;
@@ -2370,7 +2372,7 @@ struct BoundedCodecObservation
   uint64 fault_after_reads = 0;
   BoundedFaultPointForTesting fault = BoundedFaultPointForTesting::MetadataQuery;
 
-  static void Observe(void* context, const fs::path& /*unused*/, std::string_view /*unused*/, CodecIoEventForTesting event, uint64 input, uint64 /*output*/) noexcept
+  static void Observe(void* context, const fs::path& /*unused*/, std::string_view /*unused*/, CodecIoEventForTesting event, uint64 input, uint64 output) noexcept
   {
     auto& self = *static_cast<BoundedCodecObservation*>(context);
     if(event == CodecIoEventForTesting::BoundedAcquired)
@@ -2391,9 +2393,18 @@ struct BoundedCodecObservation
         self.released += input;
       }
     }
+    else if(event == CodecIoEventForTesting::StoredReadAttempt)
+    {
+      ++self.raw_read_attempts;
+    }
     else if(event == CodecIoEventForTesting::StoredRead)
     {
       ++self.raw_reads;
+      // Only bounded positional reads supply the requested stored size as output.
+      if(output != 0)
+      {
+        ++self.bounded_positional_reads;
+      }
     }
     else if(event == CodecIoEventForTesting::Inflated)
     {
@@ -2729,6 +2740,35 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
     REQUIRE(observation.raw_reads == 0);
     REQUIRE(output == sentinel);
   }
+#ifndef _WIN32
+  SECTION("descriptor metadata cleanup failure precedes payload reads")
+  {
+    const auto type = GENERATE(H5I_GENPROP_LST, H5I_FILE);
+    const bool privateState = GENERATE(false, true);
+    CAPTURE(compressed, type, privateState);
+    const auto disarm = MakeScopeGuard([]() noexcept { FailNextIdCloseForTesting(H5I_BADID); });
+    const nonstd::span<std::byte> destination(output.data(), 8);
+    Result<> diagnostic;
+    FailNextIdCloseForTesting(type);
+    if(privateState)
+    {
+      const auto status = codec.readExtentIntoBufferBoundedState(extent, destination, required - 8, diagnostic);
+      REQUIRE(status == bounded_read::Status::Failed);
+    }
+    else
+    {
+      diagnostic = ConvertResult(codec.readExtentIntoBufferBounded(extent, destination, required));
+    }
+    SIMPLNX_RESULT_REQUIRE_INVALID(diagnostic);
+    REQUIRE(diagnostic.errors().size() == 1);
+    REQUIRE(diagnostic.errors().front().code == bounded_read::MetadataFailure);
+    REQUIRE(observation.raw_read_attempts == 0);
+    REQUIRE(observation.raw_reads == 0);
+    REQUIRE(observation.metadata_cleanups == 0);
+    REQUIRE(observation.success_constructions == 0);
+    REQUIRE(output == sentinel);
+  }
+#endif
   SECTION("metadata cleanup failure leaves all successfully read chunks unpublished")
   {
     observation.inject = true;
@@ -2748,7 +2788,9 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
   {
     Result<> diagnostic;
     const auto disarm = MakeScopeGuard([]() noexcept { FailNextIdCloseForTesting(H5I_BADID); });
-    FailNextIdCloseForTesting(H5I_GENPROP_LST);
+    observation.inject = true;
+    observation.fault = BoundedFaultPointForTesting::MetadataCleanup;
+    observation.fault_after_reads = 2;
     const auto status = codec.readExtentIntoBufferBoundedState(extent, nonstd::span<std::byte>(output.data(), 8), required - 8, diagnostic);
     REQUIRE(status == bounded_read::Status::Failed);
     SIMPLNX_RESULT_REQUIRE_INVALID(diagnostic);
@@ -3144,7 +3186,86 @@ TEST_CASE("ParallelChunkCodec reads the external dataset through lazy writers", 
   }
 }
 
-TEST_CASE("ParallelChunkCodec falls back to H5Dread for a memory-only update", "[simplnx][HDF5][ParallelChunkCodec]")
+TEST_CASE("ParallelChunkCodec reads compressed chunks through the STDIO driver", "[simplnx][HDF5][ParallelChunkCodec]")
+{
+  const auto path = TestFilePath("codec_stdio_driver.h5");
+  constexpr usize k_Count = 4096;
+  const auto type = CodecMemoryType<int32>();
+  const std::vector<int32> written(k_Count, 7);
+  std::vector<std::byte> bytes(k_Count * sizeof(int32));
+  std::memcpy(bytes.data(), written.data(), bytes.size());
+  CreateChunkedDeflateDataset(path, {k_Count}, {1}, {k_Count}, type, bytes, 5);
+  FileIdHandle file;
+  const auto cleanup = MakeH5CloseGuard(file);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    PropertyListIdHandle access{H5Pcreate(H5P_FILE_ACCESS)};
+    REQUIRE(access.isValid());
+    REQUIRE(H5Pset_fapl_stdio(access.get()) >= 0);
+    file = FileIdHandle{H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, access.get())};
+    REQUIRE(file.isValid());
+    PropertyListIdHandle actualAccess{H5Fget_access_plist(file.get())};
+    REQUIRE(actualAccess.isValid());
+    REQUIRE(H5Pget_driver(actualAccess.get()) == H5FD_STDIO);
+  }
+  H5DatasetIO dataset(file.get(), k_DatasetName);
+  const auto id = dataset.getId();
+  REQUIRE(id >= 0);
+  std::vector<int32> native(k_Count);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    REQUIRE(H5Dread(id, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, native.data()) >= 0);
+  }
+  REQUIRE(native == written);
+  ParallelChunkCodec codec(path, k_DatasetName, {k_Count}, {k_Count}, {1}, sizeof(int32), id, type);
+  REQUIRE(codec.isEligible());
+  BoundedCodecObservation observation;
+  const auto previous = SetCodecIoObserverForTesting({.context = &observation, .callback = &BoundedCodecObservation::Observe});
+  const auto restore = MakeScopeGuard([&]() noexcept { (void)SetCodecIoObserverForTesting(previous); });
+  SECTION("span read")
+  {
+    std::vector<int32> actual(k_Count);
+    const auto read = dataset.readIntoSpan<int32>({actual.data(), actual.size()});
+    SIMPLNX_RESULT_REQUIRE_VALID(read);
+    CHECK(actual == native);
+  }
+  SECTION("bounded read")
+  {
+    std::vector<std::byte> actual(bytes.size());
+    const auto read = codec.readExtentIntoBufferBounded(Extent({0, 0}, {k_Count - 1, 0}), actual, 1024ULL * 1024);
+    SIMPLNX_RESULT_REQUIRE_VALID(read);
+    REQUIRE(read.value());
+    CHECK(std::memcmp(actual.data(), native.data(), actual.size()) == 0);
+    CHECK(observation.bounded_positional_reads == 0);
+  }
+  SECTION("inflate chunk zero into a span")
+  {
+    std::vector<std::byte> actual(bytes.size());
+    const std::array<uint64, 1> indices{0};
+    codec.inflateChunksIntoSpan(actual, indices);
+    CHECK(std::memcmp(actual.data(), native.data(), actual.size()) == 0);
+  }
+  SECTION("direct inflate")
+  {
+    const auto actual = codec.inflateChunk(0);
+    REQUIRE(actual.size() == bytes.size());
+    CHECK(std::memcmp(actual.data(), native.data(), actual.size()) == 0);
+  }
+  SECTION("descriptor cleanup failure throws and the next inflate retries")
+  {
+    const auto typeToFail = GENERATE(H5I_GENPROP_LST, H5I_FILE);
+    const auto disarm = MakeScopeGuard([]() noexcept { FailNextIdCloseForTesting(H5I_BADID); });
+    FailNextIdCloseForTesting(typeToFail);
+    REQUIRE_THROWS_WITH(codec.inflateChunk(0), "Chunk descriptor metadata cleanup failed.");
+    REQUIRE(observation.raw_read_attempts == 0);
+    const auto actual = codec.inflateChunk(0);
+    REQUIRE(actual.size() == bytes.size());
+    CHECK(std::memcmp(actual.data(), native.data(), actual.size()) == 0);
+  }
+  REQUIRE(observation.raw_reads == 1);
+}
+
+TEST_CASE("ParallelChunkCodec reads a memory-only update through the core driver", "[simplnx][HDF5][ParallelChunkCodec]")
 {
   constexpr usize k_Count = 4096;
   const auto path = TestFilePath("codec_core_driver.h5");

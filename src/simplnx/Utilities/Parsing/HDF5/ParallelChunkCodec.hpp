@@ -501,7 +501,8 @@ public:
  * Direct raw reads bypass HDF5 conversion and filter handling.
  *
  * On POSIX, the codec duplicates the SEC2 file descriptor for the open dataset under support::ApiLock().
- * It reads chunks with pread() outside the lock. Windows uses H5Dread_chunk() under the lock.
+ * With a usable descriptor it reads chunks with pread() outside the lock. Otherwise, and on Windows, it uses H5Dread_chunk() under the lock.
+ * A failed descriptor-setup close throws on ordinary reads and reports bounded_read::MetadataFailure on bounded reads.
  * Both platforms compress and decompress outside the lock.
  *
  * Chunk tasks use the process-wide oneTBB scheduler when multicore support is
@@ -612,11 +613,11 @@ public:
    * @param flatChunkIndex Row-major logical chunk index.
    * @return In-bounds chunk bytes in row-major tuple and component order.
    * @throws UnallocatedChunkError if metadata does not supply raw chunk bytes.
-   * @throws std::runtime_error for an allocated chunk raw-read or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails for an allocated chunk.
    * @pre isEligible() is true and flatChunkIndex is valid.
    *
-   * One metadata probe supplies allocation, size, and filter state. POSIX reads
-   * raw bytes through positional I/O. Windows uses H5Dread_chunk. Inflation and
+   * One metadata probe supplies allocation, size, and filter state. POSIX uses positional I/O with a usable SEC2 descriptor.
+   * Otherwise, and on Windows, H5Dread_chunk reads the stored bytes. Inflation and
    * edge clamping run outside support::ApiLock().
    *
    * A false allocation state can identify an unallocated sparse chunk or a
@@ -643,7 +644,7 @@ public:
    * @param chunkInfo Metadata from getChunkInfos() for flatChunkIndex.
    * @return In-bounds chunk bytes in row-major tuple and component order.
    * @throws UnallocatedChunkError if chunkInfo does not supply raw chunk bytes.
-   * @throws std::runtime_error for a raw read or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails.
    * @pre isEligible() is true and flatChunkIndex is valid.
    * @pre chunkInfo describes the same structurally unchanged dataset.
    *
@@ -781,9 +782,9 @@ private:
    * @param storedSize Raw chunk byte count.
    * @param filterMask Chunk filter state.
    * @return In-bounds chunk bytes in row-major tuple and component order.
-   * @throws std::runtime_error for short raw reads or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails.
    *
-   * POSIX raw reads use positional I/O. Windows uses H5Dread_chunk under the
+   * POSIX uses positional I/O with a usable SEC2 descriptor. Otherwise, and on Windows, H5Dread_chunk runs under the
    * HDF5 API lock. Deflate inflation and edge clamping remain outside the lock.
    */
   std::vector<std::byte> inflateChunkFromInfo(uint64 flatChunkIndex, const Extent& bounds, uint64 storedAddress, uint64 storedSize, uint32 filterMask) const;
@@ -848,13 +849,16 @@ private:
   bool writeCompressedChunkImpl(uint64 flatChunkIndex, nonstd::span<const std::byte> storedBytes, uint32 filterMask, std::string* firstErrorOut, std::mutex& errorMutex) const;
 
 #ifndef _WIN32
-  /** @brief Duplicates the open dataset's SEC2 descriptor, or returns an invalid handle if its identity cannot be established. */
-  detail::FileHandleType duplicateDatasetDescriptor() const;
+  /**
+   * @brief Duplicates the open dataset's SEC2 descriptor.
+   * @return A descriptor, an invalid handle if unavailable, or bounded_read::MetadataFailure if closing a setup id fails.
+   */
+  Result<detail::FileHandleType> duplicateDatasetDescriptor() const;
 
   /**
-   * @brief Obtains the descriptor on first use and shares it across chunk reads.
-   * @return Shared descriptor for positional reads.
-   * @throws std::runtime_error if the dataset has no usable SEC2 descriptor.
+   * @brief Caches the first lookup that completes metadata cleanup, including an unavailable descriptor.
+   * @return Shared descriptor for positional reads, or an invalid handle to select H5Dread_chunk.
+   * @throws std::runtime_error if descriptor metadata cleanup fails. The next call retries acquisition.
    *
    * pread does not change a shared file position, so workers reuse one descriptor.
    */

@@ -908,18 +908,26 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     return Status::Failed;
   }
 #ifndef _WIN32
-  auto readHandle = metadata.maximum_stored == 0 ? detail::InvalidFileHandle() : duplicateDatasetDescriptor();
+  auto readHandle = detail::InvalidFileHandle();
+  if(metadata.maximum_stored != 0)
+  {
+    auto descriptor = duplicateDatasetDescriptor();
+    if(descriptor.invalid())
+    {
+      diagnostic = ConvertResult(std::move(descriptor));
+      return Status::Failed;
+    }
+    readHandle = descriptor.value();
+  }
   auto closeReadHandle = MakeScopeGuard([&readHandle]() noexcept {
     if(detail::IsValidFileHandle(readHandle))
     {
       detail::CloseFileHandle(readHandle);
     }
   });
-  if(metadata.maximum_stored != 0 && !detail::IsValidFileHandle(readHandle))
-  {
-    diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded positional source could not open."));
-    return Status::Failed;
-  }
+  const bool useNativeRead = !detail::IsValidFileHandle(readHandle);
+#else
+  constexpr bool useNativeRead = true;
 #endif
   std::byte* const outputPtr = selectedOutput != nullptr ? metadata.selected_output.data.get() : destination.data();
   // Pass two checks current records against admitted limits. This is not a cross-alias snapshot.
@@ -970,8 +978,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       {
         return recordStatus;
       }
-#ifdef _WIN32
-      if(metadata.record.allocated)
+      if(useNativeRead && metadata.record.allocated)
       {
         unsigned ignoredMask = 0;
 #if SIMPLNX_BUILD_TESTS
@@ -994,7 +1001,6 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, metadata.record.stored_size, 0);
 #endif
       }
-#endif
     }
     if(!metadata.record.allocated)
     {
@@ -1002,44 +1008,47 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
 #ifndef _WIN32
-    auto readStored = [&]() {
-#if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.record.stored_size, 0);
-#endif
-      bool injectedFailure = false;
-#if SIMPLNX_BUILD_TESTS
-      injectedFailure = InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::RawRead);
-#endif
-      const auto got = injectedFailure ? std::ptrdiff_t{-1} : detail::PositionalRead(readHandle, stored.data.get(), static_cast<usize>(metadata.record.stored_size), metadata.record.stored_address);
-#if SIMPLNX_BUILD_TESTS
-      const auto readError = got < 0 ? CodecIoEventForTesting::StoredReadFailed : CodecIoEventForTesting::StoredReadShort;
-      const auto readEvent = got == static_cast<std::ptrdiff_t>(metadata.record.stored_size) ? CodecIoEventForTesting::StoredRead : readError;
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, readEvent, got >= 0 ? static_cast<uint64>(got) : metadata.record.stored_size, metadata.record.stored_size);
-#endif
-      return got;
-    };
-    auto got = readStored();
-    if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
+    if(!useNativeRead)
     {
-      std::lock_guard<std::mutex> recoveryLock(m_PositionalReadRecoveryMutex);
-      got = readStored();
+      auto readStored = [&]() {
+#if SIMPLNX_BUILD_TESTS
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.record.stored_size, 0);
+#endif
+        bool injectedFailure = false;
+#if SIMPLNX_BUILD_TESTS
+        injectedFailure = InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::RawRead);
+#endif
+        const auto got = injectedFailure ? std::ptrdiff_t{-1} : detail::PositionalRead(readHandle, stored.data.get(), static_cast<usize>(metadata.record.stored_size), metadata.record.stored_address);
+#if SIMPLNX_BUILD_TESTS
+        const auto readError = got < 0 ? CodecIoEventForTesting::StoredReadFailed : CodecIoEventForTesting::StoredReadShort;
+        const auto readEvent = got == static_cast<std::ptrdiff_t>(metadata.record.stored_size) ? CodecIoEventForTesting::StoredRead : readError;
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, readEvent, got >= 0 ? static_cast<uint64>(got) : metadata.record.stored_size, metadata.record.stored_size);
+#endif
+        return got;
+      };
+      auto got = readStored();
       if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
       {
-        {
-          const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-          if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
-          {
-            diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded short-read recovery flush failed."));
-            return Status::Failed;
-          }
-        }
+        std::lock_guard<std::mutex> recoveryLock(m_PositionalReadRecoveryMutex);
         got = readStored();
+        if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
+        {
+          {
+            const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+            if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
+            {
+              diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded short-read recovery flush failed."));
+              return Status::Failed;
+            }
+          }
+          got = readStored();
+        }
       }
-    }
-    if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
-    {
-      diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded positional chunk read was short or failed."));
-      return Status::Failed;
+      if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
+      {
+        diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded positional chunk read was short or failed."));
+        return Status::Failed;
+      }
     }
 #endif
     const std::byte* decodedPtr = stored.data.get();

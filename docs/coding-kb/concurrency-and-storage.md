@@ -123,8 +123,11 @@ link, the ordinary and bounded readers in `ParallelChunkCodec` could read the co
 **What to look for:** A positional read that combines a file opened by name with offsets queried from a dataset id.
 
 **Pattern to use:** On POSIX, `ParallelChunkCodec::duplicateDatasetDescriptor()` checks the file driver and duplicates
-the descriptor obtained through the dataset id. If that fails, use a native HDF5 read where the memory contract
-permits it. Otherwise report the failure.
+the SEC2 descriptor obtained through the dataset id. Without a usable descriptor, and on Windows, both readers use
+`H5Dread_chunk` on the open dataset under `support::ApiLock()`. The bounded reader checks the stored length and reads
+into the same granted carrier under the same lock, preserving its memory limit. If closing the temporary access list
+or file id fails during setup, release any duplicated descriptor and report the metadata cleanup failure: the ordinary
+reader throws and the bounded reader returns `bounded_read::MetadataFailure` before reading payload bytes.
 
 ## Own every HDF5 id with an H5IdHandle
 

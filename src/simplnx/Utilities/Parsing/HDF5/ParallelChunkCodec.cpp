@@ -498,23 +498,23 @@ ParallelChunkCodec::~ParallelChunkCodec()
 }
 
 #ifndef _WIN32
-detail::FileHandleType ParallelChunkCodec::duplicateDatasetDescriptor() const
+Result<detail::FileHandleType> ParallelChunkCodec::duplicateDatasetDescriptor() const
 {
   // The chunk offsets belong to the dataset's file, even when the link or its parent lives elsewhere.
   const std::lock_guard lock(support::ApiLock());
   FileIdHandle file{H5Iget_file_id(m_DatasetId)};
   if(!file.isValid())
   {
-    return detail::InvalidFileHandle();
+    return {detail::InvalidFileHandle()};
   }
   PropertyListIdHandle access{H5Fget_access_plist(file.get())};
+  auto descriptor = detail::InvalidFileHandle();
   void* handlePtr = nullptr;
-  if(!access.isValid() || H5Pget_driver(access.get()) != H5FD_SEC2 || H5Fget_vfd_handle(file.get(), H5P_DEFAULT, &handlePtr) < 0 || handlePtr == nullptr)
+  if(access.isValid() && H5Pget_driver(access.get()) == H5FD_SEC2 && H5Fget_vfd_handle(file.get(), H5P_DEFAULT, &handlePtr) >= 0 && handlePtr != nullptr)
   {
-    return detail::InvalidFileHandle();
+    // pread leaves HDF5's shared file position unchanged. Never close the borrowed descriptor.
+    descriptor = ::fcntl(*static_cast<int*>(handlePtr), F_DUPFD_CLOEXEC, 0);
   }
-  // pread leaves HDF5's shared file position unchanged. Never close the borrowed descriptor.
-  const auto descriptor = ::fcntl(*static_cast<int*>(handlePtr), F_DUPFD_CLOEXEC, 0);
   const auto accessStatus = access.close();
   const auto fileStatus = file.close();
   if(accessStatus < 0 || fileStatus < 0)
@@ -523,19 +523,20 @@ detail::FileHandleType ParallelChunkCodec::duplicateDatasetDescriptor() const
     {
       detail::CloseFileHandle(descriptor);
     }
-    return detail::InvalidFileHandle();
+    return MakeErrorResult<detail::FileHandleType>(bounded_read::MetadataFailure, "Chunk descriptor metadata cleanup failed.");
   }
-  return descriptor;
+  return {descriptor};
 }
 
 detail::FileHandleType ParallelChunkCodec::getPositionalReadHandle() const
 {
   std::call_once(m_ReadHandleOpenOnce, [this]() {
-    m_ReadFileHandle = duplicateDatasetDescriptor();
-    if(!detail::IsValidFileHandle(m_ReadFileHandle))
+    const auto descriptor = duplicateDatasetDescriptor();
+    if(descriptor.invalid())
     {
-      throw std::runtime_error(fmt::format("ParallelChunkCodec: failed to open '{}'", m_FilePath.string()));
+      throw std::runtime_error(descriptor.errors().front().message);
     }
+    m_ReadFileHandle = descriptor.value();
   });
   return m_ReadFileHandle;
 }
@@ -619,86 +620,88 @@ std::vector<std::byte> ParallelChunkCodec::inflateChunkFromInfo(uint64 flatChunk
   rawWasObserved = true;
   ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::RawAcquired, observedRawCapacity, 0);
 #endif
-#ifdef _WIN32
-  // Windows HDF5 owns the file range lock. Read raw bytes through HDF5, then
-  // release support::ApiLock() before worker inflation.
-  const usize fullRank = tupleDims + m_ComponentShape.size();
-  std::vector<hsize_t> offset(fullRank, 0);
-  for(usize dimension = 0; dimension < tupleDims; ++dimension)
+#ifndef _WIN32
+  if(const auto rawHandle = getPositionalReadHandle(); detail::IsValidFileHandle(rawHandle))
   {
-    offset[dimension] = static_cast<hsize_t>(bounds.min[dimension]);
-  }
-  uint32 ignoredReadFilterMask = 0;
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    // POSIX workers reuse one positional descriptor. Recovery flushes only after
+    // a short read from a recently extended file.
+    auto readStoredBytes = [&]() -> std::ptrdiff_t {
 #if SIMPLNX_BUILD_TESTS
-    ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, storedSize, 0);
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, storedSize, 0);
 #endif
-    if(H5Dread_chunk(m_DatasetId, H5P_DEFAULT, offset.data(), &ignoredReadFilterMask, stored.data()) < 0)
-    {
+      const auto result = nx::core::detail::PositionalRead(rawHandle, stored.data(), static_cast<std::size_t>(storedSize), static_cast<uint64_t>(storedAddress));
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, storedSize, 0);
+      if(result == static_cast<std::ptrdiff_t>(storedSize))
+      {
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, storedSize, 0);
+      }
+      else if(result >= 0)
+      {
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadShort, static_cast<uint64>(result), storedSize);
+      }
+      else
+      {
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, storedSize, 0);
+      }
 #endif
-      throw std::runtime_error(fmt::format("ParallelChunkCodec: H5Dread_chunk failed on chunk {} of '{}:{}'", flatChunkIndex, m_FilePath.string(), m_DatasetPath));
-    }
-#if SIMPLNX_BUILD_TESTS
-    ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, storedSize, 0);
-#endif
-  }
-  // Keep the H5Dget_chunk_info_by_coord metadata snapshot. On Windows, H5Dread_chunk
-  // can report a stale filter mask after a live writable chunk is rewritten.
-  static_cast<void>(storedAddress);
-#else
-  // POSIX workers reuse one positional descriptor. Recovery flushes only after
-  // a short read from a recently extended file.
-  auto readStoredBytes = [&]() -> std::ptrdiff_t {
-    const nx::core::detail::FileHandleType rawHandle = getPositionalReadHandle();
-#if SIMPLNX_BUILD_TESTS
-    ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, storedSize, 0);
-#endif
-    const auto result = nx::core::detail::PositionalRead(rawHandle, stored.data(), static_cast<std::size_t>(storedSize), static_cast<uint64_t>(storedAddress));
-#if SIMPLNX_BUILD_TESTS
-    if(result == static_cast<std::ptrdiff_t>(storedSize))
-    {
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, storedSize, 0);
-    }
-    else if(result >= 0)
-    {
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadShort, static_cast<uint64>(result), storedSize);
-    }
-    else
-    {
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, storedSize, 0);
-    }
-#endif
-    return result;
-  };
+      return result;
+    };
 
-  std::ptrdiff_t got = readStoredBytes();
-  if(got != static_cast<std::ptrdiff_t>(storedSize))
-  {
-    // Keep normal reads lock and flush free. A second read under this mutex can
-    // observe another worker's recovery before H5Fflush().
-    std::lock_guard<std::mutex> recoveryLock(m_PositionalReadRecoveryMutex);
-    got = readStoredBytes();
+    std::ptrdiff_t got = readStoredBytes();
     if(got != static_cast<std::ptrdiff_t>(storedSize))
     {
-      {
-        const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-        if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
-        {
-          throw std::runtime_error(
-              fmt::format("ParallelChunkCodec: H5Fflush failed while recovering a short positional read on chunk {} of '{}:{}'", flatChunkIndex, m_FilePath.string(), m_DatasetPath));
-        }
-      }
+      // Keep normal reads lock and flush free. A second read under this mutex can
+      // observe another worker's recovery before H5Fflush().
+      std::lock_guard<std::mutex> recoveryLock(m_PositionalReadRecoveryMutex);
       got = readStoredBytes();
+      if(got != static_cast<std::ptrdiff_t>(storedSize))
+      {
+        {
+          const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+          if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
+          {
+            throw std::runtime_error(
+                fmt::format("ParallelChunkCodec: H5Fflush failed while recovering a short positional read on chunk {} of '{}:{}'", flatChunkIndex, m_FilePath.string(), m_DatasetPath));
+          }
+        }
+        got = readStoredBytes();
+      }
+    }
+    if(got != static_cast<std::ptrdiff_t>(storedSize))
+    {
+      throw std::runtime_error(fmt::format("ParallelChunkCodec: short positional read on chunk {} of '{}' ({} of {} bytes)", flatChunkIndex, m_FilePath.string(), got, storedSize));
     }
   }
-  if(got != static_cast<std::ptrdiff_t>(storedSize))
-  {
-    throw std::runtime_error(fmt::format("ParallelChunkCodec: short positional read on chunk {} of '{}' ({} of {} bytes)", flatChunkIndex, m_FilePath.string(), got, storedSize));
-  }
+  else
+#else
+  static_cast<void>(storedAddress);
 #endif
+  {
+    // Decode using the metadata snapshot because a driver can report a stale mask on read.
+    const usize fullRank = tupleDims + m_ComponentShape.size();
+    std::vector<hsize_t> offset(fullRank, 0);
+    for(usize dimension = 0; dimension < tupleDims; ++dimension)
+    {
+      offset[dimension] = static_cast<hsize_t>(bounds.min[dimension]);
+    }
+    uint32 ignoredReadFilterMask = 0;
+    {
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+#if SIMPLNX_BUILD_TESTS
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, storedSize, 0);
+#endif
+      if(H5Dread_chunk(m_DatasetId, H5P_DEFAULT, offset.data(), &ignoredReadFilterMask, stored.data()) < 0)
+      {
+#if SIMPLNX_BUILD_TESTS
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, storedSize, 0);
+#endif
+        throw std::runtime_error(fmt::format("ParallelChunkCodec: H5Dread_chunk failed on chunk {} of '{}:{}'", flatChunkIndex, m_FilePath.string(), m_DatasetPath));
+      }
+#if SIMPLNX_BUILD_TESTS
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, storedSize, 0);
+#endif
+    }
+  }
 
   // Inflate or copy into the full padded chunk buffer.
   const usize nominalBytes = m_NominalChunkElements * m_ElementSize;
