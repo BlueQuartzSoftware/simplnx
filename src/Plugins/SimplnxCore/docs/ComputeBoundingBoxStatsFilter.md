@@ -34,7 +34,11 @@ For **Int64** input, the filter keeps an exact integer sum for each box while ev
 
 **Standard Deviation** uses the population formula. The filter divides the sum of squared differences from the mean by the number of cells, then takes the square root. It uses the Float64 mean even if you do not request a Mean array. The results have the same units as the input values.
 
-Other input types use Float64 sums. The filter compensates for rounding when it adds Int32 and floating-point values and when it adds squared differences for all input types. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Small differences between large Int64 or UInt64 cells can still disappear when calculating standard deviation. Extreme Float64 inputs can overflow an intermediate sum or squared difference.
+Other input types use Float64 sums. The filter uses compensated summation for Int32, UInt32, UInt64 and floating-point values and for squared differences of all input types.
+
+Compensated summation reduces rounding errors. When positive and negative values differ greatly in magnitude, cancellation can still produce a small residual even when the mathematical sum is zero.
+
+Float64 cannot distinguish every integer above 2⁵³ in magnitude. Small differences between large Int64 or UInt64 cells can still disappear when calculating standard deviation. Extreme Float64 inputs can overflow an intermediate sum or squared difference.
 
 Each result is stored independently as Float32. The stored value can round, underflow to zero or overflow to positive or negative infinity without a warning. For example, two values of `2e38` give an infinite Float32 sum, but the mean remains approximately `2e38` and the standard deviation is zero. NaN and infinity can propagate through the calculation. Check downstream thresholds when comparing results from different versions.
 

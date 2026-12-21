@@ -13,7 +13,7 @@
 namespace nx::core::bounding_box_stats
 {
 /**
- * @brief Compensates Int32 sums, Int64 fallback terms, floating-point sums and all squared deviations.
+ * @brief Compensates 32-bit and 64-bit integer terms, floating-point sums and all squared deviations.
  * @tparam T Original cell type.
  * @tparam SquaredDeviation True when adding squared differences from the mean in the second pass.
  */
@@ -25,9 +25,10 @@ public:
   {
     const float64 term = static_cast<float64>(value);
     const float64 next = m_Sum + term;
-    if constexpr(SquaredDeviation && std::is_integral_v<T>)
+    if constexpr((SquaredDeviation && std::is_integral_v<T>) || std::is_same_v<T, uint32> || std::is_same_v<T, uint64>)
     {
-      // Integer differences are bounded by the 64-bit input range. Even 2^64 squared terms fit in Float64.
+      // Rounding a large unsigned sum can bias the mean and inflate the deviation of nearly uniform cells.
+      // Integer terms and their squared deviations stay finite in Float64 even at the maximum cell count.
       // Both addends are nonnegative, so Neumaier's larger-magnitude term is simply the larger value.
       m_Correction += (std::max(m_Sum, term) - next) + std::min(m_Sum, term);
     }
