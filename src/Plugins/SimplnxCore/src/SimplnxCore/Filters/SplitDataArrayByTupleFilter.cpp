@@ -256,7 +256,9 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
   if(!inputArrayTupleShape.getNumberOfTuples().has_value() || !tupleShape.getNumberOfTuples().has_value())
   {
     return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier),
-                           fmt::format("Cannot determine output paths for '{}' until both tuple shapes are known.", inputArrayPath.toString()));
+                           fmt::format("Cannot determine how many arrays to create from '{}' until the input and destination tuple shapes are known. Select New Data Group or Existing Data Group and "
+                                       "enter Split Dimension Counts to specify the outputs during preflight.",
+                                       inputArrayPath.toString()));
   }
   auto result = CommonMultiplier(inputArrayTupleShape.requireDimensions(), tupleShape.requireDimensions(), splitDimension);
   if(result.invalid())

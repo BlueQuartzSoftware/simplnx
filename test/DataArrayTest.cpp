@@ -30,6 +30,7 @@
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/UnitTest/PlaceholderPlanManager.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -354,7 +355,12 @@ TEST_CASE("DataArrayUtilities::ValidateCellTupleCount arrays first mismatch", "[
   REQUIRE(Int32ArrayType::Create(dataStructure, "Matching", std::make_shared<DataStore<int32>>(ShapeType{12}, ShapeType{1}, 0)) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Short", std::make_shared<DataStore<int32>>(ShapeType{11}, ShapeType{1}, 0)) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Long", std::make_shared<DataStore<int32>>(ShapeType{13}, ShapeType{1}, 0)) != nullptr);
-  const auto result = ValidateCellTupleCount(dataStructure, DataPath({"Image"}), {DataPath({"Matching"}), DataPath({"Short"}), DataPath({"Long"})}, -98765);
+  const CreateArrayAction action(DataType::int32, TupleShapeType::ExecutionDependent(), {1}, DataPath({"Pending"}));
+  const auto setup = action.apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(setup);
+  const auto deferred = ValidateCellTupleCount(dataStructure, DataPath({"Image"}), {DataPath({"Pending"}), DataPath({"Matching"})}, -98765);
+  SIMPLNX_RESULT_REQUIRE_VALID(deferred);
+  const auto result = ValidateCellTupleCount(dataStructure, DataPath({"Image"}), {DataPath({"Matching"}), DataPath({"Pending"}), DataPath({"Short"}), DataPath({"Long"})}, -98765);
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 1);
   REQUIRE(result.errors()[0].code == -98765);

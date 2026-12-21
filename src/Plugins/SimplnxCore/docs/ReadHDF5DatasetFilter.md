@@ -33,6 +33,10 @@ The component dimensions are entered as a comma-separated list. For example:
 2. `5, 2, 1` means 5 x 2 x 1 = 10 components per tuple
 3. `6` means 6 components per tuple
 
+### Output size during preflight
+
+When the destination Attribute Matrix has an **Execution-dependent** size, preflight still checks the file, dataset, data type and component dimensions. The dataset element count must be divisible by the component count. Execution checks the resulting tuple count against the resolved matrix before reading values.
+
 ### Worked Examples
 
 **Example 1 (valid):** Suppose an HDF5 file contains a 1D dataset with **12,000** elements.
