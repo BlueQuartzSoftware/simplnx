@@ -52,6 +52,8 @@ The *Hex/Trig Cartesian Basis Convention* parameter (*x||a* or *x||a\**) is a se
 
 ## Output Options
 
+With *Save Count Images* enabled, the **MetaData** string array has an **Execution-dependent** size. If the filter generates count images for at least one phase, the array has one entry per ensemble row, including the reserved row 0. If no phase produces count images, the array is empty.
+
 ### Write Image to Disk
 
 When *Write Pole Figure as Image* is enabled, the combined set of pole figures is written to disk as a PNG image file, one file per phase, in the selected output directory.

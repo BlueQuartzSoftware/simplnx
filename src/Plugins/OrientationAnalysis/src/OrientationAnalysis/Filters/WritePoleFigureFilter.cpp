@@ -236,7 +236,7 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
     resultOutputActions.value().appendAction(std::move(createArray3));
 
     path = pOutputIntensityGeometryPath.createChildPath(write_pole_figure::k_MetaDataName);
-    auto createMetaData = std::make_unique<CreateStringArrayAction>(TupleShapeType({0ULL}), path);
+    auto createMetaData = std::make_unique<CreateStringArrayAction>(TupleShapeType::ExecutionDependent(), path);
     resultOutputActions.value().appendAction(std::move(createMetaData));
   }
 

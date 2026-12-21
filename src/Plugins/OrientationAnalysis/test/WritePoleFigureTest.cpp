@@ -480,11 +480,32 @@ void CheckTwoPhaseIntensityTupleShapes(DataStorageMode storageMode)
   args.insertOrAssign(WritePoleFigureFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(crystalPath));
   args.insertOrAssign(WritePoleFigureFilter::k_MaterialNameArrayPath_Key, std::make_any<DataPath>(namesPath));
 
+  const bool populated = GENERATE(false, true);
+  CAPTURE(populated);
+  if(!populated)
+  {
+    phasesPtr->fill(0);
+  }
   const auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  const auto metadataPath = intensityPath.createChildPath("MetaData");
+  DataStructure preview(dataStructure);
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CHECK_FALSE(unit_test::GetRequiredData<StringArray>(preview, metadataPath).getNumberOfTuples().has_value());
+  CHECK(unit_test::GetRequiredData<AttributeMatrix>(preview, cellDataPath).getShape().copyDimensions() == ShapeType{1, k_ImageSize, k_ImageSize});
   const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
+  const auto& metadata = unit_test::GetRequiredData<StringArray>(dataStructure, metadataPath);
+  REQUIRE(RequireTupleCount(metadata.getNumberOfTuples()) == (populated ? 3 : 0));
+  if(!populated)
+  {
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+    return;
+  }
+  CHECK(metadata[1].find("Cubic One") != std::string::npos);
+  CHECK(metadata[2].find("Cubic Two") != std::string::npos);
   const AttributeMatrix* cellDataPtr = nullptr;
   REQUIRE_NOTHROW(cellDataPtr = &dataStructure.getDataRefAs<AttributeMatrix>(cellDataPath));
   const ShapeType expectedShape = {1, k_ImageSize, k_ImageSize};
