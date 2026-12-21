@@ -4,13 +4,13 @@
 
 namespace nx::core
 {
-INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
-: INodeGeometry1D(dataStructure, std::move(name), unitDimension)
+INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name)
+: INodeGeometry1D(dataStructure, std::move(name))
 {
 }
 
-INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
-: INodeGeometry1D(dataStructure, std::move(name), importId, unitDimension)
+INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId)
+: INodeGeometry1D(dataStructure, std::move(name), importId)
 {
 }
 
@@ -286,6 +286,11 @@ void INodeGeometry2D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::I
     m_FaceAttributeMatrixId = nx::core::VisitDataStructureId(m_FaceAttributeMatrixId, updatedId, visited, 1);
     m_UnsharedEdgeListId = nx::core::VisitDataStructureId(m_UnsharedEdgeListId, updatedId, visited, 2);
   }
+}
+
+uint32 INodeGeometry2D::getUnitDimensionality() const
+{
+  return 2;
 }
 
 Result<> INodeGeometry2D::validate() const

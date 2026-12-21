@@ -189,23 +189,23 @@ public:
    */
   Result<> validate() const override;
 
+  uint32 getUnitDimensionality() const override;
+
 protected:
   /**
    * @brief Constructs an INodeGeometry0D with the specified name.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
-   * @param unitDimension Topological dimension of the primary element
    */
-  INodeGeometry0D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension = UnitDimension::Vertex);
+  INodeGeometry0D(DataStructure& dataStructure, std::string name);
 
   /**
    * @brief Constructs an INodeGeometry0D with the specified name and import ID.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
    * @param importId The ID to use for this imported object
-   * @param unitDimension Topological dimension of the primary element
    */
-  INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension = UnitDimension::Vertex);
+  INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId);
 
   /**
    * @brief Updates the array IDs. Should only be called by DataObject::checkUpdatedIds.

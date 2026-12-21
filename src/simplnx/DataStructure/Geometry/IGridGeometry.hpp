@@ -216,6 +216,8 @@ public:
    */
   Result<> validate() const override;
 
+  uint32 getUnitDimensionality() const override;
+
 protected:
   /**
    * @brief Constructs an IGridGeometry with the specified name.

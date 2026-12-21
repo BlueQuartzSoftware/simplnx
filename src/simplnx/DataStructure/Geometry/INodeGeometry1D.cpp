@@ -4,13 +4,13 @@
 
 namespace nx::core
 {
-INodeGeometry1D::INodeGeometry1D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
-: INodeGeometry0D(dataStructure, std::move(name), unitDimension)
+INodeGeometry1D::INodeGeometry1D(DataStructure& dataStructure, std::string name)
+: INodeGeometry0D(dataStructure, std::move(name))
 {
 }
 
-INodeGeometry1D::INodeGeometry1D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
-: INodeGeometry0D(dataStructure, std::move(name), importId, unitDimension)
+INodeGeometry1D::INodeGeometry1D(DataStructure& dataStructure, std::string name, IdType importId)
+: INodeGeometry0D(dataStructure, std::move(name), importId)
 {
 }
 
@@ -333,6 +333,11 @@ void INodeGeometry1D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::I
     m_CellNeighborsDataArrayId = nx::core::VisitDataStructureId(m_CellNeighborsDataArrayId, updatedId, visited, 3);
     m_CellCentroidsDataArrayId = nx::core::VisitDataStructureId(m_CellCentroidsDataArrayId, updatedId, visited, 4);
   }
+}
+
+uint32 INodeGeometry1D::getUnitDimensionality() const
+{
+  return 1;
 }
 
 Result<> INodeGeometry1D::validate() const

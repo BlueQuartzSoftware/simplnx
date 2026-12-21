@@ -6,13 +6,13 @@
 
 namespace nx::core
 {
-INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
-: IGeometry(dataStructure, std::move(name), unitDimension)
+INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name)
+: IGeometry(dataStructure, std::move(name))
 {
 }
 
-INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
-: IGeometry(dataStructure, std::move(name), importId, unitDimension)
+INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId)
+: IGeometry(dataStructure, std::move(name), importId)
 {
 }
 
@@ -320,6 +320,11 @@ void INodeGeometry0D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::I
     m_VertexDataArrayId = nx::core::VisitDataStructureId(m_VertexDataArrayId, updatedId, visited, 0);
     m_VertexAttributeMatrixId = nx::core::VisitDataStructureId(m_VertexAttributeMatrixId, updatedId, visited, 1);
   }
+}
+
+uint32 INodeGeometry0D::getUnitDimensionality() const
+{
+  return 0;
 }
 
 Result<> INodeGeometry0D::validate() const

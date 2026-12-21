@@ -5,12 +5,12 @@
 namespace nx::core
 {
 INodeGeometry3D::INodeGeometry3D(DataStructure& dataStructure, std::string name)
-: INodeGeometry2D(dataStructure, std::move(name), UnitDimension::Cell)
+: INodeGeometry2D(dataStructure, std::move(name))
 {
 }
 
 INodeGeometry3D::INodeGeometry3D(DataStructure& dataStructure, std::string name, IdType importId)
-: INodeGeometry2D(dataStructure, std::move(name), importId, UnitDimension::Cell)
+: INodeGeometry2D(dataStructure, std::move(name), importId)
 {
 }
 
@@ -297,6 +297,11 @@ void INodeGeometry3D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::I
     m_PolyhedronAttributeMatrixId = nx::core::VisitDataStructureId(m_PolyhedronAttributeMatrixId, updatedId, visited, 1);
     m_UnsharedFaceListId = nx::core::VisitDataStructureId(m_UnsharedFaceListId, updatedId, visited, 2);
   }
+}
+
+uint32 INodeGeometry3D::getUnitDimensionality() const
+{
+  return 3;
 }
 
 Result<> INodeGeometry3D::validate() const

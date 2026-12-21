@@ -5,12 +5,12 @@
 namespace nx::core
 {
 IGridGeometry::IGridGeometry(DataStructure& dataStructure, std::string name)
-: IGeometry(dataStructure, std::move(name), UnitDimension::Cell)
+: IGeometry(dataStructure, std::move(name))
 {
 }
 
 IGridGeometry::IGridGeometry(DataStructure& dataStructure, std::string name, IdType importId)
-: IGeometry(dataStructure, std::move(name), importId, UnitDimension::Cell)
+: IGeometry(dataStructure, std::move(name), importId)
 {
 }
 
@@ -110,6 +110,11 @@ void IGridGeometry::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdT
       break;
     }
   }
+}
+
+uint32 IGridGeometry::getUnitDimensionality() const
+{
+  return 3;
 }
 
 Result<> IGridGeometry::validate() const

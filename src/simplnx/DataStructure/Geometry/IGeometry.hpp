@@ -152,11 +152,10 @@ public:
 
   /**
    * @brief Returns the topological dimension of the geometry's primary element.
-   * The geometry type fixes this value at construction. Vertices are 0D, edges are 1D,
-   * faces are 2D, and cells are 3D. Image and rectilinear grids use cells even for a single slice.
+   * Image and rectilinear grids use cells even for a single slice.
    * @return 0 for vertices, 1 for edges, 2 for faces, 3 for cells.
    */
-  uint32 getUnitDimensionality() const;
+  virtual uint32 getUnitDimensionality() const = 0;
 
   /**
    * @brief Returns the dimension of the coordinate space. All geometries use XYZ coordinates.
@@ -225,33 +224,19 @@ public:
 
 protected:
   /**
-   * @brief Identifies the primary element of a geometry by its topological dimension.
-   * Each level of the node geometry hierarchy forwards the dimension of the most derived type.
-   */
-  enum class UnitDimension : uint32
-  {
-    Vertex = 0,
-    Edge = 1,
-    Face = 2,
-    Cell = 3
-  };
-
-  /**
    * @brief Constructs an IGeometry with the specified name.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
-   * @param unitDimension Topological dimension of the primary element
    */
-  IGeometry(DataStructure& dataStructure, std::string name, UnitDimension unitDimension);
+  IGeometry(DataStructure& dataStructure, std::string name);
 
   /**
    * @brief Constructs an IGeometry with the specified name and import ID.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
    * @param importId The ID to use for this imported object
-   * @param unitDimension Topological dimension of the primary element
    */
-  IGeometry(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension);
+  IGeometry(DataStructure& dataStructure, std::string name, IdType importId);
 
   /**
    * @brief Updates the array IDs. Should only be called by DataObject::checkUpdatedIds.
@@ -299,7 +284,7 @@ protected:
    * @brief Copies the length unit and resolves the copied element sizes.
    *
    * Each deepCopy() implementation calls its base class's copyMembersInto() to copy inherited
-   * data. The destination constructor has already established both dimensionalities.
+   * data.
    *
    * @param copy Geometry copy to populate
    * @param copyPath Path of the geometry copy
@@ -310,7 +295,5 @@ private:
   std::optional<IdType> m_ElementSizesId;
 
   LengthUnit m_Units = LengthUnit::Meter;
-  const UnitDimension m_UnitDimensionality;
-  const uint32 m_SpatialDimensionality = 3;
 };
 } // namespace nx::core
