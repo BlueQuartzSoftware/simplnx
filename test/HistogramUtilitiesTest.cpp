@@ -6,10 +6,57 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
+#include <set>
+#include <vector>
 
 using namespace nx::core;
+
+TEMPLATE_TEST_CASE("simplnx::HistogramUtilities: StatisticsLess orders NaN last as one value", "[simplnx][HistogramUtilities]", float32, float64)
+{
+  const histogram_utilities::StatisticsLess less;
+  const TestType nan = std::numeric_limits<TestType>::quiet_NaN();
+  const TestType infinity = std::numeric_limits<TestType>::infinity();
+
+  // NaN follows every number, including infinity, and no NaN precedes another.
+  CHECK(less(TestType{1}, nan));
+  CHECK(less(infinity, nan));
+  CHECK_FALSE(less(nan, TestType{1}));
+  CHECK_FALSE(less(nan, -infinity));
+  CHECK_FALSE(less(nan, nan));
+  CHECK_FALSE(less(nan, -nan));
+
+  // Signed zeros are equivalent, and numbers keep their usual order.
+  CHECK_FALSE(less(TestType{-0.0}, TestType{0.0}));
+  CHECK_FALSE(less(TestType{0.0}, TestType{-0.0}));
+  CHECK(less(TestType{-2}, TestType{1}));
+  CHECK_FALSE(less(TestType{1}, TestType{-2}));
+
+  std::vector<TestType> values = {nan, TestType{3}, -nan, TestType{-1}, infinity, nan, TestType{0}};
+  std::sort(values.begin(), values.end(), less);
+  CHECK(values[0] == TestType{-1});
+  CHECK(values[1] == TestType{0});
+  CHECK(values[2] == TestType{3});
+  CHECK(values[3] == infinity);
+  CHECK(std::all_of(values.begin() + 4, values.end(), [](TestType value) { return std::isnan(value); }));
+
+  const std::set<TestType, histogram_utilities::StatisticsLess> distinct(values.begin(), values.end());
+  CHECK(distinct.size() == 5);
+  const std::set<TestType, histogram_utilities::StatisticsLess> zeros = {TestType{-0.0}, TestType{0.0}};
+  CHECK(zeros.size() == 1);
+}
+
+TEST_CASE("simplnx::HistogramUtilities: StatisticsLess keeps integer order", "[simplnx][HistogramUtilities]")
+{
+  const histogram_utilities::StatisticsLess less;
+  CHECK(less(int32{-5}, int32{2}));
+  CHECK_FALSE(less(int32{2}, int32{2}));
+  CHECK(less(uint8{0}, uint8{255}));
+  CHECK_FALSE(less(int64{std::numeric_limits<int64>::max()}, int64{std::numeric_limits<int64>::min()}));
+}
 
 TEST_CASE("simplnx::HistogramUtilities: bin range indices", "[simplnx][HistogramUtilities]")
 {

@@ -1110,6 +1110,67 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: sparse negative range and 
   }
 }
 
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: per-feature NaN sorts last as one value", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  unit_test::LoadPlugins();
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const ChoicesParameter::ValueType rangeType = GENERATE(to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::None), to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::IgnoreZero),
+                                                         to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::ShrinkToFit));
+  CAPTURE(scenario, rangeType);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  constexpr float32 k_NaN = std::numeric_limits<float32>::quiet_NaN();
+  // Feature 1 holds {1, NaN, 3, 2}; feature 2 holds {NaN, 5, NaN, 4, 6}.
+  const std::array<float32, 9> input = {1.0F, k_NaN, 3.0F, 2.0F, k_NaN, 5.0F, k_NaN, 4.0F, 6.0F};
+  const std::array<int32, 9> ids = {1, 1, 1, 1, 2, 2, 2, 2, 2};
+  DataStructure dataStructure;
+  auto* groupPtr = DataGroup::Create(dataStructure, "Input");
+  REQUIRE(groupPtr != nullptr);
+  auto* valuesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Values", {input.size()}, {1}, groupPtr->getId());
+  auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {ids.size()}, {1}, groupPtr->getId());
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(featureIdsPtr != nullptr);
+  auto valuesWriteResult = valuesPtr->getDataStoreRef().copyFromBuffer(0, input);
+  SIMPLNX_RESULT_REQUIRE_VALID(valuesWriteResult);
+  auto featureIdsWriteResult = featureIdsPtr->getDataStoreRef().copyFromBuffer(0, ids);
+  SIMPLNX_RESULT_REQUIRE_VALID(featureIdsWriteResult);
+
+  ComputeArrayStatisticsFilter filter;
+  Arguments args = CreateAllStatisticsArguments(DataPath({"Input", "Values"}), DataPath({"Statistics"}), DataPath({"Input", "FeatureIds"}), {}, rangeType);
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMode_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_StandardizeData_Key, std::make_any<bool>(false));
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // With None the output rows start at feature 0, which has no values; the other range types start at feature 1.
+  const usize first = rangeType == to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::None) ? 1 : 0;
+  const auto& length = dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Statistics", "Length"}));
+  const auto& minimum = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Minimum"}));
+  const auto& maximum = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Maximum"}));
+  const auto& mean = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Mean"}));
+  const auto& median = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Median"}));
+  const auto& uniqueCount = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Statistics", "NumUniqueValues"}));
+  REQUIRE(length.getNumberOfTuples() == first + 2);
+
+  // NaN counts as a selected value, sorts after every number and forms one distinct value.
+  CHECK(length[first] == 4);
+  CHECK(minimum[first] == 1.0F);
+  CHECK(maximum[first] == 3.0F);
+  CHECK(std::isnan(mean[first]));
+  CHECK(median[first] == 2.5F);
+  CHECK(uniqueCount[first] == 4);
+
+  // Sorted {4, 5, 6, NaN, NaN}: the middle value of five is 6.
+  CHECK(length[first + 1] == 5);
+  CHECK(minimum[first + 1] == 4.0F);
+  CHECK(maximum[first + 1] == 6.0F);
+  CHECK(std::isnan(mean[first + 1]));
+  CHECK(median[first + 1] == 6.0F);
+  CHECK(uniqueCount[first + 1] == 4);
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Scanline range and degenerate edges", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
   unit_test::LoadPlugins();
