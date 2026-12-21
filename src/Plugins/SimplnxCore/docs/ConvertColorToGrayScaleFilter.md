@@ -17,7 +17,7 @@ The *Conversion Algorithm* parameter selects how the three (or four) color chann
 - **Lightness [2]**: average of the maximum and minimum channel values: (max(R, G, B) + min(R, G, B)) / 2.
 - **SingleChannel [3]**: the user picks one channel (R, G, or B) and that channel's value is used directly.
 
-For *Luminosity*, each weight must be finite and nonnegative, and at least one weight must be greater than zero. The filter divides the weights by their sum before it computes grayscale values. When the sum is within about 0.000000119 of 1.0, it uses the entered weights unchanged. Otherwise, preflight shows the normalized weights and the entered sum. The filter rounds the weighted result to the nearest integer.
+For *Luminosity*, each weight must be finite and nonnegative, and at least one weight must be greater than zero. The filter divides the weights by their sum before it computes grayscale values. When the weights already sum to 1.0, it uses the entered weights unchanged. Otherwise, preflight shows the normalized weights and the entered sum. The filter rounds the weighted result to the nearest integer.
 
 ### Additional Standard Weights
 

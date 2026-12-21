@@ -631,35 +631,32 @@ const std::atomic_bool& ConvertColorToGrayScale::getCancel()
   return m_ShouldCancel;
 }
 
-namespace
+Result<> ConvertColorToGrayScale::operator()()
 {
-Result<> ExecuteGrayScaleConversion(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                                    const ConvertColorToGrayScaleInputValues& inputValues)
-{
-  if(inputValues.output_data_array_paths.size() != inputValues.input_data_array_paths.size())
+  if(m_InputValues->output_data_array_paths.size() != m_InputValues->input_data_array_paths.size())
   {
-    return MakeErrorResult(-10706, fmt::format("Grayscale conversion needs one output path for each input path. Input paths: {}. Output paths: {}.", inputValues.input_data_array_paths.size(),
-                                               inputValues.output_data_array_paths.size()));
+    return MakeErrorResult(-10706, fmt::format("Grayscale conversion needs one output path for each input path. Input paths: {}. Output paths: {}.", m_InputValues->input_data_array_paths.size(),
+                                               m_InputValues->output_data_array_paths.size()));
   }
 
-  const auto conversionType = static_cast<ConvertColorToGrayScale::ConversionType>(inputValues.conversion_algorithm);
+  const auto conversionType = static_cast<ConversionType>(m_InputValues->conversion_algorithm);
   const FloatVec3Type colorWeights =
-      conversionType == ConvertColorToGrayScale::ConversionType::Luminosity ? NormalizeLuminosityWeights(inputValues.color_weights, SumLuminosityWeights(inputValues.color_weights)) : FloatVec3Type{};
-  auto outputPathIter = inputValues.output_data_array_paths.begin();
-  for(const auto& arrayPath : inputValues.input_data_array_paths)
+      conversionType == ConversionType::Luminosity ? NormalizeLuminosityWeights(m_InputValues->color_weights, SumLuminosityWeights(m_InputValues->color_weights)) : FloatVec3Type{};
+  auto outputPathIter = m_InputValues->output_data_array_paths.begin();
+  for(const auto& arrayPath : m_InputValues->input_data_array_paths)
   {
-    messageHandler.sendInfoMessage(fmt::format("Converting data '{}'", arrayPath.toString()));
+    m_MessageHandler.sendInfoMessage(fmt::format("Converting data '{}'", arrayPath.toString()));
 
-    if(shouldCancel)
+    if(getCancel())
     {
       break;
     }
-    const auto& inputColorArray = dataStructure.getDataRefAs<UInt8ArrayType>(arrayPath);
-    auto& outputGrayArray = dataStructure.getDataRefAs<UInt8ArrayType>(*outputPathIter);
+    const auto& inputColorArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(arrayPath);
+    auto& outputGrayArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(*outputPathIter);
     const auto& inputColorData = inputColorArray.getDataStoreRef();
     auto& outputGrayData = outputGrayArray.getDataStoreRef();
     Result<> result = DispatchAlgorithm<ConvertColorToGrayScaleDirect, ConvertColorToGrayScaleScanline>({&inputColorArray, &outputGrayArray}, inputColorData, outputGrayData, conversionType,
-                                                                                                        colorWeights, inputValues.color_channel, shouldCancel);
+                                                                                                        colorWeights, m_InputValues->color_channel, m_ShouldCancel);
     if(result.invalid())
     {
       return result;
@@ -668,12 +665,6 @@ Result<> ExecuteGrayScaleConversion(DataStructure& dataStructure, const IFilter:
   }
 
   return {};
-}
-} // namespace
-
-Result<> ConvertColorToGrayScale::operator()()
-{
-  return ExecuteGrayScaleConversion(m_DataStructure, m_MessageHandler, m_ShouldCancel, *m_InputValues);
 }
 
 Result<> nx::core::ConvertColorToGrayScaleArrays(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
