@@ -913,6 +913,7 @@ TEST_CASE("SimplnxCore::InitializeDataFilter: Random Range Start Greater Than En
   }
 }
 
+// Fails on the earlier code only when the standard library checks its assertions. A Release build computed the same values.
 TEST_CASE("SimplnxCore::InitializeDataFilter: Full UInt64 random range", "[SimplnxCore][InitializeDataFilter]")
 {
   DataStructure ds;

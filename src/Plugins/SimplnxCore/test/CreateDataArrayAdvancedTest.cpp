@@ -564,6 +564,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension component boundaries 
   REQUIRE(result.output_actions.errors()[0].message.find(value == std::ldexp(1.0, 63) ? "preview storage capacity" : "index 0") != std::string::npos);
 }
 
+// Fails on the earlier code only when the standard library checks its assertions. A Release build computed the same values.
 TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: UInt64 random range across the signed limit", "[SimplnxCore][CreateDataArrayAdvancedFilter]")
 {
   DataStructure ds;

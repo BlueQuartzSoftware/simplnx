@@ -258,8 +258,9 @@ Result<> FillRandomForwarder(const std::vector<T>& range, usize numComponents, A
 {
   if constexpr(std::is_integral_v<T>)
   {
-    // The standard distribution excludes bool and byte types. Promote them without narrowing wider bounds.
-    using DistributionType = std::uniform_int_distribution<std::common_type_t<T, int32>>;
+    // The standard distribution excludes bool and byte types. Every type uses int64 except UInt64, which needs
+    // uint64 for bounds above INT64_MAX. A narrower type would change the values that a saved seed produces.
+    using DistributionType = std::uniform_int_distribution<std::common_type_t<T, int64>>;
     std::vector<DistributionType> distributions;
     for(usize component = 0; component < numComponents * 2; component += 2)
     {

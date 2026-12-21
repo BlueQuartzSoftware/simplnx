@@ -508,6 +508,7 @@ TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Rejects Boolean array
   CHECK(error.message.find(arrayPath.toString()) != std::string::npos);
 }
 
+// The uint32 case fails on the earlier code only when the standard library checks its assertions. A Release build computed the same values.
 TEMPLATE_TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Wide integer random ranges", "[SimplnxCore][InitializeImageGeomCellDataFilter]", uint32, int64, uint64)
 {
   DataStructure ds;
