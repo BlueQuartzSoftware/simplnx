@@ -191,10 +191,9 @@ TEST_CASE("SimplnxCore::MoveDataFilter: preview into a matrix defers only unknow
   const CreateArrayAction action(DataType::int32, pendingSource ? pending : TupleShapeType({3}), ShapeType{2}, source);
   const auto setup = action.apply(data, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(setup);
-  const auto id = data.getId(source);
-  REQUIRE(id.has_value());
-  REQUIRE(data.setAdditionalParent(*id, aliasPtr->getId()));
-  CHECK_FALSE(data.setAdditionalParent(*id, matrixPtr->getId()));
+  const auto id = unit_test::GetRequiredData<IArray>(data, source).getId();
+  REQUIRE(data.setAdditionalParent(id, aliasPtr->getId()));
+  CHECK_FALSE(data.setAdditionalParent(id, matrixPtr->getId()));
   MoveDataFilter filter;
   auto args = filter.getDefaultArguments();
   args.insertOrAssign(MoveDataFilter::k_SourceDataPaths_Key, std::make_any<std::vector<DataPath>>({source}));

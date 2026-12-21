@@ -147,11 +147,11 @@ bool BaseGroup::insert(const std::weak_ptr<DataObject>& obj)
   return insertValidated(ptr);
 }
 
-bool BaseGroup::insertValidated(const std::shared_ptr<DataObject>& ptr)
+bool BaseGroup::insertValidated(const std::shared_ptr<DataObject>& child)
 {
-  if(m_DataMap.insert(ptr))
+  if(m_DataMap.insert(child))
   {
-    ptr->addParent(this);
+    child->addParent(this);
     return true;
   }
   return false;

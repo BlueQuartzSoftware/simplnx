@@ -95,13 +95,16 @@ bool AttributeMatrix::canInsert(const DataObject* obj) const
     return false;
   }
 
-  if(!getNumberOfTuples().has_value())
+  const auto comparison = m_TupleShape.compareTupleCount(arrayObjectPtr->getTupleShape());
+  if(comparison != ShapeComparison::Undetermined)
   {
-    // Only a declared, unparented output may inherit an unresolved matrix shape.
-    return arrayObjectPtr->hasDeferredStore() && !arrayObjectPtr->getNumberOfTuples().has_value() && !getDataStructureRef().containsData(arrayObjectPtr->getId()) &&
-           getDataStructureRef().getData(arrayObjectPtr->m_DeferredStore->path.getParent()) == this;
+    return comparison == ShapeComparison::Equal;
   }
-  return m_TupleShape.compareTupleCount(arrayObjectPtr->getTupleShape()) == ShapeComparison::Equal;
+  // Only a fresh declaration for this exact parent may defer the comparison.
+  // During execution, only an unresolved matrix can take ownership of a pending child.
+  const auto& plan = arrayObjectPtr->m_DeferredStore;
+  return plan != nullptr && !arrayObjectPtr->getNumberOfTuples().has_value() && (!plan->allocate || !getNumberOfTuples().has_value()) && !getDataStructureRef().containsData(arrayObjectPtr->getId()) &&
+         getDataStructureRef().getData(plan->path.getParent()) == this;
 }
 
 const TupleShapeType& AttributeMatrix::getShape() const

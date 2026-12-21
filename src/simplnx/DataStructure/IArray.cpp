@@ -112,6 +112,13 @@ Result<> IArray::Declare(DataStructure& data, DeferredStore plan, ArrayType kind
 
 std::shared_ptr<DataObject> IArray::copyDeferred(const DataPath& destination)
 {
+  // A structural copy cannot infer permission to defer a matrix comparison from the source's
+  // allocation mode. Only explicit preflight actions can preview that placement.
+  const auto* matrixPtr = getDataStructureRef().getDataAs<AttributeMatrix>(destination.getParent());
+  if(matrixPtr != nullptr && matrixPtr->getNumberOfTuples().has_value())
+  {
+    return nullptr;
+  }
   auto plan = *m_DeferredStore;
   plan.path = destination;
   std::optional<DataType> type;

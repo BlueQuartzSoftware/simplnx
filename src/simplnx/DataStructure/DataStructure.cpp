@@ -1278,6 +1278,19 @@ std::optional<bool> DataStructure::insertArrayPreview(const DataPath& source, co
   {
     return false;
   }
+  // Known siblings still constrain the next array even if the parent is pending.
+  if(array->getNumberOfTuples().has_value())
+  {
+    const auto shape = array->getTupleShape();
+    for(const auto& [id, child] : *matrixPtr)
+    {
+      const auto* siblingPtr = dynamic_cast<const IArray*>(child.get());
+      if(siblingPtr != nullptr && shape.compareTupleCount(siblingPtr->getTupleShape()) == ShapeComparison::Different)
+      {
+        return false;
+      }
+    }
+  }
   if(placement == PreviewPlacement::Copy)
   {
     // Copy the metadata with an independent identity. A preview must never copy the backing values.
@@ -1290,20 +1303,22 @@ std::optional<bool> DataStructure::insertArrayPreview(const DataPath& source, co
     {
       return false;
     }
-    if(array->hasDeferredStore())
-    {
-      auto plan = std::make_shared<IArray::DeferredStore>(*array->m_DeferredStore);
-      plan->path = destination;
-      plan->allocate = false;
-      array->m_DeferredStore = std::move(plan);
-    }
     uint64 reservedBytes = 0;
     auto prepared = array->prepareStore(array->getTupleShape(), reservedBytes);
     if(prepared.invalid())
     {
       return false;
     }
+    // Publishing an empty store resets its creation plan. Retain a metadata-only plan for later resolution.
+    auto plan = array->m_DeferredStore;
     prepared.value()();
+    if(plan != nullptr)
+    {
+      auto previewPlan = std::make_shared<IArray::DeferredStore>(*plan);
+      previewPlan->path = destination;
+      previewPlan->allocate = false;
+      array->m_DeferredStore = std::move(previewPlan);
+    }
   }
   if(!matrixPtr->BaseGroup::canInsert(array.get()) || !matrixPtr->insertValidated(array))
   {

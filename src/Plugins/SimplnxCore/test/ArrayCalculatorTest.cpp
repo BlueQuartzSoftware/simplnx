@@ -1911,6 +1911,16 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: expression shape follows only uni
       CHECK(values[i] == 11.0);
     }
   }
+  SECTION("A deferred operand can produce a preview under a known parent")
+  {
+    const std::string equation = GENERATE("Pending + 2", "2 + Pending");
+    setEquation(equation);
+    const auto preflight = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    const auto applied = preflight.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<IArray>(data, resultPath).getNumberOfTuples().has_value());
+  }
   SECTION("An empty array already rules out index zero")
   {
     const std::string equation = GENERATE("Empty[0,0]", "(Empty + Pending)[0,0]", "(Pending + Empty)[0,0]");

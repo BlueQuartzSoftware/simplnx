@@ -430,3 +430,32 @@ TEST_CASE("simplnx::DeferredTuples: unsupported explicit formats cannot select m
     CHECK_FALSE(data.containsData(path));
   }
 }
+
+TEST_CASE("simplnx::DeferredTuples: pending destinations retain every known placement constraint", "[simplnx][DeferredTuples]")
+{
+  DataStructure data;
+  const DataPath matrixPath({"Table"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto* matrixPtr = AttributeMatrix::Create(data, "Table", pending);
+  REQUIRE(matrixPtr != nullptr);
+  auto* threePtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Three", {3}, {1});
+  auto* fourPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Four", {4}, {1});
+  REQUIRE(threePtr != nullptr);
+  REQUIRE(fourPtr != nullptr);
+  threePtr->fill(42);
+  const DataPath source({"Three"});
+  const auto target = matrixPath.createChildPath("Values");
+  const CopyDataObjectAction copy(source, target, {target});
+  const auto copied = copy.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(copied);
+  const auto& projected = unit_test::GetRequiredData<Int32ArrayType>(data, target);
+  CHECK(projected.getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(RequireTupleCount(projected.getNumberOfTuples()) == 3);
+  CHECK((*threePtr)[0] == 42);
+  const MoveDataAction move(DataPath({"Four"}), matrixPath);
+  const auto rejected = move.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_INVALID(rejected);
+  CHECK(data.getData(DataPath({"Four"})) == fourPtr);
+  CHECK_FALSE(data.containsData(matrixPath.createChildPath("Four")));
+  CHECK_FALSE(data.setAdditionalParent(threePtr->getId(), matrixPtr->getId()));
+}

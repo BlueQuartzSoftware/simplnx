@@ -368,10 +368,9 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: preview into a matrix defers only 
   const CreateArrayAction action(DataType::int32, pendingSource ? pending : TupleShapeType({3}), ShapeType{2}, source);
   const auto setup = action.apply(data, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(setup);
-  const auto id = data.getId(source);
-  REQUIRE(id.has_value());
-  REQUIRE(data.setAdditionalParent(*id, aliasPtr->getId()));
-  CHECK_FALSE(data.setAdditionalParent(*id, matrixPtr->getId()));
+  const auto id = unit_test::GetRequiredData<IArray>(data, source).getId();
+  REQUIRE(data.setAdditionalParent(id, aliasPtr->getId()));
+  CHECK_FALSE(data.setAdditionalParent(id, matrixPtr->getId()));
   CopyDataObjectFilter filter;
   auto args = filter.getDefaultArguments();
   args.insertOrAssign(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>({source}));
@@ -408,6 +407,14 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: preview into a matrix defers only 
   CHECK(array.getNumberOfComponents() == 2);
   CHECK(data.getId(DataPath({"Alias", "Values"})) == id);
   CHECK(matrixPtr->getNumberOfTuples().has_value() == !pendingParent);
+  if(pendingParent && pendingSource)
+  {
+    const auto resolved = matrixPtr->resizeTuples({3});
+    SIMPLNX_RESULT_REQUIRE_VALID(resolved);
+    CHECK(RequireTupleCount(array.getNumberOfTuples()) == 3);
+    CHECK(array.getStoreType() == IDataStore::StoreType::Empty);
+    CHECK_FALSE(unit_test::GetRequiredData<Int32ArrayType>(data, source).getNumberOfTuples().has_value());
+  }
   CHECK(data.getId(destination) != id);
   CHECK(data.getId(source) == id);
 }
