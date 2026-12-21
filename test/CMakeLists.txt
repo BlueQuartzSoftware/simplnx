@@ -73,6 +73,7 @@ set(SIMPLNX_TEST_SRCS
   GeometryTestUtilities.hpp
   H5Test.cpp
   H5IOTest.cpp
+  HistogramBinsTest.cpp
   HistogramUtilitiesTest.cpp
   ImageGeometryResampleTest.cpp
   ImageNumericContractsTest.cpp

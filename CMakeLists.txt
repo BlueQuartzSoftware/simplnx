@@ -618,6 +618,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Utilities/GeometryUtilities.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/GeometryHelpers.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Geometry/GeometryTransformation.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Histogram/HistogramBins.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/HistogramUtilities.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/MaskCompareUtilities.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/MemoryUtilities.hpp
@@ -902,6 +903,7 @@ set(SIMPLNX_SRCS
   ${SIMPLNX_SOURCE_DIR}/Utilities/GeometryHelpers.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/GeometryUtilities.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Geometry/GeometryTransformation.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Histogram/HistogramBins.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/ColorTableUtilities.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/ScaleBarRenderer.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/ImageRotationUtilities.cpp

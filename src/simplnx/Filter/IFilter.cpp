@@ -369,7 +369,9 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
   // error is only reported when execution itself succeeded.
   if(shouldCancel && executeImplResult.valid())
   {
-    return ExecuteResult{.result = MergeResults(std::move(preflightActionsResult), MakeErrorResult(-1, "Filter cancelled")), .output_values = std::move(preflightResult.output_values)};
+    Result<> cancellationResult = MakeErrorResult(-1, "Filter cancelled");
+    cancellationResult.warnings() = std::move(executeImplResult.warnings());
+    executeImplResult = std::move(cancellationResult);
   }
 
   Result<> preflightActionsExecuteResult = MergeResults(std::move(preflightActionsResult), std::move(executeImplResult));
