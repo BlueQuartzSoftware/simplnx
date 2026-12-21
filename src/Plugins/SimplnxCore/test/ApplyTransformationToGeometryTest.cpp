@@ -2049,6 +2049,20 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM prefligh
   auto ds = CreateTransformFeatureFixture();
   ApplyTransformationToGeometryFilter filter;
 
+  SECTION("The final feature table preview depends on renumbering")
+  {
+    const bool renumber = GENERATE(true, false);
+    const uint64 transform = GENERATE(3, 4);
+    const auto preflight = filter.preflight(ds, MakeTransformFeatureArgs(true, renumber, transform));
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    DataStructure preview(ds);
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto& matrix = unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAMPath);
+    CHECK(matrix.getNumberOfTuples().has_value() == !renumber);
+    CHECK(unit_test::GetRequiredData<AttributeMatrix>(ds, k_FeatureAMPath).getShape().copyDimensions() == ShapeType{2, 3});
+  }
+
   SECTION("Feature AM information for replacement geometry")
   {
     const bool clear = GENERATE(true, false);

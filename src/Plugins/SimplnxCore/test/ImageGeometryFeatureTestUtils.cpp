@@ -16,6 +16,27 @@
 
 namespace nx::core::image_geometry_feature_test
 {
+void CheckFeatureTablePreview(const DataStructure& input, const OutputActions& actions, const DataPath& destination, bool renumber)
+{
+  DataStructure preview(input);
+  const auto applied = actions.applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& table = unit_test::GetRequiredData<AttributeMatrix>(preview, destination.createChildPath("Cell Feature Data"));
+  CHECK(table.getSize() == 0);
+  if(renumber)
+  {
+    CHECK_FALSE(table.getNumberOfTuples().has_value());
+  }
+  else
+  {
+    CHECK(RequireTupleCount(table.getNumberOfTuples()) == 5);
+  }
+  const auto& source = unit_test::GetRequiredData<AttributeMatrix>(input, DataPath({"Image", "Cell Feature Data"}));
+  CHECK(RequireTupleCount(source.getNumberOfTuples()) == 5);
+  CHECK(source.getSize() == 3);
+  CHECK(unit_test::GetRequiredData<IArray>(preview, destination.createChildPath("Cell Data").createChildPath("FeatureIds")).getNumberOfTuples().has_value());
+}
+
 void AddFourFeatureData(DataStructure& dataStructure, const ImageGeom& imageGeom, int32 cellsPerFeature)
 {
   auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Cell Feature Data", TupleShapeType({5}), imageGeom.getId());

@@ -308,6 +308,8 @@ IFilter::PreflightResult RegularizeZSpacingFilter::preflightImpl(const DataStruc
     }
     if(renumberFeatures)
     {
+      const auto& finalImagePath = pRemoveOriginalGeometry ? srcImagePath : destImagePath;
+      resultOutputActions.value().appendExecutionDependentPath(finalImagePath.createChildPath(cellFeatureAttributeMatrixPath.getTargetName()));
       message += "\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the resample.";
     }
     preflightUpdatedValues.push_back({"Cleared Feature Data", std::move(message)});

@@ -354,6 +354,8 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
     }
     if(shouldRenumberFeatures)
     {
+      const auto& finalImagePath = pRemoveOriginalGeometry ? srcImagePath : destImagePath;
+      resultOutputActions.value().appendExecutionDependentPath(finalImagePath.createChildPath(cellFeatureAmPath.getTargetName()));
       message += "\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the crop.";
     }
     preflightUpdatedValues.push_back({"Cleared Feature Data", std::move(message)});

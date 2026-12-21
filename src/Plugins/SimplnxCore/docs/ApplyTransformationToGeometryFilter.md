@@ -114,6 +114,8 @@ The Renumber setting is ignored. These Feature values can be incorrect for the t
 Pipelines imported from DREAM3D 6.x start with Clear and Renumber off to preserve legacy behavior.
 Native pipelines without the Clear parameter use its default value, on.
 
+When *Clear Feature Attribute Matrix* and *Renumber Features* are both on for an Image Geometry, preflight shows **Execution-dependent** for the number of feature rows. The filter must read the resulting cell IDs to determine which features remain. Clearing without renumbering preserves the table dimensions.
+
 | Clear Feature Attribute Matrix | Renumber Features | Result |
 |---|---|---|
 | On | On | Remaining Feature Ids become 1 through N. The empty matrix has N+1 rows, including row 0. |

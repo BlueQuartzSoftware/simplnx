@@ -450,6 +450,19 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber OFF execute"
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::ResampleImageGeomFilter: final feature table preview depends on renumbering", "[SimplnxCore][ResampleImageGeomFilter][TupleShape]")
+{
+  const bool replace = GENERATE(false, true);
+  const bool renumber = GENERATE(false, true);
+  CAPTURE(replace, renumber);
+  auto data = image_geometry_feature_test::CreateFourColumnImage();
+  auto args = MakeFeatureResampleArgs(true, renumber);
+  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(replace));
+  const auto result = ResampleImageGeomFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  image_geometry_feature_test::CheckFeatureTablePreview(data, result.output_actions.value(), DataPath({replace ? "Image" : "Resampled"}), renumber);
+}
+
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber ON execute", "[SimplnxCore][ResampleImageGeom][ResampleImageGeomFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();

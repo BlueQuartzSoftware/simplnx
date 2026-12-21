@@ -67,6 +67,8 @@ Renumbering alone does not correct these values. It compacts Feature Ids. It doe
 
 ### Clearing and Renumbering Modes
 
+When *Clear Feature Attribute Matrix* and *Renumber Features* are both on for an Image Geometry, preflight shows **Execution-dependent** for the number of feature rows. The filter must read the resulting cell IDs to determine which features remain. Clearing without renumbering preserves the table dimensions.
+
 | Clear Feature Attribute Matrix | Renumber Features | Result |
 |---|---|---|
 | On | On | Dense matrix with no arrays. Remaining Feature Ids become 1 through N, where N is the number of remaining features. The matrix has N+1 rows, including row 0. |
