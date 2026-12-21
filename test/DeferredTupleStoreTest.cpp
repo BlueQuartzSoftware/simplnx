@@ -120,6 +120,7 @@ TEST_CASE("simplnx::DeferredTuples: automatic placement waits for the actual pat
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   auto& array = data.getDataRefAs<Int32ArrayType>(path);
   REQUIRE(resolver->requests.empty());
+  CHECK(array.getIDataStoreRef().getPlannedStoreType() == (explicitFormat ? IDataStore::StoreType::InMemory : IDataStore::StoreType::Empty));
   REQUIRE(array.rename("Renamed"));
   REQUIRE(array.resizeTuples({3, 4}).valid());
   REQUIRE(resolver->requests.size() == (explicitFormat ? 0 : 1));

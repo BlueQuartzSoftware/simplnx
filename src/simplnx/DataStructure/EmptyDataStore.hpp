@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Core/Preferences.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
@@ -161,8 +162,8 @@ public:
    * @brief Returns the store type that materializes after preflight.
    *
    * An unresolved automatic request reports Empty until its allocation size is known.
-   * An empty resolved format selects in-memory storage. A non-empty format
-   * selects out-of-core storage without allocating values.
+   * Explicit requests for the canonical in-memory format remain in memory.
+   * A registered disk format selects out-of-core storage without allocating values.
    * @return Planned in-memory or out-of-core store type.
    */
   IDataStore::StoreType getPlannedStoreType() const override
@@ -171,7 +172,7 @@ public:
     {
       return IDataStore::StoreType::Empty;
     }
-    return m_DataFormat.empty() ? IDataStore::StoreType::InMemory : IDataStore::StoreType::OutOfCore;
+    return m_DataFormat.empty() || m_DataFormat == Preferences::k_InMemoryFormat.view() ? IDataStore::StoreType::InMemory : IDataStore::StoreType::OutOfCore;
   }
 
   /**
