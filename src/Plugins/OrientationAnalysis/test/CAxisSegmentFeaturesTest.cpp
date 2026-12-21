@@ -199,6 +199,13 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: High Tolerance Merges All"
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview(dataStructure);
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, k_ExemplarActivePath.getParent()).getNumberOfTuples().has_value());
+  CHECK_FALSE(unit_test::GetRequiredData<UInt8ArrayType>(preview, k_ExemplarActivePath).getNumberOfTuples().has_value());
+  CHECK(unit_test::GetRequiredData<Int32ArrayType>(preview, k_ExemplarFeatureIdsPath).getTupleShape().copyDimensions() == cellShape);
+
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 

@@ -326,31 +326,7 @@ Result<> ScalarSegmentFeatures::operator()()
     return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is excluded by the Mask.");
   }
 
-  // Final feature IDs include positive labels and the reserved zero tuple.
-  const usize featureRows = static_cast<usize>(getFoundFeatures()) + 1;
-  auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
-  const bool reuseActive = cellFeaturesAM.getNumberOfTuples().has_value();
-  auto resizeResult = MergeResults(std::move(segmentResult), cellFeaturesAM.resizeTuples({featureRows}));
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  // The creation action fills a new store with ones. A repeated run can reuse an existing store.
-  auto& active = getDataStructure().getDataRefAs<UInt8ArrayType>(m_InputValues->active_array_path);
-  if(reuseActive)
-  {
-    active.fill(1);
-  }
-  active[0] = 0;
-
-  // A deterministic permutation improves adjacent-feature color contrast.
-  if(m_InputValues->randomize_feature_ids)
-  {
-    return MergeResults(std::move(resizeResult), randomizeFeatureIds(m_FeatureIdsArray, featureRows));
-  }
-
-  return resizeResult;
+  return MergeResults(std::move(segmentResult), finalizeFeatureData(m_InputValues->active_array_path, *m_FeatureIdsArray, m_InputValues->randomize_feature_ids));
 }
 
 bool ScalarSegmentFeatures::isValidVoxel(int64 point) const

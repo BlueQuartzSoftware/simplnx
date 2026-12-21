@@ -1,6 +1,7 @@
 #include "SegmentFeatures.hpp"
 
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/BoundedRecordPageCache.hpp"
@@ -1119,6 +1120,31 @@ bool SegmentFeatures::isValidVoxel(int64 /*point*/) const
 bool SegmentFeatures::areNeighborsSimilar(int64 /*point1*/, int64 /*point2*/) const
 {
   return false;
+}
+
+Result<> SegmentFeatures::finalizeFeatureData(const DataPath& activePath, Int32ArrayType& featureIds, bool randomize)
+{
+  const usize rows = static_cast<usize>(getFoundFeatures()) + 1;
+  auto& matrix = m_DataStructure.getDataRefAs<AttributeMatrix>(activePath.getParent());
+  const bool reuseActive = matrix.getNumberOfTuples().has_value();
+  auto result = matrix.resizeTuples({rows});
+  if(result.invalid())
+  {
+    return result;
+  }
+
+  // First resolution creates the filled store. A repeated execution can reuse an existing store.
+  auto& active = m_DataStructure.getDataRefAs<UInt8ArrayType>(activePath);
+  if(reuseActive)
+  {
+    active.fill(1);
+  }
+  active[0] = 0;
+  if(randomize)
+  {
+    return MergeResults(std::move(result), randomizeFeatureIds(&featureIds, rows));
+  }
+  return result;
 }
 
 Result<> SegmentFeatures::randomizeFeatureIds(nx::core::Int32ArrayType* featureIds, uint64 totalFeatures)

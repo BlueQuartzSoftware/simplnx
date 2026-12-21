@@ -109,7 +109,7 @@ void CheckExternalQuaternions(unit_test::AlgorithmTestScope* scopePtr)
   REQUIRE(geometryPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   auto* cellsPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), TupleShapeType({1, 1, 5}), geometryPtr->getId());
-  auto* externalPtr = AttributeMatrix::Create(dataStructure, externalDataPath.getTargetName(), TupleShapeType({1, 1, 5}));
+  auto* externalPtr = AttributeMatrix::Create(dataStructure, externalDataPath.getTargetName(), TupleShapeType({5}));
   auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, ensemblePath.getTargetName(), TupleShapeType({2}));
   REQUIRE((cellsPtr != nullptr));
   REQUIRE((externalPtr != nullptr));
@@ -157,10 +157,27 @@ void CheckExternalQuaternions(unit_test::AlgorithmTestScope* scopePtr)
   args.insertOrAssign(EBSDSegmentFeaturesFilter::k_FeatureIdsArrayName_Key, std::make_any<std::string>(featureIdsPath.getTargetName()));
   args.insertOrAssign(EBSDSegmentFeaturesFilter::k_CellFeatureAttributeMatrixName_Key, std::make_any<std::string>(featureDataPath.getTargetName()));
   args.insertOrAssign(EBSDSegmentFeaturesFilter::k_ActiveArrayName_Key, std::make_any<std::string>(activePath.getTargetName()));
+  // All selected arrays may agree with each other yet be too short for the selected geometry.
+  DataStructure shortInput(dataStructure);
+  auto* shortGeometryPtr = shortInput.getDataAs<ImageGeom>(geometryPath);
+  REQUIRE(shortGeometryPtr != nullptr);
+  shortGeometryPtr->setDimensions({6, 1, 1});
+  const auto mismatch = filter.preflight(shortInput, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(mismatch.output_actions);
+  REQUIRE_FALSE(mismatch.output_actions.errors().empty());
+  CHECK(mismatch.output_actions.errors().front().code == -651);
+
   auto preflightResult = filter.preflight(dataStructure, args);
   // The shared result-check macro uses a do-while wrapper.
   // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while)
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview(dataStructure);
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, featureDataPath).getNumberOfTuples().has_value());
+  CHECK_FALSE(unit_test::GetRequiredData<UInt8ArrayType>(preview, activePath).getNumberOfTuples().has_value());
+  CHECK(unit_test::GetRequiredData<Int32ArrayType>(preview, featureIdsPath).getTupleShape().compareShape(cellsPtr->getShape()) == ShapeComparison::Equal);
+
   const auto before = GetAlgorithmPathExecutionCounts();
   auto executeResult = scopePtr != nullptr ? scopePtr->executeFilter(filter, dataStructure, args) : filter.execute(dataStructure, args);
   // The shared result-check macro uses a do-while wrapper.
@@ -342,6 +359,11 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Phase Index Bounds", "[Orie
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -485092);
+    const auto activePath = k_ActivePath;
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(dataStructure, activePath.getParent()).getNumberOfTuples().has_value());
+    CHECK_FALSE(unit_test::GetRequiredData<IArray>(dataStructure, activePath).getNumberOfTuples().has_value());
+    unit_test::CheckArraysInheritTupleDims(dataStructure, {activePath});
+    return;
   }
 
   SECTION("Masked Phase is ignored")

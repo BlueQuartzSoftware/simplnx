@@ -2,6 +2,7 @@
 #include "OrientationAnalysis/Filters/Algorithms/EBSDSegmentFeatures.hpp"
 
 #include "simplnx/Common/Constants.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
@@ -159,13 +160,23 @@ IFilter::PreflightResult EBSDSegmentFeaturesFilter::preflightImpl(const DataStru
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  // Create the Cell Level FeatureIds array
-  const auto& quats = dataStructure.getDataRefAs<Float32ArrayType>(pQuatsArrayPathValue);
-  auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, quats.getIDataStore()->getTupleShape(), std::vector<usize>{1}, featureIdsPath);
+  // External inputs may have different dimensions, but each must have one tuple per geometry cell.
+  if(auto cellResult = ValidateCellTupleCount(dataStructure, gridGeomPath, dataPaths, -651); cellResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
+  }
+  const auto& cells = inputGridGeomPtr->getCellDataRef();
+  if(auto cellResult = ValidateCellTupleCount(*inputGridGeomPtr, gridGeomPath, cells.getNumberOfTuples(), featureIdsPath.getParent(), -651); cellResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
+  }
+
+  auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, cells.getShape(), std::vector<usize>{1}, featureIdsPath);
 
   // Create the Feature Attribute Matrix
-  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellFeatureAttributeMatrixNameValue, TupleShapeType({1}));
-  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({1}), std::vector<usize>{1}, activeArrayPath);
+  const auto featureShape = TupleShapeType::ExecutionDependent();
+  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellFeatureAttributeMatrixNameValue, featureShape);
+  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, featureShape, ShapeType{1}, activeArrayPath, "", "1");
 
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;

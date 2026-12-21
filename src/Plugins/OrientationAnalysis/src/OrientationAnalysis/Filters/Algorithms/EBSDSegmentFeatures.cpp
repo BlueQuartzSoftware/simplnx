@@ -153,28 +153,7 @@ Result<> EBSDSegmentFeatures::operator()()
     return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is either excluded by the Mask or has a Phase value of 0 (unindexed).");
   }
 
-  // Feature tuple zero remains reserved for background cells.
-  ShapeType tDims = {static_cast<usize>(getFoundFeatures() + 1)};
-  auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
-  if(Result<> resizeResult = cellFeaturesAM.resizeTuples(tDims); resizeResult.invalid())
-  {
-    return ConvertResult(std::move(resizeResult));
-  }
-
-  auto* activeArrayPtr = getDataStructure().getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
-  activeArrayPtr->getDataStore()->fill(1);
-  (*activeArrayPtr)[0] = 0;
-
-  // Random IDs improve visual distinction between adjacent features.
-  if(m_InputValues->randomize_feature_ids)
-  {
-    if(Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, getFoundFeatures() + 1); randomizeResult.invalid())
-    {
-      return ConvertResult(std::move(randomizeResult));
-    }
-  }
-
-  return {};
+  return MergeResults(std::move(segmentResult), finalizeFeatureData(m_InputValues->active_array_path, *m_FeatureIdsArray, m_InputValues->randomize_feature_ids));
 }
 
 bool EBSDSegmentFeatures::isValidVoxel(int64 point) const
