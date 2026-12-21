@@ -54,12 +54,12 @@ void TestAbstractGeometry(IGeometry* geom)
 
 /**
  * @brief Checks that a created, an imported and a deep-copied geometry of type GeometryT all
- * report the given unit dimensionality and a spatial dimensionality of 3.
+ * report the given unit dimensionality, and that the type reports a spatial dimensionality of 3.
  * @tparam GeometryT Geometry type under test.
  * @param unitDimension Expected unit dimensionality.
  */
 template <class GeometryT>
-static void CheckGeometryDimensions(uint32 unitDimension)
+void CheckGeometryDimensions(uint32 unitDimension)
 {
   static_assert(!requires(GeometryT& geometry, uint32 value) { geometry.setUnitDimensionality(value); });
   static_assert(!requires(GeometryT& geometry, uint32 value) { geometry.setSpatialDimensionality(value); });
@@ -68,8 +68,8 @@ static void CheckGeometryDimensions(uint32 unitDimension)
   const auto checkDimensions = [unitDimension](const IGeometry* geometryPtr) {
     REQUIRE(geometryPtr != nullptr);
     CHECK(geometryPtr->getUnitDimensionality() == unitDimension);
-    CHECK(geometryPtr->getSpatialDimensionality() == 3);
   };
+  CHECK(GeometryT::getSpatialDimensionality() == 3);
 
   DataStructure dataStructure;
   checkDimensions(GeometryT::Create(dataStructure, "Created"));
@@ -351,7 +351,6 @@ TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper e
   geomPtr->setDimensions(SizeVec3Type{17, 22, 1});
   CHECK(geomPtr->getDimensionality() == 2);
   CHECK(geomPtr->getUnitDimensionality() == 3);
-  CHECK(geomPtr->getSpatialDimensionality() == 3);
   REQUIRE(geomPtr->setSpacing(FloatVec3Type{0.5f, 0.5f, 0.004f}).valid());
 
   REQUIRE(geomPtr->findElementSizes(false).valid());

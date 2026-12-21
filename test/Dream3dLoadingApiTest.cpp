@@ -1181,7 +1181,6 @@ TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connect
   const auto* quadMetadataPtr = metadataResult.value().getDataAs<IGeometry>(DataPath({"LegacyQuad"}));
   REQUIRE(quadMetadataPtr != nullptr);
   CHECK(quadMetadataPtr->getUnitDimensionality() == 2);
-  CHECK(quadMetadataPtr->getSpatialDimensionality() == 3);
   for(const auto& path : arrayPaths)
   {
     INFO(path.toString());
@@ -1195,7 +1194,6 @@ TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connect
   const auto* quadLoadedPtr = loadedResult.value().getDataAs<IGeometry>(DataPath({"LegacyQuad"}));
   REQUIRE(quadLoadedPtr != nullptr);
   CHECK(quadLoadedPtr->getUnitDimensionality() == 2);
-  CHECK(quadLoadedPtr->getSpatialDimensionality() == 3);
   for(const auto& path : arrayPaths)
   {
     INFO(path.toString());
@@ -1312,7 +1310,6 @@ TEST_CASE("StorageFormatPlan: selected geometry import preserves partial selecti
   const auto* edgePtr = destination.getDataAs<IGeometry>(geometryPath);
   REQUIRE(edgePtr != nullptr);
   CHECK(edgePtr->getUnitDimensionality() == 1);
-  CHECK(edgePtr->getSpatialDimensionality() == 3);
   REQUIRE_FALSE(destination.containsData(edgesPath));
   const auto* verticesPtr = destination.getDataAs<Float32ArrayType>(verticesPath);
   REQUIRE(verticesPtr != nullptr);

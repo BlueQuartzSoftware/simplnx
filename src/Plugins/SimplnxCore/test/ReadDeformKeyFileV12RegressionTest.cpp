@@ -104,7 +104,6 @@ TEST_CASE("SimplnxCore::ReadDeformKeyFileV12Filter: USRNOD maps every variable a
   CHECK(geometryPtr->getNumberOfVertices() == 4);
   CHECK(geometryPtr->getNumberOfFaces() == 1);
   CHECK(geometryPtr->getUnitDimensionality() == 2);
-  CHECK(geometryPtr->getSpatialDimensionality() == 3);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

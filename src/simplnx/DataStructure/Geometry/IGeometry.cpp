@@ -54,7 +54,7 @@ void IGeometry::deleteElementSizes()
   m_ElementSizesId.reset();
 }
 
-uint32 IGeometry::getSpatialDimensionality() const
+uint32 IGeometry::getSpatialDimensionality()
 {
   return 3;
 }

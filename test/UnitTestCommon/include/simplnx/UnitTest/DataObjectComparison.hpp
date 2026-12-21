@@ -170,10 +170,6 @@ inline bool CheckOptionalObject(const DataObject* exemplarObject, const DataObje
 
 inline bool CompareIGeometry(const IGeometry& exemplarObject, const IGeometry& testObject)
 {
-  if(exemplarObject.getSpatialDimensionality() != testObject.getSpatialDimensionality())
-  {
-    return false;
-  }
   if(exemplarObject.getUnitDimensionality() != testObject.getUnitDimensionality())
   {
     return false;
