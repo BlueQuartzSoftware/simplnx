@@ -28,11 +28,13 @@ The user must select or create a destination **Attribute Matrix** in which the c
 
 ### Summation, Mean and Standard Deviation
 
-The filter counts cells with an integer and calculates these three statistics in Float64. For example, two UInt8 cells with values 200 and 200 give a sum of 400, a mean of 200 and a standard deviation of 0. The sum can exceed the range of the input type.
+The filter counts cells with an integer. The sum can exceed the range of the input type. For example, two UInt8 cells with values 200 and 200 give a sum of 400, a mean of 200 and a standard deviation of 0.
+
+For **Int64** input, the filter keeps an exact integer sum for each box while every partial sum fits in Int64. Before an addition would exceed either limit, the filter switches that box to compensated Float64 summation for the rest of the calculation. This prevents integer overflow, but the result can then round even if the final sum fits in Int64. The filter converts a completed integer sum to Float64 before calculating the mean or storing the sum.
 
 **Standard Deviation** uses the population formula. The filter divides the sum of squared differences from the mean by the number of cells, then takes the square root. It uses the Float64 mean even if you do not request a Mean array. The results have the same units as the input values.
 
-The filter uses compensated summation for Int32, Int64 and floating-point inputs and for all squared differences. This reduces rounding error when large positive and negative values cancel. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Compensation cannot recover differences lost when converting individual values to Float64. Large totals can still round, and extreme Float64 inputs can overflow an intermediate sum or squared difference.
+Other input types use Float64 sums. The filter compensates for rounding when it adds Int32 and floating-point values and when it adds squared differences for all input types. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Small differences between large Int64 or UInt64 cells can still disappear when calculating standard deviation. Extreme Float64 inputs can overflow an intermediate sum or squared difference.
 
 Each result is stored independently as Float32. The stored value can round, underflow to zero or overflow to positive or negative infinity without a warning. For example, two values of `2e38` give an infinite Float32 sum, but the mean remains approximately `2e38` and the standard deviation is zero. NaN and infinity can propagate through the calculation. Check downstream thresholds when comparing results from different versions.
 
