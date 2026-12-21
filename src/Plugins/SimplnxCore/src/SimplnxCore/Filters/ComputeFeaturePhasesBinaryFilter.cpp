@@ -105,11 +105,13 @@ IFilter::PreflightResult ComputeFeaturePhasesBinaryFilter::preflightImpl(const D
   if(dataStructure.getData(maskPath.getParent()) != &featureAM)
   {
     const auto& featureIds = dataStructure.getDataRefAs<IDataArray>(featureIdsPath);
-    if(mask.getNumberOfTuples() != featureIds.getNumberOfTuples())
+    const auto maskCount = mask.getNumberOfTuples();
+    const auto featureIdsCount = featureIds.getNumberOfTuples();
+    if(maskCount.has_value() && featureIdsCount.has_value() && maskCount->value != featureIdsCount->value)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -53802, fmt::format("Cell mask '{}' has {} tuples, but Feature Ids '{}' has {} tuples. Select arrays with the same tuple count, or select a mask in Feature Attribute Matrix '{}'.",
-                                      maskPath.toString(), mask.getNumberOfTuples(), featureIdsPath.toString(), featureIds.getNumberOfTuples(), featureAMPath.toString()))};
+                                      maskPath.toString(), maskCount->value, featureIdsPath.toString(), featureIdsCount->value, featureAMPath.toString()))};
     }
   }
 
@@ -119,7 +121,7 @@ IFilter::PreflightResult ComputeFeaturePhasesBinaryFilter::preflightImpl(const D
   if(filterArgs.value<bool>(k_CreateCellEnsembleAM_Key))
   {
     const auto ensemblePath = featureAMPath.replaceName(filterArgs.value<std::string>(k_CellEnsembleAMName_Key));
-    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(ensemblePath, ShapeType{2}));
+    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(ensemblePath, TupleShapeType({2})));
   }
   return {.output_actions = std::move(resultOutputActions)};
 }

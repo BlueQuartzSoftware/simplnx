@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataMap.hpp"
 #include "simplnx/DataStructure/DataObject.hpp"
@@ -605,9 +607,9 @@ public:
    * @param dataPaths Array data paths to validate.
    * @return An error when resolved arrays have different tuple counts or an
    * unsupported type.
-   * @pre Every supplied path resolves.
+   * @return Equal or Undetermined when no known counts conflict.
    */
-  nonstd::expected<void, std::string> validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const;
+  Result<ShapeComparison> validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const;
 
   void resetIds(DataObject::IdType startingId);
 
@@ -682,6 +684,9 @@ public:
   [[nodiscard]] Result<> flushChecked() const;
 
   uint64 memoryUsage() const;
+
+  /** @brief Returns the current estimate, or nullopt if an array still has an unresolved tuple count. */
+  [[nodiscard]] std::optional<uint64> getMemoryUsageEstimate() const;
 
   /**
    * @brief Converts eligible in-memory arrays through the storage resolver.

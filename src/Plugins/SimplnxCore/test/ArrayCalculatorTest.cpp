@@ -11,6 +11,7 @@
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Parameters/CalculatorParameter.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <utility>
@@ -84,9 +86,9 @@ private:
 DataStructure CreateDataStructure()
 {
   DataStructure dataStructure;
-  AttributeMatrix* am1Ptr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {10ULL});
+  AttributeMatrix* am1Ptr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, TupleShapeType({10ULL}));
   const auto am1Id = am1Ptr->getId();
-  AttributeMatrix::Create(dataStructure, k_NumericMatrix, {1ULL});
+  AttributeMatrix::Create(dataStructure, k_NumericMatrix, TupleShapeType({1ULL}));
   Float32ArrayType* array1Ptr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_InputArray1, {10}, {1}, am1Id);
   array1Ptr->fill(-12);
   UInt32ArrayType* array2Ptr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_InputArray2, {10}, {1}, am1Id);
@@ -96,7 +98,7 @@ DataStructure CreateDataStructure()
 
   UInt32ArrayType* mcArray1Ptr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_MultiComponentArray1, std::vector<size_t>(1, 10), std::vector<size_t>(1, 3), am1Id);
   int num = 0;
-  for(int i = 0; i < mcArray1Ptr->getNumberOfTuples() * mcArray1Ptr->getNumberOfComponents(); i++)
+  for(int i = 0; i < RequireTupleCount(mcArray1Ptr->getNumberOfTuples()) * mcArray1Ptr->getNumberOfComponents(); i++)
   {
     (*mcArray1Ptr)[i] = num;
     num++;
@@ -104,7 +106,7 @@ DataStructure CreateDataStructure()
 
   UInt32ArrayType* mcArray2Ptr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_MultiComponentArray2, std::vector<size_t>(1, 10), std::vector<size_t>(1, 3), am1Id);
   num = 0;
-  for(int i = 0; i < mcArray2Ptr->getNumberOfTuples() * mcArray2Ptr->getNumberOfComponents(); i++)
+  for(int i = 0; i < RequireTupleCount(mcArray2Ptr->getNumberOfTuples()) * mcArray2Ptr->getNumberOfComponents(); i++)
   {
     (*mcArray2Ptr)[i] = num;
     num++;
@@ -119,7 +121,7 @@ DataStructure CreateDataStructure()
 DataStructure CreateComponentShapeDataStructure()
 {
   DataStructure dataStructure;
-  auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {1});
+  auto* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, TupleShapeType({1}));
   REQUIRE(amPtr != nullptr);
   auto* arrayAPtr = Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "A", {1}, {3}, amPtr->getId());
   auto* arrayBPtr = Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "B", {1}, {3}, amPtr->getId());
@@ -192,13 +194,13 @@ void RunTest(const std::string& equation, const DataPath& targetArrayPath, int32
   if(nullptr != expectedNumberOfTuples)
   {
     double expectedNumTuples = *expectedNumberOfTuples;
-    REQUIRE(arrayPtr->getNumberOfTuples() == expectedNumTuples);
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == expectedNumTuples);
   }
 
   if(nullptr != expectedValue && nullptr != expectedNumberOfTuples)
   {
     double value = *expectedValue;
-    for(size_t i = 0; i < arrayPtr->getNumberOfTuples(); i++)
+    for(size_t i = 0; i < RequireTupleCount(arrayPtr->getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(arrayPtr->at(i), value, 0.01));
     }
@@ -222,9 +224,9 @@ void MultiComponentArrayCalculatorTest()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == mcArray1Ptr->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(mcArray1Ptr->getNumberOfTuples()));
     REQUIRE(arrayPtr->getNumberOfComponents() == mcArray1Ptr->getNumberOfComponents());
-    for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
+    for(int t = 0; t < RequireTupleCount(arrayPtr->getNumberOfTuples()); t++)
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
@@ -244,9 +246,9 @@ void MultiComponentArrayCalculatorTest()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == mcArray1Ptr->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(mcArray1Ptr->getNumberOfTuples()));
     REQUIRE(arrayPtr->getNumberOfComponents() == 1);
-    for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
+    for(int t = 0; t < RequireTupleCount(arrayPtr->getNumberOfTuples()); t++)
     {
       int index1 = mcArray1Ptr->getNumberOfComponents() * t + 1;
       int index2 = mcArray2Ptr->getNumberOfComponents() * t + 0;
@@ -263,9 +265,9 @@ void MultiComponentArrayCalculatorTest()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == nArrayPtr->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(nArrayPtr->getNumberOfTuples()));
     REQUIRE(arrayPtr->getNumberOfComponents() == nArrayPtr->getNumberOfComponents());
-    for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
+    for(int t = 0; t < RequireTupleCount(arrayPtr->getNumberOfTuples()); t++)
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
@@ -284,9 +286,9 @@ void MultiComponentArrayCalculatorTest()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == nArrayPtr->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(nArrayPtr->getNumberOfTuples()));
     REQUIRE(arrayPtr->getNumberOfComponents() == nArrayPtr->getNumberOfComponents());
-    for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
+    for(int t = 0; t < RequireTupleCount(arrayPtr->getNumberOfTuples()); t++)
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
@@ -305,9 +307,9 @@ void MultiComponentArrayCalculatorTest()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == nArrayPtr->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(nArrayPtr->getNumberOfTuples()));
     REQUIRE(arrayPtr->getNumberOfComponents() == 1);
-    for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
+    for(int t = 0; t < RequireTupleCount(arrayPtr->getNumberOfTuples()); t++)
     {
       int nIndex = nArrayPtr->getNumberOfComponents() * t + 0;
       int sIndex = sArrayPtr->getNumberOfComponents() * t + 1;
@@ -860,8 +862,8 @@ void SingleComponentArrayCalculatorTest2()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == inputArray1Ptr->getNumberOfTuples());
-    for(int i = 0; i < arrayPtr->getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(inputArray1Ptr->getNumberOfTuples()));
+    for(int i = 0; i < RequireTupleCount(arrayPtr->getNumberOfTuples()); i++)
     {
       REQUIRE(arrayPtr->at(i) == inputArray1Ptr->at(i) * -1);
     }
@@ -875,8 +877,8 @@ void SingleComponentArrayCalculatorTest2()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == inputArray2Ptr->getNumberOfTuples());
-    for(int i = 0; i < arrayPtr->getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(inputArray2Ptr->getNumberOfTuples()));
+    for(int i = 0; i < RequireTupleCount(arrayPtr->getNumberOfTuples()); i++)
     {
       REQUIRE(arrayPtr->at(i) == inputArray2Ptr->at(i));
     }
@@ -892,8 +894,8 @@ void SingleComponentArrayCalculatorTest2()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == spacedArrayPtr->getNumberOfTuples());
-    for(int i = 0; i < arrayPtr->getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(spacedArrayPtr->getNumberOfTuples()));
+    for(int i = 0; i < RequireTupleCount(arrayPtr->getNumberOfTuples()); i++)
     {
       REQUIRE(arrayPtr->at(i) == inputArray1Ptr->at(i) + spacedArrayPtr->at(i));
     }
@@ -907,8 +909,8 @@ void SingleComponentArrayCalculatorTest2()
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
-    REQUIRE(arrayPtr->getNumberOfTuples() == inputArray2Ptr->getNumberOfTuples());
-    for(int i = 0; i < arrayPtr->getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == RequireTupleCount(inputArray2Ptr->getNumberOfTuples()));
+    for(int i = 0; i < RequireTupleCount(arrayPtr->getNumberOfTuples()); i++)
     {
       double value = pow(inputArray1Ptr->at(i), 2) + pow(inputArray2Ptr->at(i), 2);
       value = sqrt(value);
@@ -1058,9 +1060,9 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Array Resolution")
   // "Group2/SharedName" (UInt32, 10 tuples, filled with 7)
   // "Group1/UniqueName" (UInt32, 10 tuples, filled with 3)
   DataStructure dataStructure;
-  AttributeMatrix* group1Ptr = AttributeMatrix::Create(dataStructure, "Group1", {10ULL});
+  AttributeMatrix* group1Ptr = AttributeMatrix::Create(dataStructure, "Group1", TupleShapeType({10ULL}));
   auto group1Id = group1Ptr->getId();
-  AttributeMatrix* group2Ptr = AttributeMatrix::Create(dataStructure, "Group2", {10ULL});
+  AttributeMatrix* group2Ptr = AttributeMatrix::Create(dataStructure, "Group2", TupleShapeType({10ULL}));
   auto group2Id = group2Ptr->getId();
 
   UInt32ArrayType* shared1Ptr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, "SharedName", {10}, {1}, group1Id);
@@ -1085,8 +1087,8 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Array Resolution")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 4.0, 0.01));
     }
@@ -1118,8 +1120,8 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Array Resolution")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 6.0, 0.01));
     }
@@ -1138,8 +1140,8 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Array Resolution")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 8.0, 0.01));
     }
@@ -1169,7 +1171,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Built-in Constants")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), std::numbers::pi, 0.0001));
     }
@@ -1187,7 +1189,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Built-in Constants")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), std::numbers::e, 0.0001));
     }
@@ -1205,7 +1207,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Built-in Constants")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 2.0 * std::numbers::pi, 0.0001));
     }
@@ -1235,7 +1237,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Modulo Operator")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 1.0, 0.01));
     }
@@ -1253,8 +1255,8 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Modulo Operator")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 1.0, 0.01));
     }
@@ -1288,7 +1290,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Tuple Component Indexing")
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
     // Scalar result broadcast to all tuples in the AttributeMatrix (10 tuples)
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 7.0, 0.01));
     }
@@ -1335,7 +1337,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Sub-expression Component Access")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
     REQUIRE(outputArray.getNumberOfComponents() == 1);
     for(usize t = 0; t < 10; t++)
     {
@@ -1370,14 +1372,39 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Multi-word Array Names")
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-    REQUIRE(outputArray.getNumberOfTuples() == 10);
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(outputArray.getNumberOfTuples()) == 10);
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), 3.0, 0.01));
     }
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Tuple extraction checks either known operand", "[SimplnxCore][ArrayCalculatorFilter]")
+{
+  DataStructure data;
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Known", {3}, {1}) != nullptr);
+  const ArrayCalculatorFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ArrayCalculatorFilter::k_CalculatedArray_Key, std::make_any<DataPath>(DataPath({"Result"})));
+  const auto preflight = [&](const std::string& equation) {
+    args.insertOrAssign(ArrayCalculatorFilter::k_CalculatorParameter_Key,
+                        std::make_any<CalculatorParameter::ValueType>(CalculatorParameter::ValueType{.m_selected_group = DataPath{}, .equation = equation, .m_units = CalculatorParameter::Radians}));
+    return filter.preflight(data, args);
+  };
+
+  const std::string expression = GENERATE("(Pending + Known)", "(Known + Pending)", "((Pending + 1) + Known)", "(Known + (1 + Pending))");
+  CAPTURE(expression);
+  const auto valid = preflight(expression + "[2, 0]");
+  SIMPLNX_RESULT_REQUIRE_VALID(valid.output_actions);
+  const auto invalid = preflight(expression + "[3, 0]");
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+  REQUIRE(invalid.output_actions.errors().front().code == static_cast<int32>(CalculatorErrorCode::TupleOutOfRange));
+  const auto deferred = preflight("(Pending + 1)[3, 0]");
+  SIMPLNX_RESULT_REQUIRE_VALID(deferred.output_actions);
 }
 
 TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Sub-expression Tuple Component Extraction")
@@ -1404,7 +1431,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Sub-expression Tuple Component Ex
     const auto& outputArray = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
     // Scalar result broadcast to AM shape (10 tuples)
     double expected = 2.0 * (2 * 3 + 1); // tuple 2, comp 1, doubled = 14
-    for(usize i = 0; i < outputArray.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(outputArray.getNumberOfTuples()); i++)
     {
       REQUIRE(unit_test::CloseEnough<double>(outputArray.at(i), expected, 0.01));
     }
@@ -1505,7 +1532,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Component shape and scalar broadc
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath));
   const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(k_AttributeArrayPath);
-  REQUIRE(output.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 1);
   REQUIRE(output.getNumberOfComponents() == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
@@ -1568,7 +1595,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Integer output across chunks", "[
   // Two components per tuple put the last two values in the second chunk.
   constexpr usize k_TupleCount = 32769;
   DataStructure dataStructure;
-  auto* matrixPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {k_TupleCount});
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, TupleShapeType({k_TupleCount}));
   REQUIRE(matrixPtr != nullptr);
   auto store = data_store_utilities::CreateDataStore<float64>(dataStructure, k_AttributeMatrixPath.createChildPath("A"), {k_TupleCount}, {2});
   auto* inputPtr = Float64ArrayType::Create(dataStructure, "A", store, matrixPtr->getId());
@@ -1591,7 +1618,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Integer output across chunks", "[
     const auto* outputPtr = dataStructure.getDataAs<UInt8ArrayType>(k_AttributeArrayPath);
     REQUIRE(outputPtr != nullptr);
     REQUIRE(outputPtr->getStoreType() == expectedStore);
-    REQUIRE(outputPtr->getNumberOfTuples() == k_TupleCount);
+    REQUIRE(RequireTupleCount(outputPtr->getNumberOfTuples()) == k_TupleCount);
     REQUIRE(outputPtr->getNumberOfComponents() == 2);
     CHECK((*outputPtr)[0] == 0);
     CHECK((*outputPtr)[1] == 0);
@@ -1636,9 +1663,10 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Bulk multi-page calculation and f
         GENERATE(std::make_pair("Input + Input[1, 1]", uint32{6}), std::make_pair("Input[1, 1] + Input", uint32{6}), std::make_pair("Input + (Input + Input)[1, 1]", uint32{12}));
     CAPTURE(equation);
     DataStructure dataStructure;
-    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixPath.getTargetName(), ShapeType{k_TupleCount});
+    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixPath.getTargetName(), TupleShapeType({k_TupleCount}));
     REQUIRE(matrixPtr != nullptr);
-    auto* sourcePtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, sourcePath.getTargetName(), matrixPtr->getShape(), ShapeType{k_ComponentCount}, matrixPtr->getId());
+    auto* sourcePtr =
+        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, sourcePath.getTargetName(), matrixPtr->getShape().requireDimensions(), ShapeType{k_ComponentCount}, matrixPtr->getId());
     REQUIRE(sourcePtr != nullptr);
     for(usize tupleIdx = 0; tupleIdx < k_TupleCount; tupleIdx++)
     {
@@ -1659,7 +1687,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Bulk multi-page calculation and f
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<UInt32ArrayType>(outputPath);
-    REQUIRE(output.getNumberOfTuples() == k_TupleCount);
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == k_TupleCount);
     REQUIRE(output.getNumberOfComponents() == k_ComponentCount);
     for(usize tupleIdx = 0; tupleIdx < k_TupleCount; tupleIdx++)
     {
@@ -1676,7 +1704,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Bulk multi-page calculation and f
   {
     constexpr int32 k_ReadError = -91901;
     DataStructure dataStructure;
-    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixPath.getTargetName(), ShapeType{k_TupleCount});
+    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixPath.getTargetName(), TupleShapeType({k_TupleCount}));
     REQUIRE(matrixPtr != nullptr);
     auto sourceStore = std::make_shared<ArrayCalculatorFailOnLaterReadStore<int32>>(ShapeType{k_TupleCount}, ShapeType{k_ComponentCount}, int32{0}, k_ReadError, 2);
     auto* sourcePtr = Int32ArrayType::Create(dataStructure, sourcePath.getTargetName(), sourceStore, matrixPtr->getId());
@@ -1721,7 +1749,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: SIMPL Backwards Compatibility", "
 TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Function result indexing", "[SimplnxCore][ArrayCalculatorFilter]")
 {
   DataStructure dataStructure;
-  auto* matrixPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {2});
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, TupleShapeType({2}));
   REQUIRE(matrixPtr != nullptr);
   auto* firstPtr = Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "MC1", {2}, {3}, matrixPtr->getId());
   auto* secondPtr = Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "MC2", {2}, {3}, matrixPtr->getId());
@@ -1802,13 +1830,13 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Function result indexing", "[Simp
   SIMPLNX_RESULT_REQUIRE_VALID(applied);
   REQUIRE_NOTHROW(preview.getDataRefAs<Float64ArrayType>(outputPath));
   const auto& planned = preview.getDataRefAs<Float64ArrayType>(outputPath);
-  REQUIRE(planned.getTupleShape() == ShapeType{expected.size()});
+  REQUIRE(planned.getTupleShape().copyDimensions() == ShapeType{expected.size()});
   REQUIRE(planned.getComponentShape() == ShapeType{1});
   const auto executed = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
   const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
-  REQUIRE(output.getTupleShape() == planned.getTupleShape());
+  REQUIRE(output.getTupleShape().copyDimensions() == planned.getTupleShape().copyDimensions());
   REQUIRE(output.getComponentShape() == planned.getComponentShape());
   for(usize i = 0; i < expected.size(); i++)
   {

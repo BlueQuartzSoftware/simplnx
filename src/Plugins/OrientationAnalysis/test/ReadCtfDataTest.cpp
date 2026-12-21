@@ -184,7 +184,7 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Class 1 Analytical Oracle", "
   // Class 4 invariant: tuple count is always (number of phases in file) + 1.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath));
   const auto& ensembleAM = dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath);
-  REQUIRE(ensembleAM.getShape() == std::vector<usize>{3});
+  REQUIRE(ensembleAM.getShape().requireDimensions() == std::vector<usize>{3});
 
   // CrystalStructures (Class 1): slot 0 is the UnknownCrystalStructure default
   // (999); .ctf Laue group 9 (6/mmm) -> Hexagonal_High (0); Laue group 11
@@ -202,7 +202,7 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Class 1 Analytical Oracle", "
     const DataPath materialNamePath = ensembleAMPath.createChildPath("MaterialName");
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(materialNamePath));
     const auto& materialNamesRef = dataStructure.getDataRefAs<StringArray>(materialNamePath);
-    REQUIRE(materialNamesRef.getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(materialNamesRef.getNumberOfTuples()) == 3);
     REQUIRE(materialNamesRef[0] == "Invalid Phase");
     REQUIRE(materialNamesRef[1] == "Hex Phase A");
     REQUIRE(materialNamesRef[2] == "Copper");

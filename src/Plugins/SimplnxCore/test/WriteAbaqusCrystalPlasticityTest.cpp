@@ -47,7 +47,7 @@ DataStructure CreateDataStructure(const SizeVec3Type& dimensions, const std::vec
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
   const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), cellShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -65,8 +65,8 @@ DataStructure CreateDataStructure(const SizeVec3Type& dimensions, const std::vec
                                                      DataArray<float32>::Create(dataStructure, k_WrongEulerAnglesPath.getTargetName(), eulerAnglesStore);
   REQUIRE(eulerAnglesArrayPtr != nullptr);
 
-  REQUIRE(featureIds.size() == featureIdsArrayPtr->getNumberOfTuples());
-  REQUIRE(phases.size() == phasesArrayPtr->getNumberOfTuples());
+  REQUIRE(featureIds.size() == RequireTupleCount(featureIdsArrayPtr->getNumberOfTuples()));
+  REQUIRE(phases.size() == RequireTupleCount(phasesArrayPtr->getNumberOfTuples()));
   REQUIRE(eulerAngles.size() == eulerAnglesArrayPtr->getSize());
 
   auto featureIdsCopyResult = featureIdsArrayPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const int32>(featureIds.data(), featureIds.size()));

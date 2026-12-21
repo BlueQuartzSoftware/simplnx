@@ -58,12 +58,12 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: Contour passes through the physical cell 
   imagePtr->setDimensions({3, 3, 3});
   REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imagePtr->setSpacing({6, 6, 6}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(ds, "Cell Data", {3, 3, 3}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(ds, "Cell Data", TupleShapeType({3, 3, 3}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   auto* valuesPtr = unit_test::CreateTestDataArray<float32>(ds, "X", {3, 3, 3}, {1}, cellsPtr->getId());
   REQUIRE(valuesPtr != nullptr);
-  for(usize i = 0; i < valuesPtr->getNumberOfTuples(); ++i)
+  for(usize i = 0; i < RequireTupleCount(valuesPtr->getNumberOfTuples()); ++i)
   {
     (*valuesPtr)[i] = 3.0F + static_cast<float32>(i % 3) * 6.0F;
   }
@@ -143,7 +143,7 @@ TEST_CASE("SimplnxCore::Image Contouring Valid Execution", "[SimplnxCore][Flying
     algorithmTestScope.requireExpectedStore(kNxVertArray);
 
     REQUIRE(kExemplarsVertArray.getComponentShape() == kNxVertArray.getComponentShape());
-    REQUIRE(kExemplarsVertArray.getTupleShape() == kNxVertArray.getTupleShape());
+    REQUIRE(kExemplarsVertArray.getTupleShape().copyDimensions() == kNxVertArray.getTupleShape().copyDimensions());
     // The archive located samples at cell corners. Its 0.25 spacing places each center 0.125 farther along each axis.
     for(usize i = 0; i < kExemplarsVertArray.getSize(); ++i)
     {
@@ -213,7 +213,7 @@ TEST_CASE("SimplnxCore::FlyingEdges3D component contract", "[SimplnxCore][Flying
   imageGeomPtr->setDimensions({4, 3, 2});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   const ShapeType tupleShape{2, 3, 4};
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   imageGeomPtr->setCellData(*cellAMPtr);
 
@@ -223,7 +223,7 @@ TEST_CASE("SimplnxCore::FlyingEdges3D component contract", "[SimplnxCore][Flying
   auto* inputPtr = Float32ArrayType::Create(dataStructure, "Values", store, cellAMPtr->getId());
   REQUIRE(inputPtr != nullptr);
   REQUIRE(imageGeomPtr->getNumberOfCells() == 24);
-  REQUIRE(inputPtr->getNumberOfTuples() == 24);
+  REQUIRE(RequireTupleCount(inputPtr->getNumberOfTuples()) == 24);
   REQUIRE(inputPtr->getNumberOfComponents() == components);
 
   const FlyingEdges3DFilter filter;
@@ -251,7 +251,7 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: rejects nonnumeric input arrays", "[Simpl
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({2, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Input", {2}, {"one", "two"}) != nullptr);
@@ -284,10 +284,10 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D fractional edge interpolation", "
   imagePtr->setDimensions({2, 2, 2});
   REQUIRE(imagePtr->setOrigin({1.0F, 2.0F, 3.0F}).valid());
   REQUIRE(imagePtr->setSpacing({2.0F, 4.0F, 6.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 2, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
-  auto* valuesPtr = DataArray<TestType>::Create(dataStructure, "Values", std::make_shared<DataStore<TestType>>(cellsPtr->getShape(), ShapeType{1}, 0), cellsPtr->getId());
+  auto* valuesPtr = DataArray<TestType>::Create(dataStructure, "Values", std::make_shared<DataStore<TestType>>(cellsPtr->getShape().requireDimensions(), ShapeType{1}, 0), cellsPtr->getId());
   REQUIRE(valuesPtr != nullptr);
   valuesPtr->fill(static_cast<TestType>(inverted ? 0 : 10));
   (*valuesPtr)[0] = static_cast<TestType>(inverted ? 10 : 0);
@@ -405,10 +405,10 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D 64-bit integer edge interpolation
   imagePtr->setDimensions({2, 2, 2});
   REQUIRE(imagePtr->setOrigin({1.0F, 2.0F, 3.0F}).valid());
   REQUIRE(imagePtr->setSpacing({2.0F, 4.0F, 6.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 2, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
-  auto* valuesPtr = DataArray<TestType>::Create(dataStructure, "Values", std::make_shared<DataStore<TestType>>(cellsPtr->getShape(), ShapeType{1}, 0), cellsPtr->getId());
+  auto* valuesPtr = DataArray<TestType>::Create(dataStructure, "Values", std::make_shared<DataStore<TestType>>(cellsPtr->getShape().requireDimensions(), ShapeType{1}, 0), cellsPtr->getId());
   REQUIRE(valuesPtr != nullptr);
   valuesPtr->fill(edgeCase.others);
   (*valuesPtr)[0] = edgeCase.corner0;

@@ -106,9 +106,9 @@ DataStructure BuildPeriodicToyMesh()
   const std::vector<IGeometry::MeshIndexType> faces = {0, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8, 9, 8, 9, 10, 11, 12, 13, 12, 13, 14, 13, 14, 15};
   const usize numFaces = faces.size() / 3;
 
-  auto* vertexAttrMatPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, {numVertices}, triangleGeom.getId());
+  auto* vertexAttrMatPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, TupleShapeType({numVertices}), triangleGeom.getId());
   triangleGeom.setVertexAttributeMatrix(*vertexAttrMatPtr);
-  auto* faceAttrMatPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, {numFaces}, triangleGeom.getId());
+  auto* faceAttrMatPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, TupleShapeType({numFaces}), triangleGeom.getId());
   triangleGeom.setFaceAttributeMatrix(*faceAttrMatPtr);
 
   auto vertexStore = std::make_unique<DataStore<float32>>(std::vector<usize>{numVertices}, std::vector<usize>{3}, 0.0F);
@@ -131,7 +131,7 @@ DataStructure BuildPeriodicToyMesh()
 
   // FaceLabels (2 components/triangle). Second label is 0 (ignored by the filter). Feature IDs 1..4.
   const std::vector<int32> faceLabels = {1, 0, 2, 0, 2, 0, 3, 0, 3, 0, 4, 0, 4, 0, 4, 0};
-  auto* faceDataAttrMatPtr = AttributeMatrix::Create(dataStructure, k_FaceAttributeMatrixName, {numFaces}, triangleGeom.getId());
+  auto* faceDataAttrMatPtr = AttributeMatrix::Create(dataStructure, k_FaceAttributeMatrixName, TupleShapeType({numFaces}), triangleGeom.getId());
   auto faceLabelStore = std::make_unique<DataStore<int32>>(std::vector<usize>{numFaces}, std::vector<usize>{2}, 0);
   auto* faceLabelArrayPtr = Int32ArrayType::Create(dataStructure, k_FaceLabelsName, std::move(faceLabelStore), faceDataAttrMatPtr->getId());
   auto faceLabelStoreRef = faceLabelArrayPtr->getDataStorePtr().lock();
@@ -141,7 +141,7 @@ DataStructure BuildPeriodicToyMesh()
   }
 
   // Feature AttributeMatrix sized for feature IDs 0..4 so no resize happens during execute.
-  AttributeMatrix::Create(dataStructure, k_FaceFeatureName, {5}, triangleGeom.getId());
+  AttributeMatrix::Create(dataStructure, k_FaceFeatureName, TupleShapeType({5}), triangleGeom.getId());
 
   return dataStructure;
 }

@@ -84,7 +84,7 @@ public:
     const auto increment = static_cast<int64>((end - start) / 100.0);
     int64 incCount = 0.0;
 
-    const usize totalFeatures = m_Centroids.getNumberOfTuples();
+    const usize totalFeatures = RequireTupleCount(m_Centroids.getNumberOfTuples());
 
     // 1. Build spatial grid: BinKey -> list of features
     std::unordered_map<BinKey, std::vector<usize>, BinKeyHasher> binToFeatures;
@@ -223,7 +223,12 @@ Result<> ComputeNeighborhoods::operator()()
 
   m_Neighborhoods = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->neighborhoods_array_name);
 
-  const usize totalFeatures = centroids.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(centroids.getNumberOfTuples(), "centroids");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   if(totalFeatures == 0)
   {
     return {};

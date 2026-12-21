@@ -39,7 +39,12 @@ Result<> AttributeMatrixIO::readData(DataStructureReader& dataStructureReader, c
   {
     return MakeErrorResult(-1550, fmt::format("Failed to read AttributeMatrix tuple shape for '{}'", objectName));
   }
-  auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, tupleShape, importId, parentId);
+  auto shape = TupleShapeType::Create(tupleShape, objectName);
+  if(shape.invalid())
+  {
+    return ConvertResult(std::move(shape));
+  }
+  auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, std::move(shape.value()), importId, parentId);
 
   Result<> result = BaseGroupIO::ReadBaseGroupData(dataStructureReader, *dataObjectPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
@@ -52,8 +57,12 @@ Result<> AttributeMatrixIO::readData(DataStructureReader& dataStructureReader, c
 
 Result<> AttributeMatrixIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& attributeMatrix, GroupWriterType& parentGroup, bool importable)
 {
+  if(!attributeMatrix.getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Resolve the tuple shape of '{}' before writing the attribute matrix.", attributeMatrix.getName()));
+  }
   auto groupWriter = parentGroup.createGroup(attributeMatrix.getName());
-  const auto& tupleShape = attributeMatrix.getShape();
+  const auto& tupleShape = attributeMatrix.getShape().requireDimensions();
   groupWriter.writeVectorAttribute(io_constants::k_TupleDims, tupleShape);
 
   return WriteBaseGroupData(dataStructureWriter, attributeMatrix, parentGroup, importable);

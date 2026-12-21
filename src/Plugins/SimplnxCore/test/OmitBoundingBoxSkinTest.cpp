@@ -97,12 +97,12 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Bounding Box Skin", "[SimplnxCor
 
     // Map full-mesh vertex coordinate -> node type, then check every surviving vertex agrees.
     std::map<std::tuple<float32, float32, float32>, int8> fullTypeByCoord;
-    for(usize i = 0; i < fullTypesRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(fullTypesRef.getNumberOfTuples()); i++)
     {
       fullTypeByCoord[{fullVertsRef[i * 3], fullVertsRef[i * 3 + 1], fullVertsRef[i * 3 + 2]}] = fullTypesRef[i];
     }
 
-    for(usize i = 0; i < prunedTypesRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(prunedTypesRef.getNumberOfTuples()); i++)
     {
       const std::tuple<float32, float32, float32> coord = {prunedVertsRef[i * 3], prunedVertsRef[i * 3 + 1], prunedVertsRef[i * 3 + 2]};
       REQUIRE(fullTypeByCoord.count(coord) == 1);
@@ -172,7 +172,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Bounding Box Skin", "[SimplnxCore][Su
     const DataPath nodeTypesPath = meshResult.triangle_geom_path.createChildPath("Vertex Data").createChildPath("NodeTypes");
     REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<Int8ArrayType>(nodeTypesPath));
     const auto& nodeTypesRef = meshResult.structure.getDataRefAs<Int8ArrayType>(nodeTypesPath).getDataStoreRef();
-    REQUIRE(nodeTypesRef.getNumberOfTuples() == triangleGeom.getNumberOfVertices());
+    REQUIRE(RequireTupleCount(nodeTypesRef.getNumberOfTuples()) == triangleGeom.getNumberOfVertices());
 
     unit_test::CheckArraysInheritTupleDims(meshResult.structure);
   }
@@ -293,13 +293,13 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Node Types after omitting skin"
 
   // Map full-mesh vertex coordinate -> node type, then check every surviving vertex against it.
   std::map<std::tuple<float32, float32, float32>, int8> fullTypeByCoord;
-  for(usize i = 0; i < fullTypesRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(fullTypesRef.getNumberOfTuples()); i++)
   {
     fullTypeByCoord[{fullVertsRef[i * 3], fullVertsRef[i * 3 + 1], fullVertsRef[i * 3 + 2]}] = fullTypesRef[i];
   }
 
   usize divergentCount = 0;
-  for(usize i = 0; i < prunedTypesRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(prunedTypesRef.getNumberOfTuples()); i++)
   {
     const std::tuple<float32, float32, float32> coord = {prunedVertsRef[i * 3], prunedVertsRef[i * 3 + 1], prunedVertsRef[i * 3 + 2]};
     REQUIRE(fullTypeByCoord.count(coord) == 1);
@@ -910,7 +910,7 @@ DataStructure CreateCornerFeatureInBox()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {dims[2], dims[1], dims[0]}, {1}, cellAMPtr->getId());
   featureIdsPtr->fill(0);

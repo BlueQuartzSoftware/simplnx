@@ -23,7 +23,7 @@ TEST_CASE("NXImageProcessing::AbsImageFilter: multi-component (vector) input is 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({2, 1, 1}); // 2 cells
   const ShapeType cellShape = {1, 1, 2};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -64,7 +64,7 @@ TEST_CASE("NXImageProcessing::AbsImageFilter: int64 abs is exact in the integer 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({2, 1, 1});
   const ShapeType cellShape = {1, 1, 2};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
   auto store = data_store_utilities::CreateDataStore<int64>(dataStructure, inputPath, cellShape, {1});
@@ -158,7 +158,7 @@ TEST_CASE("NXImageProcessing::AbsImageFilter: Preflight rejects an array whose t
   // AttributeMatrix (NOT wired as the geometry's cell data), so the array's tuple count and the geometry's cell
   // count differ and the shared PreflightImageFilter geometry check is the sole violation.
   const ShapeType mismatchedShape = {8};
-  auto* amPtr = AttributeMatrix::Create(dataStructure, "Data", ShapeType(mismatchedShape.cbegin(), mismatchedShape.cend()));
+  auto* amPtr = AttributeMatrix::Create(dataStructure, "Data", TupleShapeType::FromStorage(ShapeType(mismatchedShape.cbegin(), mismatchedShape.cend())));
   const DataPath inputPath({"Data", "Input"});
   auto store = data_store_utilities::CreateDataStore<float32>(dataStructure, inputPath, mismatchedShape, {1});
   DataArray<float32>::Create(dataStructure, "Input", store, amPtr->getId());

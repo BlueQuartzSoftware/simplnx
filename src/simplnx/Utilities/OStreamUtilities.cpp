@@ -161,7 +161,7 @@ struct PrintDataArray
                       int32 tuplesPerLine = 0)
   {
     const auto& dataStore = inputDataArray.template getIDataStoreRefAs<AbstractDataStore<ScalarType>>();
-    auto numTuples = inputDataArray.getNumberOfTuples();
+    auto numTuples = RequireTupleCount(inputDataArray.getNumberOfTuples());
     if(tuplesPerLine == 0)
     {
       tuplesPerLine = 1;
@@ -309,7 +309,7 @@ struct PrintBinaryDataArray
  */
 Result<> PrintStringArray(std::ostream& outputStrm, const StringArray& inputStringArray, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel)
 {
-  auto numTuples = inputStringArray.getNumberOfTuples();
+  auto numTuples = RequireTupleCount(inputStringArray.getNumberOfTuples());
   ThrottledMessageHandler progressThrottle(mesgHandler);
   progressThrottle.reset(numTuples, fmt::format("Processing {}", inputStringArray.getName()));
 
@@ -453,7 +453,7 @@ public:
     if(tupleIndex < m_BufferStartTuple || tupleIndex >= m_BufferStartTuple + m_BufferTupleCount)
     {
       m_BufferStartTuple = tupleIndex;
-      m_BufferTupleCount = std::min(m_TuplesPerBuffer, m_DataStore.getNumberOfTuples() - tupleIndex);
+      m_BufferTupleCount = std::min(m_TuplesPerBuffer, RequireTupleCount(m_DataStore.getNumberOfTuples()) - tupleIndex);
       // Sequential tuple requests perform one store read for each forward page.
       Result<> readResult = m_DataStore.copyIntoBuffer(tupleIndex * m_NumComps, nonstd::span<ScalarType>(m_Values.get(), m_BufferTupleCount * m_NumComps));
       if(readResult.invalid())
@@ -665,7 +665,7 @@ void PrintDataSetsToSingleFile(std::ostream& outputStrm, const std::vector<DataP
                                const std::vector<DataPath>& neighborLists, bool writeNumOfFeatures)
 {
   const auto& firstDataArray = dataStructure.getDataRefAs<IArray>(objectPaths[0]);
-  usize numTuples = firstDataArray.getNumberOfTuples();
+  usize numTuples = RequireTupleCount(firstDataArray.getNumberOfTuples());
 
   // Type-erased writers let one tuple loop interleave different array types.
   std::vector<std::shared_ptr<ITupleWriter>> writers;
@@ -695,7 +695,7 @@ void PrintDataSetsToSingleFile(std::ostream& outputStrm, const std::vector<DataP
   {
     size_t featureCount = 0;
 
-    featureCount += dataStructure.getDataRefAs<IArray>(objectPaths.at(0)).getNumberOfTuples();
+    featureCount += RequireTupleCount(dataStructure.getDataRefAs<IArray>(objectPaths.at(0)).getNumberOfTuples());
     if(!writeFirstIndex)
     {
       featureCount--;

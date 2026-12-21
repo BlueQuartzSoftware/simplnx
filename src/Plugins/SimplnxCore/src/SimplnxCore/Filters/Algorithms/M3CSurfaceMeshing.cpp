@@ -3155,8 +3155,8 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
     // passed through so the warning stays honest if that ever changes.
     if(nTriangleFinal == 0)
     {
-      return meshing_utilities::MakeEmptyMeshWarning(inputValues->triangle_geometry_path, dataStructure.getDataRefAs<Int32ArrayType>(inputValues->feature_ids_array_path).getNumberOfTuples(),
-                                                     static_cast<usize>(nNodes));
+      return meshing_utilities::MakeEmptyMeshWarning(
+          inputValues->triangle_geometry_path, RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(inputValues->feature_ids_array_path).getNumberOfTuples()), static_cast<usize>(nNodes));
     }
     // A fully-indexed volume (no Feature Id 0) makes the option a no-op: nothing was pruned, and
     // the user otherwise gets byte-identical output with no feedback that the option had no effect.
@@ -4279,7 +4279,7 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
   {
     if(triangleTotal == 0)
     {
-      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, featureIds.getNumberOfTuples(), static_cast<usize>(nodeTotal));
+      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, RequireTupleCount(featureIds.getNumberOfTuples()), static_cast<usize>(nodeTotal));
     }
     if(numFacesPruned == 0)
     {

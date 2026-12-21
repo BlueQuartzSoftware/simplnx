@@ -112,8 +112,18 @@ Result<> ComputeVolumeFractionsFilter::executeImpl(DataStructure& dataStructure,
   const bool useOutOfCoreAlgorithm = !ForceInCoreAlgorithm() && (ForceOocAlgorithm() || usesOutOfCoreStore);
   RecordAlgorithmPathExecution(useOutOfCoreAlgorithm ? AlgorithmPath::OutOfCore : AlgorithmPath::InCore, usesOutOfCoreStore);
 
-  usize totalPoints = cellPhases.getNumberOfTuples();
-  usize totalEnsembles = volFractions.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(cellPhases.getNumberOfTuples(), "cell phases");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  auto totalEnsemblesResult = ResolveTupleCount(volFractions.getNumberOfTuples(), "volume fractions");
+  if(totalEnsemblesResult.invalid())
+  {
+    return ConvertResult(std::move(totalEnsemblesResult));
+  }
+  const usize totalEnsembles = totalEnsemblesResult.value();
 
   // Ensemble counts are output-scale state. Cell phases are streamed because a
   // resident copy would grow with the image volume and add no reuse.

@@ -139,7 +139,7 @@ void CreateSamplingEdges(DataStructure& ds, bool squares = false)
     }
     for(const auto& name : {"Layers", "Regions"})
     {
-      auto array = CreateArrayAction(DataType::int32, {8}, {1}, DataPath({"Edges", "Edge Data", name})).apply(ds, IDataAction::Mode::Execute);
+      auto array = CreateArrayAction(DataType::int32, TupleShapeType({8}), {1}, DataPath({"Edges", "Edge Data", name})).apply(ds, IDataAction::Mode::Execute);
       SIMPLNX_RESULT_REQUIRE_VALID(array);
       REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", name})));
       auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", name}));
@@ -224,7 +224,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Tiny hatch spacing stops execut
   const DataPath inputPath({"Edges"});
   REQUIRE_NOTHROW(ds.getDataRefAs<EdgeGeom>(inputPath));
   auto& vertices = ds.getDataRefAs<EdgeGeom>(inputPath).getVerticesRef();
-  for(usize vertex = 0; vertex < vertices.getNumberOfTuples(); ++vertex)
+  for(usize vertex = 0; vertex < RequireTupleCount(vertices.getNumberOfTuples()); ++vertex)
   {
     const usize yIndex = 3 * vertex + 1;
     vertices[yIndex] = k_MinY + height * vertices[yIndex];
@@ -258,7 +258,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Rounded hatch count is within t
   const DataPath inputPath({"Edges"});
   for(const auto& name : {"Layers", "Regions"})
   {
-    auto action = CreateArrayAction(DataType::int32, {1}, {1}, inputPath.createChildPath("Edge Data").createChildPath(name)).apply(ds, IDataAction::Mode::Execute);
+    auto action = CreateArrayAction(DataType::int32, TupleShapeType({1}), {1}, inputPath.createChildPath("Edge Data").createChildPath(name)).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(action);
   }
   REQUIRE_NOTHROW(ds.getDataRefAs<EdgeGeom>(inputPath));
@@ -340,7 +340,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Mixed intersection X coordinate
   for(const auto* const namePtr : {"Layers", "Regions"})
   {
     const auto path = inputPath.createChildPath("Edge Data").createChildPath(namePtr);
-    const auto array = CreateArrayAction(DataType::int32, {4}, {1}, path).apply(ds, IDataAction::Mode::Execute);
+    const auto array = CreateArrayAction(DataType::int32, TupleShapeType({4}), {1}, path).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(path));
     ds.getDataRefAs<Int32ArrayType>(path).fill(0);
@@ -412,14 +412,14 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Scan vector geometry below an A
   DataStructure dataStructure;
   auto* sliceGeomPtr = EdgeGeom::Create(dataStructure, "Slice Geometry");
   REQUIRE(sliceGeomPtr != nullptr);
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {1}, sliceGeomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({1}), sliceGeomPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {1}, {1}, edgeDataPtr->getId()) != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {1}, {1}, edgeDataPtr->getId()) != nullptr);
 
   auto* imagePtr = DataGroup::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1}), imagePtr->getId()) != nullptr);
 
   // The parent path 'Image/Cell Data/Sub' of the scan vector geometry needs a DataGroup inside an Attribute Matrix
   const DataPath hatchPath({"Image", "Cell Data", "Sub", "X"});
@@ -483,7 +483,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
     (*edgesPtr)[2 * i] = reverseEdges ? (i + 1) % 4 : i;
     (*edgesPtr)[2 * i + 1] = reverseEdges ? i : (i + 1) % 4;
   }
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {4}, geomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({4}), geomPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   geomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {4}, {1}, edgeDataPtr->getId()) != nullptr);
@@ -564,7 +564,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatches stay inside separate an
   {
     (*edgesPtr)[i] = inputEdges[i];
   }
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {numEdges}, geomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({numEdges}), geomPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   geomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Layers", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);

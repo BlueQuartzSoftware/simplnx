@@ -512,8 +512,18 @@ Result<> CreateAMScanPaths::operator()()
       angle = angle + m_InputValues->slice_hatch_rotation_angle;
     }
 
-    usize currentNumVerts = hatchVertsDataStore.getNumberOfTuples();
-    usize currentNumEdges = hatchesDataStore.getNumberOfTuples();
+    auto currentNumVertsResult = ResolveTupleCount(hatchVertsDataStore.getNumberOfTuples(), "hatch vertices");
+    if(currentNumVertsResult.invalid())
+    {
+      return ConvertResult(std::move(currentNumVertsResult));
+    }
+    usize currentNumVerts = currentNumVertsResult.value();
+    auto currentNumEdgesResult = ResolveTupleCount(hatchesDataStore.getNumberOfTuples(), "hatches");
+    if(currentNumEdgesResult.invalid())
+    {
+      return ConvertResult(std::move(currentNumEdgesResult));
+    }
+    usize currentNumEdges = currentNumEdgesResult.value();
     usize vertStartOffset = currentNumVerts;
     usize edgeStartOffset = currentNumEdges;
 

@@ -117,21 +117,31 @@ Result<> ReverseNegativeVolumesBoundedImpl(WindingTransferWarnings& warnings, Ab
                                            const IFilter::MessageHandler& messageHandler)
 {
   Result<> result;
-  const usize triangleCount = triangles.getNumberOfTuples();
-  const usize vertexCount = vertices.getNumberOfTuples();
+  auto triangleCountResult = ResolveTupleCount(triangles.getNumberOfTuples(), "triangles");
+  if(triangleCountResult.invalid())
+  {
+    return ConvertResult(std::move(triangleCountResult));
+  }
+  const usize triangleCount = triangleCountResult.value();
+  auto vertexCountResult = ResolveTupleCount(vertices.getNumberOfTuples(), "vertices");
+  if(vertexCountResult.invalid())
+  {
+    return ConvertResult(std::move(vertexCountResult));
+  }
+  const usize vertexCount = vertexCountResult.value();
   const usize idComponents = idsStore.getNumberOfComponents();
   if(shouldCancel || triangleCount == 0)
   {
     return result;
   }
   const usize maxSize = std::numeric_limits<usize>::max();
-  if(triangles.getNumberOfComponents() != 3 || vertices.getNumberOfComponents() != 3 || (idComponents != 1 && idComponents != 2) || idsStore.getNumberOfTuples() != triangleCount ||
+  if(triangles.getNumberOfComponents() != 3 || vertices.getNumberOfComponents() != 3 || (idComponents != 1 && idComponents != 2) || RequireTupleCount(idsStore.getNumberOfTuples()) != triangleCount ||
      triangleCount > maxSize / 3 || vertexCount > maxSize / 3)
   {
-    return MakeErrorResult(-56322,
-                           fmt::format("Triangle winding for geometry '{}': expected XYZ vertices, three corners per face, and one or two IDs per face. Found {} vertices with {} components, "
-                                       "{} faces with {} components, and {} ID tuples with {} components. Correct the array shapes and ensure flat indexes fit in memory addressing.",
-                                       geometryPath, vertexCount, vertices.getNumberOfComponents(), triangleCount, triangles.getNumberOfComponents(), idsStore.getNumberOfTuples(), idComponents));
+    return MakeErrorResult(-56322, fmt::format("Triangle winding for geometry '{}': expected XYZ vertices, three corners per face, and one or two IDs per face. Found {} vertices with {} components, "
+                                               "{} faces with {} components, and {} ID tuples with {} components. Correct the array shapes and ensure flat indexes fit in memory addressing.",
+                                               geometryPath, vertexCount, vertices.getNumberOfComponents(), triangleCount, triangles.getNumberOfComponents(),
+                                               RequireTupleCount(idsStore.getNumberOfTuples()), idComponents));
   }
 
   // Face values, corner permutation, gathered XYZ, at most 3B vertex tuples, and IDs.
@@ -606,7 +616,7 @@ Result<> VerifyTriangleWinding::operator()()
     {
       // Parallel algorithm to reverse based on feature label
       ParallelDataAlgorithm dataAlg;
-      dataAlg.setRange(0ULL, triangles.getNumberOfTuples());
+      dataAlg.setRange(0ULL, RequireTupleCount(triangles.getNumberOfTuples()));
       dataAlg.execute(::ReverseWindingImpl(triangles, idsStore, reversalTargets, m_ShouldCancel));
     }
   }

@@ -150,7 +150,7 @@ DataStructure CreateTestDataStructure()
   ShapeType cDimsMulti = {3};
   float fnum = 0.0f;
   int inum = 0;
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, tDims, imagePtr->getId());
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tDims), imagePtr->getId());
   Float32ArrayType* dataPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_TestArrayFloatName, tDims, cDims, amPtr->getId());
   Int32ArrayType* data1Ptr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_TestArrayIntName, tDims, cDims, amPtr->getId());
   Int32ArrayType* multiComponentDataPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_MultiComponentArrayName, tDims, cDimsMulti, amPtr->getId());
@@ -381,8 +381,8 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Scanline propagates bulk I/O fail
     const auto& cellData = dataStructure.getDataRefAs<AttributeMatrix>(k_ImageCellDataName);
     const DataPath inputPath = k_ImageCellDataName.createChildPath("Failing Input");
     const DataPath outputPath = k_ImageCellDataName.createChildPath("Failing Mask");
-    auto inputStore = std::make_shared<MultiThresholdFailingReadStore<int32>>(cellData.getShape(), ShapeType{1}, int32{1}, k_ReadError);
-    auto outputStore = std::make_shared<BoolDataStoreType>(cellData.getShape(), ShapeType{1}, false);
+    auto inputStore = std::make_shared<MultiThresholdFailingReadStore<int32>>(cellData.getShape().requireDimensions(), ShapeType{1}, int32{1}, k_ReadError);
+    auto outputStore = std::make_shared<BoolDataStoreType>(cellData.getShape().requireDimensions(), ShapeType{1}, false);
     REQUIRE(Int32ArrayType::Create(dataStructure, inputPath.getTargetName(), inputStore, cellData.getId()) != nullptr);
     REQUIRE(BoolArrayType::Create(dataStructure, outputPath.getTargetName(), outputStore, cellData.getId()) != nullptr);
     auto values = makeValues(dataStructure, inputPath, outputPath);
@@ -398,8 +398,8 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Scanline propagates bulk I/O fail
     const auto& cellData = dataStructure.getDataRefAs<AttributeMatrix>(k_ImageCellDataName);
     const DataPath inputPath = k_ImageCellDataName.createChildPath("Writable Input");
     const DataPath outputPath = k_ImageCellDataName.createChildPath("Failing Mask");
-    auto inputStore = std::make_shared<Int32DataStoreType>(cellData.getShape(), ShapeType{1}, int32{1});
-    auto outputStore = std::make_shared<MultiThresholdFailingWriteStore<bool>>(cellData.getShape(), ShapeType{1}, false, k_WriteError);
+    auto inputStore = std::make_shared<Int32DataStoreType>(cellData.getShape().requireDimensions(), ShapeType{1}, int32{1});
+    auto outputStore = std::make_shared<MultiThresholdFailingWriteStore<bool>>(cellData.getShape().requireDimensions(), ShapeType{1}, false, k_WriteError);
     REQUIRE(Int32ArrayType::Create(dataStructure, inputPath.getTargetName(), inputStore, cellData.getId()) != nullptr);
     REQUIRE(BoolArrayType::Create(dataStructure, outputPath.getTargetName(), outputStore, cellData.getId()) != nullptr);
     auto values = makeValues(dataStructure, inputPath, outputPath);
@@ -438,9 +438,10 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Direct and Scanline evaluate the 
   const auto& scanlineCellData = scanlineDataStructure.getDataRefAs<AttributeMatrix>(k_ImageCellDataName);
   const DataPath directOutputPath = k_ImageCellDataName.createChildPath("Direct Custom Mask");
   const DataPath scanlineOutputPath = k_ImageCellDataName.createChildPath("Scanline Custom Mask");
-  REQUIRE(UInt8ArrayType::CreateWithStore<UInt8DataStoreType>(directDataStructure, directOutputPath.getTargetName(), directCellData.getShape(), ShapeType{1}, directCellData.getId()) != nullptr);
-  REQUIRE(UInt8ArrayType::CreateWithStore<UInt8DataStoreType>(scanlineDataStructure, scanlineOutputPath.getTargetName(), scanlineCellData.getShape(), ShapeType{1}, scanlineCellData.getId()) !=
-          nullptr);
+  REQUIRE(UInt8ArrayType::CreateWithStore<UInt8DataStoreType>(directDataStructure, directOutputPath.getTargetName(), directCellData.getShape().requireDimensions(), ShapeType{1},
+                                                              directCellData.getId()) != nullptr);
+  REQUIRE(UInt8ArrayType::CreateWithStore<UInt8DataStoreType>(scanlineDataStructure, scanlineOutputPath.getTargetName(), scanlineCellData.getShape().requireDimensions(), ShapeType{1},
+                                                              scanlineCellData.getId()) != nullptr);
   MultiThresholdObjectsInputValues directValues;
   directValues.array_thresholds_object = thresholdSet;
   directValues.created_mask_type = DataType::uint8;
@@ -459,8 +460,8 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Direct and Scanline evaluate the 
   SIMPLNX_RESULT_REQUIRE_VALID(multiThresholdObjectsScanlineResult);
   const auto& directOutput = directDataStructure.getDataRefAs<UInt8ArrayType>(directOutputPath);
   const auto& scanlineOutput = scanlineDataStructure.getDataRefAs<UInt8ArrayType>(scanlineOutputPath);
-  REQUIRE(directOutput.getNumberOfTuples() == scanlineOutput.getNumberOfTuples());
-  for(usize i = 0; i < directOutput.getNumberOfTuples(); ++i)
+  REQUIRE(RequireTupleCount(directOutput.getNumberOfTuples()) == RequireTupleCount(scanlineOutput.getNumberOfTuples()));
+  for(usize i = 0; i < RequireTupleCount(directOutput.getNumberOfTuples()); ++i)
   {
     REQUIRE(directOutput[i] == scanlineOutput[i]);
   }
@@ -489,14 +490,14 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Direct and Scanline honor cancell
     DataStructure dataStructure = CreateTestDataStructure();
     const DataPath outputPath = k_ImageCellDataName.createChildPath("Cancelled Direct Mask");
     const auto& cellData = dataStructure.getDataRefAs<AttributeMatrix>(k_ImageCellDataName);
-    auto* outputPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, outputPath.getTargetName(), cellData.getShape(), ShapeType{1}, cellData.getId());
+    auto* outputPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, outputPath.getTargetName(), cellData.getShape().requireDimensions(), ShapeType{1}, cellData.getId());
     REQUIRE(outputPtr != nullptr);
     outputPtr->fill(true);
     auto values = makeValues(k_TestArrayIntPath, outputPath);
     std::atomic_bool shouldCancel = true;
     auto multiThresholdObjectsDirectResult = MultiThresholdObjectsDirect(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)();
     SIMPLNX_RESULT_REQUIRE_VALID(multiThresholdObjectsDirectResult);
-    for(usize i = 0; i < outputPtr->getNumberOfTuples(); ++i)
+    for(usize i = 0; i < RequireTupleCount(outputPtr->getNumberOfTuples()); ++i)
     {
       REQUIRE(outputPtr->getValue(i));
     }
@@ -509,9 +510,9 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Direct and Scanline honor cancell
     const DataPath inputPath = k_ImageCellDataName.createChildPath("Cancel Input");
     const DataPath outputPath = k_ImageCellDataName.createChildPath("Cancelled Scanline Mask");
     std::atomic_bool shouldCancel = false;
-    auto inputStore = std::make_shared<MultiThresholdCancelAfterReadStore<int32>>(cellData.getShape(), ShapeType{1}, int32{1}, shouldCancel);
+    auto inputStore = std::make_shared<MultiThresholdCancelAfterReadStore<int32>>(cellData.getShape().requireDimensions(), ShapeType{1}, int32{1}, shouldCancel);
     auto* inputPtr = Int32ArrayType::Create(dataStructure, inputPath.getTargetName(), inputStore, cellData.getId());
-    auto* outputPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, outputPath.getTargetName(), cellData.getShape(), ShapeType{1}, cellData.getId());
+    auto* outputPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, outputPath.getTargetName(), cellData.getShape().requireDimensions(), ShapeType{1}, cellData.getId());
     REQUIRE(inputPtr != nullptr);
     REQUIRE(outputPtr != nullptr);
     outputPtr->fill(true);
@@ -519,7 +520,7 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Direct and Scanline honor cancell
     auto multiThresholdObjectsScanlineResult = MultiThresholdObjectsScanline(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)();
     SIMPLNX_RESULT_REQUIRE_VALID(multiThresholdObjectsScanlineResult);
     REQUIRE(shouldCancel);
-    for(usize i = 0; i < outputPtr->getNumberOfTuples(); ++i)
+    for(usize i = 0; i < RequireTupleCount(outputPtr->getNumberOfTuples()); ++i)
     {
       REQUIRE(outputPtr->getValue(i));
     }
@@ -885,7 +886,7 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects: Valid Execution - Multicomponent"
   auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
 
-  usize numTuples = thresholdArrayPtr->getNumberOfTuples();
+  usize numTuples = RequireTupleCount(thresholdArrayPtr->getNumberOfTuples());
 
   // The threshold selects positive Y components at even tuple indices, except index 0.
   REQUIRE_FALSE((*thresholdArrayPtr)[0]);

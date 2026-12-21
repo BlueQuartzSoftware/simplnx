@@ -121,7 +121,7 @@ void CheckMirroredNeighborList(const DataStructure& dataStructure, const DataPat
   const DataPath neighborListPath = appendedCellDataPath.createChildPath("NeighborList");
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<float32>>(neighborListPath));
   const auto& neighborList = dataStructure.getDataRefAs<NeighborList<float32>>(neighborListPath);
-  REQUIRE(neighborList.getNumberOfTuples() == dims[0] * dims[1] * dims[2]);
+  REQUIRE(RequireTupleCount(neighborList.getNumberOfTuples()) == dims[0] * dims[1] * dims[2]);
 
   for(usize z = 0; z < dims[2]; ++z)
   {
@@ -160,7 +160,7 @@ void CreateNeighborListSlab(DataStructure& dataStructure, const std::string& nam
   REQUIRE(geometryPtr != nullptr);
   geometryPtr->setDimensions({slabDims[0], slabDims[1], slabDims[2]});
   const ShapeType tupleShape = {slabDims[2], slabDims[1], slabDims[0]};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellData, tupleShape, geometryPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tupleShape), geometryPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   geometryPtr->setCellData(*cellDataPtr);
   auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", tupleShape, cellDataPtr->getId());
@@ -189,10 +189,10 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
 {
   // Create a neighbor list and string array for the original input geometry and manually divide them up to the two cropped halves since CropImageGeometryFilter only supports IDataArrays
   const auto& cellDataAM = dataStructure.getDataRefAs<AttributeMatrix>(k_SmallerDataContainerPath.createChildPath(k_CellData));
-  const usize numTuples = cellDataAM.getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(cellDataAM.getNumberOfTuples());
 
   std::vector<std::string> stringArrayValues(numTuples);
-  auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", cellDataAM.getShape(), cellDataAM.getId());
+  auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", cellDataAM.getShape().requireDimensions(), cellDataAM.getId());
   for(usize i = 0; i < numTuples; ++i)
   {
     const float32 factor = static_cast<float32>(i) * 0.001;
@@ -200,20 +200,20 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
     stringArrayValues[i] = "String_" + string_utilities::Number(factor);
   }
 
-  const auto* stringArrayPtr = StringArray::CreateWithValues(dataStructure, "StringArray", cellDataAM.getShape(), stringArrayValues, cellDataAM.getId());
+  const auto* stringArrayPtr = StringArray::CreateWithValues(dataStructure, "StringArray", cellDataAM.getShape().requireDimensions(), stringArrayValues, cellDataAM.getId());
 
   const auto& croppedTopAM = dataStructure.getDataRefAs<AttributeMatrix>(topPath.createChildPath(k_CellData));
   const auto& croppedMiddleAM = dataStructure.getDataRefAs<AttributeMatrix>(middlePath.createChildPath(k_CellData));
   const auto& croppedBottomAM = dataStructure.getDataRefAs<AttributeMatrix>(bottomPath.createChildPath(k_CellData));
-  const auto numTuplesTop = croppedTopAM.getNumberOfTuples();
-  const auto numTuplesMiddle = croppedMiddleAM.getNumberOfTuples();
-  const auto numTuplesBottom = croppedBottomAM.getNumberOfTuples();
+  const auto numTuplesTop = RequireTupleCount(croppedTopAM.getNumberOfTuples());
+  const auto numTuplesMiddle = RequireTupleCount(croppedMiddleAM.getNumberOfTuples());
+  const auto numTuplesBottom = RequireTupleCount(croppedBottomAM.getNumberOfTuples());
   REQUIRE(numTuplesTop + numTuplesMiddle + numTuplesBottom == numTuples);
 
   usize xCount = maxTopVoxel[0] - minBottomVoxel[0] + 1;
   usize yCount = maxTopVoxel[1] - minBottomVoxel[1] + 1;
 
-  auto* neighborListBottomPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedBottomAM.getShape(), croppedBottomAM.getId());
+  auto* neighborListBottomPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedBottomAM.getShape().requireDimensions(), croppedBottomAM.getId());
   std::vector<std::string> stringValuesBottom(numTuplesBottom);
   usize i = 0;
   for(usize z = minBottomVoxel[2]; z <= maxBottomVoxel[2]; ++z)
@@ -231,9 +231,9 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       }
     }
   }
-  StringArray::CreateWithValues(dataStructure, "StringArray", croppedBottomAM.getShape(), stringValuesBottom, croppedBottomAM.getId());
+  StringArray::CreateWithValues(dataStructure, "StringArray", croppedBottomAM.getShape().requireDimensions(), stringValuesBottom, croppedBottomAM.getId());
 
-  auto* neighborListMiddlePtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedMiddleAM.getShape(), croppedMiddleAM.getId());
+  auto* neighborListMiddlePtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedMiddleAM.getShape().requireDimensions(), croppedMiddleAM.getId());
   std::vector<std::string> stringValuesMiddle(numTuplesMiddle);
   i = 0;
   for(usize z = minMiddleVoxel[2]; z <= maxMiddleVoxel[2]; ++z)
@@ -251,9 +251,9 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       }
     }
   }
-  StringArray::CreateWithValues(dataStructure, "StringArray", croppedMiddleAM.getShape(), stringValuesMiddle, croppedMiddleAM.getId());
+  StringArray::CreateWithValues(dataStructure, "StringArray", croppedMiddleAM.getShape().requireDimensions(), stringValuesMiddle, croppedMiddleAM.getId());
 
-  auto* neighborListTopPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedTopAM.getShape(), croppedTopAM.getId());
+  auto* neighborListTopPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", croppedTopAM.getShape().requireDimensions(), croppedTopAM.getId());
   std::vector<std::string> stringValueTop(numTuplesTop);
   i = 0;
   for(usize z = minTopVoxel[2]; z <= maxTopVoxel[2]; ++z)
@@ -271,7 +271,7 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       }
     }
   }
-  StringArray::CreateWithValues(dataStructure, "StringArray", croppedTopAM.getShape(), stringValueTop, croppedTopAM.getId());
+  StringArray::CreateWithValues(dataStructure, "StringArray", croppedTopAM.getShape().requireDimensions(), stringValueTop, croppedTopAM.getId());
 }
 
 void AppendGeometries(DataStructure& dataStructure, const DataPath& destinationPath, const std::vector<DataPath>& inputPaths, uint64 appendDimension, std::optional<const DataPath> newGeometryPathOpt,
@@ -545,7 +545,7 @@ TEST_CASE("SimplnxCore::AppendImageGeometryFilter: In-place X overlap", "[Simpln
     REQUIRE(geomPtr != nullptr);
     geomPtr->setDimensions({width, 2, 1});
     REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 2, width}, geomPtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 2, width}), geomPtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     geomPtr->setCellData(*cellDataPtr);
     auto* valuesPtr = Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{1, 2, width}, ShapeType{1}, 0), cellDataPtr->getId());

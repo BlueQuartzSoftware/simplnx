@@ -65,7 +65,7 @@ void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize d
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto confDataStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_ConfidencePath, cellTupleShape, {1});
@@ -301,7 +301,7 @@ DataStructure BuildSyntheticDataStructure(float32 goodValue, float32 badValue, c
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_SyntheticImageGeomName);
   imageGeomPtr->setDimensions({3, 3, 3});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_SyntheticCellAMName, {3, 3, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_SyntheticCellAMName, TupleShapeType({3, 3, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* confArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, k_SyntheticConfName, {3, 3, 3}, {1}, cellAmPtr->getId());
@@ -309,7 +309,7 @@ DataStructure BuildSyntheticDataStructure(float32 goodValue, float32 badValue, c
 
   auto& confStore = confArrayPtr->getDataStoreRef();
   auto& markerStore = markerArrayPtr->getDataStoreRef();
-  for(usize i = 0; i < confStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(confStore.getNumberOfTuples()); i++)
   {
     confStore[i] = goodValue;
     markerStore[i] = static_cast<int32>(i);
@@ -419,7 +419,7 @@ TEST_CASE("SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Synthe
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(k_SyntheticConfPath));
     const auto& confStore = dataStructure.getDataRefAs<Float32ArrayType>(k_SyntheticConfPath).getDataStoreRef();
     // Every low-confidence cell must receive a value that meets the threshold.
-    for(usize i = 0; i < confStore.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(confStore.getNumberOfTuples()); i++)
     {
       REQUIRE(confStore[i] >= k_Threshold);
     }
@@ -455,7 +455,7 @@ TEST_CASE("SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Synthe
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(k_SyntheticConfPath));
     const auto& confStore = dataStructure.getDataRefAs<Float32ArrayType>(k_SyntheticConfPath).getDataStoreRef();
-    for(usize i = 0; i < confStore.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(confStore.getNumberOfTuples()); i++)
     {
       REQUIRE(confStore[i] <= k_Threshold);
     }
@@ -572,7 +572,7 @@ TEST_CASE("SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Extern
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath));
   const auto& cellDataRef = dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath);
   const StringArray::CollectionType labels = {"donor", "target", "third", "fourth"};
-  const auto* labelsPtr = StringArray::CreateWithValues(dataStructure, "Labels", cellDataRef.getShape(), labels, cellDataRef.getId());
+  const auto* labelsPtr = StringArray::CreateWithValues(dataStructure, "Labels", cellDataRef.getShape().requireDimensions(), labels, cellDataRef.getId());
   REQUIRE(labelsPtr != nullptr);
   const bool useRootArray = GENERATE(false, true);
   CAPTURE(useRootArray);
@@ -580,7 +580,7 @@ TEST_CASE("SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Extern
   DataPath inputPath({"External Comparison"});
   if(!useRootArray)
   {
-    const auto* otherMatrixPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{4});
+    const auto* otherMatrixPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({4}));
     REQUIRE(otherMatrixPtr != nullptr);
     parentId = otherMatrixPtr->getId();
     inputPath = DataPath({"Other Data"}).createChildPath(k_ConfidencePath.getTargetName());
@@ -659,7 +659,7 @@ TEST_CASE("SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Compar
     REQUIRE(cellDataPtr != nullptr);
     const DataPath labelsPath = k_CellDataPath.createChildPath("Labels");
     const StringArray::CollectionType labels = {"first", "second", "third", "fourth"};
-    REQUIRE(StringArray::CreateWithValues(dataStructure, labelsPath.getTargetName(), cellDataPtr->getShape(), labels, cellDataPtr->getId()) != nullptr);
+    REQUIRE(StringArray::CreateWithValues(dataStructure, labelsPath.getTargetName(), cellDataPtr->getShape().requireDimensions(), labels, cellDataPtr->getId()) != nullptr);
     args.insertOrAssign(FilterType::k_ComparisonDataPath, std::make_any<DataPath>(AddCellArrayAlias(dataStructure, labelsPath)));
 
     const auto preflight = FilterType().preflight(dataStructure, args);

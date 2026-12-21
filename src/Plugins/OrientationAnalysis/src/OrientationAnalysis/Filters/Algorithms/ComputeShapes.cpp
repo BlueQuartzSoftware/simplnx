@@ -156,7 +156,12 @@ Result<> ComputeShapes::operator()()
 
   auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path);
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  auto numfeaturesResult = ResolveTupleCount(centroids.getNumberOfTuples(), centroids.getName());
+  if(numfeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numfeaturesResult));
+  }
+  const usize numfeatures = numfeaturesResult.value();
 
   m_FeatureMoments.assign(numfeatures * 6, 0.0F);
   m_FeatureEigenVals.assign(numfeatures * 3, 0.0F);
@@ -221,7 +226,12 @@ Result<> ComputeShapes::findMoments()
   float modYRes = spacing[1] * static_cast<float>(m_ScaleFactor);
   float modZRes = spacing[2] * static_cast<float>(m_ScaleFactor);
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  auto numfeaturesResult = ResolveTupleCount(centroids.getNumberOfTuples(), centroids.getName());
+  if(numfeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numfeaturesResult));
+  }
+  const usize numfeatures = numfeaturesResult.value();
 
   float x = 0.0f;
   float y = 0.0f;
@@ -473,7 +483,12 @@ Result<> ComputeShapes::findMoments2D()
   float xx = 0.0f;
   float yy = 0.0f;
   float xy = 0.0f;
-  size_t numfeatures = centroids.getNumberOfTuples();
+  auto numfeaturesResult = ResolveTupleCount(centroids.getNumberOfTuples(), centroids.getName());
+  if(numfeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numfeaturesResult));
+  }
+  const usize numfeatures = numfeaturesResult.value();
 
   const auto axes = ActivePlanarAxes(imageGeom);
   const auto dims = imageGeom.getDimensions();
@@ -591,7 +606,7 @@ void ComputeShapes::findAxes()
 
   const auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path);
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  size_t numfeatures = RequireTupleCount(centroids.getNumberOfTuples());
   constexpr double k_Multiplier = 1.0 / (4.0 * std::numbers::pi);
   m_MessageHandler.sendInfoMessage("Computing Feature Axes");
   m_Throttle.reset(numfeatures > 0 ? numfeatures - 1 : 0, "Computing Feature Axes");
@@ -649,7 +664,7 @@ void ComputeShapes::findAxes2D()
   double iyy = 0.0;
   double ixy = 0.0;
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  size_t numfeatures = RequireTupleCount(centroids.getNumberOfTuples());
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
 
   const auto axes = ActivePlanarAxes(imageGeom);
@@ -714,7 +729,7 @@ void ComputeShapes::findAxisEulers()
   const auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path);
   auto& axisEulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->axis_euler_angles_array_path);
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  size_t numfeatures = RequireTupleCount(centroids.getNumberOfTuples());
   m_MessageHandler.sendInfoMessage("Computing Feature Axis Orientations");
   m_Throttle.reset(numfeatures > 0 ? numfeatures - 1 : 0, "Computing Feature Axis Orientations");
   for(size_t featureId = 1; featureId < numfeatures; featureId++)
@@ -744,7 +759,7 @@ void ComputeShapes::findAxisEulers2D()
   const auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path);
   auto& axisEulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->axis_euler_angles_array_path);
 
-  size_t numfeatures = centroids.getNumberOfTuples();
+  size_t numfeatures = RequireTupleCount(centroids.getNumberOfTuples());
 
   m_MessageHandler.sendInfoMessage("Computing Planar Feature Axis Orientations");
   m_Throttle.reset(numfeatures > 0 ? numfeatures - 1 : 0, "Computing Planar Feature Axis Orientations");

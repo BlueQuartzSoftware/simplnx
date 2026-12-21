@@ -49,16 +49,31 @@ constexpr usize k_ValidationChunkTuples = 65536;
 Result<> ValidateReferencedFeaturePhases(const Int32ArrayType& faceLabelsArrayRef, const Int32ArrayType& featurePhasesArrayRef, const UInt32ArrayType& crystalStructuresArrayRef,
                                          const ComputeFaceIPFColoringInputValues& inputValues)
 {
-  const usize numFeatures = featurePhasesArrayRef.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(featurePhasesArrayRef.getNumberOfTuples(), featurePhasesArrayRef.getName());
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   std::vector<int32> featurePhasesCache(numFeatures);
   if(Result<> readResult = featurePhasesArrayRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(featurePhasesCache.data(), featurePhasesCache.size())); readResult.invalid())
   {
     return readResult;
   }
 
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   const auto& faceLabelsStoreRef = faceLabelsArrayRef.getDataStoreRef();
-  const usize numFaces = faceLabelsArrayRef.getNumberOfTuples();
+  auto numFacesResult = ResolveTupleCount(faceLabelsArrayRef.getNumberOfTuples(), faceLabelsArrayRef.getName());
+  if(numFacesResult.invalid())
+  {
+    return ConvertResult(std::move(numFacesResult));
+  }
+  const usize numFaces = numFacesResult.value();
   std::vector<int32> faceLabelsBuffer(k_ValidationChunkTuples * 2);
   for(usize faceOffset = 0; faceOffset < numFaces; faceOffset += k_ValidationChunkTuples)
   {
@@ -225,15 +240,24 @@ Result<> CalculateFaceIPFColorsInBlocks(const Int32ArrayType& faceLabels, const 
                                         const UInt32ArrayType& structures, UInt8ArrayType& firstColors, UInt8ArrayType& secondColors, const ComputeFaceIPFColoringInputValues& inputValues,
                                         const std::atomic_bool& shouldCancel)
 {
-  const usize numTriangles = faceLabels.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(faceLabels.getNumberOfTuples(), faceLabels.getName());
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
   if(shouldCancel || numTriangles == 0)
   {
     return {};
   }
   using namespace orientation::detail;
   constexpr usize k_FaceBytes = (2 * sizeof(int32)) + (3 * sizeof(float64)) + (6 * sizeof(uint8));
-  auto planResult = PlanLookups(
-      {.face_count = numTriangles, .feature_count = phases.getNumberOfTuples(), .ensemble_count = structures.getNumberOfTuples(), .orientation_components = 3, .face_bytes = k_FaceBytes}, -24359);
+  auto planResult = PlanLookups({.face_count = numTriangles,
+                                 .feature_count = RequireTupleCount(phases.getNumberOfTuples()),
+                                 .ensemble_count = RequireTupleCount(structures.getNumberOfTuples()),
+                                 .orientation_components = 3,
+                                 .face_bytes = k_FaceBytes},
+                                -24359);
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));
@@ -451,7 +475,7 @@ Result<> ComputeFaceIPFColoring::operator()()
   auto& firstIpfColorsArrayRef = m_DataStructure.getDataRefAs<UInt8ArrayType>(firstIpfColorsArrayPath);
   DataPath secondIpfColorsArrayPath = m_InputValues->surface_mesh_face_labels_array_path.replaceName(m_InputValues->second_face_ipf_colors_array_name);
   auto& secondIpfColorsArrayRef = m_DataStructure.getDataRefAs<UInt8ArrayType>(secondIpfColorsArrayPath);
-  const int64 numTriangles = faceLabelsArrayRef.getNumberOfTuples();
+  const int64 numTriangles = RequireTupleCount(faceLabelsArrayRef.getNumberOfTuples());
 
   if(Result<> validationResult = ValidateReferencedFeaturePhases(faceLabelsArrayRef, featurePhasesArrayRef, crystalStructuresArrayRef, *m_InputValues); validationResult.invalid())
   {

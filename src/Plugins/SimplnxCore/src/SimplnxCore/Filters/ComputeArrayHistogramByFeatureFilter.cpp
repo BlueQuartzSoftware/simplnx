@@ -167,46 +167,64 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
     maskArrayPtr = dataStructure.getDataAs<IDataArray>(pMaskArrayPathValue);
   }
 
+  const auto featureIdsArrayCount = featureIdsArray.getNumberOfTuples();
+  const auto maskArrayCount = maskArrayPtr != nullptr ? maskArrayPtr->getNumberOfTuples() : std::nullopt;
+  // An unresolved shared input cannot hide a mismatch between two known arrays.
+  if(!featureIdsArrayCount.has_value() && !maskArrayCount.has_value())
+  {
+    if(auto check = dataStructure.validateNumberOfTuples(pSelectedArrayPathsValue); check.invalid())
+    {
+      return MakePreflightErrorResult(-57209, fmt::format("The selected histogram inputs must have equal tuple counts.\n{}", check.errors().front().message));
+    }
+  }
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(featureIdsArray.getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
+    const auto dataArrayCount = dataArrayPtr->getNumberOfTuples();
+    if(featureIdsArrayCount.has_value() && dataArrayCount.has_value() && featureIdsArrayCount->value != dataArrayCount->value)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -57209, fmt::format("Cell Feature Ids array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
-                                      pCellFeatureIdsArrayPathValue.toString(), featureIdsArray.getNumberOfTuples(), selectedArrayPath.toString(), dataArrayPtr->getNumberOfTuples())),
+      return {.output_actions =
+                  MakeErrorResult<OutputActions>(-57209, fmt::format("Cell Feature Ids array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
+                                                                     pCellFeatureIdsArrayPathValue.toString(), featureIdsArrayCount->value, selectedArrayPath.toString(), dataArrayCount->value)),
               .output_values = {}};
     }
-    if((maskArrayPtr != nullptr) && maskArrayPtr->getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
+    if(maskArrayPtr != nullptr)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-57207, fmt::format("Mask array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
-                                                                                   pMaskArrayPathValue.toString(), maskArrayPtr->getNumberOfTuples(), selectedArrayPath.toString(),
-                                                                                   dataArrayPtr->getNumberOfTuples())),
-              .output_values = {}};
+      if(!dataArrayCount.has_value() && maskArrayCount.has_value() && featureIdsArrayCount.has_value() && maskArrayCount->value != featureIdsArrayCount->value)
+      {
+        return MakePreflightErrorResult(-57207, fmt::format("Mask array '{}' has tuple count {} and Cell Feature Ids array '{}' has tuple count {}. These tuple counts MUST match.",
+                                                            pMaskArrayPathValue.toString(), maskArrayCount->value, pCellFeatureIdsArrayPathValue.toString(), featureIdsArrayCount->value));
+      }
+      if(maskArrayCount.has_value() && dataArrayCount.has_value() && maskArrayCount->value != dataArrayCount->value)
+      {
+        return {.output_actions = MakeErrorResult<OutputActions>(-57207, fmt::format("Mask array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
+                                                                                     pMaskArrayPathValue.toString(), maskArrayCount->value, selectedArrayPath.toString(), dataArrayCount->value)),
+                .output_values = {}};
+      }
     }
 
     auto arrayGroupPath = parentPath.createChildPath(fmt::format("\"{}\" Histogram", dataArrayPtr->getName()));
     resultOutputActions.value().appendAction(std::make_unique<CreateDataGroupAction>(arrayGroupPath));
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, std::vector<usize>{1}, std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)},
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, TupleShapeType({1}), std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)},
                                                                    arrayGroupPath.createChildPath(pBinCountName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), std::vector<usize>{1}, std::vector<usize>{static_cast<usize>(pNumberOfBinsValue) * 2},
+      auto createArrayAction = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), TupleShapeType({1}), std::vector<usize>{static_cast<usize>(pNumberOfBinsValue) * 2},
                                                                    arrayGroupPath.createChildPath(pBinRangeName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, std::vector<usize>{1}, std::vector<usize>{2}, arrayGroupPath.createChildPath(pBinMostPopulatedName));
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, TupleShapeType({1}), std::vector<usize>{2}, arrayGroupPath.createChildPath(pBinMostPopulatedName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
     if(pCalculateModalBinRanges)
     {
-      auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataArrayPtr->getDataType(), std::vector<usize>{1}, arrayGroupPath.createChildPath(pBinModalBinRangesName));
+      auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataArrayPtr->getDataType(), TupleShapeType({1}), arrayGroupPath.createChildPath(pBinModalBinRangesName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

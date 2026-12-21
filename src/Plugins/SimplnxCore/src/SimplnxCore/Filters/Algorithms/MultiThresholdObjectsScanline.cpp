@@ -266,13 +266,19 @@ struct ScanlineEvaluator
   Result<> operator()(const ArrayThresholdSet& thresholdSet, const DataStructure& dataStructure, IDataArray& outputArray, MaskT trueValue, MaskT falseValue, const std::atomic_bool& shouldCancel)
   {
     auto& outputStore = outputArray.template getIDataStoreRefAs<AbstractDataStore<MaskT>>();
-    for(usize chunkStart = 0; chunkStart < outputStore.getNumberOfTuples(); chunkStart += k_ChunkSize)
+    auto outputStoreTuplesResult = ResolveTupleCount(outputStore.getNumberOfTuples(), "output");
+    if(outputStoreTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(outputStoreTuplesResult));
+    }
+    const usize outputStoreTuples = outputStoreTuplesResult.value();
+    for(usize chunkStart = 0; chunkStart < outputStoreTuples; chunkStart += k_ChunkSize)
     {
       if(shouldCancel)
       {
         return {};
       }
-      const usize chunkTuples = std::min(k_ChunkSize, outputStore.getNumberOfTuples() - chunkStart);
+      const usize chunkTuples = std::min(k_ChunkSize, outputStoreTuples - chunkStart);
       auto outputBuffer = std::make_unique<MaskT[]>(chunkTuples);
       Result<> result = EvaluateScanlineNode(thresholdSet, dataStructure, chunkStart, chunkTuples, trueValue, falseValue, outputBuffer.get(), shouldCancel);
       if(result.invalid())

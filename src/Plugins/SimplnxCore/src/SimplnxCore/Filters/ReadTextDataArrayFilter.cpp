@@ -106,7 +106,7 @@ IFilter::PreflightResult ReadTextDataArrayFilter::preflightImpl(const DataStruct
     return MakePreflightErrorResult(dimension_conversion::k_ZeroComponents, "Number of Components (0) must be >= 1.");
   }
 
-  ShapeType tupleDims = {};
+  auto tupleDims = TupleShapeType::ExecutionDependent();
 
   const auto* parentAmPtr = dataStructure.getDataAs<AttributeMatrix>(arrayPath.getParent());
   if(parentAmPtr == nullptr)
@@ -123,7 +123,12 @@ IFilter::PreflightResult ReadTextDataArrayFilter::preflightImpl(const DataStruct
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
     }
-    tupleDims = std::move(dimensions.value());
+    auto shapeResult = TupleShapeType::Create(dimensions.value(), arrayPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult.value());
   }
   else
   {

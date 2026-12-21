@@ -7,7 +7,9 @@
 
 #include <nonstd/span.hpp>
 
+#include <limits>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -22,12 +24,47 @@ struct KnownTupleCount
 /** An absent count depends on execution. A present count may be zero. */
 using TupleCountType = std::optional<KnownTupleCount>;
 
+/** @brief Requires a concrete count for storage access. Throws std::logic_error if execution has not determined it. */
+[[nodiscard]] inline usize RequireTupleCount(TupleCountType count)
+{
+  if(!count.has_value())
+  {
+    throw std::logic_error("The tuple count is execution-dependent");
+  }
+  return count->value;
+}
+
+/** @brief Resolves an execution input or reports which input still needs a concrete tuple count. */
+[[nodiscard]] SIMPLNX_EXPORT Result<usize> ResolveTupleCount(TupleCountType count, const std::string& name);
+
+/** @brief Formats known counts as decimal numbers and labels unresolved counts explicitly. */
+[[nodiscard]] SIMPLNX_EXPORT std::string FormatTupleCount(TupleCountType count);
+
+/** @brief Returns the concrete element count, or nullopt while the tuple count is unknown.
+ * @throws std::overflow_error If the element count exceeds the range of usize.
+ */
+[[nodiscard]] inline std::optional<usize> ComputeElementCount(TupleCountType count, usize components)
+{
+  if(!count.has_value())
+  {
+    return std::nullopt;
+  }
+  if(components != 0 && count->value > std::numeric_limits<usize>::max() / components)
+  {
+    throw std::overflow_error("The number of array elements exceeds the range of usize");
+  }
+  return count->value * components;
+}
+
 enum class ShapeComparison
 {
   Equal,
   Different,
   Undetermined
 };
+
+/** @brief Compares known counts even if other counts are unresolved. A known mismatch always wins. */
+[[nodiscard]] SIMPLNX_EXPORT ShapeComparison CompareTupleCounts(nonstd::span<const TupleCountType> counts);
 
 /**
  * @brief Describes either concrete tuple dimensions or a shape that execution will determine.
@@ -39,6 +76,9 @@ class SIMPLNX_EXPORT TupleShapeType
 {
 public:
   static constexpr int32 k_EmptyDimensions = -79011;
+  static constexpr int32 k_UnresolvedCount = -79012;
+  static constexpr int32 k_InvalidArray = -79013;
+  static constexpr int32 k_CountMismatch = -79014;
 
   /**
    * @brief Constructs a concrete tuple shape. Use Create() for runtime dimensions in preflight.
@@ -54,6 +94,49 @@ public:
    * @return A concrete shape or an error for missing dimensions or an unrepresentable tuple count.
    */
   [[nodiscard]] static Result<TupleShapeType> Create(const ShapeType& dimensions, const std::string& name);
+
+  /**
+   * @brief Constructs a known rank-zero shape with one tuple and an empty dimensions view.
+   * Use this for scalar storage. A shape of {1} has the same count but one axis.
+   */
+  [[nodiscard]] static TupleShapeType Scalar() noexcept
+  {
+    TupleShapeType scalar;
+    scalar.m_Known = KnownShape{.dimensions = {}, .count = {1}};
+    return scalar;
+  }
+
+  /**
+   * @brief Converts concrete storage metadata. An empty list of extents denotes a rank-zero scalar.
+   * @throws std::overflow_error If the product exceeds the range of usize.
+   */
+  [[nodiscard]] static TupleShapeType FromStorage(const ShapeType& dimensions)
+  {
+    return dimensions.empty() ? Scalar() : TupleShapeType(dimensions);
+  }
+
+  /**
+   * @brief Borrows the extents for operations on concrete storage. The lifetime matches dimensions().
+   * @throws std::logic_error If the dimensions are still execution-dependent.
+   */
+  [[nodiscard]] const ShapeType& requireDimensions() const&
+  {
+    if(!m_Known.has_value())
+    {
+      throw std::logic_error("The tuple dimensions are execution-dependent");
+    }
+    return m_Known->dimensions;
+  }
+  const ShapeType& requireDimensions() const&& = delete;
+
+  /**
+   * @brief Copies concrete extents for modification or transfer to an owning container.
+   * @throws std::logic_error If the dimensions are still execution-dependent.
+   */
+  [[nodiscard]] ShapeType copyDimensions() const
+  {
+    return requireDimensions();
+  }
 
   /** @brief Constructs a shape with no dimensions or count until execution. */
   [[nodiscard]] static TupleShapeType ExecutionDependent() noexcept

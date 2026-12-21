@@ -303,8 +303,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: synthetic 2x2 montage", "
     REQUIRE(geom.getOrigin()[1] == Approx(e.origin[1]));
 
     const auto& arr = dataStructure.getDataRefAs<UInt8ArrayType>(geomPath.createChildPath("Tile Data").createChildPath("Image"));
-    REQUIRE(arr.getNumberOfTuples() == 6); // 3*2
-    for(usize i = 0; i < arr.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arr.getNumberOfTuples()) == 6); // 3*2
+    for(usize i = 0; i < RequireTupleCount(arr.getNumberOfTuples()); i++)
     {
       REQUIRE(arr[i] == e.fill);
     }
@@ -420,8 +420,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: grayscale conversion", "[
     // After grayscale the color array is deleted and gray<name> renamed back: final array is 1-component uint8 "Image".
     const auto& arr = dataStructure.getDataRefAs<UInt8ArrayType>(arrPath);
     REQUIRE(arr.getNumberOfComponents() == 1);
-    REQUIRE(arr.getNumberOfTuples() == 6); // 3*2
-    for(usize i = 0; i < arr.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arr.getNumberOfTuples()) == 6); // 3*2
+    for(usize i = 0; i < RequireTupleCount(arr.getNumberOfTuples()); i++)
     {
       REQUIRE(arr[i] == e.gray);
     }
@@ -463,8 +463,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: set image data type (uint
     const DataPath arrPath = groupPath.createChildPath(e.name).createChildPath("Tile Data").createChildPath("Image");
     const auto& arr = dataStructure.getDataRefAs<UInt16ArrayType>(arrPath);
     REQUIRE(arr.getNumberOfComponents() == 1);
-    REQUIRE(arr.getNumberOfTuples() == 4); // 2*2
-    for(usize i = 0; i < arr.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arr.getNumberOfTuples()) == 4); // 2*2
+    for(usize i = 0; i < RequireTupleCount(arr.getNumberOfTuples()); i++)
     {
       REQUIRE(arr[i] == e.value);
     }
@@ -522,8 +522,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: forced out-of-core graysc
     const DataPath arrPath = groupPath.createChildPath(e.name).createChildPath("Tile Data").createChildPath("Image");
     const auto& arr = dataStructure.getDataRefAs<UInt8ArrayType>(arrPath);
     REQUIRE(arr.getNumberOfComponents() == 1);
-    REQUIRE(arr.getNumberOfTuples() == 12); // 4*3
-    for(usize i = 0; i < arr.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(arr.getNumberOfTuples()) == 12); // 4*3
+    for(usize i = 0; i < RequireTupleCount(arr.getNumberOfTuples()); i++)
     {
       REQUIRE(arr[i] == e.gray);
     }
@@ -570,8 +570,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: metadata cache correctnes
     const DataPath arrPath = groupPath.createChildPath(name).createChildPath("Tile Data").createChildPath("Image");
     const auto& a1 = ds1.getDataRefAs<UInt8ArrayType>(arrPath);
     const auto& a2 = ds2.getDataRefAs<UInt8ArrayType>(arrPath);
-    REQUIRE(a1.getNumberOfTuples() == a2.getNumberOfTuples());
-    for(usize i = 0; i < a1.getNumberOfTuples(); i++)
+    REQUIRE(RequireTupleCount(a1.getNumberOfTuples()) == RequireTupleCount(a2.getNumberOfTuples()));
+    for(usize i = 0; i < RequireTupleCount(a1.getNumberOfTuples()); i++)
     {
       REQUIRE(a1[i] == a2[i]);
     }
@@ -588,7 +588,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: metadata cache correctnes
   (void)FindGeomByName(geoms, "Tile-cache_a"); // new prefix honored despite the warm cache
   (void)FindGeomByName(geoms, "Tile-cache_b");
   const auto& renamed = ds3.getDataRefAs<UInt8ArrayType>(groupPath.createChildPath("Tile-cache_a").createChildPath("Tile Data").createChildPath("Image"));
-  for(usize i = 0; i < renamed.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(renamed.getNumberOfTuples()); i++)
   {
     REQUIRE(renamed[i] == 11);
   }
@@ -764,7 +764,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: accepted components and graysca
       const DataPath path({"Zen DataGroup", "Mosaic-c02_" + name, "Tile Data", "Image"});
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
       const auto& arr = dataStructure.getDataRefAs<UInt8ArrayType>(path);
-      REQUIRE(arr.getNumberOfTuples() == 4);
+      REQUIRE(RequireTupleCount(arr.getNumberOfTuples()) == 4);
       REQUIRE(arr.getNumberOfComponents() == (gray ? 1 : components));
       for(usize i = 0; i < arr.getSize(); i++)
       {
@@ -851,7 +851,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: datatype conversion before gray
     const DataPath path({"Zen DataGroup", "Mosaic-c02_type_" + name, "Tile Data", "Image"});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt16ArrayType>(path));
     const auto& array = dataStructure.getDataRefAs<UInt16ArrayType>(path);
-    REQUIRE(array.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == 4);
     REQUIRE(array.getNumberOfComponents() == expected.size());
     for(usize i = 0; i < array.getSize(); i++)
     {
@@ -920,7 +920,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: grayscale feeds scalar pipeline
   const auto& input = outputData.getDataRefAs<UInt8ArrayType>(inputPath);
   REQUIRE(input.getNumberOfComponents() == 1);
   REQUIRE(input.getComponentShape() == ShapeType{1});
-  REQUIRE(input.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(input.getNumberOfTuples()) == 4);
   const std::vector<uint8> expected{10, 20, 30, 40};
   for(usize i = 0; i < expected.size(); i++)
   {
@@ -930,7 +930,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: grayscale feeds scalar pipeline
   const auto& output = outputData.getDataRefAs<Float64ArrayType>(inputPath.replaceName("Normalized"));
   REQUIRE(output.getNumberOfComponents() == 1);
   REQUIRE(output.getComponentShape() == ShapeType{1});
-  REQUIRE(output.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 4);
   // Mean = 25, sample variance = 500/3. Each result is (intensity - 25) / sqrt(500/3).
   const std::vector<float64> normalized{-1.161895, -0.387298, 0.387298, 1.161895};
   for(usize i = 0; i < normalized.size(); i++)
@@ -994,7 +994,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: failed color tile retains scala
   REQUIRE_NOTHROW(outputData.getDataRefAs<UInt8ArrayType>(badArrayPath));
   const auto& failed = outputData.getDataRefAs<UInt8ArrayType>(badArrayPath);
   REQUIRE(failed.getComponentShape() == ShapeType{1});
-  REQUIRE(failed.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(failed.getNumberOfTuples()) == 4);
   for(usize i = 0; i < failed.getSize(); i++)
   {
     REQUIRE(failed[i] == 0);
@@ -1042,7 +1042,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: failed color tile real OOC zero
   const auto& failed = outputData.getDataRefAs<UInt8ArrayType>(badArrayPath);
   REQUIRE(failed.getDataStoreRef().getDataFormat() == "HDF5-OOC");
   REQUIRE(failed.getComponentShape() == ShapeType{1});
-  REQUIRE(failed.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(failed.getNumberOfTuples()) == 4);
   for(usize i = 0; i < failed.getSize(); i++)
   {
     REQUIRE(failed[i] == 0);
@@ -1079,7 +1079,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: imports arbitrary components wh
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
   const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(path);
   REQUIRE(output.getComponentShape() == ShapeType{components});
-  REQUIRE(output.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 4);
   for(usize i = 0; i < output.getSize(); i++)
   {
     REQUIRE(output[i] == 42);
@@ -1123,7 +1123,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontage: grayscale action clone preserve
     REQUIRE_NOTHROW(dataPtr->getDataRefAs<UInt8ArrayType>(path));
     const auto& array = dataPtr->getDataRefAs<UInt8ArrayType>(path);
     REQUIRE(array.getComponentShape() == ShapeType{3});
-    REQUIRE(array.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == 4);
     unit_test::CheckArraysInheritTupleDims(*dataPtr);
   }
 }

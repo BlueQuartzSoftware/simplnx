@@ -70,9 +70,9 @@ TEST_CASE("SimplnxCore::TriangleDihedralAngleFilter[valid results]", "[SimplnxCo
   std::string triangleGeometryName = "[Triangle Geometry]";
   DataStructure dataStructure;
   TriangleGeom& acuteTriangle = *TriangleGeom::Create(dataStructure, triangleGeometryName);
-  AttributeMatrix* faceDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, {k_FaceTupleCount}, acuteTriangle.getId());
+  AttributeMatrix* faceDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, TupleShapeType({k_FaceTupleCount}), acuteTriangle.getId());
   acuteTriangle.setFaceAttributeMatrix(*faceDataPtr);
-  AttributeMatrix* vertDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, {k_VertexTupleCount}, acuteTriangle.getId());
+  AttributeMatrix* vertDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, TupleShapeType({k_VertexTupleCount}), acuteTriangle.getId());
   acuteTriangle.setVertexAttributeMatrix(*vertDataPtr);
   const auto* vertexListPtr = CreateVertexList(acuteTriangle, vertDataPtr->getId());
   const auto* facesListPtr = CreateFaceList(acuteTriangle, faceDataPtr->getId());
@@ -373,8 +373,8 @@ struct DihedralFixture
   {
     geometry_ptr = TriangleGeom::Create(data_structure, k_DihedralGeometryPath.getTargetName());
     REQUIRE(geometry_ptr != nullptr);
-    face_data_ptr = AttributeMatrix::Create(data_structure, "FaceData", {faceCount}, geometry_ptr->getId());
-    vertex_data_ptr = AttributeMatrix::Create(data_structure, "VertexData", {11}, geometry_ptr->getId());
+    face_data_ptr = AttributeMatrix::Create(data_structure, "FaceData", TupleShapeType({faceCount}), geometry_ptr->getId());
+    vertex_data_ptr = AttributeMatrix::Create(data_structure, "VertexData", TupleShapeType({11}), geometry_ptr->getId());
     REQUIRE(face_data_ptr != nullptr);
     REQUIRE(vertex_data_ptr != nullptr);
     geometry_ptr->setFaceAttributeMatrix(*face_data_ptr);
@@ -444,19 +444,19 @@ struct DihedralFixture
 void CheckDihedralFixture(DihedralFixture& fixture, usize completedFaces)
 {
   auto& angles = fixture.output();
-  const usize faceCount = fixture.faces_ptr->getNumberOfTuples();
+  const usize faceCount = RequireTupleCount(fixture.faces_ptr->getNumberOfTuples());
   REQUIRE(completedFaces <= faceCount);
   REQUIRE(fixture.geometry_ptr->getVertices() == fixture.vertices_ptr);
   REQUIRE(fixture.geometry_ptr->getFaces() == fixture.faces_ptr);
   REQUIRE(fixture.geometry_ptr->getFaceAttributeMatrix() == fixture.face_data_ptr);
   REQUIRE(fixture.geometry_ptr->getVertexAttributeMatrix() == fixture.vertex_data_ptr);
-  REQUIRE(fixture.vertex_data_ptr->getShape() == ShapeType{11});
-  REQUIRE(fixture.face_data_ptr->getShape() == ShapeType{faceCount});
-  REQUIRE(fixture.vertices_ptr->getTupleShape() == ShapeType{11});
+  REQUIRE(fixture.vertex_data_ptr->getShape().requireDimensions() == ShapeType{11});
+  REQUIRE(fixture.face_data_ptr->getShape().requireDimensions() == ShapeType{faceCount});
+  REQUIRE(fixture.vertices_ptr->getTupleShape().copyDimensions() == ShapeType{11});
   REQUIRE(fixture.vertices_ptr->getComponentShape() == ShapeType{3});
-  REQUIRE(fixture.faces_ptr->getTupleShape() == ShapeType{faceCount});
+  REQUIRE(fixture.faces_ptr->getTupleShape().copyDimensions() == ShapeType{faceCount});
   REQUIRE(fixture.faces_ptr->getComponentShape() == ShapeType{3});
-  REQUIRE(angles.getTupleShape() == ShapeType{faceCount});
+  REQUIRE(angles.getTupleShape().copyDimensions() == ShapeType{faceCount});
   REQUIRE(angles.getComponentShape() == ShapeType{1});
   REQUIRE(angles.getSize() == faceCount);
   std::array<float32, 33> vertices{};
@@ -519,7 +519,7 @@ Float64ArrayType* AddDihedralReportingOutput(DihedralFixture& fixture, DihedralT
   REQUIRE(fixture.data_structure.getData(k_DihedralOutputPath) == nullptr);
   const auto preflight = filter.preflight(fixture.data_structure, DihedralFixture::MakeArguments());
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  auto store = std::make_shared<DihedralReportingStore<float64>>(fixture.faces_ptr->getNumberOfTuples(), state, DihedralStoreRole::Angles);
+  auto store = std::make_shared<DihedralReportingStore<float64>>(RequireTupleCount(fixture.faces_ptr->getNumberOfTuples()), state, DihedralStoreRole::Angles);
   store->fill(k_DihedralSentinel);
   auto* outputPtr = Float64ArrayType::Create(fixture.data_structure, "Angles", store, fixture.face_data_ptr->getId());
   REQUIRE(outputPtr != nullptr);
@@ -793,8 +793,8 @@ TEST_CASE("SimplnxCore::TriangleDihedralAngleFilter: Permutation invariant minim
     DataStructure dataStructure;
     auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
     REQUIRE(geomPtr != nullptr);
-    auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", std::vector<usize>{6}, geomPtr->getId());
-    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", std::vector<usize>{3}, geomPtr->getId());
+    auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({6}), geomPtr->getId());
+    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), geomPtr->getId());
     REQUIRE(faceDataPtr != nullptr);
     REQUIRE(vertexDataPtr != nullptr);
     geomPtr->setFaceAttributeMatrix(*faceDataPtr);

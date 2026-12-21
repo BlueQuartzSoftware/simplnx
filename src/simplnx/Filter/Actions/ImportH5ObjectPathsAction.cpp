@@ -213,7 +213,7 @@ struct PlanImportedArrayStoreFunctor
     Result<std::string> formatResult;
     try
     {
-      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), sizeof(T));
+      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), sizeof(T));
       formatResult = ResolveNumericStorageFormat(destination, targetPath, GetDataType<T>(), logicalBytes, "");
     } catch(const std::bad_alloc&)
     {
@@ -232,7 +232,7 @@ struct PlanImportedArrayStoreFunctor
     Result<> replaceResult;
     if(sourceStorePtr->getStoreType() == IDataStore::StoreType::Empty)
     {
-      auto plannedResult = EmptyDataStore<T>::Create(typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), selectedFormat);
+      auto plannedResult = EmptyDataStore<T>::Create(typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), selectedFormat);
       if(plannedResult.invalid())
       {
         auto result = ConvertResult(std::move(plannedResult));

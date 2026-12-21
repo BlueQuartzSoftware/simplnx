@@ -1,4 +1,5 @@
 #include "CreateArrayAction.hpp"
+#include <fmt/format.h>
 
 #include <utility>
 
@@ -28,21 +29,21 @@ struct CreateArrayFunctor
    * @return Creation warnings or errors.
    */
   template <typename T>
-  Result<> operator()(DataStructure& dataStructure, const std::vector<usize>& tDims, const std::vector<usize>& cDims, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat,
+  Result<> operator()(DataStructure& dataStructure, const TupleShapeType& tDims, const std::vector<usize>& cDims, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat,
                       const std::string& fillValue, const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode)
   {
-    return array_creation_utilities::CreateArray<T>(dataStructure, tDims, cDims, path, mode, dataFormat, fillValue, chunkShapeHint, initializationMode);
+    return array_creation_utilities::CreateArray<T>(dataStructure, tDims.requireDimensions(), cDims, path, mode, dataFormat, fillValue, chunkShapeHint, initializationMode);
   }
 };
 } // namespace
 
 namespace nx::core
 {
-CreateArrayAction::CreateArrayAction(DataType type, const std::vector<usize>& tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat, std::string fillValue,
+CreateArrayAction::CreateArrayAction(DataType type, TupleShapeType tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat, std::string fillValue,
                                      std::optional<ShapeType> chunkShapeHint, DataStoreInitializationMode initializationMode)
 : IDataCreationAction(path)
 , m_Type(type)
-, m_Dims(tDims)
+, m_Dims(std::move(tDims))
 , m_CDims(cDims)
 , m_DataFormat(std::move(dataFormat))
 , m_FillValue(std::move(fillValue))
@@ -59,6 +60,11 @@ CreateArrayAction::~CreateArrayAction() noexcept = default;
 
 Result<> CreateArrayAction::apply(DataStructure& dataStructure, Mode mode) const
 {
+  if(!m_Dims.getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot create '{}' before its tuple shape is resolved.", getCreatedPath().toString()));
+  }
+
   return ExecuteDataFunction(::CreateArrayFunctor{}, m_Type, dataStructure, m_Dims, m_CDims, getCreatedPath(), mode, m_DataFormat, m_FillValue, m_ChunkShapeHint, m_InitializationMode);
 }
 
@@ -72,7 +78,7 @@ DataType CreateArrayAction::type() const
   return m_Type;
 }
 
-const std::vector<usize>& CreateArrayAction::dims() const
+const TupleShapeType& CreateArrayAction::dims() const
 {
   return m_Dims;
 }

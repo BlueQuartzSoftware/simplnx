@@ -190,7 +190,7 @@ TEST_CASE("OrientationAnalysis::ComputeFZQuaternionsFilter: Negative Phase Bound
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataGroup>(scanDataPath));
   const auto& scanDataGroupRef = dataStructure.getDataRefAs<DataGroup>(scanDataPath);
-  auto* maskArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, maskPath.getTargetName(), cellPhasesArrayRef.getTupleShape(), {1}, scanDataGroupRef.getId());
+  auto* maskArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, maskPath.getTargetName(), cellPhasesArrayRef.getTupleShape().copyDimensions(), {1}, scanDataGroupRef.getId());
   REQUIRE(maskArrayPtr != nullptr);
   maskArrayPtr->fill(true);
 

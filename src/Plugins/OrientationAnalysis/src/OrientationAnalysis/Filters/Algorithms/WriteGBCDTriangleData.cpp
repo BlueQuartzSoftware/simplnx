@@ -25,7 +25,12 @@ Result<> WriteGBCDTriangleData::operator()()
   auto& faceNormals = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->surface_mesh_face_normals_array_path);
   auto& faceAreas = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->surface_mesh_face_areas_array_path);
   auto& eulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->feature_euler_angles_array_path);
-  usize numTriangles = faceAreas.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(faceAreas.getNumberOfTuples(), faceAreas.getName());
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
 
   // Cache all feature orientations because face labels can reference features
   // in arbitrary order. Memory scales with the feature count.

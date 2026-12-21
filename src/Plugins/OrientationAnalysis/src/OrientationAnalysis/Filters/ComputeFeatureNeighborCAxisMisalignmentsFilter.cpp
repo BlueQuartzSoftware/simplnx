@@ -110,10 +110,10 @@ IFilter::PreflightResult ComputeFeatureNeighborCAxisMisalignmentsFilter::preflig
   std::vector<PreflightValue> preflightUpdatedValues;
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pNeighborListArrayPathValue, pAvgQuatsArrayPathValue, pFeaturePhasesArrayPathValue});
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-1560, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -1560, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesArrayPathValue);

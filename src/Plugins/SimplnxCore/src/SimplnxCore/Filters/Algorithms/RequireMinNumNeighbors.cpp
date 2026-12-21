@@ -35,7 +35,12 @@ Result<> RequireMinNumNeighbors::operator()()
 
   auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geom_path);
   usize totalPoints = imageGeom.getNumberOfCells();
-  usize totalFeatures = numNeighbors.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(numNeighbors.getNumberOfTuples(), "neighbor counts");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
 
   // Fail early when the selected phase has no feature. The feature scan uses
   // direct feature-level access and occurs before cell data changes.
@@ -43,7 +48,12 @@ Result<> RequireMinNumNeighbors::operator()()
   {
     auto& featurePhases = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_phases_path)->getDataStoreRef();
 
-    usize numFeatures = featurePhases.getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(featurePhases.getNumberOfTuples(), "feature phases");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
     bool unavailablePhase = true;
     for(usize i = 0; i < numFeatures; i++)
     {
@@ -121,7 +131,7 @@ Result<> RequireMinNumNeighbors::operator()()
 Result<std::vector<bool>> RequireMinNumNeighbors::removeFeaturesUnderNeighborThreshold(Int32AbstractDataStoreType& featureIds, const Int32AbstractDataStoreType& numNeighbors, usize totalPoints,
                                                                                        Error& errorReturn)
 {
-  usize totalFeatures = numNeighbors.getNumberOfTuples();
+  usize totalFeatures = RequireTupleCount(numNeighbors.getNumberOfTuples());
   std::vector<bool> activeObjects(totalFeatures, true);
 
   // A feature survives when it meets the threshold or is outside the selected

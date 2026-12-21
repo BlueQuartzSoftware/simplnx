@@ -122,7 +122,7 @@ TEST_CASE("Data Format: core factories reject null managers and retain in-memory
   REQUIRE(inMemoryStore != nullptr);
   CHECK(inMemoryStore->getDataType() == DataType::int32);
   CHECK(inMemoryStore->getStoreType() == IDataStore::StoreType::InMemory);
-  CHECK(inMemoryStore->getTupleShape() == tupleShape);
+  CHECK(inMemoryStore->getTupleShape().copyDimensions() == tupleShape);
   CHECK(inMemoryStore->getComponentShape() == componentShape);
   inMemoryStore->setValue(7, 42);
   CHECK(inMemoryStore->getValue(7) == 42);
@@ -131,7 +131,7 @@ TEST_CASE("Data Format: core factories reject null managers and retain in-memory
   REQUIRE(fallbackStore != nullptr);
   CHECK(fallbackStore->getDataType() == DataType::int32);
   CHECK(fallbackStore->getStoreType() == IDataStore::StoreType::InMemory);
-  CHECK(fallbackStore->getTupleShape() == tupleShape);
+  CHECK(fallbackStore->getTupleShape().copyDimensions() == tupleShape);
   CHECK(fallbackStore->getComponentShape() == componentShape);
   fallbackStore->setValue(11, 84);
   CHECK(fallbackStore->getValue(11) == 84);
@@ -139,7 +139,7 @@ TEST_CASE("Data Format: core factories reject null managers and retain in-memory
   auto fallbackListStore = collection.createListStoreWithType<int32>("UnknownFormat", tupleShape);
   REQUIRE(fallbackListStore != nullptr);
   CHECK_FALSE(fallbackListStore->isOutOfCore());
-  CHECK(fallbackListStore->getTupleShape() == tupleShape);
+  CHECK(fallbackListStore->getTupleShape().copyDimensions() == tupleShape);
   fallbackListStore->setList(4, {3, 5, 8});
   CHECK((fallbackListStore->getList(4) == std::vector<int32>{3, 5, 8}));
 }
@@ -186,7 +186,7 @@ TEST_CASE("Data Format: added setup functions run in order on each later collect
 TEST_CASE("Data Format: NeighborList action retains an explicit InMemory format", "[IOTest][DataFormat]")
 {
   const DataPath path({"Neighbors"});
-  const CreateNeighborListAction action(DataType::int32, {3}, path, std::string(Preferences::k_InMemoryFormat));
+  const CreateNeighborListAction action(DataType::int32, TupleShapeType({3}), path, std::string(Preferences::k_InMemoryFormat));
 
   const auto clonedAction = action.clone();
   const auto* clonedNeighborListActionPtr = dynamic_cast<const CreateNeighborListAction*>(clonedAction.get());
@@ -199,7 +199,7 @@ TEST_CASE("Data Format: NeighborList action retains an explicit InMemory format"
   NeighborList<int32>* preflightListPtr = nullptr;
   REQUIRE_NOTHROW(preflightListPtr = &preflightDataStructure.getDataRefAs<NeighborList<int32>>(path));
   REQUIRE(preflightListPtr != nullptr);
-  CHECK(preflightListPtr->getIListStore()->getTupleShape() == ShapeType{3});
+  CHECK(preflightListPtr->getIListStore()->getTupleShape().copyDimensions() == ShapeType{3});
 
   DataStructure executeDataStructure;
   auto applyResult = action.apply(executeDataStructure, IDataAction::Mode::Execute);
@@ -209,7 +209,7 @@ TEST_CASE("Data Format: NeighborList action retains an explicit InMemory format"
   REQUIRE(executeListPtr != nullptr);
   CHECK(executeListPtr->getDataType() == DataType::int32);
   CHECK_FALSE(executeListPtr->getIListStore()->isOutOfCore());
-  CHECK(executeListPtr->getIListStore()->getTupleShape() == ShapeType{3});
+  CHECK(executeListPtr->getIListStore()->getTupleShape().copyDimensions() == ShapeType{3});
   executeListPtr->setList(1, {13, 21});
   CHECK((executeListPtr->getList(1) == std::vector<int32>{13, 21}));
 }

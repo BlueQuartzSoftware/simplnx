@@ -51,13 +51,13 @@ ComputeCAxisReferenceMisalignmentsInputValues CreateInputValues(const Arguments&
  * @param quatsTupleCount Tuple count of the quaternion array.
  * @return An error naming both paths and both counts, or a valid result.
  */
-Result<> ValidateTupleCount(const DataStructure& dataStructure, const IDataArray& array, const DataPath& path, std::string_view label, const DataPath& quatsPath, usize quatsTupleCount)
+Result<> ValidateTupleCount(const DataStructure& dataStructure, const IDataArray& array, const DataPath& path, std::string_view label, const DataPath& quatsPath, TupleCountType quatsTupleCount)
 {
-  if(!CheckArraysHaveSameTupleCount(dataStructure, {quatsPath, path}))
+  if(CheckArraysHaveSameTupleCount(dataStructure, {quatsPath, path}) == ShapeComparison::Different)
   {
     return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_TupleCountMismatchError,
                            fmt::format("{} array '{}' has {} tuples, but Input Quaternions array '{}' has {} tuples. Select arrays with one tuple per quaternion.", label, path.toString(),
-                                       array.getNumberOfTuples(), quatsPath.toString(), quatsTupleCount));
+                                       FormatTupleCount(array.getNumberOfTuples()), quatsPath.toString(), FormatTupleCount(quatsTupleCount)));
   }
   return {};
 }
@@ -97,7 +97,7 @@ Result<> ValidateInputs(const DataStructure& dataStructure, const ComputeCAxisRe
   }
 
   const DataPath& quatsPathRef = inputValues.quats_array_path;
-  const usize quatsTupleCount = dataStructure.getDataRefAs<IDataArray>(quatsPathRef).getNumberOfTuples();
+  const auto quatsTupleCount = dataStructure.getDataRefAs<IDataArray>(quatsPathRef).getNumberOfTuples();
 
   const DataPath& phasesPathRef = inputValues.phases_array_path;
   if(auto result = ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(phasesPathRef), phasesPathRef, "Phases", quatsPathRef, quatsTupleCount); result.invalid())
@@ -108,6 +108,14 @@ Result<> ValidateInputs(const DataStructure& dataStructure, const ComputeCAxisRe
   if(inputValues.use_mask)
   {
     const DataPath& maskPathRef = inputValues.mask_array_path;
+    if(!quatsTupleCount.has_value())
+    {
+      auto comparison = dataStructure.validateNumberOfTuples({phasesPathRef, maskPathRef});
+      if(comparison.invalid())
+      {
+        return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_TupleCountMismatchError, comparison.errors().front().message);
+      }
+    }
     return ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(maskPathRef), maskPathRef, "Mask", quatsPathRef, quatsTupleCount);
   }
   return {};

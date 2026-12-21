@@ -128,7 +128,7 @@ IFilter::PreflightResult ReadAngDataFilter::preflightImpl(const DataStructure& /
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(reader.getXDimension()), static_cast<size_t>(reader.getYDimension()), static_cast<size_t>(1)};
-  std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
+  TupleShapeType tupleDims({imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]});
 
   CreateImageGeometryAction::SpacingType spacing = {xStep->storedOr(0.0F), yStep->storedOr(0.0F), 1.0F};
   CreateImageGeometryAction::OriginType origin = {0.0F, 0.0F, 0.0F};
@@ -197,7 +197,7 @@ IFilter::PreflightResult ReadAngDataFilter::preflightImpl(const DataStructure& /
   {
     maxPhaseIndex = std::max(maxPhaseIndex, static_cast<size_t>(std::max(angPhase->getPhaseIndex(), 0)));
   }
-  tupleDims = {std::max(maxPhaseIndex, angPhases.size()) + 1};
+  tupleDims = TupleShapeType({std::max(maxPhaseIndex, angPhases.size()) + 1});
   DataPath ensembleAttributeMatrixPath = pImageGeometryPath.createChildPath(pCellEnsembleAttributeMatrixNameValue);
   {
     auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(ensembleAttributeMatrixPath, tupleDims);

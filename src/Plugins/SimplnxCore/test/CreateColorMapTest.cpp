@@ -233,11 +233,11 @@ TEST_CASE("SimplnxCore::CreateColorMapFilter: Valid filter execution")
     const auto& resultArray = dataStructure.getDataRefAs<UInt8ArrayType>(resultPath);
     const auto& resultStore = resultArray.getDataStoreRef();
     REQUIRE(resultArray.getNumberOfComponents() == 3);
-    REQUIRE(resultArray.getNumberOfTuples() == inputStore.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(resultArray.getNumberOfTuples()) == RequireTupleCount(inputStore.getNumberOfTuples()));
 
     float32 minimum = 1.0F;
     float32 maximum = -1.0F;
-    for(usize tuple = 0; tuple < inputStore.getNumberOfTuples(); ++tuple)
+    for(usize tuple = 0; tuple < RequireTupleCount(inputStore.getNumberOfTuples()); ++tuple)
     {
       const float32 sample = inputStore.getValue(tuple);
       minimum = std::min(minimum, sample);

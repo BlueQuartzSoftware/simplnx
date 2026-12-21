@@ -129,9 +129,9 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
   resultOutputActions.value().appendAction(std::move(reduced));
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
@@ -159,7 +159,7 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
       const auto& srcArray = dynamic_cast<const IDataArray&>(*object);
       const DataType dataType = srcArray.getDataType();
       const ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
-      const ShapeType tupleShape = srcArray.getIDataStoreRef().getTupleShape();
+      const TupleShapeType tupleShape = srcArray.getIDataStoreRef().getTupleShape();
       const DataPath dataArrayPath = reducedVertGeomAttrMatPath.createChildPath(srcArray.getName());
       resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, tupleShape, componentShape, dataArrayPath));
     }
@@ -196,11 +196,12 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
                         featureIdsPath.toString(), vertexGeomPath.createChildPath(vertexAttrMatName).toString(), vertexGeomPath.toString()));
       }
       const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
-      if(featureIds.getNumberOfTuples() != numVertices)
+      const auto featureIdsCount = featureIds.getNumberOfTuples();
+      if(featureIdsCount.has_value() && featureIdsCount->value != numVertices)
       {
         return MakePreflightErrorResult(
             -67424, fmt::format("**Vertex Feature Ids** DataArray '{}' has {} tuples, but the selected Vertex Geometry '{}' has {} vertices. Select a DataArray with one tuple per vertex.",
-                                featureIdsPath.toString(), featureIds.getNumberOfTuples(), vertexGeomPath.toString(), numVertices));
+                                featureIdsPath.toString(), featureIdsCount->value, vertexGeomPath.toString(), numVertices));
       }
     }
     ignorePaths.push_back(vertexGeomPath.createChildPath(sourceFeatureAmPtr->getName()));

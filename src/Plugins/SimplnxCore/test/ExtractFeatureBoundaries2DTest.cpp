@@ -52,7 +52,7 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({k_BenchmarkOriginX, k_BenchmarkOriginY, 5.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing({k_BenchmarkSpacingX, k_BenchmarkSpacingY, 2.0F}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, cellTupleShape, {1});
@@ -321,7 +321,7 @@ void CreateSamplingImage(DataStructure& ds)
 {
   auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  auto array = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(array);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
   auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}));

@@ -39,7 +39,7 @@ inline AttributeMatrix* BuildSegmentFeaturesTestGeometry(DataStructure& dataStru
   REQUIRE(geomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
   const ShapeType cellShape = {dims[2], dims[1], dims[0]};
-  auto* amPtr = AttributeMatrix::Create(dataStructure, cellDataName, cellShape, geomPtr->getId());
+  auto* amPtr = AttributeMatrix::Create(dataStructure, cellDataName, TupleShapeType::FromStorage(cellShape), geomPtr->getId());
   geomPtr->setCellData(*amPtr);
   return amPtr;
 }
@@ -225,7 +225,7 @@ inline void BuildOrientationTestData(DataStructure& dataStructure, const ShapeTy
 
   // The ensemble arrays provide the crystal structure for phase 1.
   const ShapeType ensembleTupleShape = {2};
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ensembleTupleShape, geomId);
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType::FromStorage(ensembleTupleShape), geomId);
   const DataPath crystalStructsPath = dataStructure.getDataPathsForId(geomId)[0].createChildPath("CellEnsembleData").createChildPath("CrystalStructures");
   auto crystalDataStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, crystalStructsPath, ensembleTupleShape, {1});
   auto* crystalStructsArrayPtr = DataArray<uint32>::Create(dataStructure, "CrystalStructures", crystalDataStore, ensembleAmPtr->getId());
@@ -306,7 +306,7 @@ inline void VerifyMaskedSegmentation(const DataStructure& dataStructure, const s
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(activePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activePath);
-  REQUIRE(actives.getNumberOfTuples() > 1); // At least one feature (index 0 + features)
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) > 1); // At least one feature (index 0 + features)
 
   const usize totalVoxels = dims[0] * dims[1] * dims[2];
   usize maskedCount = 0;
@@ -355,7 +355,7 @@ inline void VerifyBlockSegmentation(const DataStructure& dataStructure, const st
   // The Active array includes reserved feature 0.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(activePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activePath);
-  REQUIRE(actives.getNumberOfTuples() == expectedFeatures + 1);
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == expectedFeatures + 1);
 
   // Each block must use one positive feature identifier.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath));
@@ -425,7 +425,7 @@ inline void VerifyPeriodicBlockSegmentation(const DataStructure& dataStructure, 
   // The Active array includes reserved feature 0.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(activePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activePath);
-  REQUIRE(actives.getNumberOfTuples() == expectedFeatures + 1);
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == expectedFeatures + 1);
 
   // Each periodic block group must use one positive feature identifier.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath));
@@ -585,7 +585,7 @@ void RunFaceEdgeVertexConnectivityTest(AlgorithmTestScope* algorithmTestScope, S
     auto executeResult = algorithmTestScope == nullptr ? filter.execute(dataStructure, args) : algorithmTestScope->executeFilter(filter, dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activePath);
-    REQUIRE(actives.getNumberOfTuples() == 6);
+    REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == 6);
   }
 
   // FaceEdgeVertex connectivity merges A with B and C with D.
@@ -600,7 +600,7 @@ void RunFaceEdgeVertexConnectivityTest(AlgorithmTestScope* algorithmTestScope, S
     auto executeResult = algorithmTestScope == nullptr ? filter.execute(ds, args) : algorithmTestScope->executeFilter(filter, ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     const auto& actives = ds.getDataRefAs<UInt8ArrayType>(activePath);
-    REQUIRE(actives.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == 4);
   }
 
   // Each connected pair must share one identifier, and the two pairs must differ.
@@ -680,7 +680,7 @@ void RunNeighborSchemeExemplarTest(AlgorithmTestScope* algorithmTestScope, DataS
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(activesPath));
     const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activesPath);
-    REQUIRE(actives.getNumberOfTuples() == expectedFeatureCount);
+    REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == expectedFeatureCount);
   }
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(computedFeatureIdsPath));

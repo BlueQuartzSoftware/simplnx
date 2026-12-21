@@ -71,7 +71,7 @@ void ConditionalSetValueOverFlowTest(DataStructure& dataStructure, const DataPat
 template <class T>
 bool RequireDataArrayEqualZero(const DataArray<T>& data)
 {
-  usize numTuples = data.getNumberOfTuples();
+  usize numTuples = RequireTupleCount(data.getNumberOfTuples());
   for(usize tupleIndex = 0; tupleIndex < numTuples; tupleIndex++)
   {
     if(data.at(tupleIndex) != 0.0)
@@ -168,7 +168,7 @@ void RequireBooleanExecution(const Arguments& args, bool removeTruth, bool repla
   DataStructure dataStructure;
   auto* groupPtr = DataGroup::Create(dataStructure, "DataContainer");
   REQUIRE((groupPtr != nullptr));
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {4}, groupPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({4}), groupPtr->getId());
   REQUIRE((cellDataPtr != nullptr));
   const DataPath selectedPath({"DataContainer", "CellData", "TestArray"});
   const DataPath maskPath = selectedPath.replaceName("Mask");
@@ -620,7 +620,7 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Legacy Float32 midpoint round
   DataStructure dataStructure;
   auto* groupPtr = DataGroup::Create(dataStructure, "DataContainer");
   REQUIRE(groupPtr != nullptr);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {2}, groupPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({2}), groupPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   auto* valuesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "TestArray", {2}, {1}, cellDataPtr->getId());
   REQUIRE(valuesPtr != nullptr);

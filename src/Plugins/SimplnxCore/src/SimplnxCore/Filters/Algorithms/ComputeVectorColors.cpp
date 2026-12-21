@@ -39,7 +39,12 @@ template <typename MaskType>
 Result<> ComputeVectorColorsInChunks(const AbstractDataStore<float32>& vectors, AbstractDataStore<uint8>& cellVectorColors, const AbstractDataStore<MaskType>* mask,
                                      const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = vectors.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(vectors.getNumberOfTuples(), "vectors");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   auto vectorsBuffer = std::make_unique<std::array<float32, k_ChunkTuples * k_VectorComponents>>();
   auto colorsBuffer = std::make_unique<std::array<uint8, k_ChunkTuples * k_VectorComponents>>();

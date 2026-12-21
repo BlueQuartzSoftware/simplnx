@@ -122,7 +122,7 @@ IFilter::PreflightResult WriteASCIIDataFilter::preflightImpl(const DataStructure
   // A single output file requires the same number of tuples in each DataArray.
   if(static_cast<WriteASCIIDataFilter::OutputStyle>(pOutputStyleValue) == WriteASCIIDataFilter::OutputStyle::SingleFile)
   {
-    if(!CheckArraysHaveSameTupleCount(dataStructure, selectedDataArrayPaths))
+    if(CheckArraysHaveSameTupleCount(dataStructure, selectedDataArrayPaths) == ShapeComparison::Different)
     {
       return MakePreflightErrorResult(k_UnmatchingTupleCountError, "Arrays do not all have the same length, a requirement for single file.");
     }

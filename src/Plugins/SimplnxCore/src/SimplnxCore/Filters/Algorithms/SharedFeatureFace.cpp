@@ -122,7 +122,7 @@ void RandomizeFaceIds(nx::core::Int32ArrayType& featureIds, uint64 totalFeatures
 
   // Now adjust all the GrainId values for each Voxel
   auto* featureIdsStorePtr = featureIds.getDataStore();
-  uint64 totalPoints = featureIds.getNumberOfTuples();
+  uint64 totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
   for(int64 i = 0; i < totalPoints; ++i)
   {
     featureIdsStorePtr->setValue(i, rndStorePtr->getValue(featureIdsStorePtr->getValue(i)));
@@ -347,7 +347,12 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
 
     // The original randomization visits the entire ID array, even if it has more
     // tuples than the geometry. Read each block before applying the permutation.
-    const usize totalIds = featureFaceIds.getNumberOfTuples();
+    auto totalIdsResult = ResolveTupleCount(featureFaceIds.getNumberOfTuples(), featureFaceIds.getName());
+    if(totalIdsResult.invalid())
+    {
+      return ConvertResult(std::move(totalIdsResult));
+    }
+    const usize totalIds = totalIdsResult.value();
     const usize requestedBytes = std::min(k_PreferredTransferBytes / sizeof(int32), totalIds) * sizeof(int32);
     auto reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(requestedBytes);
     const usize bufferIds = static_cast<usize>(reservation.sizeBytes() / sizeof(int32));
@@ -511,7 +516,7 @@ Result<> SharedFeatureFace::operator()()
   if(m_InputValues->should_randomize_feature_ids)
   {
     const int64 rangeMin = 0;
-    const auto rangeMax = static_cast<int64>(surfaceMeshFeatureFaceNumTriangles.getNumberOfTuples() - 1);
+    const auto rangeMax = static_cast<int64>(RequireTupleCount(surfaceMeshFeatureFaceNumTriangles.getNumberOfTuples()) - 1);
     Int64DistributionType distribution;
     InitializeStaticVoxelSeedGenerator(distribution, rangeMin, rangeMax);
     ::RandomizeFaceIds(surfaceMeshFeatureFaceIds, index, distribution);

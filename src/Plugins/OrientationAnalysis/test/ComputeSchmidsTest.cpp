@@ -116,8 +116,8 @@ SchmidFixture MakeFixture(usize numFeatures, usize numEnsembles = 2)
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* featureAMPtr = AttributeMatrix::Create(fixture.ds, k_FeatureAMName, ShapeType{numFeatures}, imageGeomPtr->getId());
-  auto* ensembleAMPtr = AttributeMatrix::Create(fixture.ds, k_EnsembleAMName, ShapeType{numEnsembles}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(fixture.ds, k_FeatureAMName, TupleShapeType({numFeatures}), imageGeomPtr->getId());
+  auto* ensembleAMPtr = AttributeMatrix::Create(fixture.ds, k_EnsembleAMName, TupleShapeType({numEnsembles}), imageGeomPtr->getId());
 
   auto featurePhasesStore = data_store_utilities::CreateDataStore<int32>(fixture.ds, k_FeatureAMPath.createChildPath(k_PhasesName), {numFeatures}, {1});
   fixture.feature_phases_ptr = Int32ArrayType::Create(fixture.ds, k_PhasesName, featurePhasesStore, featureAMPtr->getId());
@@ -700,13 +700,13 @@ TEST_CASE("OrientationAnalysis::ComputeSchmidsFilter: preflight input validation
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_GeomName);
     imageGeomPtr->setDimensions({1, 1, 1});
 
-    auto* phasesAMPtr = AttributeMatrix::Create(dataStructure, "Phases Data", ShapeType{2}, imageGeomPtr->getId());
+    auto* phasesAMPtr = AttributeMatrix::Create(dataStructure, "Phases Data", TupleShapeType({2}), imageGeomPtr->getId());
     auto featurePhasesStore = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({k_GeomName, "Phases Data", k_PhasesName}), {2}, {1});
     Int32ArrayType::Create(dataStructure, k_PhasesName, featurePhasesStore, phasesAMPtr->getId());
-    auto* quatsAMPtr = AttributeMatrix::Create(dataStructure, "Quaternions Data", ShapeType{6}, imageGeomPtr->getId());
+    auto* quatsAMPtr = AttributeMatrix::Create(dataStructure, "Quaternions Data", TupleShapeType({6}), imageGeomPtr->getId());
     auto avgQuatsStore = data_store_utilities::CreateDataStore<float32>(dataStructure, DataPath({k_GeomName, "Quaternions Data", k_AvgQuatsName}), {6}, {4});
     Float32ArrayType::Create(dataStructure, k_AvgQuatsName, avgQuatsStore, quatsAMPtr->getId());
-    auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, k_EnsembleAMName, ShapeType{2}, imageGeomPtr->getId());
+    auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, k_EnsembleAMName, TupleShapeType({2}), imageGeomPtr->getId());
     auto crystalStructuresStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, k_EnsembleAMPath.createChildPath(k_CrystalStructuresName), {2}, {1});
     UInt32ArrayType::Create(dataStructure, k_CrystalStructuresName, crystalStructuresStore, ensembleAMPtr->getId());
 

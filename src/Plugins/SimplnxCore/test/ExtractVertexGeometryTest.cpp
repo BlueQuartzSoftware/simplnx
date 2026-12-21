@@ -9,11 +9,13 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -62,7 +64,7 @@ DataStructure CreateDataStructure()
 
   // Create the Cell AttributeMatrix
   auto cellAttrMatrixDims = std::vector<usize>(dims.rbegin(), dims.rend());
-  AttributeMatrix* cellAttrMatPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatName, cellAttrMatrixDims, imageGeomPtr->getId());
+  AttributeMatrix* cellAttrMatPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatName, TupleShapeType::FromStorage(cellAttrMatrixDims), imageGeomPtr->getId());
 
   // Generate a "mask"
   BoolArrayType* maskDataPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, k_MaskArrayName, cellAttrMatrixDims, {1}, cellAttrMatPtr->getId());
@@ -73,7 +75,7 @@ DataStructure CreateDataStructure()
   (*maskDataPtr)[13] = false;
   (*maskDataPtr)[14] = false;
 
-  AttributeMatrix* cellAttrMat2Ptr = AttributeMatrix::Create(dataStructure, k_CellAttrMat2Name, cellAttrMatrixDims, imageGeomPtr->getId());
+  AttributeMatrix* cellAttrMat2Ptr = AttributeMatrix::Create(dataStructure, k_CellAttrMat2Name, TupleShapeType::FromStorage(cellAttrMatrixDims), imageGeomPtr->getId());
 
   // Create a cell attribute array
   Float32ArrayType* f32DataPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, cellAttrMatrixDims, {1}, cellAttrMatPtr->getId());
@@ -82,7 +84,7 @@ DataStructure CreateDataStructure()
   Float32ArrayType* f32Data2Ptr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, cellAttrMatrixDims, {1}, cellAttrMat2Ptr->getId());
   f32Data2Ptr->fill(45.243f);
 
-  AttributeMatrix* wrongTuplesAttrMatrixPtr = AttributeMatrix::Create(dataStructure, k_WrongAttrMatName, {3}, imageGeomPtr->getId());
+  AttributeMatrix* wrongTuplesAttrMatrixPtr = AttributeMatrix::Create(dataStructure, k_WrongAttrMatName, TupleShapeType({3}), imageGeomPtr->getId());
 
   Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_FloatArrayName, {3}, {1}, wrongTuplesAttrMatrixPtr->getId());
 
@@ -96,6 +98,23 @@ DataStructure CreateDataStructure()
 }
 } // namespace extract_vertex_geometry_test
 } // namespace
+
+TEST_CASE("SimplnxCore::ExtractVertexGeometry: Pending first input does not hide a cell count mismatch", "[SimplnxCore][ExtractVertexGeometry]")
+{
+  DataStructure data;
+  auto* imagePtr = ImageGeom::Create(data, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({4, 1, 1});
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Short", {3}, {1}) != nullptr);
+  const ExtractVertexGeometryFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ExtractVertexGeometryFilter::k_InputGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(ExtractVertexGeometryFilter::k_IncludedDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({DataPath({"Pending"}), DataPath({"Short"})}));
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -2006);
+}
 
 TEST_CASE("SimplnxCore::ExtractVertexGeometry: Data Array With Wrong Tuple Count", "[SimplnxCore][ExtractVertexGeometry]")
 {

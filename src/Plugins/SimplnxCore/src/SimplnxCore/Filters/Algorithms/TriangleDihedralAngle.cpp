@@ -133,8 +133,8 @@ struct TriangleDihedralWorkingPlan
  */
 TriangleDihedralWorkingPlan PlanDihedralWorkingMemory(const AbstractDataStore<IGeometry::MeshIndexType>& triangles, const Float32AbstractDataStoreType& vertices, usize availableBytes)
 {
-  const usize maximumTriangles = std::min(k_DihedralBlockTriangles, triangles.getNumberOfTuples());
-  const usize vertexCount = vertices.getNumberOfTuples();
+  const usize maximumTriangles = std::min(k_DihedralBlockTriangles, RequireTupleCount(triangles.getNumberOfTuples()));
+  const usize vertexCount = RequireTupleCount(vertices.getNumberOfTuples());
   const usize vertexBytes = vertexCount * 3 * sizeof(float32);
   const usize gatherTriangles = std::min(maximumTriangles, availableBytes / k_DihedralGatherBytesPerFace);
   const usize admissionTriangles = std::max(usize{1}, gatherTriangles);
@@ -159,8 +159,18 @@ Result<> CalculateDihedralAnglesInBlocks(const TriangleGeom& triangleGeom, Float
 {
   const auto& triangles = triangleGeom.getFaces()->getDataStoreRef();
   const auto& verts = triangleGeom.getVertices()->getDataStoreRef();
-  const usize numTriangles = triangles.getNumberOfTuples();
-  const usize numVertices = verts.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(triangles.getNumberOfTuples(), "triangles");
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
+  auto numVerticesResult = ResolveTupleCount(verts.getNumberOfTuples(), "vertices");
+  if(numVerticesResult.invalid())
+  {
+    return ConvertResult(std::move(numVerticesResult));
+  }
+  const usize numVertices = numVerticesResult.value();
   if(shouldCancel || numTriangles == 0)
   {
     return {};

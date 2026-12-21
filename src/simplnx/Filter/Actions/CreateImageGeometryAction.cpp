@@ -59,6 +59,13 @@ Result<> CreateImageGeometryAction::apply(DataStructure& dataStructure, Mode /*m
     return addGeometryPath(std::move(result));
   }
 
+  const DimensionType reversedDims(m_Dims.rbegin(), m_Dims.rend());
+  auto cellShape = TupleShapeType::Create(reversedDims, getCreatedPath().createChildPath(m_CellDataName).toString());
+  if(cellShape.invalid())
+  {
+    return ConvertResult(std::move(cellShape));
+  }
+
   DataPath parentPath = getCreatedPath().getParent();
   if(!parentPath.empty())
   {
@@ -91,8 +98,7 @@ Result<> CreateImageGeometryAction::apply(DataStructure& dataStructure, Mode /*m
   }
   imageGeomPtr->setUnits(m_Units);
 
-  const DimensionType reversedDims(m_Dims.rbegin(), m_Dims.rend());
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, reversedDims, imageGeomPtr->getId());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, std::move(cellShape.value()), imageGeomPtr->getId());
   if(attributeMatrixPtr == nullptr)
   {
     return MakeErrorResult(-5706, fmt::format("{}Failed to create ImageGeometry: '{}'", k_Prefix, getCreatedPath().createChildPath(m_CellDataName).toString()));

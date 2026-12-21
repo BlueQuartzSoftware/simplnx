@@ -420,7 +420,7 @@ DataStructure BuildNrrdTarget(DataType dataType, const std::array<usize, 3>& des
   REQUIRE(geomAction.apply(dataStructure, IDataAction::Mode::Execute).valid());
 
   const std::vector<usize> tupleDims = {destDims[2], destDims[1], destDims[0]}; // [Z, Y, X]
-  auto arrayAction = CreateArrayAction(dataType, tupleDims, {comp}, ImageDataPath());
+  auto arrayAction = CreateArrayAction(dataType, TupleShapeType::FromStorage(tupleDims), {comp}, ImageDataPath());
   REQUIRE(arrayAction.apply(dataStructure, IDataAction::Mode::Execute).valid());
   return dataStructure;
 }
@@ -456,7 +456,7 @@ TEST_CASE("NXImageProcessing::ReadNrrdFile: scalar 3D streams X-fastest [Z,Y,X]"
   REQUIRE(RunReadNrrdFile(dataStructure, p).valid());
 
   const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(ImageDataPath()).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y * k_Z);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y * k_Z);
   REQUIRE(store.getNumberOfComponents() == 1);
   // No cropping => destination tuple order equals file order, so store[i] == fileValues[i].
   for(usize i = 0; i < fileValues.size(); i++)
@@ -515,7 +515,7 @@ TEST_CASE("NXImageProcessing::ReadNrrdFile: RGB component axis interleaves compo
   REQUIRE(RunReadNrrdFile(dataStructure, p).valid());
 
   const auto& store = dataStructure.getDataRefAs<DataArray<uint8>>(ImageDataPath()).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y);
   REQUIRE(store.getNumberOfComponents() == k_Comp);
   // Component axis is fastest in the file (comp, X, Y) which already matches the
   // interleaved simplnx layout, so store[i] == fileValues[i].
@@ -552,7 +552,7 @@ TEST_CASE("NXImageProcessing::ReadNrrdFile: voxel subvolume crop keeps only the 
   const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(ImageDataPath()).getDataStoreRef();
   // Destination order z=1,y=0,x=1..2 then z=1,y=1,x=1..2; file pos = (z*Y + y)*X + x.
   const std::vector<int16_t> expected = {13, 14, 17, 18};
-  REQUIRE(store.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
     REQUIRE(store.getValue(i) == expected[i]);
@@ -577,7 +577,7 @@ TEST_CASE("NXImageProcessing::ReadNrrdFile: detached .nhdr + sibling data file",
     DataStructure dataStructure = BuildNrrdTarget(DataType::int16, {k_X, k_Y, k_Z}, 1);
     REQUIRE(RunReadNrrdFile(dataStructure, hdr).valid());
     const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(ImageDataPath()).getDataStoreRef();
-    REQUIRE(store.getNumberOfTuples() == k_X * k_Y * k_Z);
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y * k_Z);
     for(usize i = 0; i < voxels.size(); i++)
     {
       REQUIRE(store.getValue(i) == voxels[i]);

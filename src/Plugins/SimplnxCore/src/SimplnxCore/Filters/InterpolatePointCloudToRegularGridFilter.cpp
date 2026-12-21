@@ -179,7 +179,7 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   auto kernelLayout = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(imageGeomRef, layoutInput);
   const DataPath interpolatedGroupPath = imageGeomRef.getCellDataPath();
   const SizeVec3Type imageDims = imageGeomRef.getDimensions();
-  ShapeType tupleDims = {imageDims[2], imageDims[1], imageDims[0]};
+  const TupleShapeType tupleDims({imageDims[2], imageDims[1], imageDims[0]});
 
   const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(vertexGeomPath);
   std::vector<DataPath> dataArrays = {vertexGeomPath.createChildPath(vertexGeomPtr->getVertices()->getName())};
@@ -256,10 +256,10 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrays);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-11003, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -11003, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
   Result<OutputActions> output;

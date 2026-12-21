@@ -53,7 +53,7 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_BenchmarkFeatureIdsPath, cellTupleShape, {1});
@@ -87,7 +87,7 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(boundaryCellsStoreWriteResult);
   }
 
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkFeatureDataName, {k_BenchmarkFeatureCount + 1}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkFeatureDataName, TupleShapeType({k_BenchmarkFeatureCount + 1}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
 }
 } // namespace

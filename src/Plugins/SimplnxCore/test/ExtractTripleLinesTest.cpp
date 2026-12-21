@@ -73,7 +73,7 @@ void BuildGrainBlock(DataStructure& dataStructure, const SizeVec3Type& dimension
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellDataName, ShapeType{dimensions[2], dimensions[1], dimensions[0]}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellDataName, TupleShapeType({dimensions[2], dimensions[1], dimensions[0]}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
 
@@ -82,7 +82,7 @@ void BuildGrainBlock(DataStructure& dataStructure, const SizeVec3Type& dimension
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, featureIdsName, featureIdsStore, cellAmPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   auto& featureIdsRef = featureIdsPtr->getDataStoreRef();
-  REQUIRE(labels.size() == featureIdsRef.getNumberOfTuples());
+  REQUIRE(labels.size() == RequireTupleCount(featureIdsRef.getNumberOfTuples()));
   for(usize index = 0; index < labels.size(); index++)
   {
     featureIdsRef[index] = labels[index];
@@ -227,7 +227,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Quadruple point line from a fo
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath));
   const auto& numFeatures = dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath);
-  REQUIRE(numFeatures.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(numFeatures.getNumberOfTuples()) == 1);
   REQUIRE(numFeatures[0] == 4);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -266,7 +266,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Include Exterior Triple Lines"
   const auto& numFeatures = dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath);
   usize tripleCount = 0;
   usize quadrupleCount = 0;
-  for(usize edgeIdx = 0; edgeIdx < numFeatures.getNumberOfTuples(); edgeIdx++)
+  for(usize edgeIdx = 0; edgeIdx < RequireTupleCount(numFeatures.getNumberOfTuples()); edgeIdx++)
   {
     tripleCount += numFeatures[edgeIdx] == 3 ? 1 : 0;
     quadrupleCount += numFeatures[edgeIdx] == 4 ? 1 : 0;
@@ -293,7 +293,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: NodeTypes are carried onto the
   const auto& outNodeTypes = dataStructure.getDataRefAs<Int8ArrayType>(k_OutNodeTypesPath);
 
   // Downstream filters require one NodeTypes tuple per output vertex.
-  REQUIRE(outNodeTypes.getNumberOfTuples() == tripleLineGeom.getNumberOfVertices());
+  REQUIRE(RequireTupleCount(outNodeTypes.getNumberOfTuples()) == tripleLineGeom.getNumberOfVertices());
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(k_NodeTypesPath));
@@ -301,7 +301,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: NodeTypes are carried onto the
   const auto& sourceNodeTypes = dataStructure.getDataRefAs<Int8ArrayType>(k_NodeTypesPath);
   const auto& sourceVertices = sourceGeom.getVertices()->getDataStoreRef();
   const auto& outputVertices = tripleLineGeom.getVertices()->getDataStoreRef();
-  for(usize vertexIdx = 0; vertexIdx < outNodeTypes.getNumberOfTuples(); vertexIdx++)
+  for(usize vertexIdx = 0; vertexIdx < RequireTupleCount(outNodeTypes.getNumberOfTuples()); vertexIdx++)
   {
     bool foundMatch = false;
     for(usize sourceIdx = 0; sourceIdx < sourceGeom.getNumberOfVertices(); sourceIdx++)
@@ -377,7 +377,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Copy Node Types off creates on
   auto executeResult = RunExtractTripleLines(dataStructure, false, NodeTypeCopy::Disabled);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath));
-  REQUIRE(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath).getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath).getNumberOfTuples()) == 1);
   REQUIRE(dataStructure.getData(k_OutNodeTypesPath) == nullptr);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -419,7 +419,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Consistent across surface mesh
 
     // Counts saturate at 4, which means four or more Features.
     bool sawQuadruplePoint = false;
-    for(usize i = 0; i < numFeatures.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(numFeatures.getNumberOfTuples()); i++)
     {
       INFO(mesherCase.name << " segment " << i << " reported NumFeatures " << static_cast<int32>(numFeatures[i]));
       REQUIRE((numFeatures[i] == 3 || numFeatures[i] == 4));
@@ -430,7 +430,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Consistent across surface mesh
     }
 
     std::array<usize, 2> histogram{};
-    for(usize index = 0; index < numFeatures.getNumberOfTuples(); index++)
+    for(usize index = 0; index < RequireTupleCount(numFeatures.getNumberOfTuples()); index++)
     {
       histogram[numFeatures[index] - 3]++;
     }
@@ -490,7 +490,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: M3C splits the quadruple line 
   REQUIRE(dataStructure.getDataRefAs<EdgeGeom>(k_TripleLineGeomPath).getNumberOfEdges() == 2);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath));
   const auto& numFeatures = dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath);
-  REQUIRE(numFeatures.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(numFeatures.getNumberOfTuples()) == 2);
   REQUIRE(numFeatures[0] == 4);
   REQUIRE(numFeatures[1] == 4);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -591,11 +591,11 @@ std::tuple<EdgeGeom*, Int8ArrayType*, Int8ArrayType*> CreateEmptyTripleLineGeom(
   REQUIRE(edgeArrayPtr != nullptr);
   edgeGeomPtr->setEdgeList(*edgeArrayPtr);
 
-  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{0}, edgeGeomPtr->getId());
+  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({0}), edgeGeomPtr->getId());
   REQUIRE(vertexAmPtr != nullptr);
   edgeGeomPtr->setVertexAttributeMatrix(*vertexAmPtr);
 
-  auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, "Edge Data", ShapeType{0}, edgeGeomPtr->getId());
+  auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({0}), edgeGeomPtr->getId());
   REQUIRE(edgeAmPtr != nullptr);
   edgeGeomPtr->setEdgeAttributeMatrix(*edgeAmPtr);
 
@@ -685,7 +685,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Flat boundary produces n
   const auto [edgeGeomPtr, numFeaturesArrayPtr, tripleLineNodeTypesPtr] = GetOutputs(dataStructure);
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 0);
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 0);
-  REQUIRE(numFeaturesArrayPtr->getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(numFeaturesArrayPtr->getNumberOfTuples()) == 0);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -708,7 +708,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Interior triple junction
   const auto [edgeGeomPtr, numFeaturesArrayPtr, tripleLineNodeTypesPtr] = GetOutputs(dataStructure);
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 1);
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 2);
-  REQUIRE(numFeaturesArrayPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(numFeaturesArrayPtr->getNumberOfTuples()) == 1);
   REQUIRE((*numFeaturesArrayPtr)[0] == 3);
 
   // The one emitted edge must join the two ends of the shared edge, which sit at
@@ -753,7 +753,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Quadruple point line", "
   REQUIRE(result.valid());
   const auto [edgeGeomPtr, numFeaturesArrayPtr, tripleLineNodeTypesPtr] = GetOutputs(dataStructure);
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 1);
-  REQUIRE(numFeaturesArrayPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(numFeaturesArrayPtr->getNumberOfTuples()) == 1);
   REQUIRE((*numFeaturesArrayPtr)[0] == 4);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -841,7 +841,7 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): NodeTypes are copied thr
   REQUIRE(result.valid());
   const auto [edgeGeomPtr, numFeaturesArrayPtr, tripleLineNodeTypesPtr] = GetOutputs(dataStructure);
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 2);
-  REQUIRE(tripleLineNodeTypesPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(tripleLineNodeTypesPtr->getNumberOfTuples()) == 2);
 
   // The Interior triple junction fixture retains source indices 0 and 1, in that order.
   REQUIRE((*tripleLineNodeTypesPtr)[0] == 2);
@@ -1039,7 +1039,7 @@ CoordinateEdgesType ReadTripleLines(DataStructure& dataStructure, const DataPath
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(countsPath));
   const auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(geometryPath);
   const auto& counts = dataStructure.getDataRefAs<Int8ArrayType>(countsPath);
-  REQUIRE(counts.getNumberOfTuples() == edgeGeom.getNumberOfEdges());
+  REQUIRE(RequireTupleCount(counts.getNumberOfTuples()) == edgeGeom.getNumberOfEdges());
   CoordinateEdgesType actual;
   std::set<uint64> referencedVertices;
   for(usize edge = 0; edge < edgeGeom.getNumberOfEdges(); edge++)
@@ -1194,8 +1194,8 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Batch sizes preserve han
         edges.push_back((*edgeGeomPtr->getEdges())[index]);
       }
       std::vector<int8> nodeTypes;
-      nodeTypes.reserve(nodesPtr->getNumberOfTuples());
-      for(usize index = 0; index < nodesPtr->getNumberOfTuples(); index++)
+      nodeTypes.reserve(RequireTupleCount(nodesPtr->getNumberOfTuples()));
+      for(usize index = 0; index < RequireTupleCount(nodesPtr->getNumberOfTuples()); index++)
       {
         nodeTypes.push_back((*nodesPtr)[index]);
       }
@@ -1306,8 +1306,8 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Cancellation after outpu
   const auto [edgeGeomPtr, countsPtr, nodesPtr] = GetOutputs(dataStructure);
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 2);
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 1);
-  REQUIRE(nodesPtr->getNumberOfTuples() == 2);
-  REQUIRE(countsPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(nodesPtr->getNumberOfTuples()) == 2);
+  REQUIRE(RequireTupleCount(countsPtr->getNumberOfTuples()) == 1);
   REQUIRE((*nodesPtr)[0] == 2); // First vertex was copied before cancellation.
   REQUIRE((*nodesPtr)[1] == 0); // Second vertex and edge attributes remain unwritten.
   REQUIRE((*countsPtr)[0] == 0);

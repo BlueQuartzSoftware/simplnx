@@ -132,7 +132,12 @@ public:
   {
     auto& distancesArray = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->gb_euclidean_distances_array_path);
     auto& distancesStore = distancesArray.getDataStoreRef();
-    const usize totalPoints = distancesStore.getNumberOfTuples();
+    auto totalPointsResult = ResolveTupleCount(distancesStore.getNumberOfTuples(), "distances");
+    if(totalPointsResult.invalid())
+    {
+      return ConvertResult(std::move(totalPointsResult));
+    }
+    const usize totalPoints = totalPointsResult.value();
     if(totalPoints == 0)
     {
       return {};
@@ -229,7 +234,12 @@ public:
       }
     }
 
-    const usize totalPoints = distancesStore.getNumberOfTuples();
+    auto totalPointsResult = ResolveTupleCount(distancesStore.getNumberOfTuples(), "distances");
+    if(totalPointsResult.invalid())
+    {
+      return ConvertResult(std::move(totalPointsResult));
+    }
+    const usize totalPoints = totalPointsResult.value();
     if(totalPoints == 0)
     {
       return {};

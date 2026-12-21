@@ -74,17 +74,17 @@ DataStructure CreateImageDataStructure(const SizeVec3Type& dimensions, const std
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
 
   const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), cellShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<T>(dataStructure, k_FeatureIdsPath, cellShape, {1});
   auto* featureIdsArrayPtr = DataArray<T>::Create(dataStructure, k_FeatureIdsPath.getTargetName(), featureIdsStore, cellDataPtr->getId());
   REQUIRE(featureIdsArrayPtr != nullptr);
-  REQUIRE(featureIds.size() == featureIdsArrayPtr->getNumberOfTuples());
+  REQUIRE(featureIds.size() == RequireTupleCount(featureIdsArrayPtr->getNumberOfTuples()));
   std::copy(featureIds.cbegin(), featureIds.cend(), featureIdsArrayPtr->begin());
 
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataPath.getTargetName(), {phaseNames.size()}, imageGeomPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataPath.getTargetName(), TupleShapeType({phaseNames.size()}), imageGeomPtr->getId());
   REQUIRE(ensembleDataPtr != nullptr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, k_PhaseNamesPath.getTargetName(), {phaseNames.size()}, phaseNames, ensembleDataPtr->getId()) != nullptr);
 
@@ -112,17 +112,17 @@ DataStructure CreateRectGridDataStructure(const SizeVec3Type& dimensions, const 
   SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
 
   const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), cellShape, rectGridPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), TupleShapeType::FromStorage(cellShape), rectGridPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   rectGridPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<T>(dataStructure, k_FeatureIdsPath, cellShape, {1});
   auto* featureIdsArrayPtr = DataArray<T>::Create(dataStructure, k_FeatureIdsPath.getTargetName(), featureIdsStore, cellDataPtr->getId());
   REQUIRE(featureIdsArrayPtr != nullptr);
-  REQUIRE(featureIds.size() == featureIdsArrayPtr->getNumberOfTuples());
+  REQUIRE(featureIds.size() == RequireTupleCount(featureIdsArrayPtr->getNumberOfTuples()));
   std::copy(featureIds.cbegin(), featureIds.cend(), featureIdsArrayPtr->begin());
 
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataPath.getTargetName(), {phaseNames.size()}, rectGridPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataPath.getTargetName(), TupleShapeType({phaseNames.size()}), rectGridPtr->getId());
   REQUIRE(ensembleDataPtr != nullptr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, k_PhaseNamesPath.getTargetName(), {phaseNames.size()}, phaseNames, ensembleDataPtr->getId()) != nullptr);
 
@@ -267,7 +267,7 @@ void RequireReorderedExportMatchesRotation(const SizeVec3Type& dimensions, const
 std::string CreateMatrBlock(const Int32ArrayType& featureIds)
 {
   std::string block;
-  for(usize index = 0; index < featureIds.getNumberOfTuples(); index++)
+  for(usize index = 0; index < RequireTupleCount(featureIds.getNumberOfTuples()); index++)
   {
     if(index != 0)
     {
@@ -403,10 +403,10 @@ TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Sparse names round trip", "
   REQUIRE_NOTHROW(imported.getDataRefAs<StringArray>(namesPath));
   const auto& ids = imported.getDataRefAs<Int32ArrayType>(idsPath);
   const auto& names = imported.getDataRefAs<StringArray>(namesPath);
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == 1);
   CHECK(ids[1] == 5);
-  REQUIRE(names.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(names.getNumberOfTuples()) == 5);
   CHECK(names[0] == "alpha");
   CHECK(names[1] == "beta");
   CHECK(names[4] == "Phase_5");
@@ -782,7 +782,7 @@ TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Selected cell tuple counts"
   const DataPath geometryPath({"Selected", "Geometry"});
   auto* storageGroupPtr = DataGroup::Create(dataStructure, "Storage");
   REQUIRE(storageGroupPtr != nullptr);
-  auto* selectedCellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {tupleCount}, storageGroupPtr->getId());
+  auto* selectedCellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({tupleCount}), storageGroupPtr->getId());
   REQUIRE(selectedCellDataPtr != nullptr);
   const DataPath featureIdsPath({"Storage", "Cell Data", "FeatureIds"});
   auto featureIdsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, featureIdsPath, {tupleCount}, {1});

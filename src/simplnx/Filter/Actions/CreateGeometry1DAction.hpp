@@ -145,8 +145,8 @@ public:
 
     if(m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      edgeTupleShape = edgesPtr->getTupleShape();
-      vertexTupleShape = verticesPtr->getTupleShape();
+      edgeTupleShape = edgesPtr->getTupleShape().copyDimensions();
+      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
     }
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
@@ -226,14 +226,14 @@ public:
       geometry1dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_EdgeDataName, edgeTupleShape, geometry1dPtr->getId());
+    auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_EdgeDataName, TupleShapeType::FromStorage(edgeTupleShape), geometry1dPtr->getId());
     if(edgeAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5411, fmt::format("{}CreateGeometry1DAction: Failed to create attribute matrix: '{}'", k_Prefix, edgeDataPath.toString()));
     }
     geometry1dPtr->setEdgeAttributeMatrix(*edgeAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, vertexTupleShape, geometry1dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry1dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5412, fmt::format("{}CreateGeometry1DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));

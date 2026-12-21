@@ -194,7 +194,7 @@ void CheckMhaSavedTransformPath(unit_test::AlgorithmTestScope* algorithmTestScop
   CHECK((geometry.getOrigin() == FloatVec3Type{0, 0, 0}));
   CHECK((geometry.getSpacing() == FloatVec3Type{1, 1, 1}));
   const auto& matrix = unit_test::GetRequiredData<Float32ArrayType>(dataStructure, matrixPath);
-  REQUIRE((matrix.getNumberOfTuples() == 1));
+  REQUIRE((RequireTupleCount(matrix.getNumberOfTuples()) == 1));
   REQUIRE((matrix.getNumberOfComponents() == 16));
   constexpr std::array<float32, 16> k_ExpectedMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   for(usize index = 0; index < k_ExpectedMatrix.size(); ++index)
@@ -202,7 +202,7 @@ void CheckMhaSavedTransformPath(unit_test::AlgorithmTestScope* algorithmTestScop
     CHECK((matrix[index] == k_ExpectedMatrix.at(index)));
   }
   const auto& pixels = unit_test::GetRequiredData<UInt8ArrayType>(dataStructure, pixelsPath);
-  REQUIRE((pixels.getTupleShape() == ShapeType{2, 2, 2}));
+  REQUIRE((pixels.getTupleShape().copyDimensions() == ShapeType{2, 2, 2}));
   REQUIRE((pixels.getNumberOfComponents() == 1));
   for(usize index = 0; index < expectedPixels.size(); ++index)
   {
@@ -599,7 +599,7 @@ DataStructure BuildMhaTarget(DataType dataType, const std::array<usize, 3>& dest
   auto geomAction = CreateImageGeometryAction(k_AlgoGeomPath, dims, origin, spacing, k_AlgoCellDataName, IGeometry::LengthUnit::Unspecified);
   REQUIRE(geomAction.apply(dataStructure, IDataAction::Mode::Execute).valid());
   const std::vector<usize> tupleDims = {destDims[2], destDims[1], destDims[0]}; // [Z, Y, X]
-  auto arrayAction = CreateArrayAction(dataType, tupleDims, {comp}, AlgoImageDataPath());
+  auto arrayAction = CreateArrayAction(dataType, TupleShapeType::FromStorage(tupleDims), {comp}, AlgoImageDataPath());
   REQUIRE(arrayAction.apply(dataStructure, IDataAction::Mode::Execute).valid());
   return dataStructure;
 }
@@ -635,7 +635,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFile: scalar 3D streams X-fastest [Z,Y,X]",
   DataStructure dataStructure = BuildMhaTarget(DataType::int16, {k_X, k_Y, k_Z}, 1);
   REQUIRE(RunReadMhaFile(dataStructure, p).valid());
   const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(AlgoImageDataPath()).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y * k_Z);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y * k_Z);
   for(usize i = 0; i < fileValues.size(); i++)
   {
     REQUIRE(store.getValue(i) == fileValues[i]);
@@ -691,7 +691,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFile: numeric CompressedData = 1 round-trip
   DataStructure dataStructure = BuildMhaTarget(DataType::int16, {k_X, k_Y, k_Z}, 1);
   REQUIRE(RunReadMhaFile(dataStructure, p).valid());
   const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(AlgoImageDataPath()).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y * k_Z);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y * k_Z);
   for(usize i = 0; i < fileValues.size(); i++)
   {
     REQUIRE(store.getValue(i) == fileValues[i]);
@@ -748,7 +748,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFile: multi-component interleaves channels"
   DataStructure dataStructure = BuildMhaTarget(DataType::float32, {k_X, k_Y, k_Z}, k_Comp);
   REQUIRE(RunReadMhaFile(dataStructure, p).valid());
   const auto& store = dataStructure.getDataRefAs<DataArray<float32>>(AlgoImageDataPath()).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y);
   REQUIRE(store.getNumberOfComponents() == k_Comp);
   for(usize i = 0; i < fileValues.size(); i++)
   {
@@ -780,7 +780,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFile: voxel subvolume crop keeps only the r
   const auto& store = dataStructure.getDataRefAs<DataArray<int16>>(AlgoImageDataPath()).getDataStoreRef();
   // file pos = (z*Y + y)*X + x; z=1,y=0,x=1..2 then z=1,y=1,x=1..2.
   const std::vector<int16_t> expected = {13, 14, 17, 18};
-  REQUIRE(store.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
     REQUIRE(store.getValue(i) == expected[i]);

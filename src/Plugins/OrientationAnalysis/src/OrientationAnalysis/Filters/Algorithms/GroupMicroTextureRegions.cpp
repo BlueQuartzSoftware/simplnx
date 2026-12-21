@@ -78,12 +78,17 @@ void GroupMicroTextureRegions::randomizeParentIds(usize totalParentIds)
 // -----------------------------------------------------------------------------
 Result<> GroupMicroTextureRegions::cacheFeatureData()
 {
-  const usize numFeatures = m_FeaturePhases.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(m_FeaturePhases.getNumberOfTuples(), m_FeaturePhases.getName());
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   m_FeaturePhasesCache.resize(numFeatures);
   m_FeatureParentIdsCache.assign(numFeatures, -1);
-  m_CrystalStructuresCache.resize(m_CrystalStructures.getNumberOfTuples());
+  m_CrystalStructuresCache.resize(RequireTupleCount(m_CrystalStructures.getNumberOfTuples()));
   m_AvgQuatsCache.resize(m_AvgQuats.getSize());
-  m_VolumesCache.resize(m_Volumes.getNumberOfTuples());
+  m_VolumesCache.resize(RequireTupleCount(m_Volumes.getNumberOfTuples()));
 
   if(Result<> result = m_FeaturePhases.getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(m_FeaturePhasesCache.data(), m_FeaturePhasesCache.size())); result.invalid())
   {
@@ -107,7 +112,12 @@ Result<> GroupMicroTextureRegions::remapCellParentIds()
   const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   const auto& featureIdsStore = featureIds.getDataStoreRef();
   auto& cellParentIdsStore = cellParentIds.getDataStoreRef();
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   auto featureIdsBuffer = std::make_unique<int32[]>(k_CellRemapChunkSize);
   auto cellParentIdsBuffer = std::make_unique<int32[]>(k_CellRemapChunkSize);
 

@@ -120,7 +120,7 @@ IFilter::PreflightResult PointSampleEdgeGeometryFilter::preflightImpl(const Data
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
 
-  const std::vector<usize>& tDims = {1ULL};
+  const TupleShapeType tDims({1ULL});
 
   // Create the output EdgeIds Array
   resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, tDims, std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(edgeIdsArrayName)));
@@ -138,7 +138,7 @@ IFilter::PreflightResult PointSampleEdgeGeometryFilter::preflightImpl(const Data
   if(calculateCumulativeSampleDist)
   {
     resultOutputActions.value().appendAction(
-        std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{1}, std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(cumulativeSampleDistArrayName)));
+        std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({1}), std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(cumulativeSampleDistArrayName)));
   }
 
   // Return both the resultOutputActions and the preflightUpdatedValues  LinkGeometryDataFilter via std::move()

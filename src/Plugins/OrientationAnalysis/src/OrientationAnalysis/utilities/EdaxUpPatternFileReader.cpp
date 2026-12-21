@@ -332,14 +332,15 @@ Result<> EdaxUpPatternFileReader::readPatternData(const EbsdPatternFileInfo& fil
                                                   const IFilter::MessageHandler& messageHandler) const
 {
   const ShapeType& componentShape = outputArray.getComponentShape();
-  if(outputArray.getDataType() != fileInfo.pixel_data_type || outputArray.getNumberOfTuples() != fileInfo.number_of_patterns ||
+  const auto tupleCount = outputArray.getNumberOfTuples();
+  if(outputArray.getDataType() != fileInfo.pixel_data_type || !tupleCount.has_value() || tupleCount->value != fileInfo.number_of_patterns ||
      componentShape != ShapeType{static_cast<usize>(fileInfo.pattern_height), static_cast<usize>(fileInfo.pattern_width)})
   {
     const std::string componentDescription = componentShape.size() == 2 ? fmt::format("{} x {}", componentShape[0], componentShape[1]) : fmt::format("[{}]", fmt::join(componentShape, ", "));
     return MakeErrorResult(k_UpDestinationMismatchError,
                            fmt::format("Output DataArray '{}' does not match EBSD pattern file '{}'. Array type: '{}', tuples: {}, components: {}. File type: '{}', patterns: {}, "
                                        "pattern size: {} x {}.",
-                                       outputArray.getName(), m_FilePath.string(), DataTypeToString(outputArray.getDataType()), outputArray.getNumberOfTuples(), componentDescription,
+                                       outputArray.getName(), m_FilePath.string(), DataTypeToString(outputArray.getDataType()), FormatTupleCount(tupleCount), componentDescription,
                                        DataTypeToString(fileInfo.pixel_data_type), fileInfo.number_of_patterns, fileInfo.pattern_height, fileInfo.pattern_width));
   }
 

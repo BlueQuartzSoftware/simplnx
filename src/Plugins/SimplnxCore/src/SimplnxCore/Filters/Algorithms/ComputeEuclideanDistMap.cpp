@@ -430,7 +430,12 @@ Result<> FindDistanceMap(DataStructure& dataStructure, const ComputeEuclideanDis
   using DataStoreType = AbstractDataStore<T>;
 
   const auto& featureIdsStoreRef = dataStructure.getDataRefAs<Int32ArrayType>(inputValues->feature_ids_array_path).getDataStoreRef();
-  usize totalVoxels = featureIdsStoreRef.getNumberOfTuples();
+  auto totalVoxelsResult = ResolveTupleCount(featureIdsStoreRef.getNumberOfTuples(), "feature IDs");
+  if(totalVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(totalVoxelsResult));
+  }
+  const usize totalVoxels = totalVoxelsResult.value();
   messageHandler.sendInfoMessage("Preparing distance-map buffers");
   if(shouldCancel)
   {

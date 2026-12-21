@@ -142,20 +142,31 @@ Result<> SurfaceNetsDirect::operator()()
   {
     // Feature Ids are tuple indices in each selected feature DataArray.
     int32 largestFeatureId = 0;
-    for(usize tupleIdx = 0; tupleIdx < featureIdsStore.getNumberOfTuples(); ++tupleIdx)
+    auto featureIdsStoreTuplesResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+    if(featureIdsStoreTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(featureIdsStoreTuplesResult));
+    }
+    const usize featureIdsStoreTuples = featureIdsStoreTuplesResult.value();
+    for(usize tupleIdx = 0; tupleIdx < featureIdsStoreTuples; ++tupleIdx)
     {
       largestFeatureId = std::max(largestFeatureId, featureIdsStore[tupleIdx]);
     }
     for(const auto& featureArrayPath : m_InputValues->selected_feature_data_array_paths)
     {
       const auto& featureArray = m_DataStructure.getDataRefAs<IDataArray>(featureArrayPath);
-      if(static_cast<usize>(largestFeatureId) >= featureArray.getNumberOfTuples())
+      auto arrayCount = ResolveTupleCount(featureArray.getNumberOfTuples(), featureArray.getName());
+      if(arrayCount.invalid())
+      {
+        return ConvertResult(std::move(arrayCount));
+      }
+      if(static_cast<usize>(largestFeatureId) >= arrayCount.value())
       {
         return MakeErrorResult(
             -62073,
             fmt::format(
                 "Feature Id {} in Cell Feature Ids DataArray '{}' is outside the selected feature DataArray '{}' with {} tuples. The number of tuples must be greater than the largest Feature Id.",
-                largestFeatureId, m_InputValues->feature_ids_array_path.toString(), featureArrayPath.toString(), featureArray.getNumberOfTuples()));
+                largestFeatureId, m_InputValues->feature_ids_array_path.toString(), featureArrayPath.toString(), arrayCount.value()));
       }
     }
   }
@@ -593,7 +604,8 @@ Result<> SurfaceNetsDirect::operator()()
   {
     if(triangleGeom.getNumberOfFaces() == 0)
     {
-      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples(),
+      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
+                                                     RequireTupleCount(m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples()),
                                                      triangleGeom.getNumberOfVertices());
     }
     if(suppressedFaceCount == 0)

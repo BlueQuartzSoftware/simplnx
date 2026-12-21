@@ -145,13 +145,13 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritDataFilter: Single Scan", "[Orientat
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(yBeamPath));
     const auto& xBeam = dataStructure.getDataRefAs<Int32ArrayType>(xBeamPath);
     const auto& yBeam = dataStructure.getDataRefAs<Int32ArrayType>(yBeamPath);
-    REQUIRE(xBeam.getNumberOfTuples() == imageGeom.getNumberOfCells());
-    REQUIRE(yBeam.getNumberOfTuples() == imageGeom.getNumberOfCells());
+    REQUIRE(RequireTupleCount(xBeam.getNumberOfTuples()) == imageGeom.getNumberOfCells());
+    REQUIRE(RequireTupleCount(yBeam.getNumberOfTuples()) == imageGeom.getNumberOfCells());
     const SizeVec3Type dims = imageGeom.getDimensions();
     const usize numCols = dims[0];
     const usize tuplesPerSlice = dims[0] * dims[1];
     usize misplaced = 0;
-    for(usize i = 0; i < xBeam.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(xBeam.getNumberOfTuples()); i++)
     {
       const usize sliceIndex = i % tuplesPerSlice;
       if(xBeam[i] != static_cast<int32>(sliceIndex % numCols) || yBeam[i] != static_cast<int32>(sliceIndex / numCols))
@@ -227,13 +227,13 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritDataFilter: Multi Scan", "[Orientati
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(yBeamPath));
     const auto& xBeam = dataStructure.getDataRefAs<Int32ArrayType>(xBeamPath);
     const auto& yBeam = dataStructure.getDataRefAs<Int32ArrayType>(yBeamPath);
-    REQUIRE(xBeam.getNumberOfTuples() == imageGeom.getNumberOfCells());
-    REQUIRE(yBeam.getNumberOfTuples() == imageGeom.getNumberOfCells());
+    REQUIRE(RequireTupleCount(xBeam.getNumberOfTuples()) == imageGeom.getNumberOfCells());
+    REQUIRE(RequireTupleCount(yBeam.getNumberOfTuples()) == imageGeom.getNumberOfCells());
     const SizeVec3Type dims = imageGeom.getDimensions();
     const usize numCols = dims[0];
     const usize tuplesPerSlice = dims[0] * dims[1];
     usize misplaced = 0;
-    for(usize i = 0; i < xBeam.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(xBeam.getNumberOfTuples()); i++)
     {
       const usize sliceIndex = i % tuplesPerSlice;
       if(xBeam[i] != static_cast<int32>(sliceIndex % numCols) || yBeam[i] != static_cast<int32>(sliceIndex / numCols))

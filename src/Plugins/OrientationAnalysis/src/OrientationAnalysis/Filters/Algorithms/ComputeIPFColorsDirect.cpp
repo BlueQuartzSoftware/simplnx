@@ -184,11 +184,16 @@ Result<> ComputeIPFColorsDirect::operator()()
   nx::core::UInt8ArrayType& ipfColors = m_DataStructure.getDataRefAs<UInt8ArrayType>(m_InputValues->cell_ipf_colors_array_path);
 
   m_PhaseWarningCount = 0;
-  size_t totalPoints = eulers.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(eulers.getNumberOfTuples(), eulers.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   // The crystal structures array has one entry per phase (including phase 0 = unknown).
   // numPhases is used as an upper bound for phase ID validation.
-  int32_t numPhases = static_cast<int32_t>(crystalStructures.getNumberOfTuples());
+  int32_t numPhases = static_cast<int32_t>(RequireTupleCount(crystalStructures.getNumberOfTuples()));
 
   // Normalize the reference direction to a unit vector. The user may supply
   // any non-zero vector (e.g., [0,0,1] for the sample Z axis).

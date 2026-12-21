@@ -132,13 +132,13 @@ IFilter::PreflightResult OtsuMultipleThresholdsImageFilter::preflightImpl(const 
   if(useMask)
   {
     const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    if(!CheckArraysHaveSameTupleCount(dataStructure, {selectedInputArray, maskPath}))
+    if(CheckArraysHaveSameTupleCount(dataStructure, {selectedInputArray, maskPath}) == ShapeComparison::Different)
     {
       const auto maskTuples = dataStructure.getDataRefAs<IDataArray>(maskPath).getNumberOfTuples();
       const auto inputTuples = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getNumberOfTuples();
       return {.output_actions = MakeErrorResult<OutputActions>(image_processing::k_OtsuMaskTupleMismatch,
                                                                fmt::format("Mask Array '{}' has {} tuples, but input '{}' has {}. Select a scalar mask with one value per input tuple.",
-                                                                           maskPath.toString(), maskTuples, selectedInputArray.toString(), inputTuples))};
+                                                                           maskPath.toString(), FormatTupleCount(maskTuples), selectedInputArray.toString(), FormatTupleCount(inputTuples)))};
     }
     const uint32 maskedLabel = filterArgs.value<uint8>(k_MaskedLabel_Key);
     if(maskedLabel >= labelOffset && maskedLabel <= lastLabel)

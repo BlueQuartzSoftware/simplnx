@@ -198,7 +198,7 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight guards (Outside Value r
     const ShapeType cellShape = {2, 2, 2};
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
     imageGeomPtr->setDimensions({2, 2, 2});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto inStore = data_store_utilities::CreateDataStore<int8>(dataStructure, DataPath({"Image Geometry", "CellData", "Input"}), cellShape, {1});
     DataArray<int8>::Create(dataStructure, "Input", inStore, cellAmPtr->getId());
@@ -274,7 +274,7 @@ void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzero
   imageGeomPtr->setDimensions({dim, dim, dim});
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const usize numTuples = dim * dim * dim;
@@ -372,12 +372,12 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type
     const ShapeType cellShape = {2, 2, 2};
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
     imageGeomPtr->setDimensions({2, 2, 2});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto inStore = data_store_utilities::CreateDataStore<float32>(dataStructure, DataPath({"Image Geometry", "CellData", "Input"}), cellShape, {1});
     DataArray<float32>::Create(dataStructure, "Input", inStore, cellAmPtr->getId());
     // int32 mask with the SAME tuple count, so only the type guard fires (not the tuple guard).
-    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "MaskData", cellShape, imageGeomPtr->getId());
+    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "MaskData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
     auto maskStore = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"Image Geometry", "MaskData", "Mask"}), cellShape, {1});
     DataArray<int32>::Create(dataStructure, "Mask", maskStore, maskAmPtr->getId());
 
@@ -392,13 +392,13 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type
     const ShapeType cellShape = {2, 2, 2};
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
     imageGeomPtr->setDimensions({2, 2, 2});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto inStore = data_store_utilities::CreateDataStore<float32>(dataStructure, DataPath({"Image Geometry", "CellData", "Input"}), cellShape, {1});
     DataArray<float32>::Create(dataStructure, "Input", inStore, cellAmPtr->getId());
     // uint8 mask (valid type) but with a DIFFERENT tuple count (4 != 8), so the tuple guard fires.
     const ShapeType maskShape = {4};
-    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "MaskData", maskShape, imageGeomPtr->getId());
+    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "MaskData", TupleShapeType::FromStorage(maskShape), imageGeomPtr->getId());
     auto maskStore = data_store_utilities::CreateDataStore<uint8>(dataStructure, DataPath({"Image Geometry", "MaskData", "Mask"}), maskShape, {1});
     DataArray<uint8>::Create(dataStructure, "Mask", maskStore, maskAmPtr->getId());
 

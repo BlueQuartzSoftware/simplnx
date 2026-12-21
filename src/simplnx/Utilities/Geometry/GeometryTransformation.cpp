@@ -191,12 +191,13 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -82010, fmt::format("Precomputed transformation matrix must have a valid path. Invalid path given: '{}'", pComputedTransformationMatrixPath.toString()))};
     }
-    const auto totalElements = precomputedMatrixPtr->getNumberOfTuples() * precomputedMatrixPtr->getNumberOfComponents();
-    if(totalElements != 16)
+    const auto totalElements = precomputedMatrixPtr->getElementCount();
+    if(totalElements.has_value() && *totalElements != 16)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -82019, fmt::format("Precomputed transformation matrix at path '{}' has {} total elements ({} tuples * {} components), but it MUST have 16 total elements.",
-                                      pComputedTransformationMatrixPath.toString(), totalElements, precomputedMatrixPtr->getNumberOfTuples(), precomputedMatrixPtr->getNumberOfComponents()))};
+                                      pComputedTransformationMatrixPath.toString(), *totalElements, FormatTupleCount(precomputedMatrixPtr->getNumberOfTuples()),
+                                      precomputedMatrixPtr->getNumberOfComponents()))};
     }
   }
 
@@ -311,11 +312,12 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
                                         featureIdsPath.toString()))};
       }
       const auto& featureIds = *featureIdsPtr;
-      if(featureIds.getNumberOfTuples() != *elementCount)
+      const auto count = featureIds.getNumberOfTuples();
+      if(count.has_value() && count->value != *elementCount)
       {
         return IFilter::MakePreflightErrorResult(
             -67454, fmt::format("**Feature Ids** DataArray '{}' has {} tuples, but the selected geometry '{}' has {} elements. Select an array with one tuple per element.", featureIdsPath.toString(),
-                                featureIds.getNumberOfTuples(), pSelectedGeometryPathValue.toString(), *elementCount));
+                                count->value, pSelectedGeometryPathValue.toString(), *elementCount));
       }
     }
 
@@ -564,7 +566,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
           const auto& srcArray = dataStructure.getDataRefAs<IDataArray>(srcCellArrayDataPath);
           const ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
           resultOutputActions.value().appendAction(
-              std::make_unique<CreateArrayAction>(srcArray.getDataType(), dataArrayShape, componentShape, targetCellAttrMatrix.createChildPath(srcArray.getName())));
+              std::make_unique<CreateArrayAction>(srcArray.getDataType(), TupleShapeType::FromStorage(dataArrayShape), componentShape, targetCellAttrMatrix.createChildPath(srcArray.getName())));
         }
 
         // Store the preflight updated value(s) into the preflightUpdatedValues vector using
@@ -648,7 +650,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -5588, fmt::format("The DataPath for the saved Transformation Matrix is empty. Please select or set a DataPath to save the transformation matrix into."))};
     }
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{4, 4}, std::vector<usize>{1}, transformMatrixDataPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({4, 4}), std::vector<usize>{1}, transformMatrixDataPath));
   }
   // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
@@ -805,11 +807,11 @@ Result<> ApplyTransformationToGeometry::applyNodeGeometryTransformation()
   IGeometry::SharedVertexListType& vertexList = nodeGeometry0D.getVerticesRef();
 
   image_rotation_utilities::FilterProgressCallback filterProgressCallback(m_MessageHandler, m_ShouldCancel);
-  filterProgressCallback.resetProgress(vertexList.getNumberOfTuples(), "Transforming nodes");
+  filterProgressCallback.resetProgress(RequireTupleCount(vertexList.getNumberOfTuples()), "Transforming nodes");
 
   // Node geometry uses direct disjoint vertex ranges. Generic DataArray and DataStore concurrent access is not guaranteed.
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0, vertexList.getNumberOfTuples());
+  dataAlg.setRange(0, RequireTupleCount(vertexList.getNumberOfTuples()));
   dataAlg.execute(image_rotation_utilities::ApplyTransformationToNodeGeometry(vertexList, m_TransformationMatrix, &filterProgressCallback));
 
   return {};

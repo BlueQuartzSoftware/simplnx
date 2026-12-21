@@ -446,7 +446,8 @@ Result<> ApplyThresholdMaximumConnectedComponents(const AbstractDataStore<T>& in
   {
     return validation;
   }
-  if(input.getNumberOfComponents() != 1 || output.getNumberOfComponents() != 1 || output.getTupleShape() != input.getTupleShape() || output.getSize() != input.getSize())
+  if(input.getNumberOfComponents() != 1 || output.getNumberOfComponents() != 1 || output.getTupleShape().copyDimensions() != input.getTupleShape().copyDimensions() ||
+     output.getSize() != input.getSize())
   {
     return MakeErrorResult(k_ThresholdMaxCCMismatchedOutput,
                            "Threshold Maximum Connected Components requires scalar input and uint8 output with matching tuple shapes and sample counts. Recreate the output for the selected image.");

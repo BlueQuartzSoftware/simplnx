@@ -323,9 +323,9 @@ std::array<float64, 3> SumEulerComponents(const Float32ArrayType& eulerAngles)
   // Read fixed pages so validation uses bulk I/O without full materialization.
   auto buffer = std::make_unique<float32[]>(k_ValidationChunkCells * 3);
   std::array<float64, 3> sums = {0.0, 0.0, 0.0};
-  for(usize tupleOffset = 0; tupleOffset < eulerAngles.getNumberOfTuples(); tupleOffset += k_ValidationChunkCells)
+  for(usize tupleOffset = 0; tupleOffset < RequireTupleCount(eulerAngles.getNumberOfTuples()); tupleOffset += k_ValidationChunkCells)
   {
-    const usize tupleCount = std::min(k_ValidationChunkCells, eulerAngles.getNumberOfTuples() - tupleOffset);
+    const usize tupleCount = std::min(k_ValidationChunkCells, RequireTupleCount(eulerAngles.getNumberOfTuples()) - tupleOffset);
     const Result<> readResult = store.copyIntoBuffer(tupleOffset * 3, nonstd::span<float32>(buffer.get(), tupleCount * 3));
     SIMPLNX_RESULT_REQUIRE_VALID(readResult);
     for(usize tupleIndex = 0; tupleIndex < tupleCount; tupleIndex++)
@@ -357,7 +357,7 @@ void VerifySyntheticChannel5Output(const DataStructure& dataStructure, bool comp
   const auto& madArray = RequireDataArray<float32>(dataStructure, cellDataPath.createChildPath(ebsdlib::Ctf::MAD));
   const auto& bandContrastArray = RequireDataArray<uint8>(dataStructure, cellDataPath.createChildPath(ebsdlib::Ctf::BC));
   const auto& reliabilityArray = RequireDataArray<int32>(dataStructure, cellDataPath.createChildPath(ebsdlib::Ctf::ReliabilityIndex));
-  REQUIRE(xArray.getTupleShape() == ShapeType({1, k_SyntheticYCells, k_SyntheticXCells}));
+  REQUIRE(xArray.getTupleShape().copyDimensions() == ShapeType({1, k_SyntheticYCells, k_SyntheticXCells}));
   REQUIRE(xArray.getComponentShape() == ShapeType({1}));
   REQUIRE(madArray.getComponentShape() == ShapeType({1}));
   REQUIRE(bandContrastArray.getComponentShape() == ShapeType({1}));
@@ -665,8 +665,9 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data:Synthetic_CompatibleOutputFailu
     auto* eulerArrayPtr = dataStructure.getDataAs<Float32ArrayType>(cellDataPath.createChildPath(ebsdlib::CtfFile::EulerAngles));
     REQUIRE(phasesArrayPtr != nullptr);
     REQUIRE(eulerArrayPtr != nullptr);
-    auto phasesStore = std::make_shared<FailOnWriteCallDataStore<int32>>(phasesArrayPtr->getTupleShape(), phasesArrayPtr->getComponentShape(), k_PhaseSentinel, 2, k_CompatibleWriteError);
-    auto eulerStore = std::make_shared<DataStore<float32>>(eulerArrayPtr->getTupleShape(), eulerArrayPtr->getComponentShape(), k_EulerSentinel);
+    auto phasesStore =
+        std::make_shared<FailOnWriteCallDataStore<int32>>(phasesArrayPtr->getTupleShape().copyDimensions(), phasesArrayPtr->getComponentShape(), k_PhaseSentinel, 2, k_CompatibleWriteError);
+    auto eulerStore = std::make_shared<DataStore<float32>>(eulerArrayPtr->getTupleShape().copyDimensions(), eulerArrayPtr->getComponentShape(), k_EulerSentinel);
     auto setDataStoreResult4 = phasesArrayPtr->setDataStore(phasesStore);
     SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult4);
     auto setDataStoreResult3 = eulerArrayPtr->setDataStore(eulerStore);
@@ -696,8 +697,8 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data:Synthetic_CompatibleOutputFailu
     REQUIRE(eulerArrayPtr != nullptr);
 
     std::atomic_bool shouldCancel = false;
-    auto phasesStore = std::make_shared<CancelAfterWriteDataStore<int32>>(phasesArrayPtr->getTupleShape(), phasesArrayPtr->getComponentShape(), k_PhaseSentinel, shouldCancel);
-    auto eulerStore = std::make_shared<DataStore<float32>>(eulerArrayPtr->getTupleShape(), eulerArrayPtr->getComponentShape(), k_EulerSentinel);
+    auto phasesStore = std::make_shared<CancelAfterWriteDataStore<int32>>(phasesArrayPtr->getTupleShape().copyDimensions(), phasesArrayPtr->getComponentShape(), k_PhaseSentinel, shouldCancel);
+    auto eulerStore = std::make_shared<DataStore<float32>>(eulerArrayPtr->getTupleShape().copyDimensions(), eulerArrayPtr->getComponentShape(), k_EulerSentinel);
     auto setDataStoreResult2 = phasesArrayPtr->setDataStore(phasesStore);
     SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult2);
     auto setDataStoreResult = eulerArrayPtr->setDataStore(eulerStore);

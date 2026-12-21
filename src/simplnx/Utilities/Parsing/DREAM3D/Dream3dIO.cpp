@@ -1,7 +1,9 @@
 #include "Dream3dIO.hpp"
+
 #include "Dream3dIOInternal.hpp"
 #include "Dream3dPreflightCache.hpp"
 #include "ImageMetadataImport.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
@@ -221,17 +223,17 @@ void WriteGeomXdmf(std::ostream& out, const RectGridGeom& rectGridGeom, std::str
       << "\n";
   out << "    <Geometry Type=\"VxVyVz\">"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << xBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(xBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << xBoundsPath.toString() << "\n";
   out << "    </DataItem>"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << yBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(yBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << yBoundsPath.toString() << "\n";
   out << "    </DataItem>"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << zBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(zBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << zBoundsPath.toString() << "\n";
   out << "    </DataItem>"
@@ -518,7 +520,7 @@ std::string GetXdmfArrayType(usize numComp)
 void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view /*dataContainerName*/, const IDataArray& array, std::string_view centering,
                                   usize precision, std::string_view xdmfTypeName, std::string_view hdf5FilePath)
 {
-  ShapeType tupleDims = array.getTupleShape();
+  ShapeType tupleDims = array.getTupleShape().copyDimensions();
 
   std::string tupleStr = fmt::format("{}", fmt::join(tupleDims.crbegin(), tupleDims.crend(), " "));
 
@@ -895,8 +897,7 @@ Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::DatasetIO& dataArrayReade
 
   // SIMPL stores tuple dimensions in the reverse of NX order.
   std::ranges::reverse(tDims);
-
-  return {};
+  return ConvertResult(ComputeDimensionProduct(tDims, dataArrayReader.getName()));
 }
 
 /**
@@ -908,11 +909,11 @@ Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::DatasetIO& dataArrayReade
  */
 Result<> ValidateLegacyStringCount(const AttributeMatrix* attributeMatrix, const std::string& arrayName, usize stringCount)
 {
-  if(attributeMatrix != nullptr && stringCount != attributeMatrix->getNumberOfTuples())
+  if(attributeMatrix != nullptr && stringCount != RequireTupleCount(attributeMatrix->getNumberOfTuples()))
   {
     return MakeErrorResult(-4210430, fmt::format("Cannot import legacy string array '{}'. The file has {} strings, but the Attribute Matrix has {} tuples. "
                                                  "Correct the file so the string count equals the Attribute Matrix tuple count.",
-                                                 arrayName, stringCount, attributeMatrix->getNumberOfTuples()));
+                                                 arrayName, stringCount, RequireTupleCount(attributeMatrix->getNumberOfTuples())));
   }
   return {};
 }
@@ -968,10 +969,10 @@ Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, const nx
   {
     return countResult;
   }
-  ShapeType tupShape = existingArrayPtr->getTupleShape();
+  ShapeType tupShape = existingArrayPtr->getTupleShape().copyDimensions();
   // Outside an Attribute Matrix, legacy string counts can differ from TupleDimensions.
   // These arrays retain the string count when their metadata differs.
-  if(existingArrayPtr->getNumberOfTuples() != strings.size())
+  if(RequireTupleCount(existingArrayPtr->getNumberOfTuples()) != strings.size())
   {
     tupShape = ShapeType{strings.size()};
   }
@@ -1755,7 +1756,14 @@ Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core:
   ShapeType tDims = std::move(tDimsResult.value());
   auto reversedTDims = ShapeType(tDims.crbegin(), tDims.crend());
 
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, reversedTDims, parentId);
+  auto shape = reversedTDims.empty() ? Result<TupleShapeType>{TupleShapeType::Scalar()} : TupleShapeType::Create(reversedTDims, amName);
+  if(shape.invalid())
+  {
+    auto failure = ConvertResult(std::move(shape));
+    failure.warnings() = std::move(leadingWarnings);
+    return failure;
+  }
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, std::move(shape.value()), parentId);
 
   std::vector<Result<>> daResults;
   if(importChildren)
@@ -2728,7 +2736,7 @@ struct PrepareImportedNumericStoreFunctor
 
     if(sourceStorePtr->getStoreType() == IDataStore::StoreType::Empty)
     {
-      auto storeResult = data_store_utilities::CreatePlannedDataStore<T>(destination, destinationPath, typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), "");
+      auto storeResult = data_store_utilities::CreatePlannedDataStore<T>(destination, destinationPath, typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), "");
       if(storeResult.invalid())
       {
         return ConvertResult(std::move(storeResult));
@@ -2742,7 +2750,7 @@ struct PrepareImportedNumericStoreFunctor
     Result<std::string> formatResult;
     try
     {
-      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), sizeof(T));
+      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), sizeof(T));
       formatResult = ResolveNumericStorageFormat(destination, destinationPath, GetDataType<T>(), logicalBytes, "");
     } catch(const std::bad_alloc&)
     {

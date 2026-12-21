@@ -224,8 +224,18 @@ Result<> WritePoleFigure::operator()()
     }
   }
 
-  const usize numPoints = eulerAngles.getNumberOfTuples();
-  const usize numPhases = crystalStructures.getNumberOfTuples();
+  auto numPointsResult = ResolveTupleCount(eulerAngles.getNumberOfTuples(), eulerAngles.getName());
+  if(numPointsResult.invalid())
+  {
+    return ConvertResult(std::move(numPointsResult));
+  }
+  const usize numPoints = numPointsResult.value();
+  auto numPhasesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numPhasesResult.invalid())
+  {
+    return ConvertResult(std::move(numPhasesResult));
+  }
+  const usize numPhases = numPhasesResult.value();
 
   // Initialize output geometry to one figure. A composite can resize it later.
   ShapeType tupleShape = {1, static_cast<usize>(m_InputValues->image_size), static_cast<usize>(m_InputValues->image_size)};
@@ -370,7 +380,7 @@ Result<> WritePoleFigure::operator()()
         // Preflight creates phase-one arrays. Later phases create their arrays here.
         if(phase > 1)
         {
-          const ShapeType intensityImageDims = m_DataStructure.getDataRefAs<AttributeMatrix>(amPath).getShape();
+          const ShapeType intensityImageDims = m_DataStructure.getDataRefAs<AttributeMatrix>(amPath).getShape().copyDimensions();
           DataPath arrayDataPath = amPath.createChildPath(fmt::format("Phase_{}_{}", phase, m_InputValues->intensity_plot1_name));
           Result<> creationResult = array_creation_utilities::CreateArray<float64>(m_DataStructure, intensityImageDims, {1ULL}, arrayDataPath, IDataAction::Mode::Execute);
           if(creationResult.invalid())
@@ -428,7 +438,7 @@ Result<> WritePoleFigure::operator()()
 
         DataPath metaDataPath = m_InputValues->intensity_geometry_data_path.createChildPath(write_pole_figure::k_MetaDataName);
         auto metaDataArrayRef = m_DataStructure.getDataRefAs<StringArray>(metaDataPath);
-        if(metaDataArrayRef.getNumberOfTuples() != numPhases)
+        if(RequireTupleCount(metaDataArrayRef.getNumberOfTuples()) != numPhases)
         {
           if(Result<> resizeResult = metaDataArrayRef.resizeTuples(std::vector<usize>{numPhases}); resizeResult.invalid())
           {

@@ -243,9 +243,9 @@ void PopulateDataStructure(DataStructure& dataStructure)
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {k_FeatureCount}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({k_FeatureCount}), imageGeomPtr->getId());
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"ImageGeometry", "CellData", "FeatureIds"}), cellShape, {1});
   auto* featureIdsPtr = DataArray<int32>::Create(dataStructure, "FeatureIds", featureIdsStore, cellAmPtr->getId());
@@ -348,9 +348,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Analytical Oracle", "[Simp
 
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
     imageGeomPtr->setDimensions(imageSize);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", arraySize, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(arraySize), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
-    auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+    auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
 
     auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", arraySize, {1}, cellAmPtr->getId());
     auto* copiedValuesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "CopiedValues", arraySize, {1}, cellAmPtr->getId());
@@ -409,8 +409,8 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Analytical Oracle", "[Simp
       CHECK(outputFeatureIds[i] >= 0);
       CHECK(outputFeatureIds[i] < 3);
     }
-    REQUIRE(outputNumNeighbors.getNumberOfTuples() == expectedNumNeighbors.size());
-    REQUIRE(outputPhases.getNumberOfTuples() == expectedPhases.size());
+    REQUIRE(RequireTupleCount(outputNumNeighbors.getNumberOfTuples()) == expectedNumNeighbors.size());
+    REQUIRE(RequireTupleCount(outputPhases.getNumberOfTuples()) == expectedPhases.size());
     for(usize i = 0; i < expectedNumNeighbors.size(); i++)
     {
       CHECK(outputNumNeighbors[i] == expectedNumNeighbors[i]);
@@ -468,7 +468,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Discriminating 6x6x6 Analy
     const auto& outputIgnoredValues = dataStructure.getDataRefAs<Int32ArrayType>(ignoredValuesPath);
     const auto& outputNumNeighbors = dataStructure.getDataRefAs<Int32ArrayType>(numNeighborsPath);
     const auto& outputPhases = dataStructure.getDataRefAs<Int32ArrayType>(phasesPath);
-    REQUIRE(outputFeatureIds.getNumberOfTuples() == discriminating_fixture::k_CellCount);
+    REQUIRE(RequireTupleCount(outputFeatureIds.getNumberOfTuples()) == discriminating_fixture::k_CellCount);
 
     for(usize z = 0; z < discriminating_fixture::k_Dimension; z++)
     {
@@ -492,16 +492,16 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Discriminating 6x6x6 Analy
 
     const std::vector<int32> expectedNumNeighbors = singlePhase ? std::vector<int32>{0, 3, 4, 5, 0} : std::vector<int32>{0, 3, 4, 5};
     const std::vector<int32> expectedPhases = singlePhase ? std::vector<int32>{0, 1, 1, 1, 2} : std::vector<int32>{0, 1, 1, 1};
-    REQUIRE(outputNumNeighbors.getNumberOfTuples() == expectedNumNeighbors.size());
-    REQUIRE(outputPhases.getNumberOfTuples() == expectedPhases.size());
+    REQUIRE(RequireTupleCount(outputNumNeighbors.getNumberOfTuples()) == expectedNumNeighbors.size());
+    REQUIRE(RequireTupleCount(outputPhases.getNumberOfTuples()) == expectedPhases.size());
     for(usize featureId = 0; featureId < expectedNumNeighbors.size(); featureId++)
     {
       CHECK(outputNumNeighbors[featureId] == expectedNumNeighbors[featureId]);
       CHECK(outputPhases[featureId] == expectedPhases[featureId]);
     }
 
-    std::vector<int32> currentFeatureIds(outputFeatureIds.getNumberOfTuples());
-    for(usize index = 0; index < outputFeatureIds.getNumberOfTuples(); index++)
+    std::vector<int32> currentFeatureIds(RequireTupleCount(outputFeatureIds.getNumberOfTuples()));
+    for(usize index = 0; index < RequireTupleCount(outputFeatureIds.getNumberOfTuples()); index++)
     {
       currentFeatureIds[index] = outputFeatureIds[index];
     }
@@ -572,13 +572,13 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter", "[SimplnxCore][RequireMin
   DataPath numElementsPath = cellFeatureAttributeMatrixPath.createChildPath("NumElements");
   const auto& inputNumElements = dataStructure.getDataRefAs<Int32ArrayType>(numElementsPath);
   const auto& computedNumNeighbors = dataStructure.getDataRefAs<Int32ArrayType>(numNeighborPath);
-  REQUIRE(inputNumElements.getNumberOfTuples() == computedNumNeighbors.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(inputNumElements.getNumberOfTuples()) == RequireTupleCount(computedNumNeighbors.getNumberOfTuples()));
 
   // Feature 0 is retained. Other feature tuples meeting the minimum-neighbor
   // threshold are retained in their original order.
   std::vector<int32> expectedNumElements;
-  expectedNumElements.reserve(inputNumElements.getNumberOfTuples());
-  for(usize featureId = 0; featureId < inputNumElements.getNumberOfTuples(); featureId++)
+  expectedNumElements.reserve(RequireTupleCount(inputNumElements.getNumberOfTuples()));
+  for(usize featureId = 0; featureId < RequireTupleCount(inputNumElements.getNumberOfTuples()); featureId++)
   {
     if(featureId == 0 || computedNumNeighbors[featureId] >= k_MinNumNeighbors)
     {
@@ -608,7 +608,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter", "[SimplnxCore][RequireMin
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
     const Int32ArrayType& createdFeatureArray = dataStructure.getDataRefAs<Int32ArrayType>(numElementsPath);
-    REQUIRE(createdFeatureArray.getNumberOfTuples() == expectedNumElements.size());
+    REQUIRE(RequireTupleCount(createdFeatureArray.getNumberOfTuples()) == expectedNumElements.size());
 
     for(usize i = 0; i < expectedNumElements.size(); i++)
     {
@@ -636,16 +636,16 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple co
   imageGeomPtr->setDimensions({4, 1, 1});
 
   // FeatureIds must exist for preflight, but it is not part of the feature-level tuple-count check.
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 1, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, cellAmPtr->getId());
 
   // NumNeighbors has five feature tuples.
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {5}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({5}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {5}, {1}, featureAmPtr->getId());
 
   // FeaturePhases has four tuples in a separate AttributeMatrix.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {4}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({4}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {4}, {1}, mismatchAmPtr->getId());
 
   RequireMinNumNeighborsFilter filter;
@@ -678,10 +678,10 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Selected cell tuple counts
   imageGeomPtr->setDimensions({2, 2, 1});
   // Equal counts are valid in the geometry's Cell Attribute Matrix even when
   // its tuple shape differs from the geometry's {1, 2, 2} shape.
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {tupleCount}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({tupleCount}), imageGeomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   imageGeomPtr->setCellData(*cellAMPtr);
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {tupleCount}, {1}, cellAMPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {4}, {1}, featureAMPtr->getId());
@@ -725,10 +725,10 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - FeatureI
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 1, 4}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "OtherData", {1, 1, 4}, imageGeomPtr->getId());
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "OtherData", TupleShapeType({1, 1, 4}), imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, otherAMPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {4}, {1}, featureAMPtr->getId());
 
@@ -764,17 +764,18 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Rejects unsupported array 
   const DataPath rejectedPath = parentPath.createChildPath("RejectedInput");
   if(useStringArray)
   {
-    REQUIRE(StringArray::CreateWithValues(dataStructure, rejectedPath.getTargetName(), parent.getShape(), std::vector<std::string>(parent.getNumberOfTuples(), "17"), parent.getId()) != nullptr);
+    REQUIRE(StringArray::CreateWithValues(dataStructure, rejectedPath.getTargetName(), parent.getShape().requireDimensions(),
+                                          std::vector<std::string>(RequireTupleCount(parent.getNumberOfTuples()), "17"), parent.getId()) != nullptr);
   }
   else
   {
-    auto* listsPtr = NeighborList<int32>::Create(dataStructure, rejectedPath.getTargetName(), parent.getShape(), parent.getId());
+    auto* listsPtr = NeighborList<int32>::Create(dataStructure, rejectedPath.getTargetName(), parent.getShape().requireDimensions(), parent.getId());
     REQUIRE(listsPtr != nullptr);
-    for(usize index = 0; index < parent.getNumberOfTuples(); index++)
+    for(usize index = 0; index < RequireTupleCount(parent.getNumberOfTuples()); index++)
     {
       listsPtr->setList(static_cast<int32>(index), std::vector<int32>{17});
     }
-    REQUIRE(listsPtr->getTupleShape() == parent.getShape());
+    REQUIRE(listsPtr->getTupleShape().copyDimensions() == parent.getShape().requireDimensions());
   }
   args.insertOrAssign(inputKeys.at(inputIndex), rejectedPath);
   const auto initialPaths = dataStructure.getAllDataPaths();
@@ -846,16 +847,16 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Feature array-kind errors 
   const DataPath rejectedPath({"ImageGeometry", "FeatureData", "RejectedFeatureInput"});
   if(useStringArray)
   {
-    REQUIRE(StringArray::CreateWithValues(dataStructure, rejectedPath.getTargetName(), featureAM.getShape(), std::vector<std::string>(featureAM.getNumberOfTuples(), "17"), featureAM.getId()) !=
-            nullptr);
+    REQUIRE(StringArray::CreateWithValues(dataStructure, rejectedPath.getTargetName(), featureAM.getShape().requireDimensions(),
+                                          std::vector<std::string>(RequireTupleCount(featureAM.getNumberOfTuples()), "17"), featureAM.getId()) != nullptr);
   }
   else
   {
-    REQUIRE(NeighborList<int32>::Create(dataStructure, rejectedPath.getTargetName(), featureAM.getShape(), featureAM.getId()) != nullptr);
+    REQUIRE(NeighborList<int32>::Create(dataStructure, rejectedPath.getTargetName(), featureAM.getShape().requireDimensions(), featureAM.getId()) != nullptr);
   }
   // Keep the other selected feature array in a separate AM so its tuple count can differ.
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(DataPath({"ImageGeometry"}));
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {5}, imageGeom.getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({5}), imageGeom.getId());
   REQUIRE(mismatchAmPtr != nullptr);
   const DataPath mismatchPath({"ImageGeometry", "MismatchData", "OtherFeatureInput"});
   unit_test::CreateTestDataArray<int32>(dataStructure, mismatchPath.getTargetName(), {5}, {1}, mismatchAmPtr->getId());
@@ -886,9 +887,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - feature ID
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", arraySize, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(arraySize), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", arraySize, {1}, cellAmPtr->getId());
   auto* numNeighborsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {4}, {1}, featureAmPtr->getId());
@@ -928,9 +929,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute - negative feature
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", arraySize, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(arraySize), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {3}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({3}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", arraySize, {1}, cellAmPtr->getId());
   auto* numNeighborsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {3}, {1}, featureAmPtr->getId());
@@ -980,9 +981,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - unavailabl
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", arraySize, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(arraySize), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", arraySize, {1}, cellAmPtr->getId());
   auto* numNeighborsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {4}, {1}, featureAmPtr->getId());
@@ -1026,9 +1027,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - all featur
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", arraySize, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(arraySize), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {4}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({4}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", arraySize, {1}, cellAmPtr->getId());
   auto* numNeighborsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumNeighbors", {4}, {1}, featureAmPtr->getId());
@@ -1068,9 +1069,9 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - no coarsen
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions(imageSize);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {2}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({2}), imageGeomPtr->getId());
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"ImageGeometry", "CellData", "FeatureIds"}), cellShape, {1});
   auto* featureIdsPtr = DataArray<int32>::Create(dataStructure, "FeatureIds", featureIdsStore, cellAmPtr->getId());
@@ -1100,7 +1101,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - no coarsen
   REQUIRE(executeResult.result.errors().size() == 1);
   CHECK(executeResult.result.errors()[0].code == -55572);
 
-  for(usize i = 0; i < featureIdsPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsPtr->getNumberOfTuples()); i++)
   {
     CHECK((*featureIdsPtr)[i] == -1);
   }
@@ -1224,7 +1225,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Stale Arrays", "
   const auto* featureAmPtr = dataStructure.getDataAs<AttributeMatrix>(featureAMPath);
   REQUIRE(featureAmPtr != nullptr);
   const DataPath neighborListPath = featureAMPath.createChildPath("NeighborList");
-  REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape(), featureAmPtr->getId()) != nullptr);
+  REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape().requireDimensions(), featureAmPtr->getId()) != nullptr);
 
   RequireMinNumNeighborsFilter filter;
   Arguments args;

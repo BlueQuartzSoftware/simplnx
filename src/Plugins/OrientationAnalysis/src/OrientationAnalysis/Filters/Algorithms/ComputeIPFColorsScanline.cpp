@@ -47,8 +47,13 @@ Result<> ComputeIPFColorsScanline::operator()()
   auto& crystalStructuresArray = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   auto& ipfColors = m_DataStructure.getDataRefAs<UInt8ArrayType>(m_InputValues->cell_ipf_colors_array_path);
 
-  const usize totalPoints = eulers.getNumberOfTuples();
-  const int32 numPhases = static_cast<int32>(crystalStructuresArray.getNumberOfTuples());
+  auto totalPointsResult = ResolveTupleCount(eulers.getNumberOfTuples(), eulers.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  const int32 numPhases = static_cast<int32>(RequireTupleCount(crystalStructuresArray.getNumberOfTuples()));
 
   // Cache the small ensemble array to avoid per-element OOC access.
   std::vector<uint32> crystalStructures(numPhases);

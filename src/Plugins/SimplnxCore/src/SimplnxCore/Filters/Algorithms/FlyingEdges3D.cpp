@@ -43,7 +43,7 @@ struct ExecuteFlyingEdgesFunctor
     }
 
     // Pass 3 resizes normals. Keep the parent AttributeMatrix consistent.
-    if(Result<> result = normAM.resizeTuples(normals.getTupleShape()); result.invalid())
+    if(Result<> result = normAM.resizeTuples(normals.getTupleShape().copyDimensions()); result.invalid())
     {
       return result;
     }

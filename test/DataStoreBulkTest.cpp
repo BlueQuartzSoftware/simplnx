@@ -153,7 +153,7 @@ std::vector<int32> Expected3DExtentValues(const Extent& extent, const ShapeType&
 
 void FillTupleValues(DataStore<int32>& store)
 {
-  for(usize tupleIndex = 0; tupleIndex < store.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(store.getNumberOfTuples()); ++tupleIndex)
   {
     for(usize component = 0; component < store.getNumberOfComponents(); ++component)
     {
@@ -283,7 +283,7 @@ TEST_CASE("DataStore extent APIs preserve resident layouts and outside values", 
     contiguousInput[valueIndex] = static_cast<int32>(1000 + valueIndex);
   }
   REQUIRE(contiguousWrite.writeExtent(contiguousExtent, nonstd::span<const int32>(contiguousInput.data(), contiguousInput.size())).valid());
-  for(usize tupleIndex = 0; tupleIndex < contiguousWrite.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(contiguousWrite.getNumberOfTuples()); ++tupleIndex)
   {
     const bool inExtent = tupleIndex / 12 <= 1 && tupleIndex % 12 / 4 >= 1 && tupleIndex % 4 >= 1;
     for(usize component = 0; component < k_NumComponents; ++component)
@@ -308,7 +308,7 @@ TEST_CASE("DataStore extent APIs preserve resident layouts and outside values", 
     stridedInput[valueIndex] = static_cast<int32>(2000 + valueIndex);
   }
   REQUIRE(stridedWrite.writeExtent(xStridedExtent, nonstd::span<const int32>(stridedInput.data(), stridedInput.size())).valid());
-  for(usize tupleIndex = 0; tupleIndex < stridedWrite.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(stridedWrite.getNumberOfTuples()); ++tupleIndex)
   {
     const usize z = tupleIndex / 12;
     const usize y = tupleIndex % 12 / 4;
@@ -357,7 +357,7 @@ TEST_CASE("DataStore extent APIs preserve resident layouts and outside values", 
 
   const std::array<bool, 8> booleanWriteValues = {true, true, false, false, true, false, true, false};
   REQUIRE(booleanStore.writeExtent(booleanExtent, nonstd::span<const bool>(booleanWriteValues.data(), booleanWriteValues.size())).valid());
-  for(usize tupleIndex = 0; tupleIndex < booleanStore.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(booleanStore.getNumberOfTuples()); ++tupleIndex)
   {
     const usize x = tupleIndex % 4;
     const bool written = x == 0 || x == 2;
@@ -404,7 +404,7 @@ TEST_CASE("DataStore extent validation is atomic before backend reads", "[simpln
   RequireErrorCode(store.writeExtent(zeroStrideExtent, nonstd::span<const int32>(shortWriteValues.data(), shortWriteValues.size())), -6034);
   RequireErrorCode(store.writeExtent(reversedExtent, nonstd::span<const int32>(shortWriteValues.data(), shortWriteValues.size())), -6034);
   RequireErrorCode(store.writeExtent(outOfBoundsExtent, nonstd::span<const int32>(shortWriteValues.data(), shortWriteValues.size())), -6034);
-  for(usize tupleIndex = 0; tupleIndex < store.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(store.getNumberOfTuples()); ++tupleIndex)
   {
     REQUIRE(store.getValue(tupleIndex * 2) == static_cast<int32>(tupleIndex * 10));
     REQUIRE(store.getValue(tupleIndex * 2 + 1) == static_cast<int32>(tupleIndex * 10 + 1));
@@ -539,10 +539,10 @@ TEST_CASE("DataStore copyFrom uses bounded pages and propagates page-two failure
   RequireAllValues(destinationFailure.data() + k_DestinationStart + k_PageElements, k_CopyElements - k_PageElements, k_DestinationPoison);
 
   DataStore<int32> mismatchedComponents(ShapeType{k_SourceTuples}, ShapeType{1}, 0);
-  RequireErrorCode(destination.copyFrom(destination.getNumberOfTuples(), source, 0, 1), -14600);
+  RequireErrorCode(destination.copyFrom(RequireTupleCount(destination.getNumberOfTuples()), source, 0, 1), -14600);
   RequireErrorCode(destination.copyFrom(0, mismatchedComponents, 0, 1), -14601);
-  RequireErrorCode(destination.copyFrom(destination.getNumberOfTuples() - 1, source, 0, 2), -14602);
-  RequireErrorCode(destination.copyFrom(0, source, source.getNumberOfTuples() - 1, 2), -14603);
+  RequireErrorCode(destination.copyFrom(RequireTupleCount(destination.getNumberOfTuples()) - 1, source, 0, 2), -14602);
+  RequireErrorCode(destination.copyFrom(0, source, RequireTupleCount(source.getNumberOfTuples()) - 1, 2), -14603);
 }
 
 TEST_CASE("DataArray deepCopy does not insert a destination after a source bulk-read failure", "[simplnx][DataArray][DataStoreBulk]")

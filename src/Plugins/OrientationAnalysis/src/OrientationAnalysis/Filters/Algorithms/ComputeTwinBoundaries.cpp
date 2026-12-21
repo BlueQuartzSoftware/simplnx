@@ -361,7 +361,12 @@ void ComputeTwinBoundaries::sendThreadSafeProgressMessage(usize counter)
 Result<> ComputeTwinBoundaries::operator()()
 {
   const auto& crystalStructuresStore = m_DataStructure.getDataAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path)->getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStore.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStore.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructures(numCrystalStructures);
   if(Result<> ioResult = crystalStructuresStore.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), numCrystalStructures)); ioResult.invalid())
   {
@@ -391,7 +396,12 @@ Result<> ComputeTwinBoundaries::operator()()
 
   // Feature buffers support random face-to-feature lookup.
   const auto& featurePhasesStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_phases_array_path)->getDataStoreRef();
-  const usize numFeatures = featurePhasesStore.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(featurePhasesStore.getNumberOfTuples(), "feature phases");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   std::vector<int32> featurePhases(numFeatures);
   if(Result<> ioResult = featurePhasesStore.copyIntoBuffer(0, nonstd::span<int32>(featurePhases.data(), numFeatures)); ioResult.invalid())
   {
@@ -407,7 +417,12 @@ Result<> ComputeTwinBoundaries::operator()()
 
   // Face buffers keep workers outside DataStore access.
   const auto& faceLabelsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_array_path)->getDataStoreRef();
-  const usize numFaces = faceLabelsStore.getNumberOfTuples();
+  auto numFacesResult = ResolveTupleCount(faceLabelsStore.getNumberOfTuples(), "face labels");
+  if(numFacesResult.invalid())
+  {
+    return ConvertResult(std::move(numFacesResult));
+  }
+  const usize numFaces = numFacesResult.value();
 
   std::vector<int32> faceLabels(numFaces * 2);
   if(Result<> ioResult = faceLabelsStore.copyIntoBuffer(0, nonstd::span<int32>(faceLabels.data(), numFaces * 2)); ioResult.invalid())

@@ -188,8 +188,8 @@ IFilter::PreflightResult RegularizeZSpacingFilter::preflightImpl(const DataStruc
 
   const usize newZDim = ComputeRegularizedZDim(lastZBound, newZRes);
 
-  std::vector<usize> geomDims = {srcDimensions[0], srcDimensions[1], newZDim}; // ImageGeometry dimensions go fastest to slowest, XYZ.
-  std::vector<usize> dataArrayShape = {geomDims[2], geomDims[1], geomDims[0]}; // DataArray shape goes slowest to fastest, ZYX.
+  std::vector<usize> geomDims = {srcDimensions[0], srcDimensions[1], newZDim};  // ImageGeometry dimensions go fastest to slowest, XYZ.
+  const TupleShapeType dataArrayShape({geomDims[2], geomDims[1], geomDims[0]}); // DataArray shape goes slowest to fastest, ZYX.
   const FloatVec3Type destSpacing = {srcSpacing[0], srcSpacing[1], newZRes};
 
   std::vector<DataPath> ignorePaths; // already handled, so skip these when copying remaining child paths
@@ -276,11 +276,12 @@ IFilter::PreflightResult RegularizeZSpacingFilter::preflightImpl(const DataStruc
         return {.output_actions = ConvertResultTo<OutputActions>(std::move(locationResult), {})};
       }
       const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsArrayPath);
-      if(featureIds.getNumberOfTuples() != srcImageGeom.getNumberOfCells())
+      const auto featureIdsCount = featureIds.getNumberOfTuples();
+      if(featureIdsCount.has_value() && featureIdsCount->value != srcImageGeom.getNumberOfCells())
       {
         return MakePreflightErrorResult(-67434,
                                         fmt::format("**Cell Feature Ids** DataArray '{}' has {} tuples, but the selected Image Geometry '{}' has {} cells. Select an array with one tuple per cell.",
-                                                    featureIdsArrayPath.toString(), featureIds.getNumberOfTuples(), srcImagePath.toString(), srcImageGeom.getNumberOfCells()));
+                                                    featureIdsArrayPath.toString(), featureIdsCount->value, srcImagePath.toString(), srcImageGeom.getNumberOfCells()));
       }
     }
 

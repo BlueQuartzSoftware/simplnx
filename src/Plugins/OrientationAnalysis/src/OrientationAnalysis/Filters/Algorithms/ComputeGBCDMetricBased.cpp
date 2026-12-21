@@ -524,7 +524,12 @@ Result<> ComputeGBCDMetricBased::operator()()
   auto oMatrix = ebsdlib::AxisAngleDType(gFixedAxis[0], gFixedAxis[1], gFixedAxis[2], gFixedAngle).toOrientationMatrix();
   const Matrix3dRType gFixedT = oMatrix.transpose().toEigenGMatrix();
 
-  const usize numMeshTriangles = faceAreas.getNumberOfTuples();
+  auto numMeshTrianglesResult = ResolveTupleCount(faceAreas.getNumberOfTuples(), faceAreas.getName());
+  if(numMeshTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numMeshTrianglesResult));
+  }
+  const usize numMeshTriangles = numMeshTrianglesResult.value();
 
 // ---------  find triangles (and equivalent crystallographic parameters) with +- the fixed mis orientation ---------
 #ifdef SIMPLNX_ENABLE_MULTICORE
@@ -605,7 +610,12 @@ Result<> ComputeGBCDMetricBased::operator()()
 
   // ------------------------  find the number of distinct boundaries ------------------------------
   int32 numDistinctGBs = 0;
-  const usize numFaceFeatures = featureFaceLabels.getNumberOfTuples();
+  auto numFaceFeaturesResult = ResolveTupleCount(featureFaceLabels.getNumberOfTuples(), featureFaceLabels.getName());
+  if(numFaceFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFaceFeaturesResult));
+  }
+  const usize numFaceFeatures = numFaceFeaturesResult.value();
 
   for(usize featureFaceIdx = 0; featureFaceIdx < numFaceFeatures; featureFaceIdx++)
   {

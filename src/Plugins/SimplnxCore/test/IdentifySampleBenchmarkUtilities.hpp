@@ -191,10 +191,10 @@ DataStructure CreateBenchmarkFixture()
   imagePtr->setDimensions({k_Dimension, k_Dimension, k_Dimension});
   REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(data, "CellData", {k_Dimension, k_Dimension, k_Dimension}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(data, "CellData", TupleShapeType({k_Dimension, k_Dimension, k_Dimension}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
-  auto store = data_store_utilities::CreateDataStore<T>(data, identify_sample_batch_test::k_MaskPath, cellsPtr->getShape(), ShapeType{1});
+  auto store = data_store_utilities::CreateDataStore<T>(data, identify_sample_batch_test::k_MaskPath, cellsPtr->getShape().requireDimensions(), ShapeType{1});
   REQUIRE(store != nullptr);
   auto* maskPtr = DataArray<T>::Create(data, "Mask", store, cellsPtr->getId());
   REQUIRE(maskPtr != nullptr);
@@ -229,7 +229,7 @@ void RequireResidentOutput(const DataStructure& data, bool fillHoles)
   const auto& mask = data.getDataRefAs<DataArray<T>>(identify_sample_batch_test::k_MaskPath);
   REQUIRE(image.getDimensions() == SizeVec3Type(k_Dimension, k_Dimension, k_Dimension));
   const ShapeType expectedShape{k_Dimension, k_Dimension, k_Dimension};
-  REQUIRE(mask.getTupleShape() == expectedShape);
+  REQUIRE(mask.getTupleShape().copyDimensions() == expectedShape);
   REQUIRE(mask.getComponentShape() == ShapeType{1});
   auto xy = std::make_unique<T[]>(k_XyValues);
   uint64 trueCount = 0;

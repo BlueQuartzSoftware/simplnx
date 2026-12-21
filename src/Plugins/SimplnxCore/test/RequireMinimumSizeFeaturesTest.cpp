@@ -275,7 +275,7 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeaturesFilter: Preflight Stale Arrays
   const DataPath numCellsPath = featureAMPath.createChildPath("NumElements");
   const auto* featureAmPtr = dataStructure.getDataAs<AttributeMatrix>(featureAMPath);
   REQUIRE(featureAmPtr != nullptr);
-  REQUIRE(Int32NeighborListType::Create(dataStructure, "StaleArrayTestNeighbors", featureAmPtr->getShape(), featureAmPtr->getId()) != nullptr);
+  REQUIRE(Int32NeighborListType::Create(dataStructure, "StaleArrayTestNeighbors", featureAmPtr->getShape().requireDimensions(), featureAmPtr->getId()) != nullptr);
 
   RequireMinimumSizeFeaturesFilter filter;
   Arguments args;

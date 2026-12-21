@@ -398,7 +398,7 @@ TEST_CASE("OrientationAnalysis::WriteGBCDGMTFileFilter: Cancellation before publ
       auto& gbcdArray = dataStructure.getDataRefAs<Float64ArrayType>(gbcdArrayPath);
       const auto& sourceStore = gbcdArray.getDataStoreRef();
       std::atomic_bool shouldCancel = false;
-      auto cancelStore = std::make_shared<CancelAfterReadDataStore<float64>>(gbcdArray.getTupleShape(), gbcdArray.getComponentShape(), 0.0, shouldCancel);
+      auto cancelStore = std::make_shared<CancelAfterReadDataStore<float64>>(gbcdArray.getTupleShape().copyDimensions(), gbcdArray.getComponentShape(), 0.0, shouldCancel);
       std::vector<float64> gbcdValues(gbcdArray.getSize());
       auto copyIntoBufferResult = sourceStore.copyIntoBuffer(0, nonstd::span<float64>(gbcdValues.data(), gbcdValues.size()));
       SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);

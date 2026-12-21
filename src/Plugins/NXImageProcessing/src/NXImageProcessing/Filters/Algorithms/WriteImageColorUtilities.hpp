@@ -72,7 +72,7 @@ template <typename T>
 Result<std::pair<T, T>> ScanRange(const IDataArray& array, const std::atomic_bool& shouldCancel, const std::function<void(usize, usize)>& reportRange)
 {
   const auto& store = array.getIDataStoreRefAs<AbstractDataStore<T>>();
-  const usize count = store.getNumberOfTuples();
+  const usize count = RequireTupleCount(store.getNumberOfTuples());
   if(count == 0)
   {
     return MakeErrorResult<std::pair<T, T>>(-27020, fmt::format("Write Image cannot compute the color range of empty array '{}'. Select an array with at least one tuple.", array.getName()));

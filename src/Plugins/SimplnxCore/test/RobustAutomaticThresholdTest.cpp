@@ -133,7 +133,7 @@ TEST_CASE("StorageFormatPlan: threshold output policy uses output bytes", "[Robu
   const auto* createPtr = dynamic_cast<const CreateArrayAction*>(preflight.output_actions.value().actions.front().get());
   REQUIRE(createPtr != nullptr);
   CHECK(createPtr->type() == DataType::boolean);
-  CHECK(createPtr->dims() == ShapeType{k_Tuples});
+  CHECK(createPtr->dims().requireDimensions() == ShapeType{k_Tuples});
   CHECK(createPtr->componentDims() == ShapeType{1});
   CHECK(createPtr->dataFormat().empty());
   auto applyResult = preflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);

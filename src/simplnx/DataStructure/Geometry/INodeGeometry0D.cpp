@@ -109,7 +109,7 @@ Result<> INodeGeometry0D::resizeVertexList(usize size)
 usize INodeGeometry0D::getNumberOfVertices() const
 {
   const auto* verticesPtr = getVertices();
-  return verticesPtr == nullptr ? 0 : verticesPtr->getNumberOfTuples();
+  return verticesPtr == nullptr ? 0 : RequireTupleCount(verticesPtr->getNumberOfTuples());
 }
 
 usize INodeGeometry0D::getNumberOfCells() const
@@ -135,7 +135,8 @@ BoundingBox3DfType INodeGeometry0D::getBoundingBox() const
   {
     const auto& vertexListStore = vertexList.getDataStoreRef();
 
-    for(size_t tuple = 0; tuple < vertexListStore.getNumberOfTuples(); tuple++)
+    const usize tupleCount = RequireTupleCount(vertexListStore.getNumberOfTuples());
+    for(size_t tuple = 0; tuple < tupleCount; tuple++)
     {
       float x = vertexListStore.getComponentValue(tuple, 0);
       ll[0] = (x < ll[0]) ? x : ll[0];
@@ -164,7 +165,7 @@ Result<bool> INodeGeometry0D::isPlane(usize dimensionIndex) const
     const IGeometry::SharedVertexListType& vertexList = getVerticesRef();
     const auto& vertexListStore = vertexList.getDataStoreRef();
 
-    const usize count = vertexListStore.getNumberOfTuples();
+    const usize count = RequireTupleCount(vertexListStore.getNumberOfTuples());
     if(count == 0)
     {
       return {false};
@@ -331,7 +332,7 @@ Result<> INodeGeometry0D::validate() const
   {
     return result;
   }
-  usize amNumTuples = amPtr->getNumberOfTuples();
+  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
   if(numVerts != amNumTuples)
   {
     return MakeErrorResult(

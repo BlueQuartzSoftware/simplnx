@@ -954,7 +954,12 @@ struct ExecuteBoundsStatsCalculationsScanline
   Result<> operator()(DataStructure& dataStructure, const ComputeBoundingBoxStatsInputValues* inputValues, const ImageGeom& imageGeom, const Float32AbstractDataStoreType& unifiedBoundsStore,
                       const IDataArray& inputIDataArray, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
   {
-    const usize numBounds = unifiedBoundsStore.getNumberOfTuples();
+    auto numBoundsResult = ResolveTupleCount(unifiedBoundsStore.getNumberOfTuples(), "unified bounds");
+    if(numBoundsResult.invalid())
+    {
+      return ConvertResult(std::move(numBoundsResult));
+    }
+    const usize numBounds = numBoundsResult.value();
     ThrottledMessageHandler progressThrottle(messageHandler);
     std::mutex progressMutex;
     usize completedBounds = 0;

@@ -10,7 +10,7 @@
 namespace nx::core
 {
 //------------------------------------------------------------------------------
-CreateAttributeMatrixAction::CreateAttributeMatrixAction(const DataPath& path, ShapeType shape)
+CreateAttributeMatrixAction::CreateAttributeMatrixAction(const DataPath& path, TupleShapeType shape)
 : IDataCreationAction(path)
 , m_TupleShape(std::move(shape))
 {
@@ -20,6 +20,11 @@ CreateAttributeMatrixAction::~CreateAttributeMatrixAction() noexcept = default;
 
 Result<> CreateAttributeMatrixAction::apply(DataStructure& dataStructure, Mode /*mode*/) const
 {
+  if(!m_TupleShape.getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot create '{}' before its tuple shape is resolved.", getCreatedPath().toString()));
+  }
+
   static constexpr StringLiteralType k_Prefix = "CreateAttributeMatrixAction: ";
   DataPath createdAttributeMatrixPath = getCreatedPath();
   // Check for empty Geometry DataPath

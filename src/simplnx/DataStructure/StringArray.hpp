@@ -207,9 +207,9 @@ public:
 
   usize getSize() const override;
   bool empty() const override;
-  ShapeType getTupleShape() const override;
+  TupleShapeType getTupleShape() const override;
   ShapeType getComponentShape() const override;
-  usize getNumberOfTuples() const override;
+  TupleCountType getNumberOfTuples() const override;
   usize getNumberOfComponents() const override;
 
   /**

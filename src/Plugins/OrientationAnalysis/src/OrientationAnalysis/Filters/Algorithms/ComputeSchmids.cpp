@@ -56,8 +56,18 @@ Result<> ComputeSchmids::operator()()
   polesRef[2] = 0;
   slipSystemsRef[0] = 0;
 
-  const usize featureCount = avgQuatsRef.getNumberOfTuples();
-  const usize ensembleCount = crystalStructuresRef.getNumberOfTuples();
+  auto featureCountResult = ResolveTupleCount(avgQuatsRef.getNumberOfTuples(), avgQuatsRef.getName());
+  if(featureCountResult.invalid())
+  {
+    return ConvertResult(std::move(featureCountResult));
+  }
+  const usize featureCount = featureCountResult.value();
+  auto ensembleCountResult = ResolveTupleCount(crystalStructuresRef.getNumberOfTuples(), crystalStructuresRef.getName());
+  if(ensembleCountResult.invalid())
+  {
+    return ConvertResult(std::move(ensembleCountResult));
+  }
+  const usize ensembleCount = ensembleCountResult.value();
 
   Eigen::Vector3d sampleLoading = {m_InputValues->loading_direction[0], m_InputValues->loading_direction[1], m_InputValues->loading_direction[2]};
   sampleLoading.normalize();

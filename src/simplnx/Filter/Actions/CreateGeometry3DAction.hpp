@@ -145,8 +145,8 @@ public:
 
     if(m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      cellTupleShape = cellsPtr->getTupleShape();
-      vertexTupleShape = verticesPtr->getTupleShape();
+      cellTupleShape = cellsPtr->getTupleShape().copyDimensions();
+      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
     }
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
@@ -226,14 +226,14 @@ public:
       geometry3dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, cellTupleShape, geometry3dPtr->getId());
+    auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, TupleShapeType::FromStorage(cellTupleShape), geometry3dPtr->getId());
     if(cellAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5611, fmt::format("{}CreateGeometry3DAction: Failed to create attribute matrix: '{}'", k_Prefix, cellDataPath.toString()));
     }
     geometry3dPtr->setPolyhedraAttributeMatrix(*cellAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, vertexTupleShape, geometry3dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry3dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5612, fmt::format("{}CreateGeometry3DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));

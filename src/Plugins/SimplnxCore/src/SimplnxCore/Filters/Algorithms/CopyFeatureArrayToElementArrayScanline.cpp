@@ -38,8 +38,18 @@ struct CopyFeatureToElementScanlineFunctor
     auto& createdStore = createdArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
     const usize numComps = selectedFeatureStore.getNumberOfComponents();
-    const usize numFeatures = selectedFeatureStore.getNumberOfTuples();
-    const usize numCells = featureIdsStore.getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(selectedFeatureStore.getNumberOfTuples(), "selected feature");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
+    auto numCellsResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+    if(numCellsResult.invalid())
+    {
+      return ConvertResult(std::move(numCellsResult));
+    }
+    const usize numCells = numCellsResult.value();
 
     // A feature-scale cache avoids random source gathers. It can be large when
     // feature count approaches cell count. make_unique supports bool values.

@@ -34,9 +34,21 @@ Result<> ReshapeArrayImpl(DataStructure& dataStructure, const DataPath& inputArr
 {
   auto& inputDataArray = dataStructure.getDataRefAs<ArrayType>(inputArrayPath);
   auto& outputDataArray = dataStructure.getDataRefAs<ArrayType>(outputArrayPath);
+  const auto inputShape = inputDataArray.getTupleShape();
+  const auto outputShape = outputDataArray.getTupleShape();
+  auto inputCount = ResolveTupleCount(inputShape.getNumberOfTuples(), inputArrayPath.toString());
+  if(inputCount.invalid())
+  {
+    return ConvertResult(std::move(inputCount));
+  }
+  auto outputCount = ResolveTupleCount(outputShape.getNumberOfTuples(), outputArrayPath.toString());
+  if(outputCount.invalid())
+  {
+    return ConvertResult(std::move(outputCount));
+  }
   messageHandler.sendInfoMessage(
-      fmt::format("Reshaping data array '{}' from [{}] to [{}]...", inputArrayPath.toString(), fmt::join(inputDataArray.getTupleShape(), ","), fmt::join(outputDataArray.getTupleShape(), ",")));
-  usize tuplesToCopy = std::min(inputDataArray.getNumberOfTuples(), outputDataArray.getNumberOfTuples());
+      fmt::format("Reshaping data array '{}' from [{}] to [{}]...", inputArrayPath.toString(), fmt::join(inputShape.requireDimensions(), ","), fmt::join(outputShape.requireDimensions(), ",")));
+  const usize tuplesToCopy = std::min(inputCount.value(), outputCount.value());
   auto result = copy_from_array::CopyData(inputDataArray, outputDataArray, 0, 0, tuplesToCopy);
   if(result.invalid())
   {
@@ -52,11 +64,25 @@ Result<> ReshapeNeighborListImpl(DataStructure& dataStructure, const DataPath& i
   const auto& inputNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(inputArrayPath);
   auto& outputNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(outputArrayPath);
 
-  messageHandler.sendInfoMessage(fmt::format("Reshaping neighbor list '{}' from [{}] to [{}]...", inputArrayPath.toString(), fmt::join(inputNeighborList.getTupleShape(), ","),
-                                             fmt::join(outputNeighborList.getTupleShape(), ",")));
-  for(int32 listIdx = 0; listIdx < outputNeighborList.getNumberOfTuples(); ++listIdx)
+  const auto inputShape = inputNeighborList.getTupleShape();
+  const auto outputShape = outputNeighborList.getTupleShape();
+  auto inputCount = ResolveTupleCount(inputShape.getNumberOfTuples(), inputArrayPath.toString());
+  if(inputCount.invalid())
   {
-    if(listIdx < inputNeighborList.getNumberOfTuples())
+    return ConvertResult(std::move(inputCount));
+  }
+  auto outputCount = ResolveTupleCount(outputShape.getNumberOfTuples(), outputArrayPath.toString());
+  if(outputCount.invalid())
+  {
+    return ConvertResult(std::move(outputCount));
+  }
+  messageHandler.sendInfoMessage(
+      fmt::format("Reshaping neighbor list '{}' from [{}] to [{}]...", inputArrayPath.toString(), fmt::join(inputShape.requireDimensions(), ","), fmt::join(outputShape.requireDimensions(), ",")));
+  const usize outputNeighborListTuples = outputCount.value();
+  const usize inputNeighborListTuples = inputCount.value();
+  for(int32 listIdx = 0; listIdx < outputNeighborListTuples; ++listIdx)
+  {
+    if(listIdx < inputNeighborListTuples)
     {
       outputNeighborList.setList(listIdx, inputNeighborList.getList(listIdx));
     }

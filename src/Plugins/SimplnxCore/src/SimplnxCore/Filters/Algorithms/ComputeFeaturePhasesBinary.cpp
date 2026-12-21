@@ -47,7 +47,12 @@ struct ComputeFeaturePhasesBinaryFunctor
     const auto& maskStore = maskArray.template getIDataStoreRefAs<AbstractDataStore<MaskType>>();
     auto& featurePhasesStore = featurePhasesArray.getIDataStoreRefAs<AbstractDataStore<int32>>();
 
-    const usize numCells = featureIdsStore.getNumberOfTuples();
+    auto numCellsResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+    if(numCellsResult.invalid())
+    {
+      return ConvertResult(std::move(numCellsResult));
+    }
+    const usize numCells = numCellsResult.value();
     if(numCells == 0)
     {
       return {};
@@ -58,7 +63,12 @@ struct ComputeFeaturePhasesBinaryFunctor
     auto maskBuffer = std::make_unique<MaskType[]>(chunkTuples);
     std::vector<int32> featurePhasesCache;
 
-    const usize outputTupleCount = featurePhasesStore.getNumberOfTuples();
+    auto outputTupleCountResult = ResolveTupleCount(featurePhasesStore.getNumberOfTuples(), "feature phases");
+    if(outputTupleCountResult.invalid())
+    {
+      return ConvertResult(std::move(outputTupleCountResult));
+    }
+    const usize outputTupleCount = outputTupleCountResult.value();
     for(usize cellOffset = 0; cellOffset < numCells; cellOffset += chunkTuples)
     {
       if(shouldCancel)
@@ -136,7 +146,12 @@ struct ConvertFeatureMaskFunctor
   {
     const auto& maskStore = maskArray.getIDataStoreRefAs<AbstractDataStore<MaskType>>();
     auto& outputStore = featurePhasesArray.getIDataStoreRefAs<AbstractDataStore<int32>>();
-    const usize numFeatures = maskStore.getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(maskStore.getNumberOfTuples(), "mask");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
     const usize chunkTuples = std::min(k_TargetChunkTuples, numFeatures);
     // MaskType may be bool; std::vector<bool> has no contiguous storage.
     auto maskBuffer = std::make_unique<MaskType[]>(chunkTuples);

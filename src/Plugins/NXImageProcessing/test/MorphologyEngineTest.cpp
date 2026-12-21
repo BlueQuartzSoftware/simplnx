@@ -164,7 +164,7 @@ DataPath BuildMorphologyFilterPreflightInput(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({4, 4, 3});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{3, 4, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({3, 4, 4}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   auto store = std::make_shared<DataStore<uint8>>(ShapeType{3, 4, 4}, ShapeType{1}, uint8{0});
   auto* inputPtr = DataArray<uint8>::Create(dataStructure, "Input", store, cellDataPtr->getId());
@@ -1021,7 +1021,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: binary 2D boundary igno
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({5, 5, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 5, 5}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 5, 5}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -1073,7 +1073,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: empty XY binary kernel 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({3, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 3}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 3}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -1967,17 +1967,17 @@ class OversizedVolumeDataStore : public DataStore<int32>
 public:
   OversizedVolumeDataStore(usize reportedTupleCount)
   : DataStore<int32>({1}, {1}, 0)
-  , m_ReportedTupleCount(reportedTupleCount)
+  , m_ReportedShape({reportedTupleCount})
   {
   }
 
-  usize getNumberOfTuples() const override
+  const TupleShapeType& getTupleShape() const override
   {
-    return m_ReportedTupleCount;
+    return m_ReportedShape;
   }
 
 private:
-  usize m_ReportedTupleCount = 0;
+  TupleShapeType m_ReportedShape;
 };
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: slab planner validates dimensions and store sizes", "[NXImageProcessing][MorphologyEngine]")

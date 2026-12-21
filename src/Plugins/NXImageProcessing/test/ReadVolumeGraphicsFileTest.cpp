@@ -79,7 +79,7 @@ TEST_CASE("NXImageProcessing::ReadVolumeGraphicsFileFilter - Valid filter execut
     dap = dap.createChildPath("Density");
     const Float32ArrayType& data = dataStructure.getDataRefAs<Float32ArrayType>(dap);
 
-    const size_t numTuples = data.getNumberOfTuples();
+    const size_t numTuples = RequireTupleCount(data.getNumberOfTuples());
     for(size_t i = 0; i < numTuples; i++)
     {
       REQUIRE(data[i] == 2.0F);

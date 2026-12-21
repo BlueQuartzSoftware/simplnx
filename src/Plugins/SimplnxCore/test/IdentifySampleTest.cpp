@@ -58,22 +58,22 @@ DataStructure CreateNonSquare2DMaskDataStructure(const SizeVec3Type& dims, bool 
   imageGeomPtr->setDimensions(dims);
 
   const ShapeType imageShape{dims[0], dims[1], dims[2]};
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", imageShape, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(imageShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   std::shared_ptr<AbstractDataStore<bool>> maskStore;
   if(useConfiguredStore)
   {
-    maskStore = data_store_utilities::CreateDataStore<bool>(dataStructure, k_NonSquareMaskPath, cellDataPtr->getShape(), ShapeType{1});
+    maskStore = data_store_utilities::CreateDataStore<bool>(dataStructure, k_NonSquareMaskPath, cellDataPtr->getShape().requireDimensions(), ShapeType{1});
   }
   else
   {
-    maskStore = std::make_shared<BoolDataStoreType>(cellDataPtr->getShape(), ShapeType{1}, std::optional<bool>{});
+    maskStore = std::make_shared<BoolDataStoreType>(cellDataPtr->getShape().requireDimensions(), ShapeType{1}, std::optional<bool>{});
   }
   BoolArrayType* maskPtr = BoolArrayType::Create(dataStructure, "Mask", maskStore, cellDataPtr->getId());
 
   const std::array<bool, 12> values = {true, true, false, true, true, false, false, false, true, false, false, true};
-  REQUIRE(maskPtr->getNumberOfTuples() == values.size());
+  REQUIRE(RequireTupleCount(maskPtr->getNumberOfTuples()) == values.size());
   for(usize i = 0; i < values.size(); i++)
   {
     maskPtr->setValue(i, values[i]);
@@ -114,7 +114,7 @@ void RunIdentifySampleAndCheck(DataStructure& dataStructure)
   const std::array<bool, 12> expected = {true, true, false, true, true, false, false, false, false, false, false, false};
   const DataPath maskPath = k_NonSquareImagePath.createChildPath("CellData").createChildPath("Mask");
   const auto& mask = dataStructure.getDataRefAs<BoolArrayType>(maskPath);
-  REQUIRE(mask.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(mask.getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
     INFO("linear index " << i);
@@ -219,7 +219,7 @@ TEST_CASE("SimplnxCore::IdentifySampleFilter: genuine HDF5 equivalence-page and 
   geometryPtr->setDimensions({k_Width, k_Height, 3});
   REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(geometryPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {3, k_Height, k_Width}, geometryPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({3, k_Height, k_Width}), geometryPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   geometryPtr->setCellData(*cellDataPtr);
   auto store = data_store_utilities::CreateDataStore<uint8>(dataStructure, k_NonSquareMaskPath, {3, k_Height, k_Width}, {1});

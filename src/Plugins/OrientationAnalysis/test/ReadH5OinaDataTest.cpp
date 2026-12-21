@@ -464,7 +464,7 @@ void CompareStringArrayValues(const DataStructure& dataStructure, const DataPath
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(arrayPath));
   const auto& stringArrayRef = dataStructure.getDataRefAs<StringArray>(arrayPath);
-  REQUIRE(stringArrayRef.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(stringArrayRef.getNumberOfTuples()) == expected.size());
   for(usize i = 0; i < expected.size(); i++)
   {
     INFO(fmt::format("Array '{}' index {}", arrayPath.toString(), i));
@@ -553,7 +553,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: Class 1 Analytical Oracle"
   // Class 4 invariant: the ensemble matrix always carries exactly one more tuple
   // than the file has phase groups.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_EnsembleAMPath.createChildPath(ebsdlib::AngFile::CrystalStructures)));
-  REQUIRE(dataStructure.getDataRefAs<UInt32ArrayType>(k_EnsembleAMPath.createChildPath(ebsdlib::AngFile::CrystalStructures)).getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<UInt32ArrayType>(k_EnsembleAMPath.createChildPath(ebsdlib::AngFile::CrystalStructures)).getNumberOfTuples()) == 3);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1357,7 +1357,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: genuine HDF5 batch-tail an
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(path));
     const auto& array = dataStructure.getDataRefAs<DataArray<T>>(path);
     REQUIRE(array.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-    REQUIRE(array.getNumberOfTuples() == 2 * k_ScanTuples);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == 2 * k_ScanTuples);
     for(usize witnessIdx = 0; witnessIdx < witnessIndices.size(); witnessIdx++)
     {
       INFO(name << " at tuple " << witnessIndices[witnessIdx]);

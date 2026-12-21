@@ -77,7 +77,7 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Binary correctness", "[S
   REQUIRE(imageGeomPtr->setSpacing({0.5F, 1.5F, 2.0F}).valid());
 
   const ShapeType tupleShape = {k_DimZ, k_DimY, k_DimX};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataName, tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataName, TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -161,7 +161,7 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: cancellation leaves the 
   imageGeomPtr->setDimensions({2, 2, 1});
 
   const ShapeType tupleShape = {1, 2, 2};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataName, tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataName, TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -221,7 +221,7 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Legacy scalar component 
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({1, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{1, 1, 1}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 1, 1}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   const DataPath arrayPath({"Image", "Cells", "Values"});
@@ -260,7 +260,7 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Rejects Boolean scalar a
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({1, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 1, 1}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 1, 1}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   const DataPath arrayPath({"Image", "Cells", "Values"});
@@ -294,7 +294,7 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: binary read error keeps 
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({2, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{1, 1, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 1, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   const DataPath arrayPath({"Image", "Cells", "Values"});

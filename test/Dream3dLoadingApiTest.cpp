@@ -457,7 +457,7 @@ DataStructure CreateSimpleTestDataStructure()
   REQUIRE(groupPtr != nullptr);
 
   // SmallAM holds SmallArray (10 tuples)
-  auto* smallAmPtr = AttributeMatrix::Create(dataStructure, k_SmallAttrMatName, {k_SmallArraySize}, groupPtr->getId());
+  auto* smallAmPtr = AttributeMatrix::Create(dataStructure, k_SmallAttrMatName, TupleShapeType({k_SmallArraySize}), groupPtr->getId());
   REQUIRE(smallAmPtr != nullptr);
 
   auto smallStore = std::make_unique<DataStore<int32>>(std::vector<usize>{k_SmallArraySize}, std::vector<usize>{1}, static_cast<int32>(0));
@@ -469,7 +469,7 @@ DataStructure CreateSimpleTestDataStructure()
   REQUIRE(smallArrayPtr != nullptr);
 
   // LargeAM holds LargeArray (100 tuples)
-  auto* largeAmPtr = AttributeMatrix::Create(dataStructure, k_LargeAttrMatName, {k_LargeArraySize}, groupPtr->getId());
+  auto* largeAmPtr = AttributeMatrix::Create(dataStructure, k_LargeAttrMatName, TupleShapeType({k_LargeArraySize}), groupPtr->getId());
   REQUIRE(largeAmPtr != nullptr);
 
   auto largeStore = std::make_unique<DataStore<float32>>(std::vector<usize>{k_LargeArraySize}, std::vector<usize>{1}, static_cast<float32>(0));
@@ -787,7 +787,7 @@ DataStructure CreateMultiGroupTestDataStructure()
 
   auto* groupAPtr = DataGroup::Create(dataStructure, k_GroupAName);
   REQUIRE(groupAPtr != nullptr);
-  auto* attrMatAPtr = AttributeMatrix::Create(dataStructure, k_AttrMatAName, {k_PruneArraySize}, groupAPtr->getId());
+  auto* attrMatAPtr = AttributeMatrix::Create(dataStructure, k_AttrMatAName, TupleShapeType({k_PruneArraySize}), groupAPtr->getId());
   REQUIRE(attrMatAPtr != nullptr);
 
   auto storeA1 = std::make_unique<DataStore<int32>>(std::vector<usize>{k_PruneArraySize}, std::vector<usize>{1}, static_cast<int32>(0));
@@ -808,7 +808,7 @@ DataStructure CreateMultiGroupTestDataStructure()
 
   auto* groupBPtr = DataGroup::Create(dataStructure, k_GroupBName);
   REQUIRE(groupBPtr != nullptr);
-  auto* attrMatBPtr = AttributeMatrix::Create(dataStructure, k_AttrMatBName, {k_PruneArraySize}, groupBPtr->getId());
+  auto* attrMatBPtr = AttributeMatrix::Create(dataStructure, k_AttrMatBName, TupleShapeType({k_PruneArraySize}), groupBPtr->getId());
   REQUIRE(attrMatBPtr != nullptr);
 
   auto storeB1 = std::make_unique<DataStore<float32>>(std::vector<usize>{k_PruneArraySize}, std::vector<usize>{1}, static_cast<float32>(0));
@@ -840,7 +840,7 @@ DataStructure CreateNonnumericSelectionTestDataStructure()
 
   auto* groupPtr = DataGroup::Create(dataStructure, k_NonnumericGroupName);
   REQUIRE(groupPtr != nullptr);
-  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, k_NonnumericAttrMatName, {k_NonnumericTupleCount}, groupPtr->getId());
+  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, k_NonnumericAttrMatName, TupleShapeType({k_NonnumericTupleCount}), groupPtr->getId());
   REQUIRE(attrMatPtr != nullptr);
 
   auto numericStore = std::make_unique<DataStore<int32>>(std::vector<usize>{k_NonnumericTupleCount}, std::vector<usize>{1}, 0);
@@ -925,11 +925,11 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructure loads all arrays")
   // Both arrays must exist
   const auto* smallArrayPtr = dataStructure.getDataAs<Int32ArrayType>(smallPath);
   REQUIRE(smallArrayPtr != nullptr);
-  REQUIRE(smallArrayPtr->getNumberOfTuples() == k_SmallArraySize);
+  REQUIRE(RequireTupleCount(smallArrayPtr->getNumberOfTuples()) == k_SmallArraySize);
 
   const auto* largeArrayPtr = dataStructure.getDataAs<Float32ArrayType>(largePath);
   REQUIRE(largeArrayPtr != nullptr);
-  REQUIRE(largeArrayPtr->getNumberOfTuples() == k_LargeArraySize);
+  REQUIRE(RequireTupleCount(largeArrayPtr->getNumberOfTuples()) == k_LargeArraySize);
 
   // Verify SmallArray values
   const auto& smallStore = smallArrayPtr->getDataStoreRef();
@@ -962,7 +962,7 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructureArrays loads only requested array
   // SmallArray must exist with correct data
   const auto* smallArrayPtr = dataStructure.getDataAs<Int32ArrayType>(smallPath);
   REQUIRE(smallArrayPtr != nullptr);
-  REQUIRE(smallArrayPtr->getNumberOfTuples() == k_SmallArraySize);
+  REQUIRE(RequireTupleCount(smallArrayPtr->getNumberOfTuples()) == k_SmallArraySize);
 
   const auto& smallStore = smallArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_SmallArraySize; ++i)
@@ -1051,9 +1051,9 @@ TEST_CASE("StorageFormatPlan: current metadata preserves an empty component shap
   const DataPath arrayPath({"ScalarComponents"});
   const auto* metadataArrayPtr = metadataResult.value().getDataAs<Int32ArrayType>(arrayPath);
   REQUIRE(metadataArrayPtr != nullptr);
-  REQUIRE(metadataArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(metadataArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(metadataArrayPtr->getComponentShape().empty());
-  REQUIRE(metadataArrayPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(metadataArrayPtr->getNumberOfTuples()) == 3);
   REQUIRE(metadataArrayPtr->getNumberOfComponents() == 1);
   REQUIRE(metadataArrayPtr->getStoreType() == IDataStore::StoreType::Empty);
   REQUIRE(resolver->paths == std::vector<DataPath>{arrayPath});
@@ -1064,7 +1064,7 @@ TEST_CASE("StorageFormatPlan: current metadata preserves an empty component shap
   SIMPLNX_RESULT_REQUIRE_VALID(loadedResult);
   const auto* loadedArrayPtr = loadedResult.value().getDataAs<Int32ArrayType>(arrayPath);
   REQUIRE(loadedArrayPtr != nullptr);
-  REQUIRE(loadedArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(loadedArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(loadedArrayPtr->getComponentShape().empty());
   REQUIRE(loadedArrayPtr->getSize() == 3);
   CHECK(loadedArrayPtr->getDataStoreRef().getValue(0) == 11);
@@ -1335,7 +1335,7 @@ TEST_CASE("StorageFormatPlan: legacy dataset metadata receives a validated plan"
   const auto* arrayPtr = result.value().getDataAs<Float32ArrayType>(arrayPath);
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(arrayPtr->getStoreType() == IDataStore::StoreType::Empty);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{1});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{1});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   const auto pathIter = std::find(resolver->paths.begin(), resolver->paths.end(), arrayPath);
   REQUIRE(pathIter != resolver->paths.end());
@@ -1364,7 +1364,7 @@ TEST_CASE("StorageFormatPlan: legacy Statistics attributes remain eagerly materi
   const auto* attributeArrayPtr = result.value().getDataAs<Float32ArrayType>(attributePath);
   REQUIRE(attributeArrayPtr != nullptr);
   REQUIRE(attributeArrayPtr->getStoreType() == IDataStore::StoreType::InMemory);
-  REQUIRE(attributeArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(attributeArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(attributeArrayPtr->getComponentShape() == ShapeType{1});
   CHECK(attributeArrayPtr->getDataStoreRef().getValue(0) == 4.0F);
   CHECK(attributeArrayPtr->getDataStoreRef().getValue(1) == 5.0F);
@@ -1427,7 +1427,7 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructureArrays prune verification")
   // ArrayA1 and its ancestors must exist
   const auto* arrayA1Ptr = dataStructure.getDataAs<Int32ArrayType>(k_ArrayA1Path);
   REQUIRE(arrayA1Ptr != nullptr);
-  REQUIRE(arrayA1Ptr->getNumberOfTuples() == k_PruneArraySize);
+  REQUIRE(RequireTupleCount(arrayA1Ptr->getNumberOfTuples()) == k_PruneArraySize);
   CHECK(dataStructure.getDataAs<DataGroup>(k_GroupAPath) != nullptr);
   CHECK(dataStructure.getDataAs<AttributeMatrix>(k_AttrMatAPath) != nullptr);
 
@@ -2010,7 +2010,7 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray rejects Attribute Matrix count 
   {
     auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
     REQUIRE(arrayPtr != nullptr);
-    INFO("Import incorrectly succeeded with " << arrayPtr->getNumberOfTuples() << " string tuples in a 2-tuple Attribute Matrix");
+    INFO("Import incorrectly succeeded with " << RequireTupleCount(arrayPtr->getNumberOfTuples()) << " string tuples in a 2-tuple Attribute Matrix");
     FAIL("Expected legacy string count mismatch error -4210430");
   }
   SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
@@ -2044,8 +2044,8 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray matching Attribute Matrix count
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
   auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getNumberOfTuples() == 2);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == 2);
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{2});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta"});
   unit_test::CheckArraysInheritTupleDims(loaded.value());
 }
@@ -2067,6 +2067,6 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   auto* arrayPtr = dataStructure.getDataAs<StringArray>(path);
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta", "gamma"});
 }

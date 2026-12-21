@@ -156,7 +156,7 @@ IFilter::PreflightResult FeatureFaceCurvatureFilter::preflightImpl(const DataStr
   }
 
   // auto* dataArray = dataStructure.getDataAs<IDataArray>(triangles->getFaceAttributeMatrixDataPath());
-  ShapeType tupleShape = triangleMatrixPtr->getShape();
+  const auto& tupleShape = triangleMatrixPtr->getShape();
 
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;

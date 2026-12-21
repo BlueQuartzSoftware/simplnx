@@ -163,7 +163,7 @@ IFilter::PreflightResult ComputeFeatureReferenceMisorientationsFilter::preflight
   // Create output Feature Average Misorientations
   {
     DataPath featAvgMisorientationsPath;
-    ShapeType tupleShape;
+    auto tupleShape = TupleShapeType::ExecutionDependent();
     if(pReferenceOrientationValue == 0)
     {
       auto cellFeatPath = pAvgQuatsArrayPathValue.getParent();

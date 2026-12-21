@@ -179,12 +179,12 @@ DataStructure CreateFixture(ChoicesParameter::ValueType plane, usize fixedCount 
   imagePtr->setDimensions(dimensions);
   REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", tupleShape, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(tupleShape), imagePtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imagePtr->setCellData(*cellDataPtr);
   auto store = reportingStore ? std::move(reportingStore) : data_store_utilities::CreateDataStore<T>(dataStructure, k_MaskPath, tupleShape, ShapeType{1});
   REQUIRE(store != nullptr);
-  REQUIRE(store->getTupleShape() == tupleShape);
+  REQUIRE(store->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(store->getComponentShape() == ShapeType{1});
   auto* maskPtr = DataArray<T>::Create(dataStructure, "Mask", store, cellDataPtr->getId());
   REQUIRE(maskPtr != nullptr);
@@ -246,12 +246,12 @@ void RequireOutput(const DataStructure& dataStructure, ChoicesParameter::ValueTy
   REQUIRE(image.getDimensions() == dimensions);
   REQUIRE(image.getSpacing() == FloatVec3Type(1.0F, 1.0F, 1.0F));
   REQUIRE(image.getOrigin() == FloatVec3Type(0.0F, 0.0F, 0.0F));
-  REQUIRE(cellData.getShape() == tupleShape);
-  REQUIRE(mask.getTupleShape() == tupleShape);
+  REQUIRE(cellData.getShape().requireDimensions() == tupleShape);
+  REQUIRE(mask.getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(mask.getComponentShape() == ShapeType{1});
 
   const usize xySize = dimensions[0] * dimensions[1];
-  REQUIRE(mask.getNumberOfTuples() == xySize * dimensions[2]);
+  REQUIRE(RequireTupleCount(mask.getNumberOfTuples()) == xySize * dimensions[2]);
   auto xy = std::make_unique<T[]>(xySize);
   usize trueCount = 0;
   for(usize z = 0; z < dimensions[2]; z++)

@@ -242,7 +242,8 @@ Result<> CalculateFeatureVolumes(const INodeGeometry2D::SharedFaceListType::Stor
   std::array<usize, 3> faceVertexIndices = {0, 0, 0};
   if(idsStore.getNumberOfComponents() == 2)
   {
-    for(usize i = 0; i < triangles.getNumberOfTuples(); i++)
+    const usize tupleCount = RequireTupleCount(triangles.getNumberOfTuples());
+    for(usize i = 0; i < tupleCount; i++)
     {
       if(shouldCancel)
       {
@@ -279,7 +280,8 @@ Result<> CalculateFeatureVolumes(const INodeGeometry2D::SharedFaceListType::Stor
   }
   else if(idsStore.getNumberOfComponents() == 1)
   {
-    for(usize i = 0; i < triangles.getNumberOfTuples(); i++)
+    const usize tupleCount = RequireTupleCount(triangles.getNumberOfTuples());
+    for(usize i = 0; i < tupleCount; i++)
     {
       if(shouldCancel)
       {

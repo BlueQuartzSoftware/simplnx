@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/SIMPLNXVersion.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include "SimplnxCore/Filters/Algorithms/ConcatenateDataArrays.hpp"
@@ -20,15 +21,25 @@ using namespace nx::core;
 namespace
 {
 template <typename NodeGeomType, typename GetArrayFunc>
-usize CalculateTotalTuples(std::vector<NodeGeomType*>& geomPtrs, GetArrayFunc getArray)
+Result<usize> CalculateTotalTuples(std::vector<NodeGeomType*>& geomPtrs, GetArrayFunc getArray)
 {
   usize tupleCount = 0;
   for(const auto& geomPtr : geomPtrs)
   {
     auto* arrayPtr = getArray(geomPtr);
-    tupleCount += arrayPtr->getNumberOfTuples();
+    auto count = ResolveTupleCount(arrayPtr->getNumberOfTuples(), arrayPtr->getName());
+    if(count.invalid())
+    {
+      return count;
+    }
+    if(count.value() > std::numeric_limits<usize>::max() - tupleCount)
+    {
+      return MakeErrorResult<usize>(dimension_conversion::k_ProductOverflow,
+                                    fmt::format("The combined tuple count overflows at array '{}' in geometry '{}'. Select smaller geometries.", arrayPtr->getName(), geomPtr->getName()));
+    }
+    tupleCount += count.value();
   }
-  return tupleCount;
+  return {tupleCount};
 }
 
 template <typename NodeGeomType, typename GetArrayFunc, typename GetAttrMatrixFunc>
@@ -84,7 +95,7 @@ void UpdateCellArrayIndices(NodeGeomType* outputGeomPtr, std::vector<NodeGeomTyp
     // The cellsOffset is calculated to make sure we are updating the values at the correct location in the output cell array
     std::transform(outputCellArrayPtr->begin() + cellsOffset, outputCellArrayPtr->begin() + cellsOffset + inputCellArrayPtr->getSize(), outputCellArrayPtr->begin() + cellsOffset,
                    [verticesOffset](uint64 value) -> uint64 { return value + verticesOffset; });
-    verticesOffset += inputVertexArrayPtr->getNumberOfTuples();
+    verticesOffset += RequireTupleCount(inputVertexArrayPtr->getNumberOfTuples());
     cellsOffset += inputCellArrayPtr->getSize();
   }
 }
@@ -101,7 +112,12 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
   std::map<std::string, std::vector<DataPath>> outputArrayPathsMap = RetrieveGeometryElementPaths(outputGeomPtrs, getArray, elementsArrayName, getAttrMatrix);
 
   // Calculate the total tuples across all input geometries
-  usize totalTuples = CalculateTotalTuples(inputGeoms, getArray);
+  auto total = CalculateTotalTuples(inputGeoms, getArray);
+  if(total.invalid())
+  {
+    return ConvertResult(std::move(total));
+  }
+  const usize totalTuples = total.value();
 
   // Resize the vertex/cell array
   auto* arrayPtr = getArray(outputGeomPtr);

@@ -79,11 +79,11 @@ DataStructure MakeData(const std::vector<EulerType>& eulers, const ShapeType& sh
     REQUIRE(groupPtr != nullptr);
     groupId = groupPtr->getId();
   }
-  auto* orientationsPtr = AttributeMatrix::Create(dataStructure, "Orientations", shape, groupId);
+  auto* orientationsPtr = AttributeMatrix::Create(dataStructure, "Orientations", TupleShapeType::FromStorage(shape), groupId);
   REQUIRE(orientationsPtr != nullptr);
   auto& quatsRef = CreateArray<float32>(dataStructure, InGroup(groupName, k_Quats), shape, 4, orientationsPtr->getId());
   auto& phasesRef = CreateArray<int32>(dataStructure, InGroup(groupName, k_Phases), shape, 1, orientationsPtr->getId());
-  REQUIRE(quatsRef.getNumberOfTuples() == eulers.size());
+  REQUIRE(RequireTupleCount(quatsRef.getNumberOfTuples()) == eulers.size());
   std::vector<float32> quatValues(eulers.size() * 4);
   if(phaseValues.empty())
   {
@@ -103,7 +103,7 @@ DataStructure MakeData(const std::vector<EulerType>& eulers, const ShapeType& sh
   SIMPLNX_RESULT_REQUIRE_VALID(quatsWriteResult);
   auto phasesWriteResult = phasesRef.getDataStoreRef().copyFromBuffer(0, nonstd::span<const int32>(phaseValues.data(), phaseValues.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(phasesWriteResult);
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", {5}, groupId);
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", TupleShapeType({5}), groupId);
   REQUIRE(ensemblesPtr != nullptr);
   auto& crystalStructuresRef = CreateArray<uint32>(dataStructure, InGroup(groupName, k_CrystalStructures), {5}, 1, ensemblesPtr->getId());
   const std::vector<uint32> crystalValues = {ebsdlib::CrystalStructure::UnknownCrystalStructure, ebsdlib::CrystalStructure::Hexagonal_High, ebsdlib::CrystalStructure::Hexagonal_Low,
@@ -145,7 +145,7 @@ void CheckOutput(const DataStructure& dataStructure, const std::vector<EulerType
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(quatsPath));
   const auto& outputRef = dataStructure.getDataRefAs<Float32ArrayType>(outputPath);
   REQUIRE(outputRef.getNumberOfComponents() == 1);
-  REQUIRE(outputRef.getIDataStoreRef().getTupleShape() == dataStructure.getDataRefAs<Float32ArrayType>(quatsPath).getIDataStoreRef().getTupleShape());
+  REQUIRE(outputRef.getIDataStoreRef().getTupleShape().copyDimensions() == dataStructure.getDataRefAs<Float32ArrayType>(quatsPath).getIDataStoreRef().getTupleShape().copyDimensions());
   std::vector<float32> outputValues(outputRef.getSize());
   auto outputReadResult = outputRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(outputValues.data(), outputValues.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(outputReadResult);
@@ -568,7 +568,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: empty input"
   auto ds = MakeData({}, {0});
   ExecuteAndCheck(ds, MakeArgs(), scope);
   CheckOutput(ds, {}, {0, 0, 1});
-  REQUIRE(ds.getDataRefAs<Float32ArrayType>(k_Output).getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(ds.getDataRefAs<Float32ArrayType>(k_Output).getNumberOfTuples()) == 0);
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
@@ -628,7 +628,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: tuple mismat
   unit_test::AlgorithmTestScope scope(scenario);
   const bool mismatchMask = GENERATE(false, true);
   auto ds = MakeData({{0, 30, 0}, {0, 45, 0}}, {2});
-  auto* otherPtr = AttributeMatrix::Create(ds, "Other", {3});
+  auto* otherPtr = AttributeMatrix::Create(ds, "Other", TupleShapeType({3}));
   REQUIRE(otherPtr != nullptr);
   const DataPath otherPath({"Other", "Mismatched"});
   auto args = MakeArgs({0, 0, 1}, mismatchMask);

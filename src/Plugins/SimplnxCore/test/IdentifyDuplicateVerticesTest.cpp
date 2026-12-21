@@ -38,7 +38,7 @@ void GenerateVertexGeom(DataStructure& dataStructure)
   float32 xVal = 0.0f;
   float32 yVal = 0.0f;
   float32 zVal = 0.0f;
-  for(usize i = 0; i < vertListPtr->getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(vertListPtr->getNumberOfTuples()); i++)
   {
     vertListPtr->setValue((i * 3) + 0, xVal);
     vertListPtr->setValue((i * 3) + 1, yVal);
@@ -63,7 +63,7 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Has Duplicates", "[Simp
     auto& vertexList = dataStructure.getDataRefAs<VertexGeom>(DataPath({constants::k_VertexGeometry})).getVerticesRef();
 
     // Make sure that we are in bounds
-    REQUIRE(vertexList.getNumberOfTuples() > 24);
+    REQUIRE(RequireTupleCount(vertexList.getNumberOfTuples()) > 24);
 
     // Create duplicates
     for(usize tupIndex : dupIndices)
@@ -98,7 +98,7 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Has Duplicates", "[Simp
   auto& duplicates = dataStructure.getDataRefAs<UInt8ArrayType>(k_CompDupPath);
 
   usize count = 0;
-  for(usize i = 0; i < duplicates.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(duplicates.getNumberOfTuples()); i++)
   {
     if(duplicates[i] != 0)
     {
@@ -137,7 +137,7 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: No Duplicates", "[Simpl
   auto& duplicates = dataStructure.getDataRefAs<UInt8ArrayType>(k_CompDupPath);
 
   usize count = 0;
-  for(usize i = 0; i < duplicates.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(duplicates.getNumberOfTuples()); i++)
   {
     if(duplicates[i] != 0)
     {

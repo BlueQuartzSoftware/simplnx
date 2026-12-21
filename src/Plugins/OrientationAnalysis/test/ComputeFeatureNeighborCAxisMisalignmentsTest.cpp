@@ -86,9 +86,9 @@ FixtureData CreateScaffold(usize nX, usize ny, usize nz, usize numFeatures, usiz
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({nX, ny, nz});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", ShapeType{nz, ny, nX}, td.geom->getId());
-  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", ShapeType{numFeatures}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", ShapeType{numCrystalStructures}, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType({nz, ny, nX}), td.geom->getId());
+  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", TupleShapeType({numFeatures}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", TupleShapeType({numCrystalStructures}), td.geom->getId());
 
   const ShapeType cellTupleShape = {nz, ny, nX};
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_CellDataPath.createChildPath(k_FeatureIdsName), cellTupleShape, {1});
@@ -623,15 +623,15 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborCAxisMisalignmentsFilter: 
   imageGeomPtr->setDimensions({8, 1, 1});
 
   // NeighborList + AvgQuats are 8 tuples...
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", ShapeType{8}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType({8}), imageGeomPtr->getId());
   NeighborList<int32>::Create(dataStructure, "NeighborList", ShapeType{8}, featureAmPtr->getId());
   CreateTestDataArray<float32>(dataStructure, "AvgQuats", {8}, {4}, featureAmPtr->getId());
 
   // ...but FeaturePhases is 7 tuples in a separate AttributeMatrix (the mismatch).
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", ShapeType{7}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({7}), imageGeomPtr->getId());
   CreateTestDataArray<int32>(dataStructure, "FeaturePhases", {7}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   ComputeFeatureNeighborCAxisMisalignmentsFilter filter;

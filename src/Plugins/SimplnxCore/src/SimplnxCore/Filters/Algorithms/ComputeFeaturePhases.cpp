@@ -48,8 +48,18 @@ Result<> ComputeFeaturePhases::operator()()
     return validateNumFeatResult;
   }
 
-  const usize totalPoints = featureIds.getNumberOfTuples();
-  const usize numFeatures = featurePhases.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  auto numFeaturesResult = ResolveTupleCount(featurePhases.getNumberOfTuples(), "feature phases");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   // Feature-sized caches avoid DataStore access in the cell loop. uint8 avoids vector<bool> proxy access.
   std::vector<int32> featurePhaseValues(numFeatures, 0);
   std::vector<uint8> featureSeen(numFeatures, 0);

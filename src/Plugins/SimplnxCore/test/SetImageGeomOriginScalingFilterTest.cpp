@@ -211,7 +211,7 @@ ImageGeom* MakeValidationImage(DataStructure& dataStructure, const SizeVec3Type&
   geomPtr->setDimensions(dims);
   REQUIRE(geomPtr->setSpacing(spacing).valid());
   REQUIRE(geomPtr->setOrigin(origin).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {dims[2], dims[1], dims[0]}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({dims[2], dims[1], dims[0]}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   return geomPtr;

@@ -47,7 +47,7 @@ struct IdentifySampleFunctor
     ShapeType cDims = {1};
     auto& goodVoxels = goodVoxelsPtr->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
-    const auto totalPoints = static_cast<int64>(goodVoxelsPtr->getNumberOfTuples());
+    const auto totalPoints = static_cast<int64>(RequireTupleCount(goodVoxelsPtr->getNumberOfTuples()));
 
     SizeVec3Type udims = imageGeom->getDimensions();
 

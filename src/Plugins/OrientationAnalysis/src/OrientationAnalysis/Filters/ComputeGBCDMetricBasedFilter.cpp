@@ -59,11 +59,10 @@ Parameters ComputeGBCDMetricBasedFilter::parameters() const
   Parameters params;
 
   std::vector<std::string> choices;
-  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
-  for(auto kResolutionChoicePtr : ComputeGBCDMetricBased::k_ResolutionChoices)
+  for(const auto& resolutionChoice : ComputeGBCDMetricBased::k_ResolutionChoices)
   {
-    std::string misorResStr = string_utilities::Number(static_cast<int>(kResolutionChoicePtr[0])) + " degrees for Misorientations; ";
-    std::string planeResStr = string_utilities::Number(static_cast<int>(kResolutionChoicePtr[1])) + " degrees for Plane Inclinations";
+    std::string misorResStr = string_utilities::Number(static_cast<int>(resolutionChoice[0])) + " degrees for Misorientations; ";
+    std::string planeResStr = string_utilities::Number(static_cast<int>(resolutionChoice[1])) + " degrees for Plane Inclinations";
     choices.push_back(misorResStr + planeResStr);
   }
 
@@ -173,10 +172,10 @@ IFilter::PreflightResult ComputeGBCDMetricBasedFilter::preflightImpl(const DataS
     return MakePreflightErrorResult(-7235, fmt::format("The phase of interest ({}) must be greater than 0", pPhaseOfInterestValue));
   }
 
-  const auto numEnsembles = static_cast<int>(dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue).getNumberOfTuples());
-  if(pPhaseOfInterestValue >= numEnsembles)
+  const auto numEnsembles = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue).getNumberOfTuples();
+  if(numEnsembles.has_value() && static_cast<usize>(pPhaseOfInterestValue) >= numEnsembles->value)
   {
-    return MakePreflightErrorResult(-7236, fmt::format("The phase of interest index ({}) is larger than the number of Ensembles ({})", pPhaseOfInterestValue, numEnsembles));
+    return MakePreflightErrorResult(-7236, fmt::format("The phase of interest index ({}) is larger than the number of Ensembles ({})", pPhaseOfInterestValue, numEnsembles->value));
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

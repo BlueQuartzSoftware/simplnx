@@ -92,7 +92,7 @@ IFilter::PreflightResult ComputeVectorColorsFilter::preflightImpl(const DataStru
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  std::vector<usize> vectorsTupShape = dataStructure.getDataAs<Float32ArrayType>(pVectorsArrayPathValue)->getTupleShape();
+  TupleShapeType vectorsTupShape = dataStructure.getDataAs<Float32ArrayType>(pVectorsArrayPathValue)->getTupleShape();
   {
     auto action = std::make_unique<CreateArrayAction>(DataType::uint8, vectorsTupShape, std::vector<usize>{3}, pVectorsArrayPathValue.replaceName(pCellVectorColorsArrayNameValue));
     resultOutputActions.value().appendAction(std::move(action));

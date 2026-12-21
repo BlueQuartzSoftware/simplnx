@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Filter/Output.hpp"
 #include "simplnx/simplnx_export.hpp"
 
@@ -19,7 +21,7 @@ public:
    * @param path The path where the StringArray will be created
    * @param initializeValue The initial value for all strings
    */
-  CreateStringArrayAction(const std::vector<usize>& tDims, const DataPath& path, std::string initializeValue = "");
+  CreateStringArrayAction(TupleShapeType tDims, const DataPath& path, std::string initializeValue = "");
 
   ~CreateStringArrayAction() noexcept override;
 
@@ -51,7 +53,7 @@ public:
   /**
    * @return The requested tuple shape.
    */
-  const std::vector<usize>& dims() const;
+  const TupleShapeType& dims() const;
 
   /**
    * @return The path of the StringArray to create.
@@ -65,7 +67,7 @@ public:
   std::vector<DataPath> getAllCreatedPaths() const override;
 
 private:
-  std::vector<usize> m_Dims;
+  TupleShapeType m_Dims;
   std::string m_InitializeValue;
 };
 } // namespace nx::core

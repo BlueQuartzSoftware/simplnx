@@ -22,14 +22,24 @@ Result<> nx::core::ValidateKernelAvgMisorientationsPhaseIndices(DataStructure& d
   const auto& featureIdsStoreRef = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.feature_ids_array_path).getDataStoreRef();
   const auto& cellPhasesStoreRef = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.cell_phases_array_path).getDataStoreRef();
   const auto& crystalStructuresStoreRef = dataStructure.getDataRefAs<UInt32ArrayType>(inputValues.crystal_structures_array_path).getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStoreRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStoreRef.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   if(Result<> readResult = crystalStructuresStoreRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), crystalStructuresCache.size())); readResult.invalid())
   {
     return readResult;
   }
   const usize numLaueOperations = ebsdlib::LaueOps::GetAllOrientationOps().size();
-  const usize totalTuples = featureIdsStoreRef.getNumberOfTuples();
+  auto totalTuplesResult = ResolveTupleCount(featureIdsStoreRef.getNumberOfTuples(), "feature IDs");
+  if(totalTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(totalTuplesResult));
+  }
+  const usize totalTuples = totalTuplesResult.value();
   std::vector<int32> featureIdsBuffer(k_ValidationChunkTuples);
   std::vector<int32> cellPhasesBuffer(k_ValidationChunkTuples);
   for(usize tupleOffset = 0; tupleOffset < totalTuples; tupleOffset += k_ValidationChunkTuples)

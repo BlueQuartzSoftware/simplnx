@@ -113,7 +113,7 @@ void BuildFixture(DataStructure& dataStructure, const FixtureSpec& spec)
   REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{1.0f, 1.0f, 1.0f}).valid());
 
   const std::vector<usize> tupleDims = TupleDims(spec.dims);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, tupleDims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tupleDims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, tupleDims, {1});
@@ -129,7 +129,7 @@ void BuildFixture(DataStructure& dataStructure, const FixtureSpec& spec)
     ignoredValue[i] = static_cast<int32>(500 + i);
   }
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, {spec.num_features}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType({spec.num_features}), imageGeomPtr->getId());
   auto flagsStore = data_store_utilities::CreateDataStore<bool>(dataStructure, k_FlaggedFeaturesPath, {spec.num_features}, {1});
   auto featureValueStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureValuePath, {spec.num_features}, {1});
   auto& flags = BoolArrayType::Create(dataStructure, k_ActiveName, flagsStore, featureAmPtr->getId())->getDataStoreRef();
@@ -253,11 +253,11 @@ void CheckFeatureArraysCompacted(const DataStructure& dataStructure, const std::
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath));
   const auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath);
-  REQUIRE(featureAM.getNumberOfTuples() == expectedFeatureValues.size());
+  REQUIRE(RequireTupleCount(featureAM.getNumberOfTuples()) == expectedFeatureValues.size());
   REQUIRE(ReadInt32(dataStructure, k_FeatureValuePath) == expectedFeatureValues);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(k_FlaggedFeaturesPath));
   const auto& flags = dataStructure.getDataRefAs<BoolArrayType>(k_FlaggedFeaturesPath);
-  REQUIRE(flags.getNumberOfTuples() == expectedFeatureValues.size());
+  REQUIRE(RequireTupleCount(flags.getNumberOfTuples()) == expectedFeatureValues.size());
 }
 void FillDataStructure(DataStructure& dataStructure)
 {
@@ -268,7 +268,7 @@ void FillDataStructure(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setSpacing(std::vector<float>{1, 1, 1}).valid());
 
   std::vector<size_t> tupleDims(dims.rbegin(), dims.rend());
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_CellData, tupleDims, imageGeomPtr->getId());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tupleDims), imageGeomPtr->getId());
 
   imageGeomPtr->setCellData(*attributeMatrixPtr);
 
@@ -293,14 +293,14 @@ void FillDataStructure(DataStructure& dataStructure)
 
   auto* cellVectorPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_CellVectorPath.getTargetName(), tupleDims, {2}, attributeMatrixPtr->getId());
   auto* cellBoolPtr = unit_test::CreateTestDataArray<bool>(dataStructure, k_CellBoolPath.getTargetName(), tupleDims, {1}, attributeMatrixPtr->getId());
-  for(usize i = 0; i < testFeatIdsDataStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(testFeatIdsDataStore.getNumberOfTuples()); i++)
   {
     cellVectorPtr->getDataStoreRef()[i * 2] = static_cast<int32>(i);
     cellVectorPtr->getDataStoreRef()[i * 2 + 1] = -static_cast<int32>(i);
     cellBoolPtr->getDataStoreRef()[i] = (i % 2) == 0;
   }
 
-  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, {4ULL}, imageGeomPtr->getId());
+  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType({4ULL}), imageGeomPtr->getId());
   BoolArrayType* maskArrayPtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, k_ActiveName, {4}, {1}, featureAttributeMatrixPtr->getId());
   auto& maskDataStore = maskArrayPtr->getDataStoreRef();
   maskDataStore[0] = false;
@@ -376,11 +376,11 @@ void ValidateResults(const Int32ArrayType& featureIdsResult, const AttributeMatr
 
   if constexpr(RemoveV)
   {
-    REQUIRE(cellFeatureAMResult.getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(cellFeatureAMResult.getNumberOfTuples()) == 3);
   }
   if constexpr(!RemoveV)
   {
-    REQUIRE(cellFeatureAMResult.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(cellFeatureAMResult.getNumberOfTuples()) == 4);
   }
 
   REQUIRE(testArrayResult[0] == 0);
@@ -933,7 +933,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Warning - Neighbo
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath));
       const auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath);
       const DataPath neighborListPath = k_FeatureAMPath.createChildPath("NeighborList");
-      Int32NeighborListType::Create(dataStructure, "NeighborList", featureAM.getShape(), featureAM.getId());
+      Int32NeighborListType::Create(dataStructure, "NeighborList", featureAM.getShape().requireDimensions(), featureAM.getId());
       REQUIRE(dataStructure.getData(neighborListPath) != nullptr);
 
       RemoveFlaggedFeaturesFilter filter;
@@ -957,7 +957,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Warning - Neighbo
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath));
     const auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(k_FeatureAMPath);
     const DataPath neighborListPath = k_FeatureAMPath.createChildPath("NeighborList");
-    Int32NeighborListType::Create(dataStructure, "NeighborList", featureAM.getShape(), featureAM.getId());
+    Int32NeighborListType::Create(dataStructure, "NeighborList", featureAM.getShape().requireDimensions(), featureAM.getId());
 
     RemoveFlaggedFeaturesFilter filter;
     Arguments args = MakeArgs(k_Extract, false);
@@ -1059,7 +1059,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Class 4 Invariants - Small 
   REQUIRE(newFeatureIds.size() == oldFeatureIds.size());
 
   // I1: the Feature Attribute Matrix is compacted in order; feature-level arrays are copied, not recomputed.
-  REQUIRE(featureAM.getNumberOfTuples() == numSurvivors + 1);
+  REQUIRE(RequireTupleCount(featureAM.getNumberOfTuples()) == numSurvivors + 1);
   REQUIRE(ReadInt32(dataStructure, numElementsPath) == expectedNumElements);
   REQUIRE(ReadInt32(dataStructure, featurePhasesPath) == expectedFeaturePhases);
 
@@ -1261,7 +1261,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill direct and scanline parity",
     const DataPath featureDataPath({k_DataContainer, k_CellFeatureData});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featureDataPath));
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(featureDataPath.createChildPath(k_Int32DataSet)));
-    CHECK(dataStructure.getDataRefAs<AttributeMatrix>(featureDataPath).getNumberOfTuples() == 3);
+    CHECK(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(featureDataPath).getNumberOfTuples()) == 3);
     const auto& featureValues = dataStructure.getDataRefAs<Int32ArrayType>(featureDataPath.createChildPath(k_Int32DataSet));
     REQUIRE(featureValues.getSize() == 3);
     CHECK(featureValues[0] == 0);
@@ -1305,8 +1305,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill terminates with background z
     usize zerosBefore = 0;
     {
       const auto& idsBeforeArray = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
-      idsBefore.resize(idsBeforeArray.getNumberOfTuples());
-      for(usize i = 0; i < idsBeforeArray.getNumberOfTuples(); ++i)
+      idsBefore.resize(RequireTupleCount(idsBeforeArray.getNumberOfTuples()));
+      for(usize i = 0; i < RequireTupleCount(idsBeforeArray.getNumberOfTuples()); ++i)
       {
         idsBefore[i] = idsBeforeArray[i];
         zerosBefore += idsBefore[i] == 0 ? 1 : 0;
@@ -1350,7 +1350,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill terminates with background z
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
     const auto& idsAfter = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
-    REQUIRE(idsAfter.getNumberOfTuples() == idsBefore.size());
+    REQUIRE(RequireTupleCount(idsAfter.getNumberOfTuples()) == idsBefore.size());
 
     // Feature 3 is the only flagged feature in the fixture and it occupies exactly these voxels,
     // so every other voxel must come back untouched.
@@ -1358,7 +1358,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill terminates with background z
 
     usize negativesAfter = 0;
     usize zerosAfter = 0;
-    for(usize i = 0; i < idsAfter.getNumberOfTuples(); ++i)
+    for(usize i = 0; i < RequireTupleCount(idsAfter.getNumberOfTuples()); ++i)
     {
       negativesAfter += idsAfter[i] < 0 ? 1 : 0;
       zerosAfter += idsAfter[i] == 0 ? 1 : 0;
@@ -1549,7 +1549,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Stale Arrays", "[
       const auto* featureAmPtr = dataStructure.getDataAs<AttributeMatrix>(k_FeatureAMPath);
       REQUIRE(featureAmPtr != nullptr);
       const DataPath neighborListPath = k_FeatureAMPath.createChildPath("NeighborList");
-      REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape(), featureAmPtr->getId()) != nullptr);
+      REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape().requireDimensions(), featureAmPtr->getId()) != nullptr);
 
       RemoveFlaggedFeaturesFilter filter;
       auto preflightResult = filter.preflight(dataStructure, MakeArgs(operation, false));
@@ -1578,7 +1578,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Extraction excludes nested 
   auto* nestedPtr = DataGroup::Create(dataStructure, "Nested", dataStructure.getData(k_ImageGeomPath)->getId());
   REQUIRE(nestedPtr != nullptr);
   REQUIRE(dataStructure.setAdditionalParent(sourceFeaturesPtr->getId(), nestedPtr->getId()));
-  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Ensemble", {2}, nestedPtr->getId());
+  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Ensemble", TupleShapeType({2}), nestedPtr->getId());
   REQUIRE(ensemblePtr != nullptr);
   auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {2}, {1}, ensemblePtr->getId());
   REQUIRE(phasesPtr != nullptr);

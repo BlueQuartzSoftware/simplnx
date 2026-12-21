@@ -10,13 +10,13 @@
 
 using namespace nx::core;
 
-AttributeMatrix::AttributeMatrix(DataStructure& dataStructure, std::string name, ShapeType tupleShape)
+AttributeMatrix::AttributeMatrix(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape)
 : BaseGroup(dataStructure, std::move(name))
 , m_TupleShape(std::move(tupleShape))
 {
 }
 
-AttributeMatrix::AttributeMatrix(DataStructure& dataStructure, std::string name, ShapeType tupleShape, IdType importId)
+AttributeMatrix::AttributeMatrix(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, IdType importId)
 : BaseGroup(dataStructure, std::move(name), importId)
 , m_TupleShape(std::move(tupleShape))
 {
@@ -38,7 +38,7 @@ BaseGroup::GroupType AttributeMatrix::getGroupType() const
   return GroupType::AttributeMatrix;
 }
 
-AttributeMatrix* AttributeMatrix::Create(DataStructure& dataStructure, std::string name, ShapeType tupleShape, const std::optional<IdType>& parentId)
+AttributeMatrix* AttributeMatrix::Create(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, const std::optional<IdType>& parentId)
 {
   auto data = std::shared_ptr<AttributeMatrix>(new AttributeMatrix(dataStructure, std::move(name), std::move(tupleShape)));
   if(!AttemptToAddObject(dataStructure, data, parentId))
@@ -48,7 +48,7 @@ AttributeMatrix* AttributeMatrix::Create(DataStructure& dataStructure, std::stri
   return data.get();
 }
 
-AttributeMatrix* AttributeMatrix::Import(DataStructure& dataStructure, std::string name, ShapeType tupleShape, IdType importId, const std::optional<IdType>& parentId)
+AttributeMatrix* AttributeMatrix::Import(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, IdType importId, const std::optional<IdType>& parentId)
 {
   auto data = std::shared_ptr<AttributeMatrix>(new AttributeMatrix(dataStructure, std::move(name), std::move(tupleShape), importId));
   if(!AttemptToAddObject(dataStructure, data, parentId))
@@ -95,38 +95,39 @@ bool AttributeMatrix::canInsert(const DataObject* obj) const
     return false;
   }
 
-  const ShapeType arrayTupleShape = arrayObjectPtr->getTupleShape();
-
-  const usize totalTuples = std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
-  const usize incomingTupleCount = std::accumulate(arrayTupleShape.cbegin(), arrayTupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
-
-  return (totalTuples == incomingTupleCount);
+  return m_TupleShape.compareTupleCount(arrayObjectPtr->getTupleShape()) == ShapeComparison::Equal;
 }
 
-const ShapeType& AttributeMatrix::getShape() const
+const TupleShapeType& AttributeMatrix::getShape() const
 {
   return m_TupleShape;
 }
 
-usize AttributeMatrix::getNumberOfTuples() const
+TupleCountType AttributeMatrix::getNumberOfTuples() const
 {
-  return std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
+  return m_TupleShape.getNumberOfTuples();
 }
 
 Result<> AttributeMatrix::resizeTuples(ShapeType tupleShape)
 {
-  m_TupleShape = std::move(tupleShape);
+  try
+  {
+    m_TupleShape = TupleShapeType::FromStorage(tupleShape);
+  } catch(const std::exception& error)
+  {
+    return MakeErrorResult(-6035, fmt::format("AttributeMatrix '{}' failed to resize to shape [{}]: {}", getName(), fmt::join(tupleShape, ", "), error.what()));
+  }
   auto childArrays = findAllChildrenOfType<IArray>();
   for(const auto& array : childArrays)
   {
-    Result<> resizeResult = array->resizeTuples(m_TupleShape);
+    Result<> resizeResult = array->resizeTuples(tupleShape);
     if(resizeResult.invalid())
     {
       const std::vector<DataPath> childPaths = array->getDataPaths();
       const std::string childPath = childPaths.empty() ? array->getName() : childPaths.front().toString();
       for(Error& error : resizeResult.errors())
       {
-        error.message = fmt::format("AttributeMatrix '{}' failed to resize child array '{}' to shape [{}]: {}", getName(), childPath, fmt::join(m_TupleShape, ", "), error.message);
+        error.message = fmt::format("AttributeMatrix '{}' failed to resize child array '{}' to shape [{}]: {}", getName(), childPath, fmt::join(tupleShape, ", "), error.message);
       }
       return resizeResult;
     }
@@ -138,13 +139,18 @@ Result<> AttributeMatrix::validate() const
 {
   Result<> result;
   auto childArrays = findAllChildrenOfType<IArray>();
-  usize numTuples = getNumberOfTuples();
+  const auto numTuples = getNumberOfTuples();
   for(const auto& array : childArrays)
   {
-    if(array->getNumberOfTuples() != numTuples)
+    const auto childCount = array->getNumberOfTuples();
+    if(!childCount.has_value() || !numTuples.has_value())
     {
-      result = MergeResults(result, MakeErrorResult(-4701, fmt::format("AttributeMatrix '{}' has {} tuples but the contained IArray object '{}' has {} total tuples.", getName(), numTuples,
-                                                                       array->getName(), array->getNumberOfTuples())));
+      return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("AttributeMatrix '{}' or its child '{}' still has an execution-dependent count.", getName(), array->getName()));
+    }
+    if(childCount->value != numTuples->value)
+    {
+      result = MergeResults(result, MakeErrorResult(-4701, fmt::format("AttributeMatrix '{}' has {} tuples but the contained IArray object '{}' has {} total tuples.", getName(), numTuples->value,
+                                                                       array->getName(), childCount->value)));
     }
   }
   return result;

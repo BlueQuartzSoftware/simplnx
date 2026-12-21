@@ -148,7 +148,7 @@ IFilter::PreflightResult SliceTriangleGeometryFilter::preflightImpl(const DataSt
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
 
-  std::vector<size_t> tDims = {1};
+  const TupleShapeType tDims({1});
   const std::vector<size_t> compDims = {1};
   {
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pSliceIdArrayNameValue);
@@ -159,10 +159,11 @@ IFilter::PreflightResult SliceTriangleGeometryFilter::preflightImpl(const DataSt
   if(pHaveRegionIdsValue)
   {
     const auto& regionIds = dataStructure.getDataRefAs<Int32ArrayType>(pRegionIdArrayPathValue);
-    if(regionIds.getNumberOfTuples() != triGeom.getNumberOfFaces())
+    const auto regionIdsCount = regionIds.getNumberOfTuples();
+    if(regionIdsCount.has_value() && regionIdsCount->value != triGeom.getNumberOfFaces())
     {
       return MakePreflightErrorResult(-62104, fmt::format("Region Ids '{}' has {} tuples but the Triangle Geometry '{}' has {} faces. Select a face (triangle) array.",
-                                                          pRegionIdArrayPathValue.toString(), regionIds.getNumberOfTuples(), pCADDataContainerNameValue.toString(), triGeom.getNumberOfFaces()));
+                                                          pRegionIdArrayPathValue.toString(), regionIdsCount->value, pCADDataContainerNameValue.toString(), triGeom.getNumberOfFaces()));
     }
 
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pRegionIdArrayPathValue.getTargetName());

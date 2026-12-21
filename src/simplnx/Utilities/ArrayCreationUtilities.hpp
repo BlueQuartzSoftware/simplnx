@@ -29,11 +29,17 @@
 namespace nx::core::array_creation_utilities
 {
 /**
+ * @brief Checks the parent before allocating an array for ordinary matrix insertion.
+ * @return An error when the matrix cannot yet establish the required number of rows.
+ */
+[[nodiscard]] SIMPLNX_EXPORT Result<> ValidateTupleParent(const DataObject* parentPtr, const DataPath& parentPath);
+
+/**
  * @brief Tests projected in-memory use against cached total physical memory.
  * @param dataStructure Supplies current in-memory usage.
  * @param requiredMemory Specifies bytes for the new allocation.
  * @return True only when projected use is less than total physical memory.
- * @pre The usage sum fits in uint64.
+ * An execution-dependent total cannot establish that an allocation fits.
  */
 SIMPLNX_EXPORT bool CheckMemoryRequirement(const DataStructure& dataStructure, uint64 requiredMemory);
 
@@ -79,6 +85,10 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
       return MakeErrorResult(-260, fmt::format("CreateArray: Parent object '{}' does not exist", parentPath.toString()));
     }
 
+    if(auto result = array_creation_utilities::ValidateTupleParent(parentObjectPtr, parentPath); result.invalid())
+    {
+      return result;
+    }
     dataObjectId = parentObjectPtr->getId();
   }
 
@@ -135,7 +145,16 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     // Execute rejects an in-memory array whose projected use reaches total physical memory.
     if(isInCore && !CheckMemoryRequirement(dataStructure, requiredMemory))
     {
-      uint64 totalMemory = requiredMemory + dataStructure.memoryUsage();
+      const auto memory = dataStructure.getMemoryUsageEstimate();
+      if(!memory.has_value())
+      {
+        return returnFailure(MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot estimate memory for '{}' until input tuple counts are resolved.", path.toString())));
+      }
+      if(*memory > std::numeric_limits<uint64>::max() - requiredMemory)
+      {
+        return returnFailure(MakeErrorResult(-264, fmt::format("The projected memory for '{}' exceeds the addressable size. Use disk-backed storage.", path.toString())));
+      }
+      const uint64 totalMemory = requiredMemory + *memory;
       uint64 availableMemory = memory_utilities::GetTotalMemory();
       return returnFailure(MakeErrorResult(-264, fmt::format("Cannot create array '{}': the DataStructure would require {} bytes total, "
                                                              "but only {} bytes of RAM are available. Consider enabling out-of-core "
@@ -154,10 +173,10 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     const memory_utilities::SystemMemoryInfo info = memory_utilities::GetSystemMemoryInfo();
     const double availableGiB = std::max(0.0, info.total_gb - info.used_gb);
     const uint64 availableBytes = static_cast<uint64>(availableGiB * k_BytesPerGiB);
-    if(isInCore && WouldExceedAvailableMemory(dataStructure.memoryUsage(), requiredMemory, availableBytes))
+    if(const auto estimate = dataStructure.getMemoryUsageEstimate(); isInCore && estimate.has_value() && WouldExceedAvailableMemory(*estimate, requiredMemory, availableBytes))
     {
       const double requiredGiB = static_cast<double>(requiredMemory) / k_BytesPerGiB;
-      const double projectedGiB = (static_cast<double>(dataStructure.memoryUsage()) + static_cast<double>(requiredMemory)) / k_BytesPerGiB;
+      const double projectedGiB = (static_cast<double>(*estimate) + static_cast<double>(requiredMemory)) / k_BytesPerGiB;
       result.warnings().emplace_back(Warning{.code = -271,
                                              .message = fmt::format("Creating array '{}' (~{:.1f} GB) would bring in-core memory to ~{:.1f} GB, "
                                                                     "above this machine's currently-available ~{:.1f} GB. It may swap badly or "
@@ -206,8 +225,8 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
   }
   const usize numTuples = std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
   const std::string selectedDisplay = resolvedFormat.empty() ? Preferences::k_InMemoryFormat.str() : resolvedFormat;
-  if(nullptr == store || store->getDataType() != GetDataType<T>() || store->getTupleShape() != tupleShape || store->getComponentShape() != compShape || store->getNumberOfTuples() != numTuples ||
-     store->getNumberOfComponents() != numComponents)
+  if(nullptr == store || store->getDataType() != GetDataType<T>() || store->getTupleShape().requireDimensions() != tupleShape || store->getComponentShape() != compShape ||
+     RequireTupleCount(store->getNumberOfTuples()) != numTuples || store->getNumberOfComponents() != numComponents)
   {
     return returnFailure(MakeErrorResult(-265, fmt::format("CreateArray: Factory returned an incompatible numeric store for array '{}' with selected format '{}'.", path.toString(), selectedDisplay)));
   }
@@ -253,8 +272,8 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     if(parentObjectPtr->getDataObjectType() == DataObject::Type::AttributeMatrix)
     {
       auto* attrMatrixPtr = dynamic_cast<AttributeMatrix*>(parentObjectPtr);
-      std::string amShape = fmt::format("Attribute Matrix Tuple Dims: {}", string_utilities::FormatDimensions(attrMatrixPtr->getShape()));
-      std::string arrayShape = fmt::format("Data Array Tuple Shape: {}", string_utilities::FormatDimensions(store->getTupleShape()));
+      std::string amShape = fmt::format("Attribute Matrix Tuple Dims: {}", string_utilities::FormatDimensions(attrMatrixPtr->getShape().requireDimensions()));
+      std::string arrayShape = fmt::format("Data Array Tuple Shape: {}", string_utilities::FormatDimensions(store->getTupleShape().requireDimensions()));
       return returnFailure(
           MakeErrorResult(-268, fmt::format("CreateArray: Unable to create Data Array '{}' inside Attribute matrix '{}'. Mismatch of tuple dimensions. The created Data Array must have the same tuple "
                                             "dimensions or the same total number of tuples.\n{}\n{}",

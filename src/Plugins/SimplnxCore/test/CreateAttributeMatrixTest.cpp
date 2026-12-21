@@ -57,7 +57,7 @@ TEST_CASE("SimplnxCore::CreateAttributeMatrixFilter(Invalid Parameters)", "[Simp
 
   SECTION("Section 2")
   {
-    AttributeMatrix::Create(dataStructure, "AttributeMatrix1", {1ULL});
+    AttributeMatrix::Create(dataStructure, "AttributeMatrix1", TupleShapeType({1ULL}));
     args.insert(CreateAttributeMatrixFilter::k_DataObjectPath, std::make_any<DataPath>(DataPath({"AttributeMatrix1", "AttributeMatrix2"})));
     args.insert(CreateAttributeMatrixFilter::k_TupleDims_Key, std::make_any<DynamicTableParameter::ValueType>(kTupleDims));
   }
@@ -105,7 +105,7 @@ TEST_CASE("SimplnxCore::CreateAttributeMatrix: Dimension fixed-only boundaries a
     auto execute = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Dimensions"})));
-    REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Dimensions"})).getShape() == ShapeType{0});
+    REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Dimensions"})).getShape().requireDimensions() == ShapeType{0});
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
   else

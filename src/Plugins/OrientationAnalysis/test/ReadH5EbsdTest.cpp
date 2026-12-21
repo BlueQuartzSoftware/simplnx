@@ -190,7 +190,7 @@ void CompareNumericArrays(const IDataArray& generatedDataArray, const IDataArray
   REQUIRE(generatedDataArray.getDataType() == exemplarDataArray.getDataType());
   if(bitExact)
   {
-    REQUIRE(generatedDataArray.getTupleShape() == exemplarDataArray.getTupleShape());
+    REQUIRE(generatedDataArray.getTupleShape().copyDimensions() == exemplarDataArray.getTupleShape().copyDimensions());
     REQUIRE(generatedDataArray.getComponentShape() == exemplarDataArray.getComponentShape());
   }
   switch(generatedDataArray.getDataType())

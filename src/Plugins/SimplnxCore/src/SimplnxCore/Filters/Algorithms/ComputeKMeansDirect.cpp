@@ -101,7 +101,7 @@ public:
    */
   void operator()()
   {
-    usize numTuples = m_InputArray.getNumberOfTuples();
+    usize numTuples = RequireTupleCount(m_InputArray.getNumberOfTuples());
     int32 numCompDims = m_InputArray.getNumberOfComponents();
 
     std::mt19937_64 gen(m_Seed);
@@ -314,6 +314,11 @@ Result<> ComputeKMeansDirect::operator()()
 
   auto* clusteringArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->clustering_array_path);
 
+  auto clusteringCount = ResolveTupleCount(clusteringArrayPtr->getNumberOfTuples(), clusteringArrayPtr->getName());
+  if(clusteringCount.invalid())
+  {
+    return ConvertResult(std::move(clusteringCount));
+  }
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   if(m_InputValues->use_mask)
   {
@@ -327,7 +332,7 @@ Result<> ComputeKMeansDirect::operator()()
   }
   else
   {
-    maskCompare = std::make_unique<AllTrueMaskCompare>(clusteringArrayPtr->getNumberOfTuples());
+    maskCompare = std::make_unique<AllTrueMaskCompare>(clusteringCount.value());
   }
 
   if(maskCompare->countTrueValues() == 0)

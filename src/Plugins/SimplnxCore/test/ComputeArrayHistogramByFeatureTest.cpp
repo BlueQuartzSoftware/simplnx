@@ -6,12 +6,14 @@
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
+#include <memory>
 
 #include <any>
 #include <array>
@@ -249,14 +251,14 @@ std::vector<int32> ExecuteInt32ModalCase(unit_test::AlgorithmTestScope& scope, c
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(histogramPath.createChildPath("Modal Bin Ranges")));
   const auto& modal = dataStructure.getDataRefAs<NeighborList<int32>>(histogramPath.createChildPath("Modal Bin Ranges"));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
-  if(modal.getNumberOfTuples() == 0)
+  if(RequireTupleCount(modal.getNumberOfTuples()) == 0)
   {
     return {};
   }
   if(modalResults != nullptr)
   {
-    modalResults->resize(modal.getNumberOfTuples());
-    for(usize feature = 0; feature < modal.getNumberOfTuples(); ++feature)
+    modalResults->resize(RequireTupleCount(modal.getNumberOfTuples()));
+    for(usize feature = 0; feature < RequireTupleCount(modal.getNumberOfTuples()); ++feature)
     {
       (*modalResults)[feature] = modal.getList(feature);
     }
@@ -361,18 +363,18 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: All Histogram Calculatio
     REQUIRE(dataGroupPtr != nullptr);
     auto* histArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(histogram));
     REQUIRE(histArrayPtr != nullptr);
-    REQUIRE(histArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(histArrayPtr->getNumberOfTuples()) == 3);
     REQUIRE(histArrayPtr->getNumberOfComponents() == 5);
     auto* rangesArrayPtr = dataStructure.getDataAs<Int32ArrayType>(histogramPath.createChildPath(ranges));
     REQUIRE(rangesArrayPtr != nullptr);
-    REQUIRE(rangesArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(rangesArrayPtr->getNumberOfTuples()) == 3);
     REQUIRE(rangesArrayPtr->getNumberOfComponents() == 10);
     auto* mostPopulatedBinArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(mostPopulatedBin));
     REQUIRE(mostPopulatedBinArrayPtr != nullptr);
-    REQUIRE(mostPopulatedBinArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(mostPopulatedBinArrayPtr->getNumberOfTuples()) == 3);
     auto* modalBinRangesArrayPtr = dataStructure.getDataAs<NeighborList<int32>>(histogramPath.createChildPath(modalBinRanges));
     REQUIRE(modalBinRangesArrayPtr != nullptr);
-    REQUIRE(modalBinRangesArrayPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(modalBinRangesArrayPtr->getNumberOfTuples()) == 3);
 
     auto modalBinRange0 = (*modalBinRangesArrayPtr).getList(0);
     auto modalBinRange1 = (*modalBinRangesArrayPtr).getList(1);
@@ -509,6 +511,38 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Reports out-of-range cou
   REQUIRE(overflowMessages.size() == 2);
   CHECK_THAT(overflowMessages[0], Catch::Matchers::StartsWith("2 ") && Catch::Matchers::EndsWith(" First"));
   CHECK_THAT(overflowMessages[1], Catch::Matchers::StartsWith("1 ") && Catch::Matchers::EndsWith(" Second"));
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Pending feature IDs preserve known input mismatches", "[SimplnxCore][ComputeArrayHistogramByFeature]")
+{
+  DataStructure data;
+  REQUIRE(Int32ArrayType::Create(data, "FeatureIds", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(UInt8ArrayType::Create(data, "Mask", std::make_shared<unit_test::PendingDataStore<uint8>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "First", {3}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Second", {4}, {1}) != nullptr);
+  const bool useMask = GENERATE(false, true);
+  const bool reverse = GENERATE(false, true);
+  CAPTURE(useMask, reverse);
+  const ComputeArrayHistogramByFeatureFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NewDataGroupPath_Key, std::make_any<DataPath>(DataPath({"Histograms"})));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_UseMask_Key, std::make_any<bool>(useMask));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Mask"})));
+  MultiArraySelectionParameter::ValueType paths = {DataPath({reverse ? "Second" : "First"}), DataPath({"Pending"})};
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(paths));
+  const auto valid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(valid.output_actions);
+
+  paths.emplace_back(DataPath({reverse ? "First" : "Second"}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(paths));
+  const auto invalid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+  const auto& error = invalid.output_actions.errors().front();
+  REQUIRE(error.code == -57209);
+  CHECK(error.message.find("First") != std::string::npos);
+  CHECK(error.message.find("Second") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects invalid output shapes before execution", "[SimplnxCore][ComputeArrayHistogram]")
@@ -935,7 +969,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: degenerate data range mo
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(output.createChildPath("Bin Ranges")));
   const auto& modal = dataStructure.getDataRefAs<NeighborList<float32>>(output.createChildPath("Modal Bin Ranges"));
   const auto& ranges = dataStructure.getDataRefAs<Float32ArrayType>(output.createChildPath("Bin Ranges"));
-  REQUIRE(modal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(modal.getNumberOfTuples()) == 2);
   for(usize feature = 0; feature < 2; ++feature)
   {
     CHECK(modal.getList(feature) == std::vector<float32>{expected[feature], expected[feature]});

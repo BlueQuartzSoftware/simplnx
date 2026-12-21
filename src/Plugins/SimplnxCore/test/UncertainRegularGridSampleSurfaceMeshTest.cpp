@@ -54,7 +54,7 @@ DataStructure CreateSamplingFixtureInput()
   SIMPLNX_RESULT_REQUIRE_VALID(facesResult);
   triangleGeomPtr->setVertices(*verticesPtr);
   triangleGeomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, {1}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, TupleShapeType({1}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr = Int32ArrayType::Create(dataStructure, constants::k_FaceLabels, data_store_utilities::CreateDataStore<int32>(dataStructure, k_FaceLabelsPath, {1}, {2}), faceDataPtr->getId());
@@ -121,10 +121,10 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: tuple order
   CHECK(imageGeomPtr->getDimensions() == SizeVec3Type{2, 3, 4});
   CHECK(imageGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(imageGeomPtr->getSpacing() == FloatVec3Type{1, 2, 5});
-  CHECK(matrixPtr->getShape() == ShapeType{4, 3, 2});
-  CHECK(labelsPtr->getTupleShape() == ShapeType{4, 3, 2});
+  CHECK(matrixPtr->getShape().requireDimensions() == ShapeType{4, 3, 2});
+  CHECK(labelsPtr->getTupleShape().copyDimensions() == ShapeType{4, 3, 2});
   CHECK(labelsPtr->getComponentShape() == ShapeType{1});
-  CHECK(labelsPtr->getNumberOfTuples() == 24);
+  CHECK(RequireTupleCount(labelsPtr->getNumberOfTuples()) == 24);
   unit_test::CheckArraysInheritTupleDims(output);
 }
 
@@ -230,7 +230,7 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Ray exits l
   SIMPLNX_RESULT_REQUIRE_VALID(facesResult);
   triangleGeomPtr->setVertices(*verticesArrayPtr);
   triangleGeomPtr->setFaceList(*facesArrayPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, ShapeType{12}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, constants::k_FaceData, TupleShapeType({12}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* faceLabelsPtr = Int32ArrayType::Create(dataStructure, constants::k_FaceLabels, data_store_utilities::CreateDataStore<int32>(dataStructure, k_FaceLabelsPath, {12}, {2}), faceDataPtr->getId());
@@ -284,7 +284,7 @@ void CreateSamplingTetrahedron(DataStructure& ds)
   SIMPLNX_RESULT_REQUIRE_VALID(write);
   auto faceWrite = geom.getFacesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint64>(faces));
   SIMPLNX_RESULT_REQUIRE_VALID(faceWrite);
-  auto labels = CreateArrayAction(DataType::int32, {4}, {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
+  auto labels = CreateArrayAction(DataType::int32, TupleShapeType({4}), {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(labels);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"})));
   auto& array = ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"}));
@@ -327,7 +327,7 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling bo
       SIMPLNX_RESULT_REQUIRE_VALID(result.result);
       REQUIRE_NOTHROW(repeated.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"})));
       const auto& ids = repeated.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"}));
-      REQUIRE(ids.getNumberOfTuples() == 1);
+      REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 1);
       CHECK(ids[0] == 1);
     }
   }

@@ -231,11 +231,11 @@ void RunColorRoundtripForType(unit_test::AlgorithmTestScenario scenario)
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 4, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* scalarPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
   auto& scalarStore = scalarPtr->getDataStoreRef();
-  for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
   {
     // Signed types (and floats) span negatives (-8..7) so the roundtrip exercises negative-input
     // normalization; unsigned types keep the plain 0..15 ramp. The oracle (Create Color Map) reads
@@ -312,8 +312,8 @@ void RunColorRoundtripForType(unit_test::AlgorithmTestScenario scenario)
   // Compare only the RGB values.
   // This keeps the test valid if a reader returns RGBA data.
   const usize readComps = readArrayPtr->getNumberOfComponents();
-  const usize numPixels = readStore.getNumberOfTuples();
-  REQUIRE(numPixels == expectedRgbStore.getNumberOfTuples());
+  const usize numPixels = RequireTupleCount(readStore.getNumberOfTuples());
+  REQUIRE(numPixels == RequireTupleCount(expectedRgbStore.getNumberOfTuples()));
   for(usize p = 0; p < numPixels; p++)
   {
     for(usize c = 0; c < 3; c++)
@@ -332,7 +332,7 @@ IFilter::PreflightResult RunFormatPreflightForType(const std::string& fileName, 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 4, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<T>(dataStructure, "Scalar", {1, 4, 4}, {numComponents}, cellAmPtr->getId());
 
@@ -375,9 +375,9 @@ DataPath CreateWriteImageNumericMask(DataStructure& dataStructure, const std::ar
   const DataPath cellsPath({"NumericImage", "CellData"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(cellsPath));
   const auto& cells = dataStructure.getDataRefAs<AttributeMatrix>(cellsPath);
-  auto* maskPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Mask", cells.getShape(), {1}, cells.getId());
+  auto* maskPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Mask", cells.getShape().requireDimensions(), {1}, cells.getId());
   REQUIRE((maskPtr != nullptr));
-  REQUIRE((maskPtr->getNumberOfTuples() == Size));
+  REQUIRE((RequireTupleCount(maskPtr->getNumberOfTuples()) == Size));
   for(usize index = 0; index < Size; ++index)
   {
     maskPtr->getDataStoreRef().setValue(index, values.at(index));
@@ -954,7 +954,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: range scan reads bounded scalar 
   auto* geometryPtr = ImageGeom::Create(dataStructure, "NumericImage");
   REQUIRE((geometryPtr != nullptr));
   geometryPtr->setDimensions({k_Width, k_Height, 2});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "CellData", shape, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(shape), geometryPtr->getId());
   REQUIRE((cellsPtr != nullptr));
   geometryPtr->setCellData(*cellsPtr);
   auto store = std::make_shared<WriteImageReadProbeStore<float64>>(shape, false, false);
@@ -1127,7 +1127,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Single-slice write omits the ind
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 4, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<uint8>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
 
@@ -1189,7 +1189,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: MHA preserves ITK scala
   imageGeomPtr->setDimensions({3, 1, 2});
   REQUIRE(imageGeomPtr->setOrigin({10.0f, 20.0f, 40.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 2.0f, 4.0f}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {2, 1, 3}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({2, 1, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* imageDataPtr = unit_test::CreateTestDataArray<TestType>(dataStructure, "ImageData", {2, 1, 3}, {1}, cellDataPtr->getId());
   auto& imageStore = imageDataPtr->getDataStoreRef();
@@ -1235,7 +1235,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: MHA preserves ITK scala
   const DataPath readArrayPath = readGeomPath.createChildPath("CellData").createChildPath("ImageData");
   REQUIRE_NOTHROW(readDataStructure.getDataRefAs<DataArray<TestType>>(readArrayPath));
   const auto& readStore = readDataStructure.getDataRefAs<DataArray<TestType>>(readArrayPath).getDataStoreRef();
-  REQUIRE(readStore.getNumberOfTuples() == expectedValues.size());
+  REQUIRE(RequireTupleCount(readStore.getNumberOfTuples()) == expectedValues.size());
   for(usize index = 0; index < expectedValues.size(); ++index)
   {
     CHECK(readStore[index] == static_cast<TestType>(expectedValues[index]));
@@ -1254,7 +1254,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: MHA maps metadata for every plan
   imageGeomPtr->setDimensions({3, 2, 2});
   REQUIRE(imageGeomPtr->setOrigin({10.0f, 20.0f, 40.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 2.0f, 4.0f}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {2, 2, 3}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({2, 2, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
   unit_test::CreateTestDataArray<uint8>(dataStructure, "ImageData", {2, 2, 3}, {1}, cellDataPtr->getId());
 
@@ -1321,7 +1321,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: MHA preserves ITK component coun
       DataStructure dataStructure;
       auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
       imageGeomPtr->setDimensions({2, 1, 1});
-      auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 1, 2}, imageGeomPtr->getId());
+      auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 2}), imageGeomPtr->getId());
       imageGeomPtr->setCellData(*cellDataPtr);
       auto* imageDataPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "ImageData", {1, 1, 2}, {componentCount}, cellDataPtr->getId());
       auto& imageStore = imageDataPtr->getDataStoreRef();
@@ -1373,7 +1373,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: validates fill characters and pr
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({2, 1, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {2, 1, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({2, 1, 2}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
   unit_test::CreateTestDataArray<uint8>(dataStructure, "ImageData", {2, 1, 2}, {1}, cellDataPtr->getId());
 
@@ -1403,7 +1403,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Color table preflight validation
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 4, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   // A 3-component array (invalid for color-table mode).
   unit_test::CreateTestDataArray<uint8>(dataStructure, "RGBInput", {1, 4, 4}, {3}, cellAmPtr->getId());
@@ -1503,11 +1503,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table 3D multi-slic
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({dimX, dimY, dimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {dimZ, dimY, dimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dimZ, dimY, dimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* scalarPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Scalar", {dimZ, dimY, dimX}, {1}, cellAmPtr->getId());
   auto& scalarStore = scalarPtr->getDataStoreRef();
-  for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
   {
     scalarStore[i] = static_cast<float32>(i); // 0..59 ramp
   }
@@ -1590,7 +1590,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table 3D multi-slic
     REQUIRE(readArrayPtr != nullptr);
     const auto& readStore = readArrayPtr->getDataStoreRef();
     const usize readComps = readArrayPtr->getNumberOfComponents();
-    REQUIRE(readStore.getNumberOfTuples() == sliceCount * sliceH * sliceW);
+    REQUIRE(RequireTupleCount(readStore.getNumberOfTuples()) == sliceCount * sliceH * sliceW);
 
     for(usize s = 0; s < sliceCount; s++)
     {
@@ -1698,7 +1698,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Format-aware write-type prefligh
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({4, 4, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<uint8>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1734,11 +1734,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
       DataStructure dataStructure;
       auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
       imageGeomPtr->setDimensions({4, 4, 1});
-      auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+      auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
       imageGeomPtr->setCellData(*cellAmPtr);
       auto* scalarPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
       auto& scalarStore = scalarPtr->getDataStoreRef();
-      for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+      for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
       {
         scalarStore[i] = static_cast<float32>(i);
       }
@@ -1747,7 +1747,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
       {
         auto* maskPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Mask", {1, 4, 4}, {1}, cellAmPtr->getId());
         auto& maskStore = maskPtr->getDataStoreRef();
-        for(usize i = 0; i < maskStore.getNumberOfTuples(); i++)
+        for(usize i = 0; i < RequireTupleCount(maskStore.getNumberOfTuples()); i++)
         {
           maskStore[i] = 1;
         }
@@ -1758,7 +1758,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
       {
         auto* maskPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Mask", {1, 4, 4}, {1}, cellAmPtr->getId());
         auto& maskStore = maskPtr->getDataStoreRef();
-        for(usize i = 0; i < maskStore.getNumberOfTuples(); i++)
+        for(usize i = 0; i < RequireTupleCount(maskStore.getNumberOfTuples()); i++)
         {
           maskStore[i] = true;
         }
@@ -1819,11 +1819,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
     imageGeomPtr->setDimensions({4, 4, 1});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
     auto& scalarStore = scalarPtr->getDataStoreRef();
-    for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
     {
       scalarStore[i] = 5.0F; // constant -> arrayMin == arrayMax
     }
@@ -1865,7 +1865,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
     REQUIRE(readArrayPtr != nullptr);
     const auto& readStore = readArrayPtr->getDataStoreRef();
     const usize readComps = readArrayPtr->getNumberOfComponents();
-    const usize numPixels = readStore.getNumberOfTuples();
+    const usize numPixels = RequireTupleCount(readStore.getNumberOfTuples());
     REQUIRE(numPixels == 16);
     for(usize p = 0; p < numPixels; p++)
     {
@@ -1900,12 +1900,12 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Flip output image about X or Y a
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
     imageGeomPtr->setDimensions({dimX, dimY, 1});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, dimY, dimX}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, dimY, dimX}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Scalar", {1, dimY, dimX}, {1}, cellAmPtr->getId());
     auto& scalarStore = scalarPtr->getDataStoreRef();
-    REQUIRE(pixelValues.size() == scalarStore.getNumberOfTuples());
-    for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+    REQUIRE(pixelValues.size() == RequireTupleCount(scalarStore.getNumberOfTuples()));
+    for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
     {
       scalarStore[i] = pixelValues[i];
     }
@@ -1941,7 +1941,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Flip output image about X or Y a
     // Confirmed by manual run: a single-channel (grayscale) PNG reads back as 1 component. Compare
     // only the first channel regardless, so the assertion stays meaningful if a reader ever widens it.
     const usize numPixels = dimX * dimY;
-    REQUIRE(readStore.getNumberOfTuples() == numPixels);
+    REQUIRE(RequireTupleCount(readStore.getNumberOfTuples()) == numPixels);
 
     std::vector<uint8> result(numPixels);
     for(usize i = 0; i < numPixels; i++)
@@ -2008,11 +2008,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Output flip composes with the co
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
     imageGeomPtr->setDimensions({4, 4, 1});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 4, 4}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Scalar", {1, 4, 4}, {1}, cellAmPtr->getId());
     auto& scalarStore = scalarPtr->getDataStoreRef();
-    for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
     {
       scalarStore[i] = static_cast<float32>(i); // 0..15 ramp
     }
@@ -2050,7 +2050,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Output flip composes with the co
     REQUIRE(readArrayPtr != nullptr);
     const auto& readStore = readArrayPtr->getDataStoreRef();
     const usize readComps = readArrayPtr->getNumberOfComponents();
-    const usize numPixels = readStore.getNumberOfTuples();
+    const usize numPixels = RequireTupleCount(readStore.getNumberOfTuples());
     REQUIRE(numPixels == 16);
 
     std::vector<uint8> result(numPixels * 3);
@@ -2116,7 +2116,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar preflight validation",
     imageGeomPtr->setDimensions({200, 100, 1});
     REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
     imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 100, 200}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 100, 200}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     DataPath arrayPath = cellPath.createChildPath("Data");
     switch(dataType)
@@ -2199,11 +2199,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar pads the written image
     imageGeomPtr->setDimensions({k_DimX, k_DimY, 1});
     REQUIRE(imageGeomPtr->setSpacing({0.5f, 0.5f, 1.0f}).valid());
     imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, k_DimY, k_DimX}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, k_DimY, k_DimX}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Scalar", {1, k_DimY, k_DimX}, {1}, cellAmPtr->getId());
     auto& scalarStore = scalarPtr->getDataStoreRef();
-    for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
     {
       scalarStore[i] = static_cast<uint8>(i % 251); // asymmetric ramp
     }
@@ -2368,7 +2368,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar composes with flip and
   imageGeomPtr->setDimensions({3, 2, 1});
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 2, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 2, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* rgbPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Rgb", {1, 2, 3}, {3}, cellAmPtr->getId());
   auto& rgbStore = rgbPtr->getDataStoreRef();
@@ -2443,11 +2443,11 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar on XZ-plane slices loc
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
   REQUIRE(imageGeomPtr->setSpacing({0.5f, 1.0f, 1.0f}).valid());
   imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* scalarPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Scalar", {k_DimZ, k_DimY, k_DimX}, {1}, cellAmPtr->getId());
   auto& scalarStore = scalarPtr->getDataStoreRef();
-  for(usize i = 0; i < scalarStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(scalarStore.getNumberOfTuples()); i++)
   {
     scalarStore[i] = static_cast<uint8>(i % 251);
   }
@@ -2524,13 +2524,13 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: groups YZ slices into caller-own
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto countingStore = std::make_shared<ExtentCountingDataStore<uint8>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0});
   auto* scalarPtr = DataArray<uint8>::Create(dataStructure, scalarPath.getTargetName(), countingStore, cellAmPtr->getId());
   REQUIRE(scalarPtr != nullptr);
-  for(usize tupleIdx = 0; tupleIdx < countingStore->getNumberOfTuples(); ++tupleIdx)
+  for(usize tupleIdx = 0; tupleIdx < RequireTupleCount(countingStore->getNumberOfTuples()); ++tupleIdx)
   {
     countingStore->setValue(tupleIdx, static_cast<uint8>(tupleIdx % 251));
   }
@@ -2587,14 +2587,14 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: groups color and mask YZ slices 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto scalarStore = std::make_shared<ExtentCountingDataStore<float32>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0F);
   auto maskStore = std::make_shared<ExtentCountingDataStore<uint8>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{1});
   REQUIRE(DataArray<float32>::Create(dataStructure, scalarPath.getTargetName(), scalarStore, cellAmPtr->getId()) != nullptr);
   REQUIRE(DataArray<uint8>::Create(dataStructure, maskPath.getTargetName(), maskStore, cellAmPtr->getId()) != nullptr);
-  for(usize tupleIdx = 0; tupleIdx < scalarStore->getNumberOfTuples(); ++tupleIdx)
+  for(usize tupleIdx = 0; tupleIdx < RequireTupleCount(scalarStore->getNumberOfTuples()); ++tupleIdx)
   {
     scalarStore->setValue(tupleIdx, static_cast<float32>(tupleIdx));
     maskStore->setValue(tupleIdx, tupleIdx % 5 == 0 ? uint8{0} : uint8{1});
@@ -2663,7 +2663,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: reads direct XY slices into sepa
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto countingStore = std::make_shared<ExtentCountingDataStore<uint8>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{7});
   REQUIRE(DataArray<uint8>::Create(dataStructure, scalarPath.getTargetName(), countingStore, cellAmPtr->getId()) != nullptr);
@@ -2711,7 +2711,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: reads color and mask XY slices i
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto scalarStore = std::make_shared<ExtentCountingDataStore<float32>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 2.0F);
   auto maskStore = std::make_shared<ExtentCountingDataStore<uint8>>(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{1});
@@ -2767,7 +2767,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: rejects a source-group grant sma
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   imageGeomPtr->setDimensions({k_DimX, k_DimY, k_DimZ});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<uint8>(dataStructure, scalarPath.getTargetName(), {k_DimZ, k_DimY, k_DimX}, {1}, cellAmPtr->getId());
 

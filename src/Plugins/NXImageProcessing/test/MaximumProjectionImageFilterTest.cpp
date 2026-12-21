@@ -26,7 +26,7 @@ TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: In-place discards si
   const DataPath cellDataPath = inputPath.getParent();
   auto* cellAmPtr = dataStructure.getDataAs<AttributeMatrix>(cellDataPath);
   REQUIRE(cellAmPtr != nullptr);
-  const ShapeType cellShape = cellAmPtr->getShape();
+  const ShapeType cellShape = cellAmPtr->getShape().requireDimensions();
   auto extraStore = data_store_utilities::CreateDataStore<int16>(dataStructure, cellDataPath.createChildPath("Extra"), cellShape, {1});
   REQUIRE(DataArray<int16>::Create(dataStructure, "Extra", extraStore, cellAmPtr->getId()) != nullptr);
 
@@ -87,7 +87,7 @@ TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: Preflight guards (pr
     imageGeomPtr->setDimensions({4, 4, 4});
     REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
     REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     const DataPath inputPath({"Image Geometry", "CellData", "Input"});
     auto store = data_store_utilities::CreateDataStore<float32>(dataStructure, inputPath, cellShape, {3}); // 3-component (non-scalar)
@@ -138,12 +138,12 @@ TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: Warning names discar
   const DataPath geomPath({"Image Geometry"});
   auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geomPath);
   const DataPath featurePath = geomPath.createChildPath("Cell Feature Data");
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Feature Data", {2}, imageGeom.getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Feature Data", TupleShapeType({2}), imageGeom.getId()) != nullptr);
   const DataPath extraPath = inputPath.getParent().createChildPath(extraName.empty() ? "Extra" : extraName);
   if(!extraName.empty())
   {
     auto& cellAM = dataStructure.getDataRefAs<AttributeMatrix>(inputPath.getParent());
-    auto store = data_store_utilities::CreateDataStore<int16>(dataStructure, extraPath, cellAM.getShape(), {1});
+    auto store = data_store_utilities::CreateDataStore<int16>(dataStructure, extraPath, cellAM.getShape().requireDimensions(), {1});
     REQUIRE(Int16ArrayType::Create(dataStructure, extraName, store, cellAM.getId()) != nullptr);
   }
   MaximumProjectionImageFilter filter;
@@ -180,7 +180,7 @@ TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: Warning names discar
   }
   REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geomPath).getDimensions() == SizeVec3Type{1, 3, 3});
   const auto& output = dataStructure.getDataRefAs<Float32ArrayType>(inputPath.getParent().createChildPath("Output"));
-  REQUIRE(output.getNumberOfTuples() == 9);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 9);
   for(usize slot = 0; slot < 9; ++slot)
   {
     // X columns are {3*s, 3*s+1, 3*s+2}: max = 3*s+2.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataObject.hpp"
@@ -56,9 +58,9 @@ public:
 
   /**
    * @brief Returns the tuple shape.
-   * @return ShapeType The shape of the tuples
+   * @return The complete tuple shape, including its resolution state.
    */
-  virtual ShapeType getTupleShape() const = 0;
+  virtual TupleShapeType getTupleShape() const = 0;
 
   /**
    * @brief Returns the component shape.
@@ -67,16 +69,24 @@ public:
   virtual ShapeType getComponentShape() const = 0;
 
   /**
-   * @brief Returns the number of tuples.
-   * @return usize
+   * @brief Returns the number of tuples, or nullopt while the count depends on execution.
    */
-  virtual usize getNumberOfTuples() const = 0;
+  virtual TupleCountType getNumberOfTuples() const = 0;
 
   /**
    * @brief Returns the number of components per tuple.
    * @return usize
    */
   virtual usize getNumberOfComponents() const = 0;
+
+  /**
+   * @brief Returns the tuple count times the component count, or nullopt when the tuple count depends on execution.
+   * Each NeighborList tuple represents one list. Use getSize() to count the individual values stored in all lists.
+   */
+  [[nodiscard]] std::optional<usize> getElementCount() const
+  {
+    return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());
+  }
 
   /**
    * @brief Swaps the tuple values between the 2 indices

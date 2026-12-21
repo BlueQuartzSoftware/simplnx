@@ -58,7 +58,7 @@ DataStructure InitializeImageDataStructure()
   dims[1] = 5;
   dims[2] = 5;
 
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, dims, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
 
   Int32ArrayType* inputArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_InputArrayName, dims, std::vector<usize>{1}, cellAmPtr->getId());
   (*inputArrayPtr)[0] = 1;
@@ -89,7 +89,7 @@ DataStructure InitializeImageDataStructure()
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, dims, imageGeomPtr->getId());
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
   Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, dims, std::vector<usize>{6}, featureAmPtr->getId());
 
   return dataStructure;
@@ -158,7 +158,7 @@ void BuildBenchmarkDataStructure(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto inputStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_InputArrayPath, cellTupleShape, {1});
@@ -179,7 +179,7 @@ void BuildBenchmarkDataStructure(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(inputStoreWriteResult);
   }
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, {k_BenchmarkNumBounds}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({k_BenchmarkNumBounds}), imageGeomPtr->getId());
   auto boundsStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_UnifiedBoundsPath, {k_BenchmarkNumBounds}, {k_BenchmarkBoundsComponents});
   auto* boundsArrayPtr = Float32ArrayType::Create(dataStructure, k_UnifiedBoundsName, boundsStore, featureAmPtr->getId());
   REQUIRE(boundsArrayPtr != nullptr);
@@ -1094,7 +1094,7 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Attribute Matrix Handling
   const DataPath newAMPath = k_GeomPath.createChildPath(k_NewAMName);
   auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(newAMPath);
   REQUIRE(amPtr != nullptr);
-  REQUIRE(amPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(amPtr->getNumberOfTuples()) == 2);
 
   auto* lengthArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(newAMPath.createChildPath(k_Length));
   REQUIRE(lengthArrayPtr != nullptr);
@@ -1122,7 +1122,7 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Attribute Matrix Handling
 
   constexpr StringLiteralType k_NewAmName = "newAM";
 
-  AttributeMatrix::Create(dataStructure, k_NewAmName, ShapeType(1, 1));
+  AttributeMatrix::Create(dataStructure, k_NewAmName, TupleShapeType::FromStorage(ShapeType(1, 1)));
 
   {
     ComputeBoundingBoxStatsFilter filter;
@@ -1203,14 +1203,14 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median ranks", "[SimplnxC
   geomPtr->setDimensions({values.size(), 1, 1});
   REQUIRE(geomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(geomPtr->setSpacing({1, 1, 1}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, {1, 1, values.size()}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({1, 1, values.size()}), geomPtr->getId());
   geomPtr->setCellData(*cellsPtr);
   auto* inputPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_InputArrayName, ShapeType{1, 1, values.size()}, ShapeType{1}, cellsPtr->getId());
   for(usize i = 0; i < values.size(); i++)
   {
     (*inputPtr)[i] = values[i];
   }
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, {2}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}), geomPtr->getId());
   auto* boundsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, ShapeType{2}, ShapeType{6}, featuresPtr->getId());
   const std::array<float32, 12> boxValues = {0, 0, 0, static_cast<float32>(values.size()), 1, 1, 0, 0, 0, 1, 1, 1};
   for(usize i = 0; i < boxValues.size(); i++)
@@ -1245,14 +1245,14 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median of large values", 
   geomPtr->setDimensions({values.size(), 1, 1});
   REQUIRE(geomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(geomPtr->setSpacing({1, 1, 1}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, {1, 1, values.size()}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({1, 1, values.size()}), geomPtr->getId());
   geomPtr->setCellData(*cellsPtr);
   auto* inputPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_InputArrayName, ShapeType{1, 1, values.size()}, ShapeType{1}, cellsPtr->getId());
   for(usize i = 0; i < values.size(); i++)
   {
     (*inputPtr)[i] = values[i];
   }
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, {2}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}), geomPtr->getId());
   auto* boundsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, ShapeType{2}, ShapeType{6}, featuresPtr->getId());
   // Box 0 contains all values; box 1 contains the middle pair.
   const float32 boxEnd = static_cast<float32>(values.size());
@@ -1285,7 +1285,7 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median does not require m
   geomPtr->setDimensions({count, 1, 1});
   REQUIRE(geomPtr->setSpacing({2, 3, 5}).valid());
   REQUIRE(geomPtr->setOrigin({10, 20, 30}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, {1, 1, count}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({1, 1, count}), geomPtr->getId());
   geomPtr->setCellData(*cellsPtr);
   auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_InputArrayName, ShapeType{1, 1, count}, ShapeType{1}, cellsPtr->getId());
   (*valuesPtr)[0] = evenCount ? 2 : 7;
@@ -1293,7 +1293,7 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median does not require m
   {
     (*valuesPtr)[1] = 6;
   }
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, {1}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({1}), geomPtr->getId());
   auto* boundsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, ShapeType{1}, ShapeType{6}, featuresPtr->getId());
   const std::array<float32, 6> boundValues = {10, 20, 30, evenCount ? 14.0F : 12.0F, 23, 35};
   for(usize i = 0; i < boundValues.size(); i++)

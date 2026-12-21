@@ -11,8 +11,8 @@ TEST_CASE("EmptyStringStore: basic metadata")
   EmptyStringStore store(tupleShape);
 
   REQUIRE(store.size() == 5);
-  REQUIRE(store.getNumberOfTuples() == 5);
-  REQUIRE(store.getTupleShape() == tupleShape);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 5);
+  REQUIRE(store.getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(store.empty() == false);
   REQUIRE(store.isPlaceholder() == true);
 }
@@ -42,14 +42,14 @@ TEST_CASE("EmptyStringStore: deep copy preserves placeholder status")
 
   REQUIRE(copy->isPlaceholder() == true);
   REQUIRE(copy->size() == 4);
-  REQUIRE(copy->getTupleShape() == ShapeType{4});
+  REQUIRE(copy->getTupleShape().copyDimensions() == ShapeType{4});
 }
 
 TEST_CASE("EmptyStringStore: resize")
 {
   EmptyStringStore store({2});
   REQUIRE(store.resizeTuples({10}).valid());
-  REQUIRE(store.getNumberOfTuples() == 10);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 10);
   REQUIRE(store.size() == 10);
 }
 

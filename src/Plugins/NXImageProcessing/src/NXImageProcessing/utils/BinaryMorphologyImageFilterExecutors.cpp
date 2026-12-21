@@ -148,7 +148,7 @@ struct BinaryMorphologyCompositeExecuteFn
       // Opening = erode(boundaryToForeground=true) -> dilate(boundaryToForeground=false). No padding. ONE
       // same-extent scratch: erode(in) -> scratch; dilate(scratch) -> out. Each pass reads a store distinct
       // from the one it writes.
-      auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       if(Result<> r = ApplyBinaryMorphology<T>(inStore, *scratch, dims, se, MorphOp::Erode, fgT, bgT, /*boundaryToForeground=*/true, inArray, outArray, should_cancel, message_handler); r.invalid())
       {
         return r;
@@ -164,7 +164,7 @@ struct BinaryMorphologyCompositeExecuteFn
     if(!safe_border)
     {
       // SafeBorder == false: plain two-pass composition on the original extent. ONE same-extent scratch.
-      auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       if(Result<> r = ApplyBinaryMorphology<T>(inStore, *scratch, dims, se, MorphOp::Dilate, fgT, bgT, /*boundaryToForeground=*/false, inArray, outArray, should_cancel, message_handler); r.invalid())
       {
         return r;

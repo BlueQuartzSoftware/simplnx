@@ -125,7 +125,7 @@ IFilter::PreflightResult ComputeEuclideanDistMapFilter::preflightImpl(const Data
 
   // Get the Cell Data Array, so we get the tuple shape correct
   const auto& cellDataArray = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
-  ShapeType tupleShape = cellDataArray.getTupleShape();
+  TupleShapeType tupleShape = cellDataArray.getTupleShape();
   DataType outputDataType = DataType::int32;
   if(!pCalcManhattanDistValue)
   {

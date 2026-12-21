@@ -38,7 +38,7 @@ DataStructure CreateTestData()
   ImageGeom* iGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeometryName);
   std::vector<usize> dims = {5, 5, 5};
   iGeomPtr->setDimensions(dims);
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, {dims[2], dims[1], dims[0]}, iGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, TupleShapeType({dims[2], dims[1], dims[0]}), iGeomPtr->getId());
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsArrayName, {dims[2], dims[1], dims[0]}, {1}, cellAmPtr->getId());
   featureIdsPtr->fill(0);
@@ -80,7 +80,7 @@ DataStructure CreateTestData()
   featureIdsStore[67] = 3;
   featureIdsStore[68] = 3;
 
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAttrMatrixName, {4}, iGeomPtr->getId());
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAttrMatrixName, TupleShapeType({4}), iGeomPtr->getId());
 
   ShapeType compDims = {6};
   UInt32ArrayType* rectPtr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_RectCoordsExemplaryArrayName, {4}, {6}, featureAmPtr->getId());
@@ -115,7 +115,7 @@ Int32ArrayType* CreateLargeBlockTestData(DataStructure& dataStructure)
   imageGeomPtr->setDimensions({k_LargeDim, k_LargeDim, k_LargeDim});
 
   const ShapeType cellShape = {k_LargeDim, k_LargeDim, k_LargeDim};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath featureIdsPath{{k_ImageGeometryName, k_CellAttrMatrixName, k_FeatureIdsArrayName}};
@@ -142,7 +142,7 @@ Int32ArrayType* CreateLargeBlockTestData(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }
 
-  AttributeMatrix::Create(dataStructure, k_FeatureAttrMatrixName, {k_NumBlockFeatures + 1}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAttrMatrixName, TupleShapeType({k_NumBlockFeatures + 1}), imageGeomPtr->getId());
   return featureIdsPtr;
 }
 
@@ -184,9 +184,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureRectFilter: Valid filter execution", "[Sim
   const UInt32ArrayType& exemplaryCoords = dataStructure.getDataRefAs<UInt32ArrayType>({{k_ImageGeometryName, k_FeatureAttrMatrixName, k_RectCoordsExemplaryArrayName}});
   const auto& exemplaryCoordsDataStore = exemplaryCoords.getDataStoreRef();
 
-  REQUIRE(coordsDataStore.getNumberOfTuples() == exemplaryCoordsDataStore.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(coordsDataStore.getNumberOfTuples()) == RequireTupleCount(exemplaryCoordsDataStore.getNumberOfTuples()));
   REQUIRE(coordsDataStore.getNumberOfComponents() == exemplaryCoordsDataStore.getNumberOfComponents());
-  for(usize tuple = 1; tuple < coordsDataStore.getNumberOfTuples(); tuple++)
+  for(usize tuple = 1; tuple < RequireTupleCount(coordsDataStore.getNumberOfTuples()); tuple++)
   {
     for(usize comp = 0; comp < coordsDataStore.getNumberOfComponents(); comp++)
     {

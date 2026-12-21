@@ -20,7 +20,7 @@ public:
    * @brief Returns the tuple shape.
    * @return ShapeType The shape of the tuples in the array
    */
-  ShapeType getTupleShape() const override
+  TupleShapeType getTupleShape() const override
   {
     return getIDataStoreRef().getTupleShape();
   }

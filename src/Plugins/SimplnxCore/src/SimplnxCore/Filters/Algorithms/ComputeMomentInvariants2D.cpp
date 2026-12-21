@@ -458,7 +458,7 @@ public:
    */
   Result<> operator()() const
   {
-    const int32 numFeatures = static_cast<int32>(m_FeatureRect.getNumberOfTuples());
+    const int32 numFeatures = static_cast<int32>(RequireTupleCount(m_FeatureRect.getNumberOfTuples()));
     ParallelDataAlgorithm dataAlg;
     dataAlg.setRange(1, numFeatures);
     dataAlg.setParallelizationEnabled(true);
@@ -532,9 +532,19 @@ public:
     constexpr usize k_MatrixDimension = k_MaxOrder + 1;
     constexpr usize k_CellChunkSize = 64ULL * 1024ULL;
 
-    const usize numFeatures = m_FeatureRect.getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(m_FeatureRect.getNumberOfTuples(), "feature rectangles");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
     const usize numRectComponents = m_FeatureRect.getNumberOfComponents();
-    const usize numCells = m_FeatureIds.getNumberOfTuples();
+    auto numCellsResult = ResolveTupleCount(m_FeatureIds.getNumberOfTuples(), "Feature IDs");
+    if(numCellsResult.invalid())
+    {
+      return ConvertResult(std::move(numCellsResult));
+    }
+    const usize numCells = numCellsResult.value();
 
     // Feature buffers avoid a full cell cache but can be large for many features.
     // NOLINTNEXTLINE(modernize-avoid-c-arrays) -- Runtime-sized buffer; std::array cannot represent this extent.
@@ -763,7 +773,12 @@ Result<> ComputeMomentInvariants2D::operator()()
     centralMomentsPtr = &m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->central_moments_array_path);
   }
 
-  const usize numFeatures = featureRect.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(featureRect.getNumberOfTuples(), "feature rectangles");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   ThrottledMessageHandler progressThrottle(m_MessageHandler);
   progressThrottle.reset(numFeatures > 0 ? numFeatures - 1 : 0, "Computing moment invariants");
   std::mutex progressMutex;

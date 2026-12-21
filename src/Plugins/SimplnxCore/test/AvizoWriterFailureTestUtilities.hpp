@@ -135,7 +135,7 @@ void CheckSecondBlockFailure(bool writeBinary, bool existingDestination,
   imageGeomPtr->setDimensions({65537, 1, 1});
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", {1, 1, 65537}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 65537}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   store->throw_allocation = throwAllocation;

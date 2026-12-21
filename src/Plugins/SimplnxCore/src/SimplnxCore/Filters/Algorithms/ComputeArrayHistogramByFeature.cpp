@@ -45,7 +45,12 @@ namespace
 Result<usize> FindFeatureCount(const AbstractDataStore<int32>& featureIdsStore, const std::atomic_bool& shouldCancel)
 {
   constexpr usize k_ChunkTuples = 65536;
-  const usize numTuples = featureIdsStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(numTuplesResult.invalid())
+  {
+    return numTuplesResult;
+  }
+  const usize numTuples = numTuplesResult.value();
   std::vector<int32> buffer(k_ChunkTuples);
   int32 maxFeatureId = -1;
   for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
@@ -197,7 +202,7 @@ public:
    */
   void compute(usize start, usize end) const
   {
-    const usize numTuples = m_FeatureIdsStore.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_FeatureIdsStore.getNumberOfTuples());
     const usize numCurrentFeatures = end - start;
 
     auto [length, min, max, summation, modalMaps] = histogram_utilities::concurrent::CalculateFeatureHasDataStats(m_InputStore, m_FeatureIdsStore, start, end, m_Mask, {}, m_ShouldCancel);
@@ -830,12 +835,12 @@ Result<> GenerateScanlineHistogram(const IDataArray& inputArray, IDataArray& bin
   auto& binRangesStore = binRangesArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   auto& countsStore = countsArray.getDataStoreRef();
   auto& mostPopulatedStore = mostPopulatedArray.getDataStoreRef();
-  const usize tupleCount = featureIdsStore.getNumberOfTuples();
-  if(inputStore.getNumberOfTuples() != tupleCount || (maskStore != nullptr && maskStore->getNumberOfTuples() != tupleCount))
+  const usize tupleCount = RequireTupleCount(featureIdsStore.getNumberOfTuples());
+  if(RequireTupleCount(inputStore.getNumberOfTuples()) != tupleCount || (maskStore != nullptr && RequireTupleCount(maskStore->getNumberOfTuples()) != tupleCount))
   {
     return MakeErrorResult(-23805, fmt::format("ComputeArrayHistogramByFeature: input array '{}' has {} tuples, FeatureIds has {} tuples, and mask {} has {} tuples. These tuple counts must match.",
-                                               inputArray.getName(), inputStore.getNumberOfTuples(), tupleCount, maskStore == nullptr ? "is disabled" : "array",
-                                               maskStore == nullptr ? 0 : maskStore->getNumberOfTuples()));
+                                               inputArray.getName(), RequireTupleCount(inputStore.getNumberOfTuples()), tupleCount, maskStore == nullptr ? "is disabled" : "array",
+                                               maskStore == nullptr ? 0 : RequireTupleCount(maskStore->getNumberOfTuples())));
   }
 
   std::vector<uint64> lengths(numFeatures, 0);
@@ -1367,6 +1372,24 @@ Result<> ComputeArrayHistogramByFeature::operator()()
   const auto& featureIdsArray = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   const auto& featureIdsStore = featureIdsArray.getDataStoreRef();
 
+  const IDataArray* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
+  if(maskArrayPtr != nullptr)
+  {
+    auto count = ResolveTupleCount(maskArrayPtr->getNumberOfTuples(), maskArrayPtr->getName());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+  }
+  for(const auto& path : selectedArrayPaths)
+  {
+    const auto& array = m_DataStructure.getDataRefAs<IDataArray>(path);
+    auto count = ResolveTupleCount(array.getNumberOfTuples(), array.getName());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+  }
   // Discover the feature count before output changes so entry cancellation preserves existing output values.
   Result<usize> featureCountResult = FindFeatureCount(featureIdsStore, m_ShouldCancel);
   if(featureCountResult.invalid())
@@ -1389,12 +1412,9 @@ Result<> ComputeArrayHistogramByFeature::operator()()
     }
 
     const auto* inputDataPtr = m_DataStructure.getDataAs<IDataArray>(selectedArrayPaths[i]);
-    const IDataArray* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
     auto* binRangesPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->created_bin_range_data_paths.at(i));
     auto* countsArrayPtr = m_DataStructure.getDataAs<DataArray<uint64>>(m_InputValues->created_histogram_counts_data_paths.at(i));
     auto* mostPopulatedArrayPtr = m_DataStructure.getDataAs<DataArray<uint64>>(m_InputValues->created_bin_most_populated_data_paths.at(i));
-    auto& counts = countsArrayPtr->getDataStoreRef();
-    auto& mostPopulated = mostPopulatedArrayPtr->getDataStoreRef();
     INeighborList* modalBinRangesPtr = nullptr;
     if(m_InputValues->created_bin_modal_ranges_data_paths.has_value())
     {
@@ -1408,17 +1428,19 @@ Result<> ComputeArrayHistogramByFeature::operator()()
       {
         return resizeResult;
       }
-      resizeResult = counts.resizeTuples({numFeatures});
+      resizeResult = countsArrayPtr->resizeTuples({numFeatures});
       if(resizeResult.invalid())
       {
         return resizeResult;
       }
-      resizeResult = mostPopulated.resizeTuples({numFeatures});
+      resizeResult = mostPopulatedArrayPtr->resizeTuples({numFeatures});
       if(resizeResult.invalid())
       {
         return resizeResult;
       }
 
+      auto& counts = countsArrayPtr->getDataStoreRef();
+      auto& mostPopulated = mostPopulatedArrayPtr->getDataStoreRef();
       std::unique_ptr<mask_compare_utilities::MaskCompare> mask = nullptr;
       if(m_InputValues->use_mask)
       {

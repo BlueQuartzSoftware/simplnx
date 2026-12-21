@@ -51,9 +51,9 @@ TEST_CASE("SimplnxCore::TriangleCentroidFilter", "[SimplnxCore][TriangleCentroid
 
   DataStructure dataStructure;
   TriangleGeom& acuteTriangle = *TriangleGeom::Create(dataStructure, k_TriangleGeometryName);
-  AttributeMatrix* faceDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, {k_FaceTupleCount}, acuteTriangle.getId());
+  AttributeMatrix* faceDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry2D::k_FaceAttributeMatrixName, TupleShapeType({k_FaceTupleCount}), acuteTriangle.getId());
   acuteTriangle.setFaceAttributeMatrix(*faceDataPtr);
-  AttributeMatrix* vertDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, {k_VertexTupleCount}, acuteTriangle.getId());
+  AttributeMatrix* vertDataPtr = AttributeMatrix::Create(dataStructure, INodeGeometry0D::k_VertexAttributeMatrixName, TupleShapeType({k_VertexTupleCount}), acuteTriangle.getId());
   acuteTriangle.setVertexAttributeMatrix(*vertDataPtr);
   const auto* vertexListPtr = CreateVertexList(acuteTriangle, vertDataPtr->getId());
   const auto* facesListPtr = CreateFaceList(acuteTriangle, faceDataPtr->getId());

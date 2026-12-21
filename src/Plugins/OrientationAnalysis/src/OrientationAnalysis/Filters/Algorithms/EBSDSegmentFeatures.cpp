@@ -59,14 +59,24 @@ Result<> EBSDSegmentFeatures::operator()()
   m_CrystalStructures = getDataStructure().getDataAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
 
   // Validate positive, unmasked Phases with slice-sized reads before the boolean neighbor callback uses them.
-  const usize numCrystalStructures = m_CrystalStructures->getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(m_CrystalStructures->getNumberOfTuples(), m_CrystalStructures->getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   const SizeVec3Type dimensions = gridGeomPtr->getDimensions();
   const usize scanBatchSize = std::max<usize>(1, static_cast<usize>(dimensions[0]) * static_cast<usize>(dimensions[1]));
   std::vector<int32> cellPhasesBuffer(scanBatchSize);
   std::vector<uint8> maskBuffer(scanBatchSize, 1);
   IDataArray* maskArrayPtr = m_InputValues->use_mask ? getDataStructure().getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
   auto& cellPhasesStoreRef = m_CellPhases->getDataStoreRef();
-  const usize numCells = cellPhasesStoreRef.getNumberOfTuples();
+  auto numCellsResult = ResolveTupleCount(cellPhasesStoreRef.getNumberOfTuples(), "cell phases");
+  if(numCellsResult.invalid())
+  {
+    return ConvertResult(std::move(numCellsResult));
+  }
+  const usize numCells = numCellsResult.value();
   for(usize offset = 0; offset < numCells; offset += scanBatchSize)
   {
     const usize batchSize = std::min(scanBatchSize, numCells - offset);
@@ -307,7 +317,12 @@ Result<> EBSDSegmentFeatures::allocateSliceBuffers(int64 dimX, int64 dimY)
   m_UseSliceBuffers = true;
 
   // The local crystal cache avoids inner-loop OOC access.
-  const usize numCrystalStructures = m_CrystalStructures->getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(m_CrystalStructures->getNumberOfTuples(), m_CrystalStructures->getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   m_CrystalStructuresCache.resize(numCrystalStructures);
   auto readResult = m_CrystalStructures->getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(m_CrystalStructuresCache.data(), numCrystalStructures));
   if(readResult.invalid())

@@ -15,12 +15,14 @@
 #include "simplnx/Parameters/Dream3dImportParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/SegmentFeaturesTestUtils.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/SegmentFeatures.hpp"
 
 #include <catch2/catch.hpp>
+#include <memory>
 
 #include <array>
 #include <cmath>
@@ -156,7 +158,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: Randomize Feature IDs", "[
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ExemplarActivePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(k_ExemplarActivePath);
-  REQUIRE(actives.getNumberOfTuples() == k_ExpectedFeatures + 1);
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == k_ExpectedFeatures + 1);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_ExemplarFeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_ExemplarFeatureIdsPath);
@@ -164,7 +166,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: Randomize Feature IDs", "[
   std::set<int32> uniqueIds;
   int32 minId = std::numeric_limits<int32>::max();
   int32 maxId = std::numeric_limits<int32>::min();
-  for(usize i = 0; i < featureStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureStore.getNumberOfTuples()); i++)
   {
     int32 fid = featureStore.getValue(i);
     uniqueIds.insert(fid);
@@ -204,12 +206,12 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: High Tolerance Merges All"
   // valid cells.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ExemplarActivePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(k_ExemplarActivePath);
-  REQUIRE(actives.getNumberOfTuples() == 2); // Feature index zero is reserved.
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == 2); // Feature index zero is reserved.
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_ExemplarFeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_ExemplarFeatureIdsPath);
   const auto& featureStore = featureIds.getDataStoreRef();
-  for(usize i = 0; i < featureStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureStore.getNumberOfTuples()); i++)
   {
     REQUIRE(featureStore.getValue(i) == 1);
   }
@@ -262,7 +264,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: FaceEdgeVertex Connectivit
     phasesArrPtr->fill(1);
 
     const ShapeType ensShape = {2};
-    auto* ensAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ensShape, geom.getId());
+    auto* ensAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType::FromStorage(ensShape), geom.getId());
     const DataPath crystStructsPath = geomPath.createChildPath("CellEnsembleData").createChildPath("CrystalStructures");
     auto crystDS = data_store_utilities::CreateDataStore<uint32>(dataStructure, crystStructsPath, ensShape, {1});
     auto* crystArrPtr = DataArray<uint32>::Create(dataStructure, "CrystalStructures", crystDS, ensAmPtr->getId());
@@ -368,7 +370,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures:Face", "[OrientationAnalysi
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(caxis_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 57);
   }
 
@@ -420,7 +422,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures:All", "[OrientationAnalysis
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(caxis_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 37);
   }
 
@@ -472,7 +474,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures:MaskFace", "[OrientationAna
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(caxis_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 31);
   }
 
@@ -524,7 +526,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures:MaskAll", "[OrientationAnal
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(caxis_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 25);
   }
 
@@ -600,9 +602,9 @@ FixtureData CreateScaffold(usize dimX, usize dimY, usize dimZ, usize numEnsemble
 
   // ShapeType uses Z, Y, X order.
   const ShapeType cellTupleShape = {dimZ, dimY, dimX};
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", cellTupleShape, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType::FromStorage(cellTupleShape), td.geom->getId());
   td.geom->setCellData(*td.cell_am);
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", ShapeType{numEnsembles}, td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", TupleShapeType({numEnsembles}), td.geom->getId());
 
   td.quats = CreateTestDataArray<float32>(td.ds, k_QuatsName, cellTupleShape, {4}, td.cell_am->getId());
   td.phases = CreateTestDataArray<int32>(td.ds, k_PhasesName, cellTupleShape, {1}, td.cell_am->getId());
@@ -693,7 +695,7 @@ void CheckFeatureIds(const DataStructure& dataStructure, const std::vector<int32
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath).getDataStoreRef();
-  REQUIRE(featureIdsRef.getNumberOfTuples() == expectedFeatureIds.size());
+  REQUIRE(RequireTupleCount(featureIdsRef.getNumberOfTuples()) == expectedFeatureIds.size());
   for(usize cellIdx = 0; cellIdx < expectedFeatureIds.size(); cellIdx++)
   {
     INFO(fmt::format("cell index {}", cellIdx));
@@ -706,7 +708,7 @@ void CheckActiveArray(const DataStructure& dataStructure, usize expectedNumFeatu
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath));
   const auto& activeRef = dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath).getDataStoreRef();
-  REQUIRE(activeRef.getNumberOfTuples() == expectedNumFeatures + 1);
+  REQUIRE(RequireTupleCount(activeRef.getNumberOfTuples()) == expectedNumFeatures + 1);
   REQUIRE(activeRef[0] == 0);
   for(usize featureIdx = 1; featureIdx <= expectedNumFeatures; featureIdx++)
   {
@@ -945,9 +947,9 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Class 1 Analytical (
   auto boundsResult = rectGridGeomPtr->setBounds(xBoundsArrayPtr, yBoundsArrayPtr, zBoundsArrayPtr);
   SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 3}, rectGridGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 3}), rectGridGeomPtr->getId());
   rectGridGeomPtr->setCellData(*cellAmPtr);
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, rectGridGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), rectGridGeomPtr->getId());
   auto* quatsArrayPtr = CreateTestDataArray<float32>(dataStructure, k_QuatsName, ShapeType{1, 1, 3}, {4}, cellAmPtr->getId());
   auto* phasesArrayPtr = CreateTestDataArray<int32>(dataStructure, k_PhasesName, ShapeType{1, 1, 3}, {1}, cellAmPtr->getId());
   auto* crystalStructuresArrayPtr = CreateTestDataArray<uint32>(dataStructure, k_CrystalStructuresName, ShapeType{2}, {1}, ensembleAmPtr->getId());
@@ -983,7 +985,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Class 1 Analytical (
   // Selected arrays can be outside CellData. FeatureIds must remain in the
   // geometry cell matrix.
   FixtureData td = CreateScaffold(3, 1, 1);
-  auto* orientationAmPtr = AttributeMatrix::Create(td.ds, "OrientationData", ShapeType{1, 1, 3}, td.geom->getId());
+  auto* orientationAmPtr = AttributeMatrix::Create(td.ds, "OrientationData", TupleShapeType({1, 1, 3}), td.geom->getId());
   auto* quatsArrayPtr = CreateTestDataArray<float32>(td.ds, "QuatsElsewhere", ShapeType{1, 1, 3}, {4}, orientationAmPtr->getId());
   auto* phasesArrayPtr = CreateTestDataArray<int32>(td.ds, "PhasesElsewhere", ShapeType{1, 1, 3}, {1}, orientationAmPtr->getId());
   const std::vector<float32> phiValues = {0.0f, 5.0f, 45.0f};
@@ -1030,7 +1032,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Class 4 Invariants (
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     REQUIRE_NOTHROW(td.ds.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
     const auto& featureIdsRef = td.ds.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath).getDataStoreRef();
-    std::vector<int32> featureIds(featureIdsRef.getNumberOfTuples());
+    std::vector<int32> featureIds(RequireTupleCount(featureIdsRef.getNumberOfTuples()));
     for(usize cellIdx = 0; cellIdx < featureIds.size(); cellIdx++)
     {
       featureIds[cellIdx] = featureIdsRef[cellIdx];
@@ -1196,6 +1198,19 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Ze
   REQUIRE(preflightResult.output_actions.errors()[0].code == -655);
 }
 
+TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Pending quaternions do not hide a phase count mismatch", "[OrientationAnalysis][CAxisSegmentFeaturesFilter][preflight]")
+{
+  auto fixture = CreateScaffold(4, 1, 1);
+  REQUIRE(Float32ArrayType::Create(fixture.ds, "Pending", std::make_shared<unit_test::PendingDataStore<float32>>(4)) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(fixture.ds, "Short", {3}, {1}) != nullptr);
+  auto args = BuildArgs(5.0F, segment_features::k_6NeighborIndex, false);
+  args.insertOrAssign(CAxisSegmentFeaturesFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Pending"})));
+  args.insertOrAssign(CAxisSegmentFeaturesFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Short"})));
+  const auto result = CAxisSegmentFeaturesFilter().preflight(fixture.ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -652);
+}
+
 TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Cell Arrays Smaller Than Geometry (-652)", "[OrientationAnalysis][CAxisSegmentFeaturesFilter][preflight]")
 {
   unit_test::LoadPlugins();
@@ -1205,11 +1220,11 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Ce
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {9}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({9}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {9}, {4}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, cellAmPtr->getId());
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   CAxisSegmentFeaturesFilter filter;
@@ -1228,12 +1243,12 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Ce
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {9}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({9}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* orientationAmPtr = AttributeMatrix::Create(dataStructure, "OrientationData", {10}, imageGeomPtr->getId());
+  auto* orientationAmPtr = AttributeMatrix::Create(dataStructure, "OrientationData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, orientationAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {10}, {1}, orientationAmPtr->getId());
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   CAxisSegmentFeaturesFilter filter;
@@ -1253,15 +1268,15 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Ce
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
 
   // The separate group gives CellPhases nine tuples instead of ten.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   CAxisSegmentFeaturesFilter filter;

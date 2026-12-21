@@ -150,7 +150,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(dims[0]), static_cast<size_t>(dims[1]),
                                                             static_cast<size_t>(static_cast<int64>(pReadH5EbsdFilterValue.end_slice) - static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + 1)};
-  std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
+  TupleShapeType tupleDims({imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]});
 
   CreateImageGeometryAction::SpacingType spacing = {1.0F, 1.0F, 1.0F};
   reader->getSpacing(spacing.at(0), spacing.at(1), spacing.at(2));
@@ -364,14 +364,15 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   // Now create the Ensemble arrays for the XTal Structures, Material Names and LatticeConstants
   cDims[0] = 1;
-  tupleDims = {static_cast<size_t>(reader->getNumPhases() + 1)};
-  if(tupleDims[0] == 0)
+  const int phaseCount = reader->getNumPhases();
+  if(phaseCount < 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -67501, fmt::format("H5EBSD File: Number of phases is ZERO. This should not have happened. Please check the source data.", pReadH5EbsdFilterValue.input_file_path)),
             .output_values = std::move(preflightUpdatedValues)};
   }
 
+  tupleDims = TupleShapeType({static_cast<usize>(phaseCount) + 1});
   // Create the Ensemble AttributeMatrix
   {
     auto createDataGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellEnsembleAttributeMatrixNameValue, tupleDims);

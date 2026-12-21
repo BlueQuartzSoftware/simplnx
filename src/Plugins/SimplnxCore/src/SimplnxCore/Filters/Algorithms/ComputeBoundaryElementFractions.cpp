@@ -35,8 +35,18 @@ Result<> ComputeBoundaryElementFractions::operator()()
   const auto& boundaryCellsStore = boundaryCells.getDataStoreRef();
   auto& boundaryCellFractionsStore = boundaryCellFractions.getDataStoreRef();
 
-  const usize totalPoints = featureIds.getNumberOfTuples();
-  const usize numFeatures = boundaryCellFractions.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  auto numFeaturesResult = ResolveTupleCount(boundaryCellFractions.getNumberOfTuples(), boundaryCellFractions.getName());
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
 
   std::vector<float32> surfVoxCounts(numFeatures, 0);
   std::vector<float32> voxCounts(numFeatures, 0);

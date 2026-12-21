@@ -84,13 +84,13 @@ IFilter::PreflightResult MoveDataFilter::preflightImpl(const DataStructure& data
         const auto* possibleIArrayPtr = dataStructure.getDataAs<IArray>(path);
         if(possibleIArrayPtr != nullptr)
         {
-          if(possibleAmPtr->getShape() != possibleIArrayPtr->getTupleShape())
+          if(possibleAmPtr->getShape().compareShape(possibleIArrayPtr->getTupleShape()) == ShapeComparison::Different)
           {
-            resultOutputActions.warnings().push_back(
-                Warning{.code = -69250,
-                        .message = fmt::format("The tuple dimensions of {} [{}] do not match the AttributeMatrix {} tuple dimensions [{}]. This could result in a "
-                                               "runtime error if the sizing remains the same at time of this filters execution. Proceed with caution.",
-                                               possibleIArrayPtr->getName(), possibleIArrayPtr->getNumberOfTuples(), possibleAmPtr->getName(), possibleAmPtr->getNumberOfTuples())});
+            resultOutputActions.warnings().push_back(Warning{.code = -69250,
+                                                             .message = fmt::format("The tuple dimensions of {} [{}] do not match the AttributeMatrix {} tuple dimensions [{}]. This could result in a "
+                                                                                    "runtime error if the sizing remains the same at time of this filters execution. Proceed with caution.",
+                                                                                    possibleIArrayPtr->getName(), FormatTupleCount(possibleIArrayPtr->getNumberOfTuples()), possibleAmPtr->getName(),
+                                                                                    FormatTupleCount(possibleAmPtr->getNumberOfTuples()))});
           }
         }
       }

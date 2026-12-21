@@ -84,7 +84,7 @@ std::vector<T> ReadValues(const DataStructure& dataStructure, const DataPath& pa
 {
   const DataArray<T>* arrayPtr = nullptr;
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<DataArray<T>>(path));
-  std::vector<T> values(arrayPtr->getNumberOfTuples() * arrayPtr->getNumberOfComponents());
+  std::vector<T> values(RequireTupleCount(arrayPtr->getNumberOfTuples()) * arrayPtr->getNumberOfComponents());
   auto arrayReadResult = arrayPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<T>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(arrayReadResult);
   return values;
@@ -181,7 +181,7 @@ bool DoesRangeSatisfyCondition(const IDataStore& dataStore, uint64 xMin, uint64 
 {
   auto& dataStoreTyped = dynamic_cast<const AbstractDataStore<T>&>(dataStore);
   // Tuple dimensions use {Z, Y, X} order.
-  auto dims = dataStoreTyped.getTupleShape();
+  auto dims = dataStoreTyped.getTupleShape().copyDimensions();
   usize numComps = dataStoreTyped.getNumberOfComponents();
 
   for(uint64 k = zMin; k < zMax + 1; k++)
@@ -439,9 +439,9 @@ TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Geometry cell tuple c
   const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {1, 1, tuples}, 0);
   const bool shortSecondInput = GENERATE(false, true);
   CAPTURE(shortSecondInput);
-  auto* secondAMPtr = AttributeMatrix::Create(dataStructure, "Second Data", ShapeType{1, 1, shortSecondInput ? usize{10} : usize{12}});
+  auto* secondAMPtr = AttributeMatrix::Create(dataStructure, "Second Data", TupleShapeType::FromStorage(ShapeType{1, 1, shortSecondInput ? usize{10} : usize{12}}));
   REQUIRE(secondAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Second Values", std::make_shared<DataStore<int32>>(secondAMPtr->getShape(), ShapeType{1}, 0), secondAMPtr->getId()) != nullptr);
+  REQUIRE(DataArray<int32>::Create(dataStructure, "Second Values", std::make_shared<DataStore<int32>>(secondAMPtr->getShape().requireDimensions(), ShapeType{1}, 0), secondAMPtr->getId()) != nullptr);
   const DataPath secondPath({"Second Data", "Second Values"});
 
   FilterType filter;
@@ -470,10 +470,10 @@ TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: External tuple shapes
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({3, 4, 1});
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 4, 3}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 4, 3}), imageGeomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   imageGeomPtr->setCellData(*cellAMPtr);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", tupleShape);
+  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType::FromStorage(tupleShape));
   REQUIRE(otherAMPtr != nullptr);
   REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Values", tupleShape, ShapeType{1}, otherAMPtr->getId()) != nullptr);
 

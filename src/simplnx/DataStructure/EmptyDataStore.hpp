@@ -74,7 +74,7 @@ public:
         throw std::runtime_error("The numeric placeholder byte count exceeds the supported size");
       }
 
-      auto store = std::unique_ptr<EmptyDataStore<T>>(new EmptyDataStore<T>(ValidatedConstruction{}, tupleShape, componentShape, tupleCount, componentCount, formatResult.value()));
+      auto store = std::unique_ptr<EmptyDataStore<T>>(new EmptyDataStore<T>(ValidatedConstruction{}, tupleShape, componentShape, componentCount, formatResult.value()));
       Result<std::unique_ptr<EmptyDataStore<T>>> result{std::move(store)};
       result.warnings() = std::move(formatResult.warnings());
       return result;
@@ -98,7 +98,6 @@ public:
   , m_ComponentShape(other.m_ComponentShape)
   , m_TupleShape(other.m_TupleShape)
   , m_NumComponents(other.m_NumComponents)
-  , m_NumTuples(other.m_NumTuples)
   , m_DataFormat(other.m_DataFormat)
   {
   }
@@ -114,13 +113,11 @@ public:
   , m_ComponentShape(std::move(other.m_ComponentShape))
   , m_TupleShape(std::move(other.m_TupleShape))
   , m_NumComponents(other.m_NumComponents)
-  , m_NumTuples(other.m_NumTuples)
   , m_DataFormat(std::move(other.m_DataFormat))
   {
     other.m_ComponentShape.clear();
-    other.m_TupleShape.clear();
+    other.m_TupleShape = TupleShapeType::Scalar();
     other.m_NumComponents = 1;
-    other.m_NumTuples = 1;
     other.m_DataFormat.clear();
   }
   // NOLINTEND(bugprone-use-after-move)
@@ -130,17 +127,12 @@ public:
    */
   ~EmptyDataStore() override = default;
 
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
-
   usize getNumberOfComponents() const override
   {
     return m_NumComponents;
   }
 
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -220,8 +212,7 @@ public:
       {
         throw std::runtime_error("The numeric placeholder byte count exceeds the supported size");
       }
-      m_TupleShape = tupleShape;
-      m_NumTuples = tupleCount;
+      m_TupleShape = TupleShapeType::FromStorage(tupleShape);
       return {};
     } catch(const std::bad_alloc&)
     {
@@ -509,11 +500,10 @@ private:
   {
   };
 
-  EmptyDataStore(ValidatedConstruction /*unused*/, ShapeType tupleShape, ShapeType componentShape, usize tupleCount, usize componentCount, std::string dataFormat)
+  EmptyDataStore(ValidatedConstruction /*unused*/, const ShapeType& tupleShape, ShapeType componentShape, usize componentCount, std::string dataFormat)
   : m_ComponentShape(std::move(componentShape))
-  , m_TupleShape(std::move(tupleShape))
+  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   , m_NumComponents(componentCount)
-  , m_NumTuples(tupleCount)
   , m_DataFormat(std::move(dataFormat))
   {
   }
@@ -537,9 +527,8 @@ private:
   }
 
   ShapeType m_ComponentShape;
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
   usize m_NumComponents = {0};
-  usize m_NumTuples = {0};
   std::string m_DataFormat;
 };
 

@@ -77,10 +77,12 @@ IFilter::PreflightResult MaskImageFilter::preflightImpl(const DataStructure& dat
 
   const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(maskArrayPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(maskArray.getNumberOfTuples() != inputArray.getNumberOfTuples())
+  const auto maskArrayCount = maskArray.getNumberOfTuples();
+  const auto inputArrayCount = inputArray.getNumberOfTuples();
+  if(maskArrayCount.has_value() && inputArrayCount.has_value() && maskArrayCount->value != inputArrayCount->value)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -8101, fmt::format("Mask array tuple count ({}) does not match input array tuple count ({}).", maskArray.getNumberOfTuples(), inputArray.getNumberOfTuples()))};
+    return {.output_actions =
+                MakeErrorResult<OutputActions>(-8101, fmt::format("Mask array tuple count ({}) does not match input array tuple count ({}).", maskArrayCount->value, inputArrayCount->value))};
   }
 
   // The Outside Value is a Float64 parameter cast to the input element type by the mask engine. That conversion

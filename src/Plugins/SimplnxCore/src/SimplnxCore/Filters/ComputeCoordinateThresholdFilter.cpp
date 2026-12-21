@@ -191,7 +191,7 @@ IFilter::PreflightResult ComputeCoordinateThresholdFilter::preflightImpl(const D
 
   nx::core::Result<OutputActions> resultOutputActions;
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint8, std::vector<usize>{numCells}, std::vector<usize>{1}, pCreatedMaskPathValue);
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({numCells}), std::vector<usize>{1}, pCreatedMaskPathValue);
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

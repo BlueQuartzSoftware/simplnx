@@ -198,7 +198,7 @@ TEST_CASE("SimplnxCore::WriteLosAlamosFFTFilter: Geometry cell tuple count", "[S
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 3, 2});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{12}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({12}), imageGeomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   imageGeomPtr->setCellData(*cellAMPtr);
 
@@ -209,12 +209,12 @@ TEST_CASE("SimplnxCore::WriteLosAlamosFFTFilter: Geometry cell tuple count", "[S
   CAPTURE(counts);
 
   // A matching input in another Attribute Matrix must remain valid.
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
+  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({tuples}));
   REQUIRE(otherAMPtr != nullptr);
   REQUIRE(DataArray<int32>::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{tuples}, ShapeType{1}, 1), otherAMPtr->getId()) != nullptr);
   const DataPath inputPath({"Other Data", "Values"});
-  auto* eulerAMPtr = AttributeMatrix::Create(dataStructure, "Euler Data", ShapeType{counts[1]});
-  auto* phaseAMPtr = AttributeMatrix::Create(dataStructure, "Phase Data", ShapeType{counts[2]});
+  auto* eulerAMPtr = AttributeMatrix::Create(dataStructure, "Euler Data", TupleShapeType({counts[1]}));
+  auto* phaseAMPtr = AttributeMatrix::Create(dataStructure, "Phase Data", TupleShapeType({counts[2]}));
   REQUIRE(eulerAMPtr != nullptr);
   REQUIRE(phaseAMPtr != nullptr);
   REQUIRE(DataArray<float32>::Create(dataStructure, "EulerAngles", std::make_shared<DataStore<float32>>(ShapeType{counts[1]}, ShapeType{3}, 0), eulerAMPtr->getId()) != nullptr);

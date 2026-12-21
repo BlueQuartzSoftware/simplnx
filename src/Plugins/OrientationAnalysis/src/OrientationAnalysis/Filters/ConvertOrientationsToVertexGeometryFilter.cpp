@@ -138,17 +138,24 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
   if(convertToFundamentalZone)
   {
     const auto& phaseData = dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesArrayPath);
-    if(phaseData.getNumberOfTuples() != inputOrientationsArray.getNumberOfTuples())
+    const auto phaseDataCount = phaseData.getNumberOfTuples();
+    const auto inputOrientationsArrayCount = inputOrientationsArray.getNumberOfTuples();
+    if(phaseDataCount.has_value() && inputOrientationsArrayCount.has_value() && phaseDataCount->value != inputOrientationsArrayCount->value)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
-                  -49001, fmt::format("Orientation and Phase Arrays must have the same number of tuples. '{} != {}'", inputOrientationsArray.getNumberOfTuples(), phaseData.getNumberOfTuples()))};
+                  -49001, fmt::format("Orientation and Phase Arrays must have the same number of tuples. '{} != {}'", inputOrientationsArrayCount->value, phaseDataCount->value))};
     }
   }
 
+  auto vertexCount = ResolveTupleCount(inputOrientationsArray.getNumberOfTuples(), inputOrientationsArray.getName());
+  if(vertexCount.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexCount))};
+  }
   // Create the Vertex Geometry
   {
-    auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, inputOrientationsArray.getNumberOfTuples(), outputVertexAttrMatrixName,
-                                                                                   outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
+    auto createVertexGeometryAction =
+        std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, vertexCount.value(), outputVertexAttrMatrixName, outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
   DataPath vertexAttrMatrixPath = outputVertexGeometryPath.createChildPath(outputVertexAttrMatrixName);
@@ -159,18 +166,18 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     DataPath destinationDataPath = vertexAttrMatrixPath.createChildPath(sourceDataArray.getName());
     auto numTuples = sourceDataArray.getNumberOfTuples();
     auto components = sourceDataArray.getComponentShape();
-    if(numTuples != inputOrientationsArray.getNumberOfTuples())
+    if(numTuples.has_value() && numTuples->value != vertexCount.value())
     {
       return {.output_actions =
                   MakeErrorResult<OutputActions>(-1004, fmt::format("Array at path {} only has {} tuples, but it MUST have {} tuples to be copied into output vertex attribute matrix at path {}!",
-                                                                    sourceDataPath.toString(), numTuples, inputOrientationsArray.getNumberOfTuples(), vertexAttrMatrixPath.toString()))};
+                                                                    sourceDataPath.toString(), numTuples->value, vertexCount.value(), vertexAttrMatrixPath.toString()))};
     }
 
     // We are using the CreateArrayAction here instead of the CopyArrayAction because the
     // CopyArrayAction will have the destination DataArray have the same tuple shape
     // as the source array, but in this case we don't want that. So we use the CreateArrayAction
     // instead and manually update the tuple shape later one.
-    auto action = std::make_unique<CreateArrayAction>(type, ShapeType{numTuples}, components, destinationDataPath);
+    auto action = std::make_unique<CreateArrayAction>(type, TupleShapeType({vertexCount.value()}), components, destinationDataPath);
     resultOutputActions.value().appendAction(std::move(action));
   }
 

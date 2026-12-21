@@ -131,7 +131,7 @@ IFilter::PreflightResult ComputeFeatureNeighborsFilter::preflightImpl(const Data
   OutputActions actions;
 
   const auto& featureIdsArray = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
-  ShapeType tupleShape = featureIdsArray.getIDataStore()->getTupleShape();
+  TupleShapeType tupleShape = featureIdsArray.getIDataStore()->getTupleShape();
 
   const ShapeType cDims{1};
 

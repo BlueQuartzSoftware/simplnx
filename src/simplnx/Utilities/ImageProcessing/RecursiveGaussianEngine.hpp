@@ -2183,9 +2183,9 @@ inline Result<> SetSquaredOverSpacing(AbstractDataStore<float32>& dst, const Abs
   }
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(
       total, sizeof(float32), options.target_scratch_bytes,
-      {{.store_type = src.getStoreType(), .tuple_shape = src.getTupleShape(), .num_components = src.getNumberOfComponents(), .name = "squared-derivative input"},
+      {{.store_type = src.getStoreType(), .tuple_shape = src.getTupleShape().copyDimensions(), .num_components = src.getNumberOfComponents(), .name = "squared-derivative input"},
        {.store_type = dst.getStoreType(),
-        .tuple_shape = dst.getTupleShape(),
+        .tuple_shape = dst.getTupleShape().copyDimensions(),
         .num_components = dst.getNumberOfComponents(),
         .name = "squared-derivative output",
         .access = detail::PointwiseEndpointLayout::Access::Write}});
@@ -2251,11 +2251,11 @@ inline Result<> AccumulateSquaredOverSpacing(AbstractDataStore<float32>& acc, co
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(
       total, sizeof(float32) * 2, options.target_scratch_bytes,
       {{.store_type = acc.getStoreType(),
-        .tuple_shape = acc.getTupleShape(),
+        .tuple_shape = acc.getTupleShape().copyDimensions(),
         .num_components = acc.getNumberOfComponents(),
         .name = "gradient accumulator",
         .access = detail::PointwiseEndpointLayout::Access::Write},
-       {.store_type = deriv.getStoreType(), .tuple_shape = deriv.getTupleShape(), .num_components = deriv.getNumberOfComponents(), .name = "gradient derivative"}});
+       {.store_type = deriv.getStoreType(), .tuple_shape = deriv.getTupleShape().copyDimensions(), .num_components = deriv.getNumberOfComponents(), .name = "gradient derivative"}});
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));
@@ -2336,9 +2336,9 @@ inline Result<> SetScaledDerivative(AbstractDataStore<float32>& dst, const Abstr
   }
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(
       total, sizeof(float32), options.target_scratch_bytes,
-      {{.store_type = src.getStoreType(), .tuple_shape = src.getTupleShape(), .num_components = src.getNumberOfComponents(), .name = "scaled-derivative input"},
+      {{.store_type = src.getStoreType(), .tuple_shape = src.getTupleShape().copyDimensions(), .num_components = src.getNumberOfComponents(), .name = "scaled-derivative input"},
        {.store_type = dst.getStoreType(),
-        .tuple_shape = dst.getTupleShape(),
+        .tuple_shape = dst.getTupleShape().copyDimensions(),
         .num_components = dst.getNumberOfComponents(),
         .name = "scaled-derivative output",
         .access = detail::PointwiseEndpointLayout::Access::Write}});
@@ -2412,11 +2412,11 @@ inline Result<> AccumulateScaledDerivative(AbstractDataStore<float32>& acc, cons
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(
       total, sizeof(float32) * 2, options.target_scratch_bytes,
       {{.store_type = acc.getStoreType(),
-        .tuple_shape = acc.getTupleShape(),
+        .tuple_shape = acc.getTupleShape().copyDimensions(),
         .num_components = acc.getNumberOfComponents(),
         .name = "Laplacian accumulator",
         .access = detail::PointwiseEndpointLayout::Access::Write},
-       {.store_type = deriv.getStoreType(), .tuple_shape = deriv.getTupleShape(), .num_components = deriv.getNumberOfComponents(), .name = "Laplacian derivative"}});
+       {.store_type = deriv.getStoreType(), .tuple_shape = deriv.getTupleShape().copyDimensions(), .num_components = deriv.getNumberOfComponents(), .name = "Laplacian derivative"}});
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));
@@ -2521,7 +2521,7 @@ inline Result<> SqrtStoreInPlace(AbstractDataStore<float32>& store, const std::a
   }
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(total, sizeof(float32), options.target_scratch_bytes,
                                                                                                   {{.store_type = store.getStoreType(),
-                                                                                                    .tuple_shape = store.getTupleShape(),
+                                                                                                    .tuple_shape = store.getTupleShape().requireDimensions(),
                                                                                                     .num_components = store.getNumberOfComponents(),
                                                                                                     .name = "gradient square-root output",
                                                                                                     .access = detail::PointwiseEndpointLayout::Access::Write}});
@@ -2594,8 +2594,8 @@ Result<> CastFloat32StoreTo(const AbstractDataStore<float32>& src, AbstractDataS
   }
   Result<detail::PointwiseBatchPlan> planResult = detail::MakeRecursiveGaussianPostprocessingPlan(
       total, sizeof(float32) + sizeof(T), options.target_scratch_bytes,
-      {{src.getStoreType(), src.getTupleShape(), src.getNumberOfComponents(), "smoothing cast input"},
-       {dst.getStoreType(), dst.getTupleShape(), dst.getNumberOfComponents(), "smoothing cast output", detail::PointwiseEndpointLayout::Access::Write}});
+      {{src.getStoreType(), src.getTupleShape().copyDimensions(), src.getNumberOfComponents(), "smoothing cast input"},
+       {dst.getStoreType(), dst.getTupleShape().copyDimensions(), dst.getNumberOfComponents(), "smoothing cast output", detail::PointwiseEndpointLayout::Access::Write}});
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));

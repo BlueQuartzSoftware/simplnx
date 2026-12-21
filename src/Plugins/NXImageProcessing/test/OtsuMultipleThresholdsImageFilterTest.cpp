@@ -71,7 +71,7 @@ DataPath BuildMultimodalImage(DataStructure& dataStructure, usize dim)
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -96,7 +96,7 @@ DataPath BuildCompactInt16Image(DataStructure& dataStructure, usize dim)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({dim, dim, dim});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -236,7 +236,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: constant image 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({4, 4, 4});
   const ShapeType cellShape = {4, 4, 4};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
   auto store = data_store_utilities::CreateDataStore<float32>(dataStructure, inputPath, cellShape, {1});
@@ -482,8 +482,8 @@ void RequireOtsuLabels(const DataStructure& dataStructure, const DataPath& input
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(arrayPtr->getDataType() == DataType::uint8);
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
-  REQUIRE(arrayPtr->getNumberOfTuples() == expected.size());
-  REQUIRE(arrayPtr->getTupleShape() == dataStructure.getDataRefAs<IDataArray>(inputPath).getTupleShape());
+  REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == expected.size());
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == dataStructure.getDataRefAs<IDataArray>(inputPath).getTupleShape().copyDimensions());
   const UInt8ArrayType* labelsPtr = nullptr;
   REQUIRE_NOTHROW(labelsPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
   std::vector<uint8> actual(expected.size());
@@ -559,7 +559,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: unmask
   REQUIRE(result.result.warnings().empty());
   const UInt8ArrayType* labelsPtr = nullptr;
   REQUIRE_NOTHROW(labelsPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Output")));
-  REQUIRE(labelsPtr->getNumberOfTuples() == values.size());
+  REQUIRE(RequireTupleCount(labelsPtr->getNumberOfTuples()) == values.size());
   for(usize index = 0; index < values.size(); ++index)
   {
     REQUIRE((*labelsPtr)[index] == static_cast<uint8>(index));
@@ -960,7 +960,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: first centroid 
   const auto inputPath = recon_test::BuildImageFromPattern<float64>(dataStructure, 2, 1, 1, {k_Minimum, k_Maximum});
   const Float64ArrayType* inputPtr = nullptr;
   REQUIRE_NOTHROW(inputPtr = &dataStructure.getDataRefAs<Float64ArrayType>(inputPath));
-  REQUIRE(inputPtr->getTupleShape() == ShapeType{1, 1, 2});
+  REQUIRE(inputPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 2});
   REQUIRE(inputPtr->getComponentShape() == ShapeType{1});
   const std::atomic_bool shouldCancel{false};
   const image_processing::OtsuImageOptions options{.number_of_bins = 2, .return_bin_midpoint = midpoint};
@@ -978,7 +978,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: first centroid 
   const IDataArray* outputPtr = nullptr;
   REQUIRE_NOTHROW(outputPtr = &dataStructure.getDataRefAs<IDataArray>(inputPath.replaceName("Output")));
   REQUIRE(outputPtr->getDataType() == DataType::uint8);
-  REQUIRE(outputPtr->getTupleShape() == ShapeType{1, 1, 2});
+  REQUIRE(outputPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 2});
   REQUIRE(outputPtr->getComponentShape() == ShapeType{1});
   RequireOtsuLabels(dataStructure, inputPath, {0, 1});
 }

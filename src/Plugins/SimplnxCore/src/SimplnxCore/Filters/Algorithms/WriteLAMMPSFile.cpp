@@ -44,7 +44,12 @@ Result<> WriteLAMMPSFile::operator()()
   const auto& vertexGeom = m_DataStructure.getDataAs<VertexGeom>(m_InputValues->vertex_geom_path);
   const AbstractDataStore<VertexGeom::SharedVertexListType::value_type>& verts = vertexGeom->getVertices()->getDataStoreRef();
 
-  const usize numVerts = verts.getNumberOfTuples();
+  auto numVertsResult = ResolveTupleCount(verts.getNumberOfTuples(), "vertices");
+  if(numVertsResult.invalid())
+  {
+    return ConvertResult(std::move(numVertsResult));
+  }
+  const usize numVerts = numVertsResult.value();
   // An upstream filter can report zero vertices in preflight and populate them during execution.
   if(numVerts == 0)
   {
@@ -70,7 +75,13 @@ Result<> WriteLAMMPSFile::operator()()
 
   m_MessageHandler.sendInfoMessage("Finding Max Atom Label...");
   int32 atomTypes = 0;
-  for(usize i = 0; i < atomLabels.getNumberOfTuples(); i++)
+  auto atomLabelsTuplesResult = ResolveTupleCount(atomLabels.getNumberOfTuples(), "atom labels");
+  if(atomLabelsTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(atomLabelsTuplesResult));
+  }
+  const usize atomLabelsTuples = atomLabelsTuplesResult.value();
+  for(usize i = 0; i < atomLabelsTuples; i++)
   {
     if(m_ShouldCancel)
     {
@@ -114,7 +125,7 @@ Result<> WriteLAMMPSFile::operator()()
   m_MessageHandler.sendInfoMessage("Writing File Metadata...");
   file << "LAMMPS data file\n";
   file << "\n";
-  file << fmt::format("{} atoms\n", static_cast<long long int>(verts.getNumberOfTuples()));
+  file << fmt::format("{} atoms\n", static_cast<long long int>(numVerts));
   file << "\n";
   file << fmt::format("{} atom types\n", static_cast<long long int>(atomTypes));
   file << "\n";

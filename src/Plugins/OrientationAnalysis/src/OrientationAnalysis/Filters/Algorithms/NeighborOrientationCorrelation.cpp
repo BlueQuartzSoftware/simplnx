@@ -90,7 +90,12 @@ Result<> NeighborOrientationCorrelation::operator()()
 
   // Cache ensemble-level arrays locally to avoid per-element virtual dispatch in hot loops
   const auto& crystalStructuresStoreRef = crystalStructuresArrayRef.getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStoreRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStoreRef.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   if(Result<> ioResult = crystalStructuresStoreRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures)); ioResult.invalid())
   {
@@ -101,7 +106,12 @@ Result<> NeighborOrientationCorrelation::operator()()
   const auto& cellPhasesStoreRef = cellPhasesArrayRef.getDataStoreRef();
   const auto& quatsStoreRef = quatsArrayRef.getDataStoreRef();
 
-  const usize totalVoxels = confidenceIndexArrayRef.getNumberOfTuples();
+  auto totalVoxelsResult = ResolveTupleCount(confidenceIndexArrayRef.getNumberOfTuples(), confidenceIndexArrayRef.getName());
+  if(totalVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(totalVoxelsResult));
+  }
+  const usize totalVoxels = totalVoxelsResult.value();
 
   float32 misorientationToleranceR = m_InputValues->misorientation_tolerance * numbers::k_PiV<float32> / 180.0f;
 

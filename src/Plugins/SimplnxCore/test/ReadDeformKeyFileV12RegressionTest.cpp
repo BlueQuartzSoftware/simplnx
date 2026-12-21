@@ -76,7 +76,7 @@ void CheckDeformValues(const DataStructure& dataStructure, usize failedRecord)
   {
     const auto* valuesPtr = dataStructure.getDataAs<Float32ArrayType>(k_RegressionVertexPath.createChildPath(fmt::format("U{}", variable + 1)));
     REQUIRE(valuesPtr != nullptr);
-    REQUIRE(valuesPtr->getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(valuesPtr->getNumberOfTuples()) == 4);
     REQUIRE(valuesPtr->getNumberOfComponents() == 1);
     for(usize record = 0; record < 4; record++)
     {

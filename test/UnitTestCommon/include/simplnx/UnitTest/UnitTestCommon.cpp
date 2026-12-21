@@ -84,13 +84,13 @@ Result<> EvaluateNumericArrays(const IDataArray& exemplar, const IDataArray& com
     return MakeErrorResult(-90071, fmt::format("Expected two {} arrays. '{}' has type {} and '{}' has type {}.", DataTypeToString(expectedType), exemplar.getName(),
                                                DataTypeToString(exemplar.getDataType()), computed.getName(), DataTypeToString(computed.getDataType())));
   }
-  const usize tuples = exemplar.getNumberOfTuples();
+  const usize tuples = RequireTupleCount(exemplar.getNumberOfTuples());
   const usize components = exemplar.getNumberOfComponents();
   const usize size = exemplar.getSize();
-  if(tuples != computed.getNumberOfTuples() || components != computed.getNumberOfComponents() || size != computed.getSize())
+  if(tuples != RequireTupleCount(computed.getNumberOfTuples()) || components != computed.getNumberOfComponents() || size != computed.getSize())
   {
     return MakeErrorResult(-90072, fmt::format("'{}' has {} tuples, {} components and {} values. '{}' has {} tuples, {} components and {} values.", exemplar.getName(), tuples, components, size,
-                                               computed.getName(), computed.getNumberOfTuples(), computed.getNumberOfComponents(), computed.getSize()));
+                                               computed.getName(), RequireTupleCount(computed.getNumberOfTuples()), computed.getNumberOfComponents(), computed.getSize()));
   }
   if(component.has_value() && (*component >= components || start >= tuples))
   {
@@ -187,10 +187,11 @@ Result<> EvaluateNeighborLists(const INeighborList* exemplar, const INeighborLis
     return MakeErrorResult(-90062, fmt::format("Expected two {} neighbor lists. Exemplar '{}' has type {} and computed '{}' has type {}.", DataTypeToString(expectedType), exemplar->getName(),
                                                DataTypeToString(exemplar->getDataType()), computed->getName(), DataTypeToString(computed->getDataType())));
   }
-  const usize tupleCount = exemplar->getNumberOfTuples();
-  if(tupleCount != computed->getNumberOfTuples())
+  const usize tupleCount = RequireTupleCount(exemplar->getNumberOfTuples());
+  if(tupleCount != RequireTupleCount(computed->getNumberOfTuples()))
   {
-    return MakeErrorResult(-90063, fmt::format("Exemplar '{}' has {} tuples and computed '{}' has {}.", exemplar->getName(), tupleCount, computed->getName(), computed->getNumberOfTuples()));
+    return MakeErrorResult(
+        -90063, fmt::format("Exemplar '{}' has {} tuples and computed '{}' has {}.", exemplar->getName(), tupleCount, computed->getName(), RequireTupleCount(computed->getNumberOfTuples())));
   }
 
   return ExecuteNeighborFunction(
@@ -228,7 +229,7 @@ void SetGridDimensionsAndCellData(IGridGeometry* grid, const SizeVec3Type& dimen
 {
   REQUIRE(grid != nullptr);
   grid->setDimensions(dimensions);
-  auto* cellDataPtr = AttributeMatrix::Create(grid->getDataStructureRef(), "Cell Data", cellShape, grid->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(grid->getDataStructureRef(), "Cell Data", TupleShapeType::FromStorage(cellShape), grid->getId());
   REQUIRE(cellDataPtr != nullptr);
   grid->setCellData(*cellDataPtr);
 }
@@ -730,7 +731,7 @@ void CompareStringArrays(const DataStructure& dataStructure, const DataPath& exe
 
   const auto& exemplaryDataArray = dataStructure.getDataRefAs<StringArray>(exemplaryDataPath);
   const auto& generatedDataArray = dataStructure.getDataRefAs<StringArray>(computedPath);
-  REQUIRE(generatedDataArray.getNumberOfTuples() == exemplaryDataArray.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(generatedDataArray.getNumberOfTuples()) == RequireTupleCount(exemplaryDataArray.getNumberOfTuples()));
 
   INFO(fmt::format("Input Data Array:'{}'  Output StringArray: '{}' bad comparison", exemplaryDataPath.toString(), computedPath.toString()));
 
@@ -747,7 +748,7 @@ void CompareStringArrays(const DataStructure& dataStructure, const DataPath& exe
 // -----------------------------------------------------------------------------
 void CompareStringArrays(const StringArray& exemplar, const StringArray& computed)
 {
-  REQUIRE(exemplar.getNumberOfTuples() == computed.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(exemplar.getNumberOfTuples()) == RequireTupleCount(computed.getNumberOfTuples()));
 
   INFO(fmt::format("Input Data Array:'{}'  Output StringArray: '{}' bad comparison", exemplar.getDataPaths()[0].toString(), computed.getDataPaths()[0].toString()));
 
@@ -806,7 +807,7 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         const auto* attributeMatrixBPtr = dynamic_cast<const AttributeMatrix*>(parentBPtr);
         REQUIRE(attributeMatrixAPtr != nullptr);
         REQUIRE(attributeMatrixBPtr != nullptr);
-        REQUIRE(attributeMatrixAPtr->getShape() == attributeMatrixBPtr->getShape());
+        REQUIRE(attributeMatrixAPtr->getShape().requireDimensions() == attributeMatrixBPtr->getShape().requireDimensions());
         break;
       }
       case nx::core::BaseGroup::GroupType::ImageGeom: {
@@ -1315,7 +1316,7 @@ void CheckArraysInheritTupleDims(const DataStructure& dataStructure, const std::
     {
       INFO(fmt::format("AttributeMatrix: {}  Array: '{}'", amPath.toString(), daPath.toString()));
       const auto& arr = dataStructure.getDataAs<IArray>(daPath);
-      REQUIRE(attrMatrix.getShape() == arr->getTupleShape());
+      REQUIRE(attrMatrix.getShape().requireDimensions() == arr->getTupleShape().copyDimensions());
     }
   }
 }

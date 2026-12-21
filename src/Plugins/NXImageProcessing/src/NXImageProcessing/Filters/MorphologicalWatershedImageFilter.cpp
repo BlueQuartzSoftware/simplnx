@@ -106,9 +106,9 @@ IFilter::PreflightResult MorphologicalWatershedImageFilter::preflightImpl(const 
                                       selectedInputArray.toString()))};
     }
   }
-  else
+  else if(const auto inputTuples = inputArray.getNumberOfTuples(); inputTuples.has_value())
   {
-    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArray.getNumberOfTuples(), /*inputIsOutOfCore=*/false, /*errorCode=*/-79042,
+    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputTuples->value, /*inputIsOutOfCore=*/false, /*errorCode=*/-79042,
                                                                   /*warningCode=*/-79044);
   }
   if(memoryCheck.invalid())

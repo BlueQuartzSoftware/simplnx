@@ -127,7 +127,12 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
 
-  const usize numFeatures = volumes.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(volumes.getNumberOfTuples(), "volumes");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   SizeVec3Type dims = imageGeom.getDimensions();
 
   std::vector<uint64> featureVoxelCounts(numFeatures, 0);
@@ -339,7 +344,12 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
 
-  const usize numFeatures = volumes.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(volumes.getNumberOfTuples(), "volumes");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   SizeVec3Type dims = rectGridGeom.getDimensions();
 
   messageHandler.sendInfoMessage("Finding Element Sizes...");

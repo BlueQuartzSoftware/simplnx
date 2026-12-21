@@ -136,7 +136,7 @@ void CheckUndefinedCAxisDirections(bool requireOutOfCore)
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const Float32ArrayType* outputPtr = nullptr;
   REQUIRE_NOTHROW(outputPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
-  REQUIRE((outputPtr->getNumberOfTuples() == cellCount));
+  REQUIRE((RequireTupleCount(outputPtr->getNumberOfTuples()) == cellCount));
   REQUIRE((outputPtr->getNumberOfComponents() == 3));
   if(requireOutOfCore)
   {
@@ -175,15 +175,15 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisLocationsFilter: Preflight Error - C
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
 
   // CellPhases lives in a separate AttributeMatrix with a deliberately different tuple
   // count (9 != 10) so the cross-array tuple-count check fails.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   ComputeCAxisLocationsFilter filter;
@@ -536,7 +536,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisLocationsFilter: genuine HDF5 65536-
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(cAxisLocationsPath));
   const auto& cAxisLocations = dataStructure.getDataRefAs<Float32ArrayType>(cAxisLocationsPath);
   REQUIRE(cAxisLocations.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-  REQUIRE(cAxisLocations.getTupleShape() == ShapeType{k_CellTuples});
+  REQUIRE(cAxisLocations.getTupleShape().copyDimensions() == ShapeType{k_CellTuples});
   REQUIRE(cAxisLocations.getComponentShape() == ShapeType{3});
 
   const usize lastFullPageOffset = k_LastFullPageTuple * 3;

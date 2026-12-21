@@ -173,7 +173,12 @@ public:
    */
   Result<> operator()()
   {
-    const usize tupleCount = m_Input.getNumberOfTuples();
+    auto tupleCountResult = ResolveTupleCount(m_Input.getNumberOfTuples(), "Input");
+    if(tupleCountResult.invalid())
+    {
+      return ConvertResult(std::move(tupleCountResult));
+    }
+    const usize tupleCount = tupleCountResult.value();
     const usize components = m_Input.getNumberOfComponents();
     const usize clusters = m_InputValues.init_clusters;
     if(tupleCount == 0 || components == 0 || clusters == 0)

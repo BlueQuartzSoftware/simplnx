@@ -606,7 +606,12 @@ Result<> ComputeGBPDMetricBased::operator()()
   }
 
   // Select phase-of-interest triangles and transform their normals.
-  const usize numMeshTriangles = faceAreas.getNumberOfTuples();
+  auto numMeshTrianglesResult = ResolveTupleCount(faceAreas.getNumberOfTuples(), faceAreas.getName());
+  if(numMeshTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numMeshTrianglesResult));
+  }
+  const usize numMeshTriangles = numMeshTrianglesResult.value();
 
 #ifdef SIMPLNX_ENABLE_MULTICORE
   tbb::concurrent_vector<gbpd_metric_based::TriAreaAndNormals> selectedTriangles(0);
@@ -640,7 +645,12 @@ Result<> ComputeGBPDMetricBased::operator()()
 
   // ------------------------  find the number of distinct boundaries ------------------------------
   int32 numDistinctGBs = 0;
-  const usize numFaceFeatures = featureFaceLabels.getNumberOfTuples();
+  auto numFaceFeaturesResult = ResolveTupleCount(featureFaceLabels.getNumberOfTuples(), featureFaceLabels.getName());
+  if(numFaceFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFaceFeaturesResult));
+  }
+  const usize numFaceFeatures = numFaceFeaturesResult.value();
 
   for(usize featureFaceIdx = 0; featureFaceIdx < numFaceFeatures; featureFaceIdx++)
   {

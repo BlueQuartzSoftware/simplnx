@@ -56,7 +56,7 @@ void CheckAsciiOutput(ScopeT& scope, const std::string& expectedFormat)
   imageGeomPtr->setDimensions({2, 2, 1});
   REQUIRE(imageGeomPtr->setOrigin({-1.0F, 2.0F, 3.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing({0.5F, 1.5F, 2.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -141,8 +141,8 @@ void CheckAsciiOutput(ScopeT& scope, const std::string& expectedFormat)
   REQUIRE(floatArrayPtr->getDataFormat() == expectedFormat);
   REQUIRE(signedArrayPtr->getDataType() == DataType::int8);
   REQUIRE(floatArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(signedArrayPtr->getTupleShape() == tupleShape);
-  REQUIRE(floatArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(signedArrayPtr->getTupleShape().copyDimensions() == tupleShape);
+  REQUIRE(floatArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(signedArrayPtr->getComponentShape() == ShapeType{2});
   REQUIRE(floatArrayPtr->getComponentShape() == ShapeType{1});
   std::array<int8, 8> actualSignedValues = {};

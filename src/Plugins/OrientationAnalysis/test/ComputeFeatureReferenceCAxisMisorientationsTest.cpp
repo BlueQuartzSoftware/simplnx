@@ -120,9 +120,9 @@ FixtureData CreateScaffold(usize nX, usize ny, usize nz, usize numFeatures, usiz
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({nX, ny, nz});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", ShapeType{nz, ny, nX}, td.geom->getId());
-  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", ShapeType{numFeatures}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", ShapeType{numCrystalStructures}, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType({nz, ny, nX}), td.geom->getId());
+  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", TupleShapeType({numFeatures}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", TupleShapeType({numCrystalStructures}), td.geom->getId());
 
   const ShapeType cellTupleShape = {nz, ny, nX};
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_CellDataPath.createChildPath(k_FeatureIdsName), cellTupleShape, {1});
@@ -559,19 +559,19 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {10}, {1}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
 
   // CellPhases lives in a separate AttributeMatrix with a deliberately different tuple
   // count (9 != 10) so the cross-array tuple-count check fails.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", {5}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType({5}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "AvgCAxes", {5}, {3}, featureAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   ComputeFeatureReferenceCAxisMisorientationsFilter filter;
@@ -708,7 +708,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -718,23 +718,23 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {count0}, {1}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeFeatureReferenceCAxisMisorientationsFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "FeatureIds"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
-  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", {count1});
+  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeFeatureReferenceCAxisMisorientationsFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input1", "Phases"})));
   const usize count2 = testCase == 5 ? 4 : commonCount;
-  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", {count2});
+  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", {count2}, {4}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeFeatureReferenceCAxisMisorientationsFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input2", "Quats"})));
   REQUIRE(UInt32ArrayType::CreateWithStore<DataStore<uint32>>(dataStructure, "CrystalStructures", {2}, {1}) != nullptr);
   args.insertOrAssign(ComputeFeatureReferenceCAxisMisorientationsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(DataPath({"CrystalStructures"})));
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2});
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}));
   REQUIRE(featuresPtr != nullptr);
   REQUIRE(Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "AvgCAxes", {2}, {3}, featuresPtr->getId()) != nullptr);
   args.insertOrAssign(ComputeFeatureReferenceCAxisMisorientationsFilter::k_AvgCAxesArrayPath_Key, std::make_any<DataPath>(DataPath({"Features", "AvgCAxes"})));

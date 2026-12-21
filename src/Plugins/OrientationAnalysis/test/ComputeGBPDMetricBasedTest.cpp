@@ -52,10 +52,10 @@ void CompareSortedArrays(const DataStructure& dataStructure, const DataPath& exe
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<float32>>(computedPath));
   const auto& exemplarArray = dataStructure.getDataRefAs<DataArray<float32>>(exemplarPath);
   const auto& computedArray = dataStructure.getDataRefAs<DataArray<float32>>(computedPath);
-  REQUIRE(exemplarArray.getNumberOfTuples() == computedArray.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(exemplarArray.getNumberOfTuples()) == RequireTupleCount(computedArray.getNumberOfTuples()));
   REQUIRE(exemplarArray.getNumberOfComponents() == computedArray.getNumberOfComponents());
 
-  const usize numTuples = exemplarArray.getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(exemplarArray.getNumberOfTuples());
   const usize numComps = exemplarArray.getNumberOfComponents();
 
   auto extractAndSort = [numTuples, numComps](const DataArray<float32>& arr) {

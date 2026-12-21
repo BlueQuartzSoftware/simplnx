@@ -25,7 +25,7 @@ void FillDataArray(BoolArrayType* inputArray)
 {
   usize numComps = inputArray->getNumberOfComponents();
   bool num = false;
-  for(int i = 0; i < inputArray->getNumberOfTuples(); i++)
+  for(int i = 0; i < RequireTupleCount(inputArray->getNumberOfTuples()); i++)
   {
     (*inputArray)[i * numComps] = num;
     (*inputArray)[i * numComps + 1] = num;
@@ -43,7 +43,7 @@ void FillDataArray(DataArray<T>* inputArray)
 {
   usize numComps = inputArray->getNumberOfComponents();
   T num = 0;
-  for(int i = 0; i < inputArray->getNumberOfTuples(); i++)
+  for(int i = 0; i < RequireTupleCount(inputArray->getNumberOfTuples()); i++)
   {
     (*inputArray)[i * numComps] = num;
     num++;
@@ -61,7 +61,7 @@ void FillDataArray(DataArray<T>* inputArray)
 DataStructure CreateDataStructure()
 {
   DataStructure dataStructure;
-  AttributeMatrix* am1Ptr = AttributeMatrix::Create(dataStructure, "AttributeMatrix", {10});
+  AttributeMatrix* am1Ptr = AttributeMatrix::Create(dataStructure, "AttributeMatrix", TupleShapeType({10}));
 
   UInt32ArrayType* mcArray1Ptr =
       UInt32ArrayType::CreateWithStore<DataStore<uint32>>(dataStructure, "MultiComponent Array uint32", std::vector<size_t>(1, 10), std::vector<size_t>(1, 5), am1Ptr->getId());
@@ -148,7 +148,7 @@ void TestSplitByType(DataStructure& dataStructure, const std::string& dataType, 
     mcArraysAfterSplit[comp] = mcArrayPtr;
   }
 
-  usize numTuples = mcArrayOriginal.getNumberOfTuples();
+  usize numTuples = RequireTupleCount(mcArrayOriginal.getNumberOfTuples());
   usize numComps = mcArrayOriginal.getNumberOfComponents();
   for(int i = 0; i < numTuples; i++)
   {

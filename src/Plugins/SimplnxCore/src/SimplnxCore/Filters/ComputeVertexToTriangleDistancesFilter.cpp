@@ -108,16 +108,16 @@ IFilter::PreflightResult ComputeVertexToTriangleDistancesFilter::preflightImpl(c
   const DataPath vertexDataPath = pVertexGeometryDataPath.createChildPath(vertexGeom.getVertexAttributeMatrix()->getName());
 
   auto createDistancesArrayAction =
-      std::make_unique<CreateArrayAction>(nx::core::DataType::float32, std::vector<usize>{vertexGeom.getNumberOfVertices()}, std::vector<usize>{1}, vertexDataPath.createChildPath(pDistancesDataName));
+      std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({vertexGeom.getNumberOfVertices()}), std::vector<usize>{1}, vertexDataPath.createChildPath(pDistancesDataName));
   resultOutputActions.value().appendAction(std::move(createDistancesArrayAction));
 
-  auto createClosestTriangleIdArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int64, std::vector<usize>{vertexGeom.getNumberOfVertices()}, std::vector<usize>{1},
+  auto createClosestTriangleIdArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int64, TupleShapeType({vertexGeom.getNumberOfVertices()}), std::vector<usize>{1},
                                                                                 vertexDataPath.createChildPath(pClosestTriangleIdDataName));
   resultOutputActions.value().appendAction(std::move(createClosestTriangleIdArrayAction));
 
   // Create temp array then deferred delete
   auto tempTriBoundsDataPath = DataPath({::k_TriangleBounds});
-  auto createTriBoundsArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, std::vector<usize>{triangleGeom.getNumberOfFaces()}, std::vector<usize>{6}, tempTriBoundsDataPath);
+  auto createTriBoundsArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({triangleGeom.getNumberOfFaces()}), std::vector<usize>{6}, tempTriBoundsDataPath);
   resultOutputActions.value().appendAction(std::move(createTriBoundsArrayAction));
 
   auto removeTempArrayAction = std::make_unique<DeleteDataAction>(tempTriBoundsDataPath);

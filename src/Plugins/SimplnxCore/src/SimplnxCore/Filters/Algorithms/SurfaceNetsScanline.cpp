@@ -1174,7 +1174,8 @@ Result<> SurfaceNetsScanline::operator()()
   {
     if(triangleGeom.getNumberOfFaces() == 0)
     {
-      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples(),
+      return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
+                                                     RequireTupleCount(m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples()),
                                                      triangleGeom.getNumberOfVertices());
     }
     if(suppressedFaceCount == 0)

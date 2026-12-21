@@ -255,7 +255,7 @@ public:
    *
    * The filter uses both shapes to create the output array during preflight.
    */
-  Result<> parseAndValidate(std::vector<usize>& outTupleShape, std::vector<usize>& outComponentShape);
+  Result<> parseAndValidate(TupleShapeType& outTupleShape, std::vector<usize>& outComponentShape);
 
   /**
    * @brief Evaluates the infix equation into an output array.
@@ -302,7 +302,7 @@ private:
   std::vector<RpnItem> m_RpnItems;
 
   // Validation supplies these shapes to filter preflight.
-  std::vector<usize> m_ParsedTupleShape;
+  TupleShapeType m_ParsedTupleShape = TupleShapeType::ExecutionDependent();
   std::vector<usize> m_ParsedComponentShape;
   const std::atomic_bool& m_ShouldCancel;
 };

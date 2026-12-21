@@ -166,88 +166,86 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
   const DataPath featureAttributeMatrixPath = pRankingArrayPathValue.getParent();
   const auto* featureAmPtr = dataStructure.getDataAs<AttributeMatrix>(featureAttributeMatrixPath);
   const auto& rankingArray = dataStructure.getDataRefAs<IDataArray>(pRankingArrayPathValue);
-  const usize numTuples = rankingArray.getNumberOfTuples();
-  if(numTuples < 2)
+  const auto numTuples = rankingArray.getNumberOfTuples();
+  if(numTuples.has_value() && numTuples->value < 2)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 k_NotEnoughFeatures, fmt::format("The Feature Attribute Matrix at path '{}' holds {} tuple(s), but at least 2 are required. Tuple 0 is the unused dummy feature, so there "
                                                  "must be at least one real Feature to rank.",
-                                                 featureAttributeMatrixPath.toString(), numTuples))};
+                                                 featureAttributeMatrixPath.toString(), numTuples->value))};
   }
-  const usize numFeatures = numTuples - 1;
-
-  // validateNumberOfTuples() compares the supplied paths against one another, so passing the single
-  // ranking array path would always succeed. Compare against the parent Attribute Matrix's shape
-  // instead, which is the count the removal step actually relies on.
-  const ShapeType& amShape = featureAmPtr->getShape();
-  const usize amTupleCount = std::accumulate(amShape.cbegin(), amShape.cend(), static_cast<usize>(1), std::multiplies<>());
-  if(numTuples != amTupleCount)
+  const auto amTupleCount = featureAmPtr->getNumberOfTuples();
+  if(numTuples.has_value() && amTupleCount.has_value() && numTuples->value != amTupleCount->value)
   {
     return {.output_actions =
                 MakeErrorResult<OutputActions>(k_TupleCountMismatch, fmt::format("The Feature Ranking Array at path '{}' has {} tuples but its parent Attribute Matrix '{}' has {}. They must match.",
-                                                                                 pRankingArrayPathValue.toString(), numTuples, featureAttributeMatrixPath.toString(), amTupleCount))};
+                                                                                 pRankingArrayPathValue.toString(), numTuples->value, featureAttributeMatrixPath.toString(), amTupleCount->value))};
   }
 
-  // Resolve the selected count wherever it is knowable without reading the data, so the user sees
-  // the real cut at preflight rather than discovering it at execute.
-  usize resolvedCount = 0;
-  bool countIsResolvable = true;
-
-  if(pCriterionValue == to_underlying(RankCriterion::FeatureCount))
+  if(pCriterionValue == to_underlying(RankCriterion::FeatureCount) && pNumFeaturesValue == 0)
   {
-    if(pNumFeaturesValue == 0)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(k_ZeroNumFeatures, "'Number of Features' is 0, which would select no Features. Enter a value of 1 or greater.")};
-    }
-    resolvedCount = static_cast<usize>(pNumFeaturesValue);
-    if(resolvedCount > numFeatures)
-    {
-      resultOutputActions.m_warnings.push_back(Warning{
-          .code = k_NumFeaturesClamped, .message = fmt::format("'Number of Features' is {}, but only {} Features exist. Clamping the selection to {}.", pNumFeaturesValue, numFeatures, numFeatures)});
-      resolvedCount = numFeatures;
-    }
+    return {.output_actions = MakeErrorResult<OutputActions>(k_ZeroNumFeatures, "'Number of Features' is 0, which would select no Features. Enter a value of 1 or greater.")};
   }
-  else
+  if(pCriterionValue != to_underlying(RankCriterion::FeatureCount) && (pPercentValue <= 0.0 || pPercentValue > 100.0))
   {
-    if(pPercentValue <= 0.0 || pPercentValue > 100.0)
+    return {.output_actions = MakeErrorResult<OutputActions>(k_PercentOutOfRange, fmt::format("'Percent' is {}, which is outside the allowed range (0, 100].", pPercentValue))};
+  }
+  if(numTuples.has_value())
+  {
+    const usize numFeatures = numTuples->value - 1;
+    // Resolve the selected count wherever it is knowable without reading the data, so the user sees
+    // the real cut at preflight rather than discovering it at execute.
+    usize resolvedCount = 0;
+    bool countIsResolvable = true;
+
+    if(pCriterionValue == to_underlying(RankCriterion::FeatureCount))
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(k_PercentOutOfRange, fmt::format("'Percent' is {}, which is outside the allowed range (0, 100].", pPercentValue))};
-    }
-    if(pCriterionValue == to_underlying(RankCriterion::PercentOfCount))
-    {
-      resolvedCount = static_cast<usize>(std::llround(pPercentValue / 100.0 * static_cast<float64>(numFeatures)));
-      if(resolvedCount == 0)
+      resolvedCount = static_cast<usize>(pNumFeaturesValue);
+      if(resolvedCount > numFeatures)
       {
         resultOutputActions.m_warnings.push_back(
-            Warning{.code = k_PercentRoundedToZero, .message = fmt::format("{}% of {} Features rounds to 0. Selecting 1 Feature instead.", pPercentValue, numFeatures)});
-        resolvedCount = 1;
+            Warning{.code = k_NumFeaturesClamped,
+                    .message = fmt::format("'Number of Features' is {}, but only {} Features exist. Clamping the selection to {}.", pNumFeaturesValue, numFeatures, numFeatures)});
+        resolvedCount = numFeatures;
       }
     }
     else
     {
-      // Percent of Summed Value depends on the actual values, so it cannot be resolved here.
-      countIsResolvable = false;
+      if(pCriterionValue == to_underlying(RankCriterion::PercentOfCount))
+      {
+        resolvedCount = static_cast<usize>(std::llround(pPercentValue / 100.0 * static_cast<float64>(numFeatures)));
+        if(resolvedCount == 0)
+        {
+          resultOutputActions.m_warnings.push_back(
+              Warning{.code = k_PercentRoundedToZero, .message = fmt::format("{}% of {} Features rounds to 0. Selecting 1 Feature instead.", pPercentValue, numFeatures)});
+          resolvedCount = 1;
+        }
+      }
+      else
+      {
+        // Percent of Summed Value depends on the actual values, so it cannot be resolved here.
+        countIsResolvable = false;
+      }
+    }
+
+    if(countIsResolvable)
+    {
+      // One uniform degenerate check covers every bad combination of operation, direction and criterion.
+      const bool keep = (pOperationValue == to_underlying(RankOperation::Keep));
+      const usize flaggedCount = keep ? numFeatures - resolvedCount : resolvedCount;
+      if(flaggedCount == 0)
+      {
+        resultOutputActions.m_warnings.push_back(Warning{
+            .code = k_NothingFlagged, .message = fmt::format("The current settings leave all {} Features surviving, so no Features will be removed and this filter will do nothing.", numFeatures)});
+      }
+      else if(flaggedCount == numFeatures)
+      {
+        resultOutputActions.m_warnings.push_back(
+            Warning{.code = k_EverythingFlagged,
+                    .message = fmt::format("The current settings flag all {} Features for removal, which would leave nothing behind. This filter will fail during execute.", numFeatures)});
+      }
     }
   }
-
-  if(countIsResolvable)
-  {
-    // One uniform degenerate check covers every bad combination of operation, direction and criterion.
-    const bool keep = (pOperationValue == to_underlying(RankOperation::Keep));
-    const usize flaggedCount = keep ? numFeatures - resolvedCount : resolvedCount;
-    if(flaggedCount == 0)
-    {
-      resultOutputActions.m_warnings.push_back(Warning{
-          .code = k_NothingFlagged, .message = fmt::format("The current settings leave all {} Features surviving, so no Features will be removed and this filter will do nothing.", numFeatures)});
-    }
-    else if(flaggedCount == numFeatures)
-    {
-      resultOutputActions.m_warnings.push_back(
-          Warning{.code = k_EverythingFlagged,
-                  .message = fmt::format("The current settings flag all {} Features for removal, which would leave nothing behind. This filter will fail during execute.", numFeatures)});
-    }
-  }
-
   nx::core::AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, cellDataPath, {});
   nx::core::AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, pRankingArrayPathValue.getParent(), {});
 

@@ -52,7 +52,7 @@ public:
    */
   void operator()()
   {
-    usize numTuples = m_InputArray.getNumberOfTuples();
+    usize numTuples = RequireTupleCount(m_InputArray.getNumberOfTuples());
     int32 numCompDims = m_InputArray.getNumberOfComponents();
 
     if(m_Filter->getCancel())
@@ -267,7 +267,13 @@ const std::atomic_bool& ComputeKMedoidsDirect::getCancel()
 Result<> ComputeKMedoidsDirect::operator()()
 {
   auto* clusteringArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->clustering_array_path);
-  if(clusteringArrayPtr->getNumberOfTuples() == 0)
+  auto clusteringArrayTuplesResult = ResolveTupleCount(clusteringArrayPtr->getNumberOfTuples(), clusteringArrayPtr->getName());
+  if(clusteringArrayTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(clusteringArrayTuplesResult));
+  }
+  const usize clusteringArrayTuples = clusteringArrayTuplesResult.value();
+  if(clusteringArrayTuples == 0)
   {
     return MakeErrorResult(-54071, "Compute K Medoids requires at least one input tuple.");
   }
@@ -288,13 +294,13 @@ Result<> ComputeKMedoidsDirect::operator()()
     {
       std::array<bool, k_EligibilityChunk> values = {};
       const auto& store = maskArrayPtr->getIDataStoreRefAs<AbstractDataStore<bool>>();
-      for(usize offset = 0; offset < clusteringArrayPtr->getNumberOfTuples(); offset += k_EligibilityChunk)
+      for(usize offset = 0; offset < clusteringArrayTuples; offset += k_EligibilityChunk)
       {
         if(m_ShouldCancel)
         {
           return {};
         }
-        const usize count = std::min(k_EligibilityChunk, clusteringArrayPtr->getNumberOfTuples() - offset);
+        const usize count = std::min(k_EligibilityChunk, clusteringArrayTuples - offset);
         auto result = store.copyIntoBuffer(offset, nonstd::span<bool>(values.data(), count));
         if(result.invalid())
         {
@@ -307,13 +313,13 @@ Result<> ComputeKMedoidsDirect::operator()()
     {
       std::array<uint8, k_EligibilityChunk> values = {};
       const auto& store = maskArrayPtr->getIDataStoreRefAs<AbstractDataStore<uint8>>();
-      for(usize offset = 0; offset < clusteringArrayPtr->getNumberOfTuples(); offset += k_EligibilityChunk)
+      for(usize offset = 0; offset < clusteringArrayTuples; offset += k_EligibilityChunk)
       {
         if(m_ShouldCancel)
         {
           return {};
         }
-        const usize count = std::min(k_EligibilityChunk, clusteringArrayPtr->getNumberOfTuples() - offset);
+        const usize count = std::min(k_EligibilityChunk, clusteringArrayTuples - offset);
         auto result = store.copyIntoBuffer(offset, nonstd::span<uint8>(values.data(), count));
         if(result.invalid())
         {

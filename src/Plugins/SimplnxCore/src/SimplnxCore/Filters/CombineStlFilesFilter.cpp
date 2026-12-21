@@ -158,7 +158,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   // Create the Triangle Normals path
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(pFaceNormalsArrayNameValue);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, std::vector<usize>{1}, std::vector<usize>{3}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({1}), std::vector<usize>{3}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -166,7 +166,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createPartNumbers)
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(partNumbersName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{1}, std::vector<usize>{1}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{1}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -174,7 +174,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createFaceLabels)
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(faceLabelsName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{1}, std::vector<usize>{2}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{2}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -182,7 +182,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createVertexLabels)
   {
     auto vertexPath = pTriangleDataContainerNameValue.createChildPath(pVertexAttributeMatrixNameValue).createChildPath(vertexLabelsName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{1}, std::vector<usize>{1}, vertexPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{1}, vertexPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -196,9 +196,9 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
     auto fileListPath = pCellFeatureAttributeMatrixPath.createChildPath(fileListArrayName);
 
     // Create output feature data structure items
-    auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellFeatureAttributeMatrixPath, std::vector<usize>{stlFiles.size() + 1});
-    auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, std::vector<usize>{stlFiles.size() + 1}, std::vector<usize>{1}, activeArrayPath);
-    auto createFileListAction = std::make_unique<CreateStringArrayAction>(std::vector<size_t>{stlFiles.size() + 1}, fileListPath);
+    auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellFeatureAttributeMatrixPath, TupleShapeType({stlFiles.size() + 1}));
+    auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({stlFiles.size() + 1}), std::vector<usize>{1}, activeArrayPath);
+    auto createFileListAction = std::make_unique<CreateStringArrayAction>(TupleShapeType({stlFiles.size() + 1}), fileListPath);
 
     resultOutputActions.value().appendAction(std::move(createFeatureGroupAction));
     resultOutputActions.value().appendAction(std::move(createActiveAction));

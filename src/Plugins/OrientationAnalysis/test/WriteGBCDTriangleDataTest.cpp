@@ -255,7 +255,7 @@ TEST_CASE("OrientationAnalysis::WriteGBCDTriangleDataFilter: Cancellation before
       auto& eulerAnglesArray = dataStructure.getDataRefAs<Float32ArrayType>(featureEulerAnglesPath);
       const auto& sourceStore = eulerAnglesArray.getDataStoreRef();
       std::atomic_bool shouldCancel = false;
-      auto cancelStore = std::make_shared<CancelAfterReadDataStore<float32>>(eulerAnglesArray.getTupleShape(), eulerAnglesArray.getComponentShape(), 0.0F, shouldCancel);
+      auto cancelStore = std::make_shared<CancelAfterReadDataStore<float32>>(eulerAnglesArray.getTupleShape().copyDimensions(), eulerAnglesArray.getComponentShape(), 0.0F, shouldCancel);
       std::vector<float32> eulerAngles(eulerAnglesArray.getSize());
       auto copyIntoBufferResult = sourceStore.copyIntoBuffer(0, nonstd::span<float32>(eulerAngles.data(), eulerAngles.size()));
       SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);

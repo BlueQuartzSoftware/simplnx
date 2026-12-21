@@ -105,19 +105,26 @@ IFilter::PreflightResult ComputeFZQuaternionsFilter::preflightImpl(const DataStr
 
   const auto& phaseData = dataStructure.getDataRefAs<Int32ArrayType>(pCellPhasesArrayPathValue);
   const auto& quatArray = dataStructure.getDataRefAs<Float32ArrayType>(pQuatsArrayPathValue);
-  if(phaseData.getNumberOfTuples() != quatArray.getNumberOfTuples())
+  const auto phaseDataCount = phaseData.getNumberOfTuples();
+  const auto quatArrayCount = quatArray.getNumberOfTuples();
+  if(phaseDataCount.has_value() && quatArrayCount.has_value() && phaseDataCount->value != quatArrayCount->value)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -49001, fmt::format("Quaternion and Phase Arrays must have the same number of tuples. '{} != {}'", quatArray.getNumberOfTuples(), phaseData.getNumberOfTuples()))};
+    return {.output_actions =
+                MakeErrorResult<OutputActions>(-49001, fmt::format("Quaternion and Phase Arrays must have the same number of tuples. '{} != {}'", quatArrayCount->value, phaseDataCount->value))};
   }
 
   if(pUseGoodVoxelsValue)
   {
     const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(pGoodVoxelsArrayPathValue);
-    if(maskArray.getNumberOfTuples() != quatArray.getNumberOfTuples())
+    const auto maskArrayCount = maskArray.getNumberOfTuples();
+    if(!quatArrayCount.has_value() && maskArrayCount.has_value() && phaseDataCount.has_value() && maskArrayCount->value != phaseDataCount->value)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -49002, fmt::format("Quaternion and Mask arrays must have the same number of tuples. '{} != {}'", quatArray.getNumberOfTuples(), maskArray.getNumberOfTuples()))};
+      return MakePreflightErrorResult(-49002, fmt::format("Phase and Mask arrays must have the same number of tuples. '{} != {}'", phaseDataCount->value, maskArrayCount->value));
+    }
+    if(maskArrayCount.has_value() && quatArrayCount.has_value() && maskArrayCount->value != quatArrayCount->value)
+    {
+      return {.output_actions =
+                  MakeErrorResult<OutputActions>(-49002, fmt::format("Quaternion and Mask arrays must have the same number of tuples. '{} != {}'", quatArrayCount->value, maskArrayCount->value))};
     }
   }
 

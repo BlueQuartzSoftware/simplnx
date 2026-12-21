@@ -94,7 +94,7 @@ Result<> ComputeQuaternionConjugateDirect::operator()()
   auto& output = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->output_data_array_path);
 
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0, input.getNumberOfTuples());
+  dataAlg.setRange(0, RequireTupleCount(input.getNumberOfTuples()));
   dataAlg.execute(ComputeQuaternionConjugateImpl(&input, &output, &m_ShouldCancel));
 
   return {};

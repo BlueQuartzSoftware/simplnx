@@ -38,7 +38,12 @@ struct RemoveFlaggedVerticesFunctor
       return resizeResult;
     }
 
-    const usize numInputTuples = sourceDataStore.getNumberOfTuples();
+    auto numInputTuplesResult = ResolveTupleCount(sourceDataStore.getNumberOfTuples(), "source");
+    if(numInputTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numInputTuplesResult));
+    }
+    const usize numInputTuples = numInputTuplesResult.value();
     const usize nComps = sourceDataStore.getNumberOfComponents();
     usize destTupleIndex = 0;
     for(usize inputIndex = 0; inputIndex < numInputTuples; inputIndex++)

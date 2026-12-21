@@ -104,7 +104,7 @@ std::vector<ReferenceLink> PopulateReferences(DataStructure& dataStructure, IGeo
   std::vector<ReferenceLink> links;
   const auto add = [&](const std::string& name, auto getter) { links.push_back({geometryPath.createChildPath(name), getter}); };
   const auto matrix = [&](const std::string& name) {
-    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, name, {1}, parentId);
+    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, name, TupleShapeType({1}), parentId);
     REQUIRE(attributeMatrixPtr != nullptr);
     return attributeMatrixPtr->getId();
   };
@@ -290,9 +290,9 @@ TEST_CASE("Selective import references: geometry aliases use their own child arr
     CHECK(importedPtr->getFaceListId() == importedFacesPtr->getId());
     CHECK(importedPtr->getVertices() == importedVerticesPtr);
     CHECK(importedPtr->getFaces() == importedFacesPtr);
-    CHECK(importedVerticesPtr->getTupleShape() == ShapeType{3});
+    CHECK(importedVerticesPtr->getTupleShape().copyDimensions() == ShapeType{3});
     CHECK(importedVerticesPtr->getComponentShape() == ShapeType{3});
-    CHECK(importedFacesPtr->getTupleShape() == ShapeType{1});
+    CHECK(importedFacesPtr->getTupleShape().copyDimensions() == ShapeType{1});
     CHECK(importedFacesPtr->getComponentShape() == ShapeType{3});
     if(mode == IDataAction::Mode::Preflight)
     {
@@ -345,7 +345,7 @@ TEST_CASE("Selective import references: omitted local alias keeps a selected sha
   auto* aliasPtr = DataGroup::Create(source, "Alias");
   REQUIRE(geometryPtr != nullptr);
   REQUIRE(aliasPtr != nullptr);
-  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", {1}, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({1}), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(cellsPtr->getId());
   REQUIRE(source.setAdditionalParent(geometryPtr->getId(), aliasPtr->getId()));
@@ -515,7 +515,7 @@ TEST_CASE("Selective import references: geometry alias publication rolls back an
   REQUIRE(secondPtr != nullptr);
   auto* geometryPtr = ImageGeom::Create(source, "Geometry", firstPtr->getId());
   REQUIRE(geometryPtr != nullptr);
-  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", {1}, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({1}), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(cellsPtr->getId());
   REQUIRE(source.setAdditionalParent(geometryPtr->getId(), secondPtr->getId()));
@@ -595,8 +595,8 @@ TEST_CASE("Selective import references: excluded cell ID cannot alias an ensembl
     auto* geometryPtr = ImageGeom::Create(source, "Image");
     REQUIRE(geometryPtr != nullptr);
     geometryPtr->setDimensions({2, 3, 4});
-    auto* cellsPtr = AttributeMatrix::Create(source, "CellData", {4, 3, 2}, geometryPtr->getId());
-    auto* ensemblePtr = AttributeMatrix::Create(source, "CellEnsembleData", {2}, geometryPtr->getId());
+    auto* cellsPtr = AttributeMatrix::Create(source, "CellData", TupleShapeType({4, 3, 2}), geometryPtr->getId());
+    auto* ensemblePtr = AttributeMatrix::Create(source, "CellEnsembleData", TupleShapeType({2}), geometryPtr->getId());
     REQUIRE(cellsPtr != nullptr);
     REQUIRE(ensemblePtr != nullptr);
     REQUIRE(geometryPtr->getId() == 1);
@@ -620,7 +620,7 @@ TEST_CASE("Selective import references: excluded cell ID cannot alias an ensembl
     REQUIRE(std::ranges::find(importedIds, cellsPtr->getId()) == importedIds.end());
     const auto importedNextId = destination.getNextId();
     // Reuse the excluded cell ID explicitly so a stale reference would resolve to an unrelated ensemble.
-    auto* unrelatedPtr = AttributeMatrix::Import(destination, "UnrelatedEnsemble", ShapeType{2}, cellsPtr->getId(), importedPtr->getId());
+    auto* unrelatedPtr = AttributeMatrix::Import(destination, "UnrelatedEnsemble", TupleShapeType({2}), cellsPtr->getId(), importedPtr->getId());
     REQUIRE(unrelatedPtr != nullptr);
     REQUIRE(unrelatedPtr->getId() == cellsPtr->getId());
     REQUIRE(destination.getData(cellsPtr->getId()) == unrelatedPtr);
@@ -629,7 +629,7 @@ TEST_CASE("Selective import references: excluded cell ID cannot alias an ensembl
     REQUIRE(destination.getData(DataPath({"Image", "CellEnsembleData"})) == importedEnsemblePtr);
     REQUIRE(destination.getData(importedEnsemblePtr->getId()) == importedEnsemblePtr);
     REQUIRE(importedEnsemblePtr->getId() == ensemblePtr->getId());
-    REQUIRE(importedEnsemblePtr->getShape() == ShapeType{2});
+    REQUIRE(importedEnsemblePtr->getShape().requireDimensions() == ShapeType{2});
     REQUIRE(destination.getNextId() == importedNextId);
     REQUIRE(importedPtr->getDimensions() == geometryPtr->getDimensions());
     auto validation = importedPtr->validate();
@@ -741,7 +741,7 @@ TEST_CASE("Selective import references: loader ancestors are not selected target
   {
     DataStructure source;
     auto* geometryPtr = ImageGeom::Create(source, "Image");
-    auto* cellsPtr = AttributeMatrix::Create(source, "Cells", {1});
+    auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({1}));
     REQUIRE(geometryPtr != nullptr);
     REQUIRE(cellsPtr != nullptr);
     geometryPtr->setCellData(cellsPtr->getId());
@@ -754,7 +754,7 @@ TEST_CASE("Selective import references: loader ancestors are not selected target
 
     DataStructure destination;
     destination.setNextId(100);
-    auto* existingCellsPtr = AttributeMatrix::Create(destination, "Cells", {1});
+    auto* existingCellsPtr = AttributeMatrix::Create(destination, "Cells", TupleShapeType({1}));
     REQUIRE(existingCellsPtr != nullptr);
     auto result = ImportH5ObjectPathsAction(file.path, paths).apply(destination, mode);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -776,7 +776,7 @@ TEST_CASE("Selective import references: cached selections and shared targets sta
   DataStructure source;
   auto* firstPtr = ImageGeom::Create(source, "First");
   auto* secondPtr = ImageGeom::Create(source, "Second");
-  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", {1});
+  auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({1}));
   REQUIRE(firstPtr != nullptr);
   REQUIRE(secondPtr != nullptr);
   REQUIRE(cellsPtr != nullptr);
@@ -831,7 +831,7 @@ TEST_CASE("Selective import references: retained malformed links preserve valida
       auto* geometryPtr = ImageGeom::Create(source, "Image");
       REQUIRE(geometryPtr != nullptr);
       geometryPtr->setDimensions({2, 3, 4});
-      auto* cellsPtr = AttributeMatrix::Create(source, "Cells", {2}, geometryPtr->getId());
+      auto* cellsPtr = AttributeMatrix::Create(source, "Cells", TupleShapeType({2}), geometryPtr->getId());
       REQUIRE(cellsPtr != nullptr);
       geometryPtr->setCellData(cellsPtr->getId());
       const ImportReferenceFile file(source, "MalformedCells");
@@ -876,7 +876,7 @@ TEST_CASE("Selective import references: retained malformed links preserve valida
       auto* geometryPtr = VertexGeom::Create(source, "Vertex");
       REQUIRE(geometryPtr != nullptr);
       geometryPtr->setVertexListId(CreateReferenceArray<float32>(source, "Vertices", geometryPtr->getId(), 3));
-      auto* vertexDataPtr = AttributeMatrix::Create(source, "VertexData", {1}, geometryPtr->getId());
+      auto* vertexDataPtr = AttributeMatrix::Create(source, "VertexData", TupleShapeType({1}), geometryPtr->getId());
       REQUIRE(vertexDataPtr != nullptr);
       geometryPtr->setVertexDataId(vertexDataPtr->getId());
       const ImportReferenceFile file(source, "MissingVertices");
@@ -1040,7 +1040,7 @@ const Int32ArrayType* RequireAliasOutput(const DataStructure& structure, const D
   const auto* arrayPtr = structure.getDataAs<Int32ArrayType>(path);
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(structure.getData(arrayPtr->getId()) == arrayPtr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{Count});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{Count});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   REQUIRE(arrayPtr->size() == Count);
   REQUIRE(arrayPtr->getIDataStore() != nullptr);

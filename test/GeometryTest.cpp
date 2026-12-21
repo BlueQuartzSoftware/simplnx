@@ -308,10 +308,10 @@ TEST_CASE("ImageGeom::findElementSizes 3D valid spacing")
   REQUIRE(geomPtr->findElementSizes(false).valid());
   const auto* voxelSizesPtr = geomPtr->getElementSizes();
   REQUIRE(voxelSizesPtr != nullptr);
-  REQUIRE(voxelSizesPtr->getNumberOfTuples() == 2ULL * 3 * 4);
+  REQUIRE(RequireTupleCount(voxelSizesPtr->getNumberOfTuples()) == 2ULL * 3 * 4);
   // Every voxel has the same volume: spacing[0] * spacing[1] * spacing[2].
   REQUIRE((*voxelSizesPtr)[0] == Approx(2.0f * 3.0f * 5.0f));
-  REQUIRE((*voxelSizesPtr)[voxelSizesPtr->getNumberOfTuples() - 1] == Approx(2.0f * 3.0f * 5.0f));
+  REQUIRE((*voxelSizesPtr)[RequireTupleCount(voxelSizesPtr->getNumberOfTuples()) - 1] == Approx(2.0f * 3.0f * 5.0f));
 }
 
 TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper example)")
@@ -430,7 +430,7 @@ TEST_CASE("ImageGeom::findElementSizes 1D image computes length correctly")
   REQUIRE(geomPtr->findElementSizes(false).valid());
   const auto* voxelSizesPtr = geomPtr->getElementSizes();
   REQUIRE(voxelSizesPtr != nullptr);
-  REQUIRE(voxelSizesPtr->getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(voxelSizesPtr->getNumberOfTuples()) == 5);
   REQUIRE((*voxelSizesPtr)[0] == Approx(2.0f));
 }
 
@@ -472,9 +472,9 @@ TEST_CASE("CreateRectGridGeometryAction creates bounds in preflight and execute"
   REQUIRE(xBoundsPtr != nullptr);
   REQUIRE(yBoundsPtr != nullptr);
   REQUIRE(zBoundsPtr != nullptr);
-  REQUIRE(xBoundsPtr->getNumberOfTuples() == k_XTuples);
-  REQUIRE(yBoundsPtr->getNumberOfTuples() == k_YTuples);
-  REQUIRE(zBoundsPtr->getNumberOfTuples() == k_ZTuples);
+  REQUIRE(RequireTupleCount(xBoundsPtr->getNumberOfTuples()) == k_XTuples);
+  REQUIRE(RequireTupleCount(yBoundsPtr->getNumberOfTuples()) == k_YTuples);
+  REQUIRE(RequireTupleCount(zBoundsPtr->getNumberOfTuples()) == k_ZTuples);
   REQUIRE(geomPtr->getXBounds() == xBoundsPtr);
   REQUIRE(geomPtr->getYBounds() == yBoundsPtr);
   REQUIRE(geomPtr->getZBounds() == zBoundsPtr);
@@ -490,7 +490,7 @@ TEST_CASE("CreateRectGridGeometryAction creates bounds in preflight and execute"
   const auto* cellDataPtr = dataStructure.getDataAs<AttributeMatrix>(path.createChildPath("Cell Data"));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(geomPtr->getCellData() == cellDataPtr);
-  REQUIRE(cellDataPtr->getShape() == ShapeType{k_ZTuples - 1, k_YTuples - 1, k_XTuples - 1});
+  REQUIRE(cellDataPtr->getShape().requireDimensions() == ShapeType{k_ZTuples - 1, k_YTuples - 1, k_XTuples - 1});
 }
 
 TEST_CASE("CreateRectGridGeometryAction reports a bound array that cannot be created", "[simplnx][CreateRectGridGeometryAction]")
@@ -1182,4 +1182,30 @@ TEST_CASE("ImageGeom getBoundingBox handles a negative origin")
   //   z: -1 + 6 * 1.5  =  8
   CheckBoundingBox<float64>(geomPtr->getBoundingBox(), Float64Vec3Type{-3.0, -10.0, -1.0}, Float64Vec3Type{-1.0, 0.0, 8.0});
   CheckBoundingBox<float32>(geomPtr->getBoundingBoxf(), FloatVec3Type{-3.0f, -10.0f, -1.0f}, FloatVec3Type{-1.0f, 0.0f, 8.0f});
+}
+
+TEST_CASE("simplnx::Geometry actions reject unrepresentable cell shapes before creating any object", "[simplnx][TupleShape][Geometry]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  DataStructure data;
+  const DataPath path({"New parent", "Grid"});
+  constexpr usize k_Side = 3000000;
+  SECTION("Image")
+  {
+    const CreateImageGeometryAction action(path, {k_Side, k_Side, k_Side}, {0, 0, 0}, {1, 1, 1}, "Cells", IGeometry::LengthUnit::Micrometer);
+    const auto result = action.apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().message.find("Cells") != std::string::npos);
+  }
+  SECTION("Rectilinear")
+  {
+    const CreateRectGridGeometryAction action(path, k_Side + 1, k_Side + 1, k_Side + 1, "Cells", "X", "Y", "Z");
+    const auto result = action.apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().message.find("Cells") != std::string::npos);
+  }
+  CHECK(data.getData(path.getParent()) == nullptr);
+  CHECK(data.getData(path) == nullptr);
 }

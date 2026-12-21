@@ -67,13 +67,13 @@ DataStructure BuildAnalyticalDataset()
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({k_NumCells, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {k_NumCells}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_NumCells}), imageGeomPtr->getId());
   auto* eulersArrayPtr = CreateTestDataArray<float32>(dataStructure, "EulerAngles", {k_NumCells}, {3}, cellAmPtr->getId());
   auto* phasesArrayPtr = CreateTestDataArray<int32>(dataStructure, "Phases", {k_NumCells}, {1}, cellAmPtr->getId());
   auto* maskArrayPtr = CreateTestDataArray<bool>(dataStructure, "Mask", {k_NumCells}, {1}, cellAmPtr->getId());
   auto* maskU8ArrayPtr = CreateTestDataArray<uint8>(dataStructure, "MaskU8", {k_NumCells}, {1}, cellAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {k_NumEnsembles}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({k_NumEnsembles}), imageGeomPtr->getId());
   auto* crystalStructuresArrayPtr = CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {k_NumEnsembles}, {1}, ensembleAmPtr->getId());
 
   auto& csStore = crystalStructuresArrayPtr->getDataStoreRef();
@@ -224,7 +224,7 @@ TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: Class 1/2/3 Oracle (inli
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_IpfColorsPath));
   const auto& colors = dataStructure.getDataRefAs<UInt8ArrayType>(k_IpfColorsPath);
   // Class 4 checks the output shape.
-  REQUIRE(colors.getNumberOfTuples() == k_NumCells);
+  REQUIRE(RequireTupleCount(colors.getNumberOfTuples()) == k_NumCells);
   REQUIRE(colors.getNumberOfComponents() == 3);
 
   // Use the filter inputs for the independent EbsdLib reference.
@@ -476,14 +476,14 @@ TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell a
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {10}, {3}, cellAmPtr->getId());
 
   // The separate group makes Phases contain nine tuples instead of ten.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   ComputeIPFColorsFilter filter;

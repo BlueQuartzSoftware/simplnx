@@ -6,6 +6,7 @@
 #include <catch2/catch.hpp>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
@@ -57,6 +58,21 @@ TEST_CASE("simplnx::TupleShape: execution-dependent, empty and singleton counts"
     const auto count = shape.getNumberOfTuples();
     CHECK((count.has_value() && count->value == extent));
   }
+}
+
+TEST_CASE("simplnx::TupleShape: a rank-zero scalar has one tuple and no axes", "[simplnx][TupleShape]")
+{
+  const auto scalar = TupleShapeType::Scalar();
+  const auto axes = scalar.dimensions();
+  CHECK((axes.has_value() && axes->empty()));
+  const auto count = scalar.getNumberOfTuples();
+  CHECK((count.has_value() && count->value == 1));
+
+  const TupleShapeType singleton({1});
+  CHECK(scalar.compareShape(singleton) == ShapeComparison::Different);
+  CHECK(scalar.compareTupleCount(singleton) == ShapeComparison::Equal);
+  CHECK(scalar.compareTupleCount(TupleShapeType({0})) == ShapeComparison::Different);
+  CHECK(scalar.compareShape(TupleShapeType::ExecutionDependent()) == ShapeComparison::Undetermined);
 }
 
 TEST_CASE("simplnx::TupleShape: compare ordered dimensions separately from tuple count", "[simplnx][TupleShape]")
@@ -150,4 +166,56 @@ TEST_CASE("simplnx::TupleShape: retained input references cannot change validate
   SIMPLNX_RESULT_REQUIRE_VALID(checked);
   secondExtent = 5;
   CHECK(checked.value().compareShape(TupleShapeType({2, 3})) == ShapeComparison::Equal);
+}
+
+TEST_CASE("simplnx::TupleShape: checked access distinguishes absent metadata from zero", "[simplnx][TupleShape]")
+{
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const auto known = TupleShapeType::FromStorage({0, 3});
+  CHECK_FALSE(ComputeElementCount(pending.getNumberOfTuples(), 2).has_value());
+  CHECK(ComputeElementCount(known.getNumberOfTuples(), 2) == 0);
+  CHECK_THROWS_AS(ComputeElementCount(KnownTupleCount{k_Max}, 2), std::overflow_error);
+  CHECK_THROWS_AS(pending.requireDimensions(), std::logic_error);
+  CHECK_THROWS_AS(pending.copyDimensions(), std::logic_error);
+  CHECK_THROWS_AS(RequireTupleCount(pending.getNumberOfTuples()), std::logic_error);
+  CHECK(RequireTupleCount(known.getNumberOfTuples()) == 0);
+  CHECK(known.copyDimensions() == ShapeType{0, 3});
+  CHECK(TupleShapeType::FromStorage({}).compareShape(TupleShapeType::Scalar()) == ShapeComparison::Equal);
+  const auto unresolved = ResolveTupleCount(pending.getNumberOfTuples(), "Feature Data");
+  SIMPLNX_RESULT_REQUIRE_INVALID(unresolved);
+  REQUIRE(unresolved.errors().size() == 1);
+  CHECK(unresolved.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(unresolved.errors().front().message.find("Feature Data") != std::string::npos);
+  const auto zero = ResolveTupleCount(known.getNumberOfTuples(), "Empty");
+  SIMPLNX_RESULT_REQUIRE_VALID(zero);
+  CHECK(zero.value() == 0);
+}
+
+TEST_CASE("simplnx::TupleShape: compare every known count regardless of order", "[simplnx][TupleShape]")
+{
+  const TupleCountType pending;
+  const TupleCountType zero = KnownTupleCount{0};
+  const TupleCountType one = KnownTupleCount{1};
+  const TupleCountType maximum = KnownTupleCount{k_Max};
+  const auto check = [](const std::array<TupleCountType, 3>& counts, ShapeComparison expected) {
+    std::array<usize, 3> order = {0, 1, 2};
+    do
+    {
+      CAPTURE(order);
+      const std::array<TupleCountType, 3> inputs = {counts[order[0]], counts[order[1]], counts[order[2]]};
+      CHECK(CompareTupleCounts(inputs) == expected);
+    } while(std::ranges::next_permutation(order).found);
+  };
+  check({pending, KnownTupleCount{3}, KnownTupleCount{4}}, ShapeComparison::Different);
+  check({pending, maximum, one}, ShapeComparison::Different);
+  check({pending, zero, one}, ShapeComparison::Different);
+  check({pending, one, one}, ShapeComparison::Undetermined);
+  check({pending, pending, pending}, ShapeComparison::Undetermined);
+  check({pending, pending, zero}, ShapeComparison::Undetermined);
+  check({pending, zero, zero}, ShapeComparison::Undetermined);
+  check({one, one, one}, ShapeComparison::Equal);
+  check({zero, zero, zero}, ShapeComparison::Equal);
+  check({maximum, maximum, maximum}, ShapeComparison::Equal);
+  check({maximum, maximum, zero}, ShapeComparison::Different);
+  check({pending, maximum, maximum}, ShapeComparison::Undetermined);
 }

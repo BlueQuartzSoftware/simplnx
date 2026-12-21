@@ -34,7 +34,6 @@ namespace
 struct ConvertHexGridToSquareGridFilterCache
 {
   std::vector<DataPath> output_array_paths;
-  std::vector<std::vector<usize>> output_tuple_shapes;
 };
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Unsynchronized per-instance header cache pending replacement in #1876.
@@ -60,7 +59,12 @@ std::string ValuesToString(const std::vector<T>& values, const std::string& toke
   return string_utilities::Join(shapeStrViews, token);
 }
 
-std::vector<std::string> CreateDisplayPaths(const std::vector<std::string>& paths, const std::vector<std::vector<usize>>& tupleShapes)
+std::string ValuesToString(const TupleShapeType& shape)
+{
+  return shape.getNumberOfTuples().has_value() ? ValuesToString(shape.requireDimensions()) : "Execution-dependent";
+}
+
+std::vector<std::string> CreateDisplayPaths(const std::vector<std::string>& paths, const std::vector<TupleShapeType>& tupleShapes)
 {
   std::vector<std::string> displayPaths;
   const usize totalPaths = paths.size();
@@ -142,10 +146,11 @@ Result<usize> CommonMultiplier(const std::vector<usize>& dividend, const std::ve
 }
 
 Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputContainer, const DataPath& inputArrayPath, const DataPath& newDataGroupPath, const DataPath& existingDataGroupPath,
-                                  const std::vector<usize>& inputArrayTupleShape, const std::vector<std::vector<float64>>& splitDimensionCounts, usize splitDimension,
-                                  std::vector<std::vector<usize>>& splitArrayTupleShapes, std::vector<DataPath>& arrayPaths, std::vector<IFilter::PreflightValue>& preflightUpdatedValues)
+                                  const TupleShapeType& inputArrayTupleShape, const std::vector<std::vector<float64>>& splitDimensionCounts, usize splitDimension,
+                                  std::vector<TupleShapeType>& splitArrayTupleShapes, std::vector<DataPath>& arrayPaths, std::vector<IFilter::PreflightValue>& preflightUpdatedValues)
 {
-  splitArrayTupleShapes = std::vector<std::vector<usize>>(splitDimensionCounts.size(), inputArrayTupleShape);
+  splitArrayTupleShapes.reserve(splitDimensionCounts.size());
+  const auto inputDims = inputArrayTupleShape.dimensions();
   std::vector<usize> splitDimensionCountsUSize;
   splitDimensionCountsUSize.reserve(splitDimensionCounts.size());
 
@@ -167,7 +172,6 @@ Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputC
       return ConvertResult(std::move(dimensions));
     }
     const usize splitCount = dimensions.value()[0];
-    splitArrayTupleShapes[i][splitDimension] = splitCount;
     splitDimensionCountsUSize.push_back(splitCount);
   }
 
@@ -178,26 +182,32 @@ Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputC
     {
       return MakeErrorResult(dimension_conversion::k_SplitSumOverflow,
                              fmt::format("Split count {} at row {} plus preceding count {} exceeds {}. Use split counts whose sum equals the input extent {}.", splitCount, index, splitCountsTotal,
-                                         std::numeric_limits<usize>::max(), inputArrayTupleShape[splitDimension]));
+                                         std::numeric_limits<usize>::max(), inputDims.has_value() ? std::to_string((*inputDims)[splitDimension]) : "Execution-dependent"));
     }
     splitCountsTotal += splitCount;
   }
 
-  if(splitCountsTotal != inputArrayTupleShape[splitDimension])
+  if(inputDims.has_value() && splitCountsTotal != (*inputDims)[splitDimension])
   {
     return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::SplitCountSumNotEqual),
                            fmt::format("The sum of your Split Dimension Counts ({} = {}) does not equal the input array's tuple count for dimension {} ({}).",
-                                       ValuesToString(splitDimensionCountsUSize, "+"), splitCountsTotal, splitDimension, inputArrayTupleShape[splitDimension]));
+                                       ValuesToString(splitDimensionCountsUSize, "+"), splitCountsTotal, splitDimension, (*inputDims)[splitDimension]));
   }
 
-  arrayPaths.reserve(splitArrayTupleShapes.size());
-  ShapeType tupleShapeColSums(splitArrayTupleShapes[0].size(), 0);
-  std::string tupleShapesOutputStr;
-  for(usize i = 0; i < splitArrayTupleShapes.size(); i++)
+  arrayPaths.reserve(splitDimensionCountsUSize.size());
+  for(usize i = 0; i < splitDimensionCountsUSize.size(); i++)
   {
-    const auto& splitArrayTupleShape = splitArrayTupleShapes[i];
-
-    std::string arrayName = inputArrayPath.getTargetName() + "_" + string_utilities::GenerateIndexString(static_cast<int32>(i) + 1, static_cast<int32>(splitArrayTupleShapes.size()));
+    if(inputDims.has_value())
+    {
+      auto outputDims = inputArrayTupleShape.copyDimensions();
+      outputDims[splitDimension] = splitDimensionCountsUSize[i];
+      splitArrayTupleShapes.emplace_back(outputDims);
+    }
+    else
+    {
+      splitArrayTupleShapes.push_back(TupleShapeType::ExecutionDependent());
+    }
+    std::string arrayName = inputArrayPath.getTargetName() + "_" + string_utilities::GenerateIndexString(static_cast<int32>(i) + 1, static_cast<int32>(splitDimensionCountsUSize.size()));
     if(outputContainer == SplitDataArrayByTuple::OutputContainer::NewDataGroup)
     {
       arrayPaths.push_back(newDataGroupPath.createChildPath(arrayName));
@@ -206,11 +216,7 @@ Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputC
     {
       arrayPaths.push_back(existingDataGroupPath.createChildPath(arrayName));
     }
-
-    // Build up the tuple shape string and add it to the overall tuple shapes output string
-    tupleShapesOutputStr += fmt::format("({})\n", ValuesToString(splitArrayTupleShape));
   }
-  tupleShapesOutputStr.pop_back(); // Remove unneeded newline character
 
   // Output array paths to preflight updated values
   auto arrayPathsStrs = DataPathsToStrings(arrayPaths);
@@ -221,10 +227,10 @@ Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputC
 }
 
 Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer outputContainer, const DataPath& inputArrayPath, const DataPath& newAttrMatrixPath, const DataPath& existingAttrMatrixPath,
-                                   const std::vector<usize>& inputArrayTupleShape, const std::vector<float64>& newAttrMatrixTupleShape, usize splitDimension, const DataStructure& dataStructure,
-                                   std::vector<DataPath>& arrayPaths, std::vector<std::vector<usize>>& tupleShapes, std::vector<IFilter::PreflightValue>& preflightUpdatedValues)
+                                   const TupleShapeType& inputArrayTupleShape, const std::vector<float64>& newAttrMatrixTupleShape, usize splitDimension, const DataStructure& dataStructure,
+                                   std::vector<DataPath>& arrayPaths, std::vector<TupleShapeType>& tupleShapes, std::vector<IFilter::PreflightValue>& preflightUpdatedValues)
 {
-  ShapeType tupleShape;
+  auto tupleShape = TupleShapeType::ExecutionDependent();
   if(outputContainer == SplitDataArrayByTuple::OutputContainer::NewAttrMatrix)
   {
     auto dimensions = ConvertDimensions(newAttrMatrixTupleShape, "Attribute matrix tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::NonPositive,
@@ -233,7 +239,12 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
     {
       return ConvertResult(std::move(dimensions));
     }
-    tupleShape = std::move(dimensions.value());
+    auto target = TupleShapeType::Create(dimensions.value(), newAttrMatrixPath.toString());
+    if(target.invalid())
+    {
+      return ConvertResult(std::move(target));
+    }
+    tupleShape = std::move(target.value());
   }
   else
   {
@@ -241,7 +252,13 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
     tupleShape = existingAttrMatrix.getShape();
   }
 
-  auto result = CommonMultiplier(inputArrayTupleShape, tupleShape, splitDimension);
+  // The number of output paths depends on the ratio of the two known extents.
+  if(!inputArrayTupleShape.getNumberOfTuples().has_value() || !tupleShape.getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier),
+                           fmt::format("Cannot determine output paths for '{}' until both tuple shapes are known.", inputArrayPath.toString()));
+  }
+  auto result = CommonMultiplier(inputArrayTupleShape.requireDimensions(), tupleShape.requireDimensions(), splitDimension);
   if(result.invalid())
   {
     return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier),
@@ -266,7 +283,7 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
     }
   }
 
-  tupleShapes = std::vector<std::vector<usize>>(numOfAttrMatrixSplitArrays, tupleShape);
+  tupleShapes = std::vector<TupleShapeType>(numOfAttrMatrixSplitArrays, tupleShape);
 
   // Output array paths to preflight updated values
   auto arrayPathsStrs = DataPathsToStrings(arrayPaths);
@@ -413,22 +430,23 @@ IFilter::PreflightResult SplitDataArrayByTupleFilter::preflightImpl(const DataSt
 
   const auto& inputArray = dataStructure.getDataRefAs<IArray>(pInputArrayPath);
 
+  const auto inputTupleShape = inputArray.getTupleShape();
+  const auto inputDims = inputTupleShape.dimensions();
   // Output input array's tuple shape to preflight updated values
-  std::vector<std::string> displayPaths = CreateDisplayPaths({pInputArrayPath.toString()}, {inputArray.getTupleShape()});
+  std::vector<std::string> displayPaths = CreateDisplayPaths({pInputArrayPath.toString()}, {inputTupleShape});
   std::vector<std::string_view> displayPathsViews(displayPaths.begin(), displayPaths.end());
   preflightUpdatedValues.push_back({"Input Array", string_utilities::Join(displayPathsViews, "\n")});
 
   std::vector<DataPath> arrayPaths;
-  std::vector<std::vector<usize>> tupleShapes;
+  std::vector<TupleShapeType> tupleShapes;
 
-  if(pSplitDimension >= inputArray.getTupleShape().size())
+  if(inputDims.has_value() && pSplitDimension >= inputDims->size())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(to_underlying(SplitDataArrayByTuple::ErrorCodes::SplitDimOutOfRange),
-                                               fmt::format("The chosen Split Dimension ({}) is not a dimension of the input array '{}', which has tuple shape ({}). {}", pSplitDimension,
-                                                           pInputArrayPath.toString(), ValuesToString(inputArray.getTupleShape()),
-                                                           inputArray.getTupleShape().empty() ? "Select an input array with at least one tuple dimension." :
-                                                                                                fmt::format("Enter a Split Dimension from 0 to {}.", inputArray.getTupleShape().size() - 1))),
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                to_underlying(SplitDataArrayByTuple::ErrorCodes::SplitDimOutOfRange),
+                fmt::format("The chosen Split Dimension ({}) is not a dimension of the input array '{}', which has tuple shape ({}). {}", pSplitDimension, pInputArrayPath.toString(),
+                            ValuesToString(inputTupleShape),
+                            inputDims->empty() ? "Select an input array with at least one tuple dimension." : fmt::format("Enter a Split Dimension from 0 to {}.", inputDims->size() - 1))),
             .output_values = preflightUpdatedValues};
   }
 
@@ -437,7 +455,7 @@ IFilter::PreflightResult SplitDataArrayByTupleFilter::preflightImpl(const DataSt
   if(pOutputContainer == SplitDataArrayByTuple::OutputContainer::NewDataGroup || pOutputContainer == SplitDataArrayByTuple::OutputContainer::ExistingDataGroup)
   {
     // Outputting to data group
-    auto result = PreflightDataGroupOutput(pOutputContainer, pInputArrayPath, pNewDataGroupPath, pExistingDataGroupPath, inputArray.getTupleShape(), pSplitDimensionCounts, splitDimension, tupleShapes,
+    auto result = PreflightDataGroupOutput(pOutputContainer, pInputArrayPath, pNewDataGroupPath, pExistingDataGroupPath, inputTupleShape, pSplitDimensionCounts, splitDimension, tupleShapes,
                                            arrayPaths, preflightUpdatedValues);
     if(result.invalid())
     {
@@ -452,8 +470,8 @@ IFilter::PreflightResult SplitDataArrayByTupleFilter::preflightImpl(const DataSt
   else
   {
     // Outputting to attribute matrix
-    auto result = PreflightAttrMatrixOutput(pOutputContainer, pInputArrayPath, pNewAttrMatrixPath, pExistingAttrMatrixPath, inputArray.getTupleShape(), pNewAttrMatrixTupleShape[0], splitDimension,
-                                            dataStructure, arrayPaths, tupleShapes, preflightUpdatedValues);
+    auto result = PreflightAttrMatrixOutput(pOutputContainer, pInputArrayPath, pNewAttrMatrixPath, pExistingAttrMatrixPath, inputTupleShape, pNewAttrMatrixTupleShape[0], splitDimension, dataStructure,
+                                            arrayPaths, tupleShapes, preflightUpdatedValues);
     if(result.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(result), {}), .output_values = preflightUpdatedValues};
@@ -493,7 +511,6 @@ IFilter::PreflightResult SplitDataArrayByTupleFilter::preflightImpl(const DataSt
   }
 
   SHeaderCache[m_InstanceId].output_array_paths = arrayPaths;
-  SHeaderCache[m_InstanceId].output_tuple_shapes = tupleShapes;
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
 }

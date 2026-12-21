@@ -90,10 +90,12 @@ IFilter::PreflightResult CreateFeatureArrayFromElementArrayFilter::preflightImpl
 
   const auto& featureIdsArray = dataStructure.getDataRefAs<IDataArray>(pFeatureIdsArrayPathValue);
 
-  if(selectedCellArrayStore.getNumberOfTuples() != featureIdsArray.getNumberOfTuples())
+  const auto selectedCellArrayStoreCount = selectedCellArrayStore.getNumberOfTuples();
+  const auto featureIdsArrayCount = featureIdsArray.getNumberOfTuples();
+  if(selectedCellArrayStoreCount.has_value() && featureIdsArrayCount.has_value() && selectedCellArrayStoreCount->value != featureIdsArrayCount->value)
   {
     return MakePreflightErrorResult(-81883, fmt::format("Cell array '{}' has {} tuples but FeatureIds array '{}' has {} tuples; they must match.", pSelectedCellArrayPathValue.toString(),
-                                                        selectedCellArrayStore.getNumberOfTuples(), pFeatureIdsArrayPathValue.toString(), featureIdsArray.getNumberOfTuples()));
+                                                        selectedCellArrayStoreCount->value, pFeatureIdsArrayPathValue.toString(), featureIdsArrayCount->value));
   }
 
   Result<OutputActions> resultOutputActions;

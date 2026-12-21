@@ -119,8 +119,8 @@ FixtureData CreateScaffold(usize nX, usize ny, usize nz, usize numCrystalStructu
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({nX, ny, nz});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", ShapeType{nz, ny, nX}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", ShapeType{numCrystalStructures}, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType({nz, ny, nX}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", TupleShapeType({numCrystalStructures}), td.geom->getId());
 
   td.feature_ids = CreateTestDataArray<int32>(td.ds, k_FeatureIdsName, {nz, ny, nX}, {1}, td.cell_am->getId());
   td.cell_phases = CreateTestDataArray<int32>(td.ds, k_CellPhasesName, {nz, ny, nX}, {1}, td.cell_am->getId());
@@ -183,9 +183,9 @@ analytical_fixtures::FixtureData CreateOocFixture(usize nX, usize ny, usize nz)
   REQUIRE(td.geom->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   td.geom->setDimensions({nX, ny, nz});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", tupleShape, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType::FromStorage(tupleShape), td.geom->getId());
   td.geom->setCellData(*td.cell_am);
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", {2}, td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", TupleShapeType({2}), td.geom->getId());
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(td.ds, analytical_fixtures::k_CellDataPath.createChildPath(analytical_fixtures::k_FeatureIdsName), tupleShape, {1});
   td.feature_ids = Int32ArrayType::Create(td.ds, analytical_fixtures::k_FeatureIdsName, featureIdsStore, td.cell_am->getId());
@@ -525,7 +525,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Scanline 
   const Float32ArrayType* kamPtr = nullptr;
   REQUIRE_NOTHROW(kamPtr = &analytical_fixtures::GetOutputKAM(td.ds));
   REQUIRE(kamPtr != nullptr);
-  REQUIRE(kamPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(kamPtr->getNumberOfTuples()) == 1);
   CHECK((*kamPtr)[0] == 0.0f);
 }
 
@@ -554,7 +554,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Scanline 
       const Float32ArrayType* kamPtr = nullptr;
       REQUIRE_NOTHROW(kamPtr = &analytical_fixtures::GetOutputKAM(td.ds));
       REQUIRE(kamPtr != nullptr);
-      CHECK(kamPtr->getNumberOfTuples() == 0);
+      CHECK(RequireTupleCount(kamPtr->getNumberOfTuples()) == 0);
     }
   }
 }
@@ -620,7 +620,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Phase and
 
   SECTION("Participating Phase returns an error")
   {
-    (*fixture.cell_phases)[1] = static_cast<int32>(fixture.crystal_structures->getNumberOfTuples());
+    (*fixture.cell_phases)[1] = static_cast<int32>(RequireTupleCount(fixture.crystal_structures->getNumberOfTuples()));
     auto executeResult = scope.executeFilter(filter, fixture.ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -67203);
@@ -637,7 +637,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Phase and
   SECTION("Phase on a background Feature is ignored")
   {
     (*fixture.feature_ids)[1] = 0;
-    (*fixture.cell_phases)[1] = static_cast<int32>(fixture.crystal_structures->getNumberOfTuples());
+    (*fixture.cell_phases)[1] = static_cast<int32>(RequireTupleCount(fixture.crystal_structures->getNumberOfTuples()));
     auto executeResult = scope.executeFilter(filter, fixture.ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
@@ -1061,7 +1061,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Geometry 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -1071,17 +1071,17 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Geometry 
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {count0}, {1}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeKernelAvgMisorientationsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "FeatureIds"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
-  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", {count1});
+  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeKernelAvgMisorientationsFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input1", "Phases"})));
   const usize count2 = testCase == 5 ? 4 : commonCount;
-  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", {count2});
+  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", {count2}, {4}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(ComputeKernelAvgMisorientationsFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input2", "Quats"})));

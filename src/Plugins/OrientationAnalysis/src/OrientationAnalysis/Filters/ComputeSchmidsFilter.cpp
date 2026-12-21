@@ -139,20 +139,23 @@ IFilter::PreflightResult ComputeSchmidsFilter::preflightImpl(const DataStructure
   const UInt32ArrayType& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pFeaturePhasesArrayPathValue, pAvgQuatsArrayPathValue});
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-13503, fmt::format("The Feature Phases array '{}' and Average Quaternions array '{}' must have equal tuple counts. {}",
-                                                                                 pFeaturePhasesArrayPathValue.toString(), pAvgQuatsArrayPathValue.toString(), tupleValidityCheck.error()))};
+    return {.output_actions =
+                MakeErrorResult<OutputActions>(-13503, fmt::format("The Feature Phases array '{}' and Average Quaternions array '{}' must have equal tuple counts. {}",
+                                                                   pFeaturePhasesArrayPathValue.toString(), pAvgQuatsArrayPathValue.toString(), tupleValidityCheck.errors().front().message))};
   }
 
-  if(phasesRef.getNumberOfTuples() == 0)
+  const auto phasesRefCount = phasesRef.getNumberOfTuples();
+  if(phasesRefCount.has_value() && phasesRefCount->value == 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -13504, fmt::format("The Feature Phases array '{}' and Average Quaternions array '{}' each contain 0 tuples. They must contain at least the Feature 0 sentinel tuple.",
                                     pFeaturePhasesArrayPathValue.toString(), pAvgQuatsArrayPathValue.toString()))};
   }
 
-  if(crystalStructuresRef.getNumberOfTuples() == 0)
+  const auto crystalStructuresRefCount = crystalStructuresRef.getNumberOfTuples();
+  if(crystalStructuresRefCount.has_value() && crystalStructuresRefCount->value == 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -13505, fmt::format("The Crystal Structures array '{}' contains 0 tuples. It must contain at least one Ensemble tuple.", pCrystalStructuresArrayPathValue.toString()))};

@@ -69,7 +69,7 @@ struct InitializeNeighborListFunctor
   void operator()(INeighborList* iNeighborList)
   {
     auto* neighborListPtr = dynamic_cast<NeighborList<T>*>(iNeighborList);
-    neighborListPtr->setList(neighborListPtr->getNumberOfTuples() - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
+    neighborListPtr->setList(RequireTupleCount(neighborListPtr->getNumberOfTuples()) - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
   }
 };
 
@@ -163,6 +163,15 @@ Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& g
                                                   dataPath.toString(), tupleCount, geometryPath.toString(), cellCount));
   }
   return {};
+}
+
+Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& geometryPath, TupleCountType tupleCount, const DataPath& dataPath, int32 errorCode)
+{
+  if(!tupleCount.has_value())
+  {
+    return {};
+  }
+  return ValidateCellTupleCount(geometry, geometryPath, tupleCount->value, dataPath, errorCode);
 }
 
 Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const std::vector<DataPath>& dataPaths, int32 errorCode)
@@ -337,15 +346,14 @@ bool CheckArraysAreSameType(const DataStructure& dataStructure, const std::vecto
   return types.size() == 1;
 }
 
-bool CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths)
+ShapeComparison CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths)
 {
-  std::set<size_t> types;
-  for(const auto& dataPath : dataArrayPaths)
+  if(dataArrayPaths.empty())
   {
-    const auto* iArrayPtr = dataStructure.getDataAs<IArray>(dataPath);
-    types.insert(iArrayPtr->getNumberOfTuples());
+    return ShapeComparison::Different;
   }
-  return types.size() == 1;
+  const auto result = dataStructure.validateNumberOfTuples(dataArrayPaths);
+  return result.valid() ? result.value() : ShapeComparison::Different;
 }
 
 Result<> ConditionalReplaceValueInArray(const std::string& valueAsStr, DataObject& inputDataObject, const IDataArray& conditionalDataArray, bool invertMask)
@@ -418,22 +426,25 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
 {
   messageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Validating range of values within input array '{}'...", featureIds.getName())});
 
-  usize numFeatures = 0;
-
-  // The source can be an AttributeMatrix or one feature-level array.
-  const auto* targetAttributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
-  if(nullptr != targetAttributeMatrixPtr)
+  const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
+  const auto* arrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
+  if(matrixPtr == nullptr && arrayPtr == nullptr)
   {
-    numFeatures = targetAttributeMatrixPtr->getNumberOfTuples();
+    return MakeErrorResult(TupleShapeType::k_InvalidArray, fmt::format("Select a feature Attribute Matrix or array at '{}'.", sourceDataPath.toString()));
   }
-  const auto* targetFeatureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
-  if(nullptr != targetFeatureArrayPtr)
+  auto features = ResolveTupleCount(matrixPtr != nullptr ? matrixPtr->getNumberOfTuples() : arrayPtr->getNumberOfTuples(), sourceDataPath.toString());
+  if(features.invalid())
   {
-    numFeatures = targetFeatureArrayPtr->getNumberOfTuples();
+    return ConvertResult(std::move(features));
   }
-
+  const usize numFeatures = features.value();
   const auto& featureIdsStore = featureIds.getDataStoreRef();
-  if(featureIdsStore.getNumberOfTuples() == 0)
+  auto featureIdCount = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), featureIds.getName());
+  if(featureIdCount.invalid())
+  {
+    return ConvertResult(std::move(featureIdCount));
+  }
+  if(featureIdCount.value() == 0)
   {
     return {};
   }

@@ -156,7 +156,7 @@ IFilter::PreflightResult ReadRawBinaryFilter::preflightImpl(const DataStructure&
   const usize numComponents = std::accumulate(compDims.begin(), compDims.end(), usize{1}, std::multiplies<>());
 
   // ---- Check 8/9/10: Resolve tuple dimensions (AttributeMatrix-aware) ----
-  ShapeType tupleDims;
+  auto tupleDims = TupleShapeType::ExecutionDependent();
   const auto* parentAmPtr = dataStructure.getDataAs<AttributeMatrix>(pCreatedAttributeArrayPathValue.getParent());
 
   if(parentAmPtr != nullptr)
@@ -185,16 +185,15 @@ IFilter::PreflightResult ReadRawBinaryFilter::preflightImpl(const DataStructure&
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
     }
-    tupleDims = std::move(dimensions.value());
+    auto shapeResult = TupleShapeType::Create(dimensions.value(), pCreatedAttributeArrayPathValue.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult.value());
   }
 
-  auto tupleCount = ComputeDimensionProduct(tupleDims, "Tuple");
-  if(tupleCount.invalid())
-  {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleCount))};
-  }
-  const usize numTuples = tupleCount.value();
-
+  const auto tupleCount = tupleDims.getNumberOfTuples();
   // ---- Check 2: Skip header bytes >= file size ----
   if(pSkipHeaderBytesValue >= inputFileSize)
   {
@@ -206,39 +205,11 @@ IFilter::PreflightResult ReadRawBinaryFilter::preflightImpl(const DataStructure&
   usize availableBytes = inputFileSize - pSkipHeaderBytesValue;
   usize availableElements = availableBytes / typeSize;
   usize remainderBytes = availableBytes % typeSize;
-  if(numTuples != 0 && numComponents > std::numeric_limits<usize>::max() / numTuples)
-  {
-    return MakePreflightErrorResult(dimension_conversion::k_ElementCountOverflow, fmt::format("Tuple count {} times component count {} for array '{}' exceeds {} elements. Use smaller dimensions.",
-                                                                                              numTuples, numComponents, pCreatedAttributeArrayPathValue.toString(), std::numeric_limits<usize>::max()));
-  }
-  const usize requiredElements = numTuples * numComponents;
-
   // Check 11: Remainder bytes warning (available bytes not evenly divisible by type size)
   if(remainderBytes != 0)
   {
     resultOutputActions.warnings().push_back(
         {-78707, fmt::format("{} bytes remain after reading whole {} elements from file '{}'. Verify the scalar type is correct.", remainderBytes, scalarTypeString, pInputFileValue.string())});
-  }
-
-  // Check 4: File doesn't have enough data for the requested array
-  if(requiredElements > availableElements)
-  {
-    if(!allowPartialFilling)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-78708, fmt::format("The file does not contain enough data for the requested array dimensions. "
-                                                                                   "Required elements: {} (tuples: {} x components: {}). Available elements in file: {}. "
-                                                                                   "Enable 'Allow Partial Filling of Array' to read available data and default-initialize the remainder.",
-                                                                                   requiredElements, numTuples, numComponents, availableElements))};
-    }
-    resultOutputActions.warnings().push_back(
-        {-78710, fmt::format("The file contains only {} of the {} required elements. The remaining elements will be default-initialized to 0.", availableElements, requiredElements)});
-  }
-
-  // Check 6: Only a subset of the file data will be read
-  if(requiredElements < availableElements)
-  {
-    resultOutputActions.warnings().push_back({-78709, fmt::format("Only a subset of the file data will be read. Required elements: {} (tuples: {} x components: {}). Available elements in file: {}.",
-                                                                  requiredElements, numTuples, numComponents, availableElements)});
   }
 
   // Create output array action
@@ -247,18 +218,51 @@ IFilter::PreflightResult ReadRawBinaryFilter::preflightImpl(const DataStructure&
     resultOutputActions.value().appendAction(std::move(action));
   }
 
-  // Build preflight summary
-  std::string summary = fmt::format("Reading {} tuples of {} with {} component(s) into '{}'.", numTuples, scalarTypeString, numComponents, pCreatedAttributeArrayPathValue.toString());
-
-  if(requiredElements < availableElements)
+  std::string summary = "Execution-dependent";
+  if(tupleCount.has_value())
   {
-    summary += fmt::format(" Only {} of {} available elements will be read from the file.", requiredElements, availableElements);
-  }
-  else if(requiredElements > availableElements && allowPartialFilling)
-  {
-    summary += fmt::format(" The file contains only {} of the {} required elements. The remaining elements will be default-initialized to 0.", availableElements, requiredElements);
-  }
+    const usize numTuples = tupleCount->value;
+    if(numTuples != 0 && numComponents > std::numeric_limits<usize>::max() / numTuples)
+    {
+      return MakePreflightErrorResult(dimension_conversion::k_ElementCountOverflow,
+                                      fmt::format("Tuple count {} times component count {} for array '{}' exceeds {} elements. Use smaller dimensions.", numTuples, numComponents,
+                                                  pCreatedAttributeArrayPathValue.toString(), std::numeric_limits<usize>::max()));
+    }
+    const usize requiredElements = numTuples * numComponents;
 
+    // Check 4: File doesn't have enough data for the requested array
+    if(requiredElements > availableElements)
+    {
+      if(!allowPartialFilling)
+      {
+        return {.output_actions = MakeErrorResult<OutputActions>(-78708, fmt::format("The file does not contain enough data for the requested array dimensions. "
+                                                                                     "Required elements: {} (tuples: {} x components: {}). Available elements in file: {}. "
+                                                                                     "Enable 'Allow Partial Filling of Array' to read available data and default-initialize the remainder.",
+                                                                                     requiredElements, numTuples, numComponents, availableElements))};
+      }
+      resultOutputActions.warnings().push_back(
+          {-78710, fmt::format("The file contains only {} of the {} required elements. The remaining elements will be default-initialized to 0.", availableElements, requiredElements)});
+    }
+
+    // Check 6: Only a subset of the file data will be read
+    if(requiredElements < availableElements)
+    {
+      resultOutputActions.warnings().push_back({-78709, fmt::format("Only a subset of the file data will be read. Required elements: {} (tuples: {} x components: {}). Available elements in file: {}.",
+                                                                    requiredElements, numTuples, numComponents, availableElements)});
+    }
+
+    // Build preflight summary
+    summary = fmt::format("Reading {} tuples of {} with {} component(s) into '{}'.", numTuples, scalarTypeString, numComponents, pCreatedAttributeArrayPathValue.toString());
+
+    if(requiredElements < availableElements)
+    {
+      summary += fmt::format(" Only {} of {} available elements will be read from the file.", requiredElements, availableElements);
+    }
+    else if(requiredElements > availableElements && allowPartialFilling)
+    {
+      summary += fmt::format(" The file contains only {} of the {} required elements. The remaining elements will be default-initialized to 0.", availableElements, requiredElements);
+    }
+  }
   if(remainderBytes != 0)
   {
     summary += fmt::format(" Note: {} bytes remain after reading whole {} elements — verify the scalar type is correct.", remainderBytes, scalarTypeString);

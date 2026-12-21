@@ -131,13 +131,13 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: output test", "[Reco
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(relativeShiftsPath));
     const auto& exemplarCumulative = exemplarDataStructure.getDataRefAs<Int64ArrayType>(exemplarCumulativePath);
     const auto& relative = dataStructure.getDataRefAs<Int64ArrayType>(relativeShiftsPath);
-    REQUIRE(relative.getTupleShape() == exemplarCumulative.getTupleShape());
+    REQUIRE(relative.getTupleShape().copyDimensions() == exemplarCumulative.getTupleShape().copyDimensions());
     REQUIRE(relative.getNumberOfComponents() == 2);
     REQUIRE(exemplarCumulative.getNumberOfComponents() == 2);
-    REQUIRE(relative.getNumberOfTuples() > 0);
+    REQUIRE(RequireTupleCount(relative.getNumberOfTuples()) > 0);
     REQUIRE(relative[0] == 0);
     REQUIRE(relative[1] == 0);
-    for(usize iter = 1; iter < relative.getNumberOfTuples(); iter++)
+    for(usize iter = 1; iter < RequireTupleCount(relative.getNumberOfTuples()); iter++)
     {
       for(usize component = 0; component < 2; component++)
       {
@@ -207,7 +207,7 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Nonzero reference to
   REQUIRE(geomPtr != nullptr);
   geomPtr->setDimensions({3, 3, 4});
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{4, 3, 3}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({4, 3, 3}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   auto* maskPtr = UInt8ArrayType::Create(dataStructure, "Mask", std::make_shared<DataStore<uint8>>(ShapeType{4, 3, 3}, ShapeType{1}, 0), cellsPtr->getId());
@@ -284,7 +284,7 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Empty slices", "[Sim
   REQUIRE(geomPtr != nullptr);
   geomPtr->setDimensions({3, 3, 4});
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{4, 3, 3}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({4, 3, 3}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   auto* maskPtr = UInt8ArrayType::Create(dataStructure, "Mask", std::make_shared<DataStore<uint8>>(ShapeType{4, 3, 3}, ShapeType{1}, 0), cellsPtr->getId());
@@ -386,7 +386,7 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice boun
   auto* geomPtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(geomPtr != nullptr);
   geomPtr->setDimensions({3, 3, zDim});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{zDim, 3, 3}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({zDim, 3, 3}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   REQUIRE(UInt8ArrayType::Create(dataStructure, "Mask", std::make_shared<DataStore<uint8>>(ShapeType{zDim, 3, 3}, ShapeType{1}, 0), cellsPtr->getId()) != nullptr);
@@ -437,7 +437,7 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
     imagePtr->setDimensions({9, 9, 4});
     REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
     imagePtr->setUnits(IGeometry::LengthUnit::Micrometer);
-    auto* cellsPtr = AttributeMatrix::Create(data, "Cells", {4, 9, 9}, imagePtr->getId());
+    auto* cellsPtr = AttributeMatrix::Create(data, "Cells", TupleShapeType({4, 9, 9}), imagePtr->getId());
     REQUIRE(cellsPtr != nullptr);
     imagePtr->setCellData(*cellsPtr);
     auto* maskPtr = UInt8ArrayType::Create(data, "Mask", data_store_utilities::CreateDataStore<uint8>(data, maskPath, {4, 9, 9}, {1}), cellsPtr->getId());

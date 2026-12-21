@@ -192,10 +192,10 @@ Result<OtsuHistogramResult> ComputeOtsuHistogramImpl(const AbstractDataStore<T>&
     {
       return MakeErrorResult<OtsuHistogramResult>(k_OtsuNonScalarStore, fmt::format("Otsu mask has {} components per tuple. Select a scalar mask array.", maskPtr->getNumberOfComponents()));
     }
-    if(maskPtr != nullptr && maskPtr->getNumberOfTuples() != input.getNumberOfTuples())
+    if(maskPtr != nullptr && RequireTupleCount(maskPtr->getNumberOfTuples()) != RequireTupleCount(input.getNumberOfTuples()))
     {
-      return MakeErrorResult<OtsuHistogramResult>(
-          k_OtsuMaskTupleMismatch, fmt::format("Mask has {} tuples and input has {}. Select a scalar mask with one value per input tuple.", maskPtr->getNumberOfTuples(), input.getNumberOfTuples()));
+      return MakeErrorResult<OtsuHistogramResult>(k_OtsuMaskTupleMismatch, fmt::format("Mask has {} tuples and input has {}. Select a scalar mask with one value per input tuple.",
+                                                                                       RequireTupleCount(maskPtr->getNumberOfTuples()), RequireTupleCount(input.getNumberOfTuples())));
     }
   }
   if(shouldCancel)
@@ -283,7 +283,7 @@ Result<> ApplyOtsuImageImpl(const AbstractDataStore<T>& input, AbstractDataStore
       return MakeErrorResult(
           k_OtsuInvalidOutputShape,
           fmt::format("Otsu input tuple count is {} and component count is {}. Output tuple count is {} and component count is {}. Supply a scalar output with the input tuple count.",
-                      input.getNumberOfTuples(), input.getNumberOfComponents(), output.getNumberOfTuples(), output.getNumberOfComponents()));
+                      RequireTupleCount(input.getNumberOfTuples()), input.getNumberOfComponents(), RequireTupleCount(output.getNumberOfTuples()), output.getNumberOfComponents()));
     }
   }
   auto histogramResult = ComputeOtsuHistogramImpl<ValidateInputs>(input, maskPtr, options, shouldCancel);

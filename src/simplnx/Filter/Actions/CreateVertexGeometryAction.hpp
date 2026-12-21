@@ -126,7 +126,7 @@ public:
 
     if(m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      tupleShape = verticesPtr->getTupleShape();
+      tupleShape = verticesPtr->getTupleShape().copyDimensions();
     }
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
@@ -173,7 +173,7 @@ public:
       vertexGeomPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, tupleShape, vertexGeomPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(tupleShape), vertexGeomPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-6107, fmt::format("{}Failed to create attribute matrix: '{}'", k_Prefix, getVertexDataPath().toString()));

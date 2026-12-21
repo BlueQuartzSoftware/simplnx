@@ -201,10 +201,14 @@ Result<> GenerateHistogramAtComponent(const AbstractDataStore<Type>& inputStore,
 
   const float32 increment = CalculateIncrement(rangeMinMax.first, rangeMinMax.second, numBins);
 
-  // Fill Bins
+  auto count = ResolveTupleCount(inputStore.getNumberOfTuples(), "histogram input");
+  if(count.invalid())
+  {
+    return ConvertResult(std::move(count));
+  }
+  const usize tupleCount = count.value();
   FillBinRanges(binRangesStore, rangeMinMax, numBins, increment);
-
-  for(usize i = 0; i < inputStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < tupleCount; i++)
   {
     if(shouldCancel)
     {
@@ -339,7 +343,7 @@ public:
     {
       // This section extracts out the data into a separate storage class. Note that
       // this could get real ugly for an out-of-core DataArray
-      const usize numTuples = m_InputStore.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(m_InputStore.getNumberOfTuples());
       std::vector<Type> data;
       data.reserve(numTuples);
       for(usize i = 0; i < numTuples; i++)
@@ -387,7 +391,7 @@ FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<
                                                         const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask, const std::function<void(usize)>& reportProgress,
                                                         const std::atomic_bool& shouldCancel)
 {
-  const usize numTuples = featureIdsStore.getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(featureIdsStore.getNumberOfTuples());
   const usize numCurrentFeatures = endFeatureId - startFeatureId;
 
   std::vector<uint64> length(numCurrentFeatures, 0);

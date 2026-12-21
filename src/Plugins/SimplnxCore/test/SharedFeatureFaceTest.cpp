@@ -59,7 +59,7 @@ void ExecuteAndCheckLabelPairs(const std::vector<std::pair<int32, int32>>& pairs
   REQUIRE(meshGeomPtr != nullptr);
   auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {pairs.size() * 3}, {3}, meshGeomPtr->getId());
   auto* trianglesPtr = unit_test::CreateTestDataArray<uint64>(dataStructure, "Triangles", {pairs.size()}, {3}, meshGeomPtr->getId());
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Faces", ShapeType{pairs.size()}, meshGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Faces", TupleShapeType({pairs.size()}), meshGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   REQUIRE(trianglesPtr != nullptr);
   REQUIRE(faceDataPtr != nullptr);
@@ -100,9 +100,9 @@ void ExecuteAndCheckLabelPairs(const std::vector<std::pair<int32, int32>>& pairs
   const auto& outLabelsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Boundaries", "Labels"}));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Boundaries", "Counts"})));
   const auto& countsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Boundaries", "Counts"}));
-  REQUIRE(idsRef.getNumberOfTuples() == expectedIds.size());
-  REQUIRE(outLabelsRef.getNumberOfTuples() == expectedLabels.size());
-  REQUIRE(countsRef.getNumberOfTuples() == expectedCounts.size());
+  REQUIRE(RequireTupleCount(idsRef.getNumberOfTuples()) == expectedIds.size());
+  REQUIRE(RequireTupleCount(outLabelsRef.getNumberOfTuples()) == expectedLabels.size());
+  REQUIRE(RequireTupleCount(countsRef.getNumberOfTuples()) == expectedCounts.size());
   for(usize tupleIdx = 0; tupleIdx < expectedIds.size(); ++tupleIdx)
   {
     CHECK(idsRef[tupleIdx] == expectedIds[tupleIdx]);
@@ -242,7 +242,7 @@ TEST_CASE("SimplnxCore::SharedFeatureFaceFilter: hand-counted labels and reserve
   const DataPath labelsPath = faceDataPath.createChildPath("Labels");
   auto* geometryPtr = TriangleGeom::Create(dataStructure, "Mesh");
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {6}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({6}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto connectivityStore = data_store_utilities::CreateDataStore<IGeometry::MeshIndexType>(dataStructure, geometryPath.createChildPath("Faces"), {6}, {3});

@@ -168,7 +168,7 @@ void CheckPlanarBias(usize plane, bool spacingFixture)
   geomPtr->setDimensions(dims);
   REQUIRE(geomPtr->setSpacing(spacing).valid());
   REQUIRE(geomPtr->setOrigin(origin).valid());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}), geomPtr->getId());
   auto* centroidsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Centroids", {2}, {3}, featuresPtr->getId());
   auto* surfacePtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Surface", {2}, {1}, featuresPtr->getId());
   auto* phasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {2}, {1}, featuresPtr->getId());

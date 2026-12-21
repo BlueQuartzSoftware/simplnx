@@ -92,7 +92,7 @@ void BuildKMeansMaskParityData(DataStructure& dataStructure, usize tupleCount, b
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_MaskParityGeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({tupleCount, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -157,7 +157,7 @@ void BuildKMeansFixture(DataStructure& dataStructure, const std::vector<T>& valu
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_MaskParityGeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({tupleCount, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -192,7 +192,7 @@ void BuildKMeansOneClusterData(DataStructure& dataStructure, bool useOocStore)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_MaskParityGeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({3, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityCellDataPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -669,7 +669,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: zero clusters leave direct and scanline o
         const auto& cellData = dataStructure.getDataRefAs<AttributeMatrix>(k_MaskParityCellDataPath);
         auto idStore = std::make_shared<DataStore<int32>>(ShapeType{3, 1, 1}, ShapeType{1}, int32{-77});
         REQUIRE(Int32ArrayType::Create(dataStructure, k_MaskParityIdsPath.getTargetName(), idStore, cellData.getId()) != nullptr);
-        auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityFeatureDataPath.getTargetName(), ShapeType{1}, imageGeom.getId());
+        auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_MaskParityFeatureDataPath.getTargetName(), TupleShapeType({1}), imageGeom.getId());
         REQUIRE(featureDataPtr != nullptr);
         auto meanStore = std::make_shared<DataStore<float32>>(ShapeType{1}, ShapeType{1}, 91.0F);
         REQUIRE(Float32ArrayType::Create(dataStructure, k_MaskParityMeansPath.getTargetName(), meanStore, featureDataPtr->getId()) != nullptr);
@@ -720,7 +720,7 @@ TEST_CASE("SimplnxCore::ComputeKMeansFilter: SIMPL Backwards Compatibility", "[S
 TEST_CASE("SimplnxCore::ComputeKMeans: Cell Mask Array requires 1 component", "[SimplnxCore][ComputeKMeans][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2}));
   REQUIRE(cellDataPtr != nullptr);
   auto* inputPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {2}, {1}, cellDataPtr->getId());
   (*inputPtr)[0] = 0.0F;
@@ -748,8 +748,8 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Cell Mask Array requires 1 component", "[
 TEST_CASE("SimplnxCore::ComputeKMeans: Cell Mask Array requires matching tuple counts", "[SimplnxCore][ComputeKMeans][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {6});
-  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", {4});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({6}));
+  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", TupleShapeType({4}));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(maskDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {6}, {1}, cellDataPtr->getId()) != nullptr);
@@ -789,8 +789,8 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Cell Mask Array requires matching tuple c
 TEST_CASE("SimplnxCore::ComputeKMeans: Reject StringArray mask before checking tuple counts", "[SimplnxCore][ComputeKMeans][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {6});
-  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", {4});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({6}));
+  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", TupleShapeType({4}));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(maskDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {6}, {1}, cellDataPtr->getId()) != nullptr);

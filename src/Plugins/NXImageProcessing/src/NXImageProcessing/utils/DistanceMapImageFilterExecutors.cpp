@@ -117,7 +117,7 @@ struct SignedDanielssonDistanceMapExecuteFn
     // (d1) is written directly into the real float32 output store and the result is subtracted IN PLACE, so no separate
     // d1 scratch is needed; peak scratch is one T image (dil; inv is freed after the dilate) plus one float32 image (d2).
     const std::string format = detail::SelectDanielssonWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), outStore.getStoreType(), outStore.getDataFormat());
-    const std::vector<usize> tupleShape = inArray.getTupleShape();
+    const std::vector<usize> tupleShape = inArray.getTupleShape().copyDimensions();
     auto invStore = data_store_utilities::CreateDataStoreWithFormat<T>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
     auto dilStore = data_store_utilities::CreateDataStoreWithFormat<T>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
     auto d2Store = data_store_utilities::CreateDataStoreWithFormat<float32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);

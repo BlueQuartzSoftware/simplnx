@@ -50,7 +50,7 @@ inline DataStructure CreateCylinderInBox(bool flushWithBottom, const FloatVec3Ty
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {dims[2], dims[1], dims[0]}, {1}, cellAMPtr->getId());
   featureIdsPtr->fill(0);
@@ -91,7 +91,7 @@ inline DataStructure CreateFullyIndexedPolycrystal()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {dims[2], dims[1], dims[0]}, {1}, cellAMPtr->getId());
 
@@ -126,7 +126,7 @@ inline DataStructure CreateAllBackground()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {dims[2], dims[1], dims[0]}, {1}, cellAMPtr->getId());
   featureIdsPtr->fill(0);
@@ -153,7 +153,7 @@ inline DataStructure CreateEnclosedPorosity()
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {dims[2], dims[1], dims[0]}, {1}, cellAMPtr->getId());
   featureIdsPtr->fill(1);
@@ -384,7 +384,7 @@ inline std::set<std::pair<int32, int32>> CollectLabelPairs(const MeshResult& mes
   REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<Int32ArrayType>(meshResult.face_labels_path));
   const auto& faceLabelsRef = meshResult.structure.getDataRefAs<Int32ArrayType>(meshResult.face_labels_path).getDataStoreRef();
   std::set<std::pair<int32, int32>> labelPairs;
-  for(usize i = 0; i < faceLabelsRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(faceLabelsRef.getNumberOfTuples()); i++)
   {
     labelPairs.insert({faceLabelsRef[i * 2], faceLabelsRef[i * 2 + 1]});
   }

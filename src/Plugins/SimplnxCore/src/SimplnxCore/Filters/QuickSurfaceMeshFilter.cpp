@@ -148,11 +148,12 @@ IFilter::PreflightResult QuickSurfaceMeshFilter::preflightImpl(const DataStructu
 
   const auto& gridGeom = dataStructure.getDataRefAs<IGridGeometry>(pGridGeomDataPath);
   const auto& featureIdsRef = dataStructure.getDataRefAs<IDataArray>(pFeatureIdsArrayPathValue);
-  if(featureIdsRef.getNumberOfTuples() != gridGeom.getNumberOfCells())
+  const auto featureIdsRefCount = featureIdsRef.getNumberOfTuples();
+  if(featureIdsRefCount.has_value() && featureIdsRefCount->value != gridGeom.getNumberOfCells())
   {
     return MakePreflightErrorResult(-76533,
                                     fmt::format("**Cell Feature Ids** DataArray '{}' has {} tuples, but the selected grid geometry '{}' has {} cells. Select a DataArray with one tuple per cell.",
-                                                pFeatureIdsArrayPathValue.toString(), featureIdsRef.getNumberOfTuples(), pGridGeomDataPath.toString(), gridGeom.getNumberOfCells()));
+                                                pFeatureIdsArrayPathValue.toString(), featureIdsRefCount->value, pGridGeomDataPath.toString(), gridGeom.getNumberOfCells()));
   }
   if(fixProblemVoxels)
   {
@@ -186,13 +187,13 @@ IFilter::PreflightResult QuickSurfaceMeshFilter::preflightImpl(const DataStructu
   }
   // Create the face NodesType DataArray action and store it
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, std::vector<usize>{1}, std::vector<usize>{1},
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({1}), std::vector<usize>{1},
                                                                  pTriangleGeometryPath.createChildPath(pVertexGroupDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
   // Create the face Labels DataArray action and store it
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{k_NumElements}, std::vector<usize>{2},
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({k_NumElements}), std::vector<usize>{2},
                                                                  pTriangleGeometryPath.createChildPath(pFaceGroupDataName).createChildPath(pFaceLabelsName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
@@ -201,7 +202,8 @@ IFilter::PreflightResult QuickSurfaceMeshFilter::preflightImpl(const DataStructu
   {
     // Check that the feature array has the correct tuple count to avoid crashing in execute.
     const IDataArray* elementArrayPtr = dataStructure.getDataAs<IDataArray>(selectedDataPath);
-    if(elementArrayPtr->getNumberOfTuples() != elementTupleCount)
+    const auto elementArrayCount = elementArrayPtr->getNumberOfTuples();
+    if(elementArrayCount.has_value() && elementArrayCount->value != elementTupleCount)
     {
       return {.output_actions =
                   MakeErrorResult<OutputActions>(-76531, fmt::format("Cannot copy element data at path '{}'. DataArray does not have the correct tuple count.", selectedDataPath.toString()))};
@@ -213,7 +215,7 @@ IFilter::PreflightResult QuickSurfaceMeshFilter::preflightImpl(const DataStructu
     // Double the size of the DataArray because we need the value from both sides of the triangle.
     compShape.insert(compShape.begin(), 2);
 
-    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), std::vector<usize>{k_NumElements}, compShape, createdDataPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -226,7 +228,7 @@ IFilter::PreflightResult QuickSurfaceMeshFilter::preflightImpl(const DataStructu
       // Double the size of the DataArray because we need the value from both sides of the triangle.
       compShape.insert(compShape.begin(), 2);
 
-      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), std::vector<usize>{k_NumElements}, compShape, createdDataPath);
+      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

@@ -68,7 +68,12 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures()
     return MakeErrorResult(-54900, message);
   }
 
-  const usize size = centroidsStore.getNumberOfTuples();
+  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), "centroids");
+  if(sizeResult.invalid())
+  {
+    return ConvertResult(std::move(sizeResult));
+  }
+  const usize size = sizeResult.value();
   std::vector<float32> boundBox = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
   std::vector<float32> coords = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
@@ -217,7 +222,12 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
     return MakeErrorResult(-54900, message);
   }
 
-  const usize size = centroidsStore.getNumberOfTuples();
+  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), "centroids");
+  if(sizeResult.invalid())
+  {
+    return ConvertResult(std::move(sizeResult));
+  }
+  const usize size = sizeResult.value();
 
   std::vector<float32> coords = {0.0f, 0.0f, 0.0f, 0.0f};
 

@@ -245,7 +245,7 @@ public:
     auto& fzQuatArray = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_quats_array_path.replaceName(m_InputValues->output_fz_quats_array_name));
 
     std::atomic_int32_t warningCount = 0;
-    const int32 numPhases = static_cast<int32>(crystalStructuresArray.getNumberOfTuples());
+    const int32 numPhases = static_cast<int32>(RequireTupleCount(crystalStructuresArray.getNumberOfTuples()));
     const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
     std::vector<ebsdlib::LaueOps::Pointer> phaseOps(static_cast<usize>(numPhases));
     for(int32 phase = 0; phase < numPhases; phase++)
@@ -264,7 +264,7 @@ public:
     }
 
     ParallelDataAlgorithm dataAlgorithm;
-    dataAlgorithm.setRange(0ULL, quatArray.getNumberOfTuples());
+    dataAlgorithm.setRange(0ULL, RequireTupleCount(quatArray.getNumberOfTuples()));
     dataAlgorithm.requireArraysInMemory(algorithmArrays);
 
     if(m_InputValues->use_mask)
@@ -313,10 +313,15 @@ private:
     const auto& cellPhasesStoreRef = phaseArray.getDataStoreRef();
     const auto* maskStoreRefPtr = maskArray == nullptr ? nullptr : &maskArray->getDataStoreRef();
     ThrottledMessageHandler progressThrottle(m_MessageHandler);
-    const usize totalTuples = phaseArray.getNumberOfTuples();
+    auto totalTuplesResult = ResolveTupleCount(phaseArray.getNumberOfTuples(), phaseArray.getName());
+    if(totalTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(totalTuplesResult));
+    }
+    const usize totalTuples = totalTuplesResult.value();
     m_MessageHandler.sendInfoMessage("Validating Quaternion Phases");
     progressThrottle.reset(totalTuples, "Validating Quaternion Phases");
-    for(usize tupleIdx = 0; tupleIdx < phaseArray.getNumberOfTuples(); tupleIdx++)
+    for(usize tupleIdx = 0; tupleIdx < totalTuples; tupleIdx++)
     {
       if(tupleIdx % k_ProgressChunkTuples == 0)
       {
@@ -336,7 +341,7 @@ private:
     }
 
     m_MessageHandler.sendInfoMessage("Computing Fundamental Zone Quaternions");
-    progressThrottle.reset(quatArray.getNumberOfTuples(), "Computing Fundamental Zone Quaternions");
+    progressThrottle.reset(totalTuples, "Computing Fundamental Zone Quaternions");
     std::mutex progressMutex;
     const auto sendThreadSafeProgress = [&progressThrottle, &progressMutex](usize count) {
       const std::lock_guard<std::mutex> guard(progressMutex);
@@ -419,8 +424,13 @@ private:
     const auto& crystalStructuresArray = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
     auto& fzQuatArray = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_quats_array_path.replaceName(m_InputValues->output_fz_quats_array_name));
 
-    const usize totalTuples = quatArray.getNumberOfTuples();
-    const int32 numPhases = static_cast<int32>(crystalStructuresArray.getNumberOfTuples());
+    auto totalTuplesResult = ResolveTupleCount(quatArray.getNumberOfTuples(), quatArray.getName());
+    if(totalTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(totalTuplesResult));
+    }
+    const usize totalTuples = totalTuplesResult.value();
+    const int32 numPhases = static_cast<int32>(RequireTupleCount(crystalStructuresArray.getNumberOfTuples()));
 
     std::vector<uint32> crystalStructures(static_cast<usize>(numPhases));
     if(Result<> result = crystalStructuresArray.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size())); result.invalid())

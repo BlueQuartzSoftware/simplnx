@@ -151,7 +151,12 @@ Result<> ConvertOrientations::operator()()
   DataPath outputDataPath = m_InputValues->input_orientation_array_path.replaceName(m_InputValues->output_orientation_array_name);
   auto& inputArray = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_orientation_array_path);
   auto& outputArray = m_DataStructure.getDataRefAs<Float32ArrayType>(outputDataPath);
-  const usize totalPoints = inputArray.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(inputArray.getNumberOfTuples(), inputArray.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   m_Throttle.reset(totalPoints, "Converting Orientations");
 
   m_MessageHandler.sendInfoMessage(

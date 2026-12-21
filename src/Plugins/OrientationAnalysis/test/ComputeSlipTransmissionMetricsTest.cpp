@@ -97,14 +97,14 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   }
 
   usize featureIdx = 1;
-  while(featureIdx < neighborList.getNumberOfTuples() && neighborList[featureIdx].empty())
+  while(featureIdx < RequireTupleCount(neighborList.getNumberOfTuples()) && neighborList[featureIdx].empty())
   {
     featureIdx++;
   }
-  REQUIRE(featureIdx < neighborList.getNumberOfTuples());
+  REQUIRE(featureIdx < RequireTupleCount(neighborList.getNumberOfTuples()));
   const int32 neighborFeatureIdx = neighborList[featureIdx][0];
   REQUIRE(neighborFeatureIdx > 0);
-  REQUIRE(static_cast<usize>(neighborFeatureIdx) < featurePhasesArrayRef.getNumberOfTuples());
+  REQUIRE(static_cast<usize>(neighborFeatureIdx) < RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));
 
   ComputeSlipTransmissionMetricsFilter filter;
   Arguments args = filter.getDefaultArguments();
@@ -119,7 +119,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
 
   SECTION("Participating Phase returns an error")
   {
-    featurePhasesArrayRef.getDataStoreRef()[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+    featurePhasesArrayRef.getDataStoreRef()[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     featurePhasesArrayRef.getDataStoreRef()[neighborFeatureIdx] = 1;
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
@@ -139,7 +139,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   SECTION("Phase outside an ineligible pair returns an error")
   {
     auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-    for(usize otherFeatureIdx = 0; otherFeatureIdx < featurePhasesStoreRef.getNumberOfTuples(); otherFeatureIdx++)
+    for(usize otherFeatureIdx = 0; otherFeatureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); otherFeatureIdx++)
     {
       featurePhasesStoreRef[otherFeatureIdx] = 2;
     }
@@ -174,8 +174,8 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Cubic elig
   DataStructure dataStructure;
   const DataPath featuresPath({"Features"});
   const DataPath ensemblesPath({"Ensembles"});
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {3});
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", {3});
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({3}));
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", TupleShapeType({3}));
   auto* phasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {3}, {1}, featuresPtr->getId());
   (*phasesPtr)[0] = 0;
   (*phasesPtr)[1] = fixture == 0 ? 2 : 1;

@@ -172,9 +172,10 @@ IFilter::PreflightResult AlignSectionsMisorientationFilter::preflightImpl(const 
   }
   // Ensure all DataArrays have the same number of Tuples
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return MakePreflightErrorResult(k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(k_InconsistentTupleCount,
+                                    fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message));
   }
 
   std::vector<DataPath> cellArrayPaths = {pQuatsArrayPath, pCellPhasesArrayPath};
@@ -206,19 +207,20 @@ IFilter::PreflightResult AlignSectionsMisorientationFilter::preflightImpl(const 
     const DataPath amPath = inputImageGeometry.createChildPath(pAlignmentAMName);
 
     // Create Parent AM
-    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(amPath, ShapeType{dims}));
+    const TupleShapeType shiftShape({dims});
+    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(amPath, shiftShape));
 
     // Create slices Array
     auto pSlicesName = filterArgs.value<DataObjectNameParameter::ValueType>(k_SlicesArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint32, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pSlicesName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint32, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pSlicesName)));
 
     // Create positioning Array
     auto pRelativeShiftsName = filterArgs.value<DataObjectNameParameter::ValueType>(k_RelativeShiftsArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pRelativeShiftsName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pRelativeShiftsName)));
 
     // Create shifts Array
     auto pCumulativeShiftsName = filterArgs.value<DataObjectNameParameter::ValueType>(k_CumulativeShiftsArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pCumulativeShiftsName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pCumulativeShiftsName)));
   }
 
   // Inform users that the following arrays are going to be modified in place

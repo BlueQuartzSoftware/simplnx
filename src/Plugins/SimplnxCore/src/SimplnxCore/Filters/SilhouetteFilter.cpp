@@ -106,19 +106,21 @@ IFilter::PreflightResult SilhouetteFilter::preflightImpl(const DataStructure& da
 
   const auto* clusterArrayPtr = dataStructure.getDataAs<IDataArray>(pSelectedArrayPathValue);
   const auto* clusterIdsPtr = dataStructure.getDataAs<IDataArray>(pFeatureIdsArrayPathValue);
-  if(clusterArrayPtr->getNumberOfTuples() != clusterIdsPtr->getNumberOfTuples())
+  const auto clusterArrayCount = clusterArrayPtr->getNumberOfTuples();
+  const auto clusterIdsCount = clusterIdsPtr->getNumberOfTuples();
+  if(clusterArrayCount.has_value() && clusterIdsCount.has_value() && clusterArrayCount->value != clusterIdsCount->value)
   {
-    return MakePreflightErrorResult(-8976, fmt::format("The the number of tuples for {} ({}) do not match the number of tuples for {} ({})", clusterArrayPtr->getName(),
-                                                       clusterArrayPtr->getNumberOfTuples(), clusterIdsPtr->getName(), clusterIdsPtr->getNumberOfTuples()));
+    return MakePreflightErrorResult(-8976, fmt::format("The the number of tuples for {} ({}) do not match the number of tuples for {} ({})", clusterArrayPtr->getName(), clusterArrayCount->value,
+                                                       clusterIdsPtr->getName(), clusterIdsCount->value));
   }
 
-  if(pUseMaskValue && !CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, pMaskArrayPathValue, pFeatureIdsArrayPathValue}))
+  if(pUseMaskValue && CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, pMaskArrayPathValue, pFeatureIdsArrayPathValue}) == ShapeComparison::Different)
   {
     const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(pMaskArrayPathValue);
     return MakePreflightErrorResult(-8977, fmt::format("Attribute Array to Silhouette DataArray '{}' ({} tuples), Mask Array DataArray '{}' ({} tuples), and Cluster Ids DataArray '{}' ({} tuples) "
                                                        "must have the same number of tuples.",
-                                                       pSelectedArrayPathValue.toString(), clusterArrayPtr->getNumberOfTuples(), pMaskArrayPathValue.toString(), maskArray.getNumberOfTuples(),
-                                                       pFeatureIdsArrayPathValue.toString(), clusterIdsPtr->getNumberOfTuples()));
+                                                       pSelectedArrayPathValue.toString(), FormatTupleCount(clusterArrayPtr->getNumberOfTuples()), pMaskArrayPathValue.toString(),
+                                                       FormatTupleCount(maskArray.getNumberOfTuples()), pFeatureIdsArrayPathValue.toString(), FormatTupleCount(clusterIdsPtr->getNumberOfTuples())));
   }
 
   {

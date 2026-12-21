@@ -109,7 +109,7 @@ struct AvizoFixture
     geomPtr->setDimensions({tupleCount, 1, 1});
     REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
     REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-    auto* cellsPtr = AttributeMatrix::Create(data_structure, "CellData", {1, 1, tupleCount}, geomPtr->getId());
+    auto* cellsPtr = AttributeMatrix::Create(data_structure, "CellData", TupleShapeType({1, 1, tupleCount}), geomPtr->getId());
     REQUIRE(cellsPtr != nullptr);
     geomPtr->setCellData(*cellsPtr);
     source = std::make_shared<ObservedAvizoStore>(tupleCount);

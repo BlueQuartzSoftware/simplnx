@@ -46,7 +46,13 @@ Result<> ComputeTriangleGeomCentroids::operator()()
   auto [minFeatureId, maxFeatureId] = std::ranges::minmax_element(faceLabels);
 
   auto& featAttrMat = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_attribute_matrix_path);
-  if(featAttrMat.getNumberOfTuples() < *maxFeatureId + 1)
+  auto existingFeaturesResult = ResolveTupleCount(featAttrMat.getNumberOfTuples(), featAttrMat.getName());
+  if(existingFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(existingFeaturesResult));
+  }
+  const usize existingFeatures = existingFeaturesResult.value();
+  if(existingFeatures < *maxFeatureId + 1)
   {
     m_MessageHandler.sendMessage(IFilter::Message::Type::Info, "Increasing Number of tuples in target feature attribute matrix...");
     Result<> resizeResult = featAttrMat.resizeTuples(ShapeType{static_cast<usize>(*maxFeatureId + 1)});
@@ -55,7 +61,7 @@ Result<> ComputeTriangleGeomCentroids::operator()()
       return resizeResult;
     }
   }
-  MeshIndexType numFeatures = featAttrMat.getNumberOfTuples();
+  MeshIndexType numFeatures = RequireTupleCount(featAttrMat.getNumberOfTuples());
   auto& centroids = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->centroids_array_path)->getDataStoreRef();
   std::vector<std::set<MeshIndexType>> vertexSets(numFeatures);
 

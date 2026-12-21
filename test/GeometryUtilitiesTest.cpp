@@ -103,7 +103,7 @@ TEST_CASE("GeometryUtilities: Internal geometry and byte-count contracts", "[sim
   }
   SECTION("Action byte count")
   {
-    auto result = CreateArrayAction(DataType::int32, {usize{1} << 31, usize{1} << 31}, {1}, DataPath({"Too Large"})).apply(ds, IDataAction::Mode::Preflight);
+    auto result = CreateArrayAction(DataType::int32, TupleShapeType({usize{1} << 31, usize{1} << 31}), {1}, DataPath({"Too Large"})).apply(ds, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     CHECK(result.errors()[0].code == -270);
     CHECK(result.errors()[0].message.find("byte") != std::string::npos);

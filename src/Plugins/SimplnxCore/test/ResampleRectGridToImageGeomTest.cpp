@@ -48,7 +48,7 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Noncubic cell arrays 
   REQUIRE(rectGridGeomPtr != nullptr);
   rectGridGeomPtr->setDimensions(dimensions);
   rectGridGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellData, cellTupleShape, rectGridGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(cellTupleShape), rectGridGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   rectGridGeomPtr->setCellData(*cellDataPtr);
 
@@ -120,9 +120,9 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Noncubic cell arrays 
   REQUIRE(outputNumericPtr != nullptr);
   REQUIRE(outputStringsPtr != nullptr);
   REQUIRE(outputNeighborsPtr != nullptr);
-  REQUIRE(outputNumericPtr->getNumberOfTuples() == k_TotalVoxels);
-  REQUIRE(outputStringsPtr->getNumberOfTuples() == k_TotalVoxels);
-  REQUIRE(outputNeighborsPtr->getNumberOfTuples() == k_TotalVoxels);
+  REQUIRE(RequireTupleCount(outputNumericPtr->getNumberOfTuples()) == k_TotalVoxels);
+  REQUIRE(RequireTupleCount(outputStringsPtr->getNumberOfTuples()) == k_TotalVoxels);
+  REQUIRE(RequireTupleCount(outputNeighborsPtr->getNumberOfTuples()) == k_TotalVoxels);
 
   // Unit bounds make this an identity map. The flat oracle uses X-fastest coordinates.
   for(usize outputIdx = 0; outputIdx < k_TotalVoxels; ++outputIdx)
@@ -139,10 +139,10 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Noncubic cell arrays 
 
   CHECK(imageGeomPtr->getDimensions() == dimensions);
   CHECK(imageGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
-  CHECK(outputCellDataPtr->getShape() == cellTupleShape);
-  CHECK(outputNumericPtr->getTupleShape() == cellTupleShape);
-  CHECK(outputStringsPtr->getTupleShape() == cellTupleShape);
-  CHECK(outputNeighborsPtr->getTupleShape() == cellTupleShape);
+  CHECK(outputCellDataPtr->getShape().requireDimensions() == cellTupleShape);
+  CHECK(outputNumericPtr->getTupleShape().copyDimensions() == cellTupleShape);
+  CHECK(outputStringsPtr->getTupleShape().copyDimensions() == cellTupleShape);
+  CHECK(outputNeighborsPtr->getTupleShape().copyDimensions() == cellTupleShape);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -160,10 +160,10 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Valid Filter Executio
   // Create a neighbor list and string array for testing selected arrays with all IArray types
   {
     const auto& cellDataAM = dataStructure.getDataRefAs<AttributeMatrix>(k_RectGridCellDataPath);
-    const usize numTuples = cellDataAM.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(cellDataAM.getNumberOfTuples());
 
     std::vector<std::string> stringArrayValues(numTuples);
-    auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, k_NeighborListArrayName, cellDataAM.getShape(), cellDataAM.getId());
+    auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, k_NeighborListArrayName, cellDataAM.getShape().requireDimensions(), cellDataAM.getId());
     for(usize i = 0; i < numTuples; ++i)
     {
       const float32 factor = static_cast<float32>(i) * 0.001;
@@ -172,7 +172,7 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Valid Filter Executio
       stringArrayValues[i] = "String_" + string_utilities::Number(factor);
     }
 
-    StringArray::CreateWithValues(dataStructure, k_StringArrayName, cellDataAM.getShape(), stringArrayValues, cellDataAM.getId());
+    StringArray::CreateWithValues(dataStructure, k_StringArrayName, cellDataAM.getShape().requireDimensions(), stringArrayValues, cellDataAM.getId());
   }
 
   // Create default Parameters for the filter.
@@ -289,7 +289,7 @@ void CreateCountRectGrid(DataStructure& ds)
   geom.getYBounds()->setValue(1, 3);
   geom.getZBounds()->setValue(0, 0);
   geom.getZBounds()->setValue(1, 4);
-  result = CreateArrayAction(DataType::int32, {1, 1, 1}, {1}, DataPath({"Rect", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  result = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 1}), {1}, DataPath({"Rect", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Rect", "Cell Data", "Marker"})));
   ds.getDataRefAs<Int32ArrayType>(DataPath({"Rect", "Cell Data", "Marker"}))[0] = 7;
