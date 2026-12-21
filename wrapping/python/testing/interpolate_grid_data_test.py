@@ -87,6 +87,15 @@ class InterpolateGridDataTest(unittest.TestCase):
         expected = np.reshape(np.asarray([matrices[0], matrices[1], matrices[2], matrices[1]], dtype=np.int32), (2, 2, 2, 2))
         np.testing.assert_array_equal(output.store.npview(), expected)
 
+    def test_pending_points_defer_counts_but_preserve_coordinate_checks(self):
+        for name, dimensions, components in (("Points", None, 2), ("Data", [3], 1), ("Target", None, 2), ("Other", None, 3)):
+            action = nx.CreateArrayAction(nx.DataType.float32, dimensions, [components], nx.DataPath([name]))
+            result = action.apply(self.data_structure, nx.IDataAction.Mode.Preflight)
+            self.assertTrue(result.valid(), result.errors)
+        for name, expected in (("Target", []), ("Other", [-1002])):
+            args = self.arguments(nx.DataPath(["Points"]), nx.DataPath(["Data"]), nx.DataPath([name]))
+            self.assertEqual(self.preflight_error_codes(**args), expected)
+
     def test_preflight_rejects_mismatched_points(self):
         source = self.create_array("Source", nx.DataType.float32, [2], [2], [[0, 0], [1, 1]])
         values = self.create_array("Values", nx.DataType.float32, [3], [1], [20, 30, 40])

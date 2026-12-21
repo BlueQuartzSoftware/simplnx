@@ -1,3 +1,4 @@
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
@@ -163,6 +164,63 @@ class StorageContractTest(unittest.TestCase):
                             data_structure[values].npview()
                     else:
                         self.assertEqual(data_structure[values].npview().shape, (*shape, 2))
+
+    def test_pending_matrix_resolves_its_children_together(self):
+        matrix = data_path("Rows")
+        values = data_path("Rows", "Values")
+        names = data_path("Rows", "Names")
+        neighbors = data_path("Rows", "Neighbors")
+        for mode in (nx.IDataAction.Mode.Preflight, nx.IDataAction.Mode.Execute):
+            for shape in ([0], [1], [2, 3]):
+                with self.subTest(mode=mode, shape=shape):
+                    data = nx.DataStructure()
+                    actions = (
+                        nx.CreateAttributeMatrixAction(path=matrix, shape=None),
+                        nx.CreateArrayAction(type=nx.DataType.int32, t_dims=None, c_dims=[2], path=values, fill_value="17"),
+                        nx.CreateStringArrayAction(t_dims=None, path=names, initialize_value="pending"),
+                        nx.CreateNeighborListAction(type=nx.DataType.int32, tuple_count=None, path=neighbors),
+                    )
+                    for action in actions:
+                        status = action.apply(data, mode)
+                        self.assertTrue(status.valid(), status.errors)
+                    self.assertIsNone(data[matrix].size)
+                    with self.assertRaisesRegex(RuntimeError, "execution-dependent"):
+                        len(data[names])
+                    self.assertIsNone(data[values].store.tdims)
+                    self.assertEqual(data[values].cdims, [2])
+                    for path in (matrix, values, names, neighbors):
+                        self.assertIsNone(data[path].tuple_shape)
+                    with self.assertRaisesRegex(ValueError, "materialized"):
+                        data[values].npview()
+                    data[matrix].resize_tuples(shape)
+                    for path in (matrix, values, names, neighbors):
+                        self.assertEqual(data[path].tuple_shape, shape)
+                    self.assertEqual(data[matrix].size, int(np.prod(shape)))
+                    if mode == nx.IDataAction.Mode.Execute:
+                        np.testing.assert_array_equal(data[values].npview(), np.full((*shape, 2), 17, dtype=np.int32))
+                        self.assertEqual(list(data[names]), ["pending"] * int(np.prod(shape)))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "materialized"):
+                            data[values].npview()
+
+    def test_example_initializer_can_preflight_pending_cells(self):
+        source = (Path(__file__).resolve().parents[1] / "plugins" / "ExamplePlugin" / "src"
+                  / "ExamplePlugin" / "InitializeData.py")
+        spec = importlib.util.spec_from_file_location("initialize_data", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        initializer = nx.PyFilter(module.InitializeDataPythonFilter())
+        for shape, expected in ((None, []), ([1, 1, 2], []), ([2], [-5560])):
+            with self.subTest(shape=shape):
+                data = nx.DataStructure()
+                image = data_path("Grid")
+                created = nx.create_image_geometry(data, image, (2, 1, 1), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+                self.assertTrue(created.valid(), created.errors)
+                values = data_path("Values")
+                status = nx.CreateArrayAction(nx.DataType.int32, shape, [1], values).apply(data, nx.IDataAction.Mode.Preflight)
+                self.assertTrue(status.valid(), status.errors)
+                result = initializer.preflight2(data, cell_arrays=[values], input_image_geometry_path=image)
+                self.assertEqual([error.code for error in result.get_result()], expected)
 
     def test_attribute_matrix_resize_propagates_numeric_child_failure(self):
         data_structure = nx.DataStructure()

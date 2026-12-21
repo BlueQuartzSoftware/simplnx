@@ -18,6 +18,10 @@ Additionally, the filter can optionally use a fill value for points outside of t
 
 Each input point and target point has 2 or 3 coordinates. A point array can store its coordinates with any component shape of that size, for example `{2}`, `{1, 2}` or `{2, 1}`. The input points and the target points must have the same number of coordinates, and the input points and the input data must have the same number of tuples. The interpolated array has the tuple shape of the target points and the component shape of the input data.
 
+### Output size during preflight
+
+The interpolated array uses the tuple dimensions of the target points. If the point count is **Execution-dependent**, preflight still checks the number of coordinates per point. The input points and their data must have the same number of tuples when the filter runs.
+
 ### Parameters
 
 - `Input Points Array Path`: Path in the data structure to the input points array.

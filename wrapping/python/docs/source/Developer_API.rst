@@ -2074,6 +2074,37 @@ Preflight actions can also be deferred, which means that they are applied after 
    output_actions = nx.OutputActions()
    output_actions.append_deferred_action(nx.DeleteDataAction(nx.DataPath('Path/To/Data'), nx.DeleteDataAction.DeleteType.JustObject))
 
+Execution-dependent tuple shapes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Pass ``None`` for tuple dimensions when a filter needs the input values to determine the number of rows.
+``[0]`` means a known empty result and ``[1]`` means one row. A filter can also forward the source
+``tuple_shape`` directly. Specify the component dimensions in every case.
+
+For example, a contour filter declares one table and one area per contour during preflight.
+
+.. code-block:: python
+
+   table = nx.DataPath(["Contours"])
+   area = table.create_child_path("Area")
+   actions = nx.OutputActions()
+   actions.append_action(nx.CreateAttributeMatrixAction(table, None))
+   actions.append_action(nx.CreateArrayAction(nx.DataType.float64, None, [1], area))
+   return nx.IFilter.PreflightResult(actions)
+
+During execution, resize the matrix once after counting the contours. This creates the child stores.
+Acquire NumPy views after resizing. The following example assumes a resident output.
+
+.. code-block:: python
+
+   data_structure[table].resize_tuples([len(areas)])
+   data_structure[area].npview()[:, 0] = areas
+
+While a shape is pending, ``tuple_shape``, ``tdims`` and the matrix's ``size`` return ``None``.
+Test ``shape is None`` before indexing or multiplying dimensions. Continue to validate known inputs.
+For an existing table that can change size in place, use ``actions.append_execution_dependent_path(table)``
+to declare the post-filter preview. Execution still receives the original data.
+
 There are two main types of Preflight Actions:
 
 1. Creation Actions
@@ -2715,7 +2746,7 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateArrayAction(type: nx.DataType, t_dims: list[int], c_dims: list[int], path: nx.DataPath, data_format: str = ...) -> None
+      CreateArrayAction(type: nx.DataType, t_dims: list[int] | None, c_dims: list[int], path: nx.DataPath, data_format: str = ..., fill_value: str = ...) -> None
 
    Description
    ~~~~~~~~~~~
@@ -2731,7 +2762,7 @@ Creation Actions
 
    - ``t_dims``
       - **Description**: The tuple dimensions of the array.
-      - **Type**: list[int]
+      - **Type**: list[int] or None
 
    - ``c_dims``
       - **Description**: The component dimensions of the array.
@@ -2778,7 +2809,7 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateAttributeMatrixAction(path: nx.DataPath, shape: list[int]) -> None
+      CreateAttributeMatrixAction(path: nx.DataPath, shape: list[int] | None) -> None
 
    Description
    ~~~~~~~~~~~
@@ -2794,7 +2825,7 @@ Creation Actions
 
    - ``shape``
       - **Description**: The shape of the attribute matrix, defined as a list of integers representing the tuple dimensions.
-      - **Type**: list[int]
+      - **Type**: list[int] or None
 
    Usage
    ~~~~~
@@ -2853,7 +2884,7 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateNeighborListAction(type: nx.DataType, tuple_count: int, path: nx.DataPath) -> None
+      CreateNeighborListAction(type: nx.DataType, tuple_count: list[int] | None, path: nx.DataPath) -> None
 
    Description
    ~~~~~~~~~~~
@@ -2867,8 +2898,8 @@ Creation Actions
       - **Description**: Data type of the elements in the neighbor list.
       - **Type**: nx.DataType
    - ``tuple_count``
-      - **Description**: Number of tuples or entries in the neighbor list.
-      - **Type**: int
+      - **Description**: Tuple dimensions of the neighbor list.
+      - **Type**: list[int] or None
    - ``path``
       - **Description**: The path where the neighbor list will be stored.
       - **Type**: nx.DataPath
@@ -2882,7 +2913,7 @@ Creation Actions
 
       # Create a neighbor list for integer data type with 100 tuples at /Data/Neighbors
       data_type = nx.DataType.int32
-      tuple_count = 100
+      tuple_count = [100]
       path = nx.DataPath('Data/Neighbors')
 
       output_actions = nx.OutputActions()
@@ -2896,7 +2927,7 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateStringArrayAction(t_dims: list[int], path: DataPath, initialize_value: str = ...) -> None
+      CreateStringArrayAction(t_dims: list[int] | None, path: DataPath, initialize_value: str = ...) -> None
 
    Description
    ~~~~~~~~~~~
@@ -2908,7 +2939,7 @@ Creation Actions
 
    - ``t_dims``
       - **Description**: The tuple dimensions of the string array to be created.
-      - **Type**: list[int]
+      - **Type**: list[int] or None
    - ``path``
       - **Description**: The path in the data structure where the string array will be stored.
       - **Type**: DataPath
