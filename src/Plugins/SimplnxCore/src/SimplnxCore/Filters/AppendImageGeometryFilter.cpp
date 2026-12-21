@@ -194,8 +194,12 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
     resultOutputActions.value().appendAction(std::move(createGeomAction));
   }
 
-  std::vector<usize> newCellDataDims(newDims.rbegin(), newDims.rend());
-  const usize numNewCellDataTuples = std::accumulate(newCellDataDims.cbegin(), newCellDataDims.cend(), static_cast<size_t>(1), std::multiplies<>());
+  auto newCellShape = TupleShapeType::Create(ShapeType(newDims.rbegin(), newDims.rend()), (pSaveAsNewGeometry ? pNewImageGeomPath : pDestinationGeometryPathValue).toString());
+  if(newCellShape.invalid())
+  {
+    return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(newCellShape)))};
+  }
+  const usize numNewCellDataTuples = RequireTupleCount(newCellShape.value().getNumberOfTuples());
   usize tupleOffset = destGeometry.getNumberOfCells();
   if(tupleOffset > numNewCellDataTuples)
   {
@@ -305,9 +309,7 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
         auto destArrayPath = destCellDataPath.createChildPath(name);
         auto newArrayPath = newCellDataPath.createChildPath(name);
         auto arrayType = inputDataArrayPtr != nullptr ? inputDataArrayPtr->getArrayType() : destDataArrayPtr->getArrayType();
-        auto destGeomDimsVec = destGeomDims.toContainer<std::vector<usize>>();
-        const ShapeType destCellDataDims(destGeomDimsVec.rbegin(), destGeomDimsVec.rend());
-        const TupleShapeType cellDataDims(pSaveAsNewGeometry ? newCellDataDims : destCellDataDims);
+        const auto& cellDataDims = pSaveAsNewGeometry ? newCellShape.value() : destCellDataPtr->getShape();
         if(arrayType == IArray::ArrayType::DataArray)
         {
           const auto* inputIDataArrayPtr = dataStructure.getDataAs<IDataArray>(inputDataArrayPath);

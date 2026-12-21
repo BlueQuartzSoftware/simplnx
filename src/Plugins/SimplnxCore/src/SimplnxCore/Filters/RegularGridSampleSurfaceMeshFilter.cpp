@@ -197,7 +197,13 @@ IFilter::PreflightResult RegularGridSampleSurfaceMeshFilter::preflightImpl(const
     preflightUpdatedValues.push_back(
         {"Input Geometry Info", geometry_helpers::description::GenerateGeometryInfo(imageDims, pSpacingValue, pOriginValue, IGeometry::GetLengthUnitFromChoiceIndex(pLengthUnitValue))});
     // Flip the dimensions
-    tupleDims = TupleShapeType({static_cast<usize>(pDimensionsValue[2]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[0])});
+    auto shapeResult =
+        TupleShapeType::Create({static_cast<usize>(pDimensionsValue[2]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[0])}, cellAttributeMatrixPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult).value();
   }
   else
   {

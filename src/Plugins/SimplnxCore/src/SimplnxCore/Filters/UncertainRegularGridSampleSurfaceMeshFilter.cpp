@@ -133,7 +133,12 @@ IFilter::PreflightResult UncertainRegularGridSampleSurfaceMeshFilter::preflightI
   nx::core::Result<OutputActions> resultOutputActions;
 
   ShapeType imageDims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};
-  const TupleShapeType tupleDims({imageDims[2], imageDims[1], imageDims[0]});
+  auto tupleDimsResult = TupleShapeType::Create({imageDims[2], imageDims[1], imageDims[0]}, pImageGeomPathValue.toString());
+  if(tupleDimsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDimsResult))};
+  }
+  const auto& tupleDims = tupleDimsResult.value();
 
   {
     auto createDataGroupAction =

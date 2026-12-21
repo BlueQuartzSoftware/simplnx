@@ -1095,8 +1095,12 @@ Result<> ReadVtkStructuredPoints::readDataArray(std::istream& in, int32 numPts, 
 
     if(!skipArray)
     {
-      ShapeType tupleShape = {m_CurrentGeomDims[2], m_CurrentGeomDims[1], m_CurrentGeomDims[0]};
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nxDType, TupleShapeType::FromStorage(tupleShape), std::vector<usize>{numComp}, arrayDataPath);
+      auto tupleShape = TupleShapeType::Create({m_CurrentGeomDims[2], m_CurrentGeomDims[1], m_CurrentGeomDims[0]}, arrayDataPath.toString());
+      if(tupleShape.invalid())
+      {
+        return ConvertResult(std::move(tupleShape));
+      }
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nxDType, tupleShape.value(), std::vector<usize>{numComp}, arrayDataPath);
       m_OutputActions.value().appendAction(std::move(createArrayAction));
     }
     return PreflightSkipVolume(nxDType, in, m_FileIsBinary, static_cast<usize>(numPts) * numComp, arrayDataPath, m_ShouldCancel);

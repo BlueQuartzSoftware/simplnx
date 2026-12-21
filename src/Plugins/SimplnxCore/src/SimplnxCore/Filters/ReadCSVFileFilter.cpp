@@ -460,17 +460,31 @@ IFilter::PreflightResult ReadCSVFileFilter::preflightImpl(const DataStructure& d
   {
     std::string tupleDimsStr = file_utilities::csv::TupleDimsToString(readCSVData.tuple_dims);
     std::string errMsg = fmt::format("Error: The current tuple dimensions ({}) has 0 total tuples.  At least 1 tuple is required.", tupleDimsStr);
-    return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(ReadCSVFile::IssueCodes::INCORRECT_TUPLES), errMsg), .output_values = {}};
+    return MakePreflightError(ReadCSVFile::IssueCodes::INCORRECT_TUPLES, std::move(errMsg), resultOutputActions.warnings());
   }
   const auto* existingMatrixPtr = useExistingGroupOrAM ? dataStructure.getDataAs<AttributeMatrix>(selectedGroupOrAM) : nullptr;
-  const auto tupleDims = existingMatrixPtr != nullptr ? existingMatrixPtr->getShape() : TupleShapeType::FromStorage(readCSVData.tuple_dims);
+  // Keep the existing storage convention for an empty dimension list.
+  auto tupleDims = TupleShapeType::Scalar();
+  if(existingMatrixPtr != nullptr)
+  {
+    tupleDims = existingMatrixPtr->getShape();
+  }
+  else if(!readCSVData.tuple_dims.empty())
+  {
+    auto shapeResult = TupleShapeType::Create(readCSVData.tuple_dims, inputFilePath);
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(shapeResult)))};
+    }
+    tupleDims = std::move(shapeResult).value();
+  }
   const auto tupleTotal = tupleDims.getNumberOfTuples();
   if(!useExistingGroupOrAM && tupleTotal.has_value() && tupleTotal->value > totalImportedLines)
   {
     std::string tupleDimsStr = file_utilities::csv::TupleDimsToString(readCSVData.tuple_dims);
     std::string errMsg = fmt::format("Error: The current tuple dimensions ({}) has {} total tuples, but this is larger than the total number of available lines to import ({}).", tupleDimsStr,
                                      tupleTotal->value, totalImportedLines);
-    return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(ReadCSVFile::IssueCodes::INCORRECT_TUPLES), errMsg), .output_values = {}};
+    return MakePreflightError(ReadCSVFile::IssueCodes::INCORRECT_TUPLES, std::move(errMsg), resultOutputActions.warnings());
   }
 
   // Validate the existing/created group

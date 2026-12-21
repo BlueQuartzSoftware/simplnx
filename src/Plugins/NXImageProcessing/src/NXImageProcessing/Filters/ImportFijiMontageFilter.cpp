@@ -313,8 +313,13 @@ IFilter::PreflightResult ImportFijiMontageFilter::preflightImpl(const DataStruct
 
     const TilePaths paths = MakeTilePaths(tile, parentDataGroup, dataGroupName, cellAmName, imageArrayName);
 
-    const std::vector<usize> geomDims = {md.width, md.height, 1};  // X, Y, Z
-    const TupleShapeType arrayTupleDims({1, md.height, md.width}); // Z, Y, X
+    const std::vector<usize> geomDims = {md.width, md.height, 1}; // X, Y, Z
+    auto arrayTupleDimsResult = TupleShapeType::Create({1, md.height, md.width}, tile.file_path.string());
+    if(arrayTupleDimsResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(arrayTupleDimsResult))};
+    }
+    const auto& arrayTupleDims = arrayTupleDimsResult.value(); // Z, Y, X
     const std::vector<usize> componentDims = {md.num_components};
     const std::vector<float32> originVec = {tile.origin[0], tile.origin[1], tile.origin[2]};
     const std::vector<float32> spacingVec = {1.0f, 1.0f, 1.0f};

@@ -344,7 +344,12 @@ IFilter::PreflightResult ReadMhaFileFilter::preflightImpl(const DataStructure& d
     resultOutputActions.value().appendAction(std::move(createGeomAction));
   }
 
-  const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
+  auto tupleDimsResult = TupleShapeType::Create({dims[2], dims[1], dims[0]}, pImageGeomPath.toString());
+  if(tupleDimsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDimsResult))};
+  }
+  const auto& tupleDims = tupleDimsResult.value();
   const std::vector<usize> componentDims = {md.component_count};
   const DataPath dataArrayPath = pImageGeomPath.createChildPath(pCellAttrMatName).createChildPath(pImageDataArrayName);
   {

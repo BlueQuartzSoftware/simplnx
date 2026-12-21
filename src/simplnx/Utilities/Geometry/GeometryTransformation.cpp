@@ -543,7 +543,11 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       }
 
       // DataArray tuple dimensions use ZYX order, opposite Image Geometry XYZ order.
-      std::vector<usize> const dataArrayShape = {dims[2], dims[1], dims[0]};
+      auto dataArrayShape = TupleShapeType::Create({dims[2], dims[1], dims[0]}, srcImagePath.toString());
+      if(dataArrayShape.invalid())
+      {
+        return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(dataArrayShape)))};
+      }
 
       std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
 
@@ -568,7 +572,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
           const auto& srcArray = dataStructure.getDataRefAs<IDataArray>(srcCellArrayDataPath);
           const ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
           resultOutputActions.value().appendAction(
-              std::make_unique<CreateArrayAction>(srcArray.getDataType(), TupleShapeType::FromStorage(dataArrayShape), componentShape, targetCellAttrMatrix.createChildPath(srcArray.getName())));
+              std::make_unique<CreateArrayAction>(srcArray.getDataType(), dataArrayShape.value(), componentShape, targetCellAttrMatrix.createChildPath(srcArray.getName())));
         }
 
         // Store the preflight updated value(s) into the preflightUpdatedValues vector using

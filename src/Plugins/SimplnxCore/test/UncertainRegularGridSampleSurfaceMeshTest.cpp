@@ -140,6 +140,17 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: tuple order
   unit_test::CheckArraysInheritTupleDims(output);
 }
 
+TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: product overflow identifies the output grid", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]")
+{
+  const DataStructure input = CreateSamplingFixtureInput();
+  const auto args = CreateSamplingFixtureArguments("CellsChosen", {std::numeric_limits<uint64>::max(), 2, 1});
+  const auto result = UncertainRegularGridSampleSurfaceMeshFilter{}.preflight(input, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -79001);
+  CHECK(result.output_actions.errors().front().message.find("SampleGrid") != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Valid Filter Execution", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]")
 {
   unit_test::LoadPlugins();

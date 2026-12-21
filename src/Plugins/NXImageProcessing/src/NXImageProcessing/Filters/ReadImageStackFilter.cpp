@@ -291,9 +291,13 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
     {
       return MakePreflightErrorResult(-23531, "Internal error: ReadImageFilter preflight did not produce a CreateArrayAction.");
     }
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), TupleShapeType::FromStorage(std::vector<usize>(outputDims.rbegin(), outputDims.rend())),
-                                                                                 createArrayActionPtr->componentDims(), createArrayActionPtr->path(), createArrayActionPtr->dataFormat(),
-                                                                                 createArrayActionPtr->fillValue()));
+    auto stackShapeResult = TupleShapeType::Create(std::vector<usize>(outputDims.rbegin(), outputDims.rend()), createArrayActionPtr->path().toString());
+    if(stackShapeResult.invalid())
+    {
+      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(stackShapeResult)))};
+    }
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), stackShapeResult.value(), createArrayActionPtr->componentDims(),
+                                                                                 createArrayActionPtr->path(), createArrayActionPtr->dataFormat(), createArrayActionPtr->fillValue()));
 
     // The resampler sees one decoded slice at a time. Use its metadata to plan X/Y.
     const auto& previewActions = resampleImagesChoice == k_NoResampleModeIndex ? resultOutputActions.value() : imageReaderResult.output_actions.value();

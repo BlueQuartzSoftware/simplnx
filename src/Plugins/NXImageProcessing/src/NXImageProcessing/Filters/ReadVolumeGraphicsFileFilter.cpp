@@ -476,7 +476,12 @@ IFilter::PreflightResult ReadVolumeGraphicsFileFilter::preflightImpl(const DataS
   }
 
   const DataPath dap = pNewImageGeometryPathValue.createChildPath(pCellAttributeMatrixNameValue).createChildPath(pDensityArrayNameValue);
-  auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({metadata.dimensions[2], metadata.dimensions[1], metadata.dimensions[0]}), std::vector<usize>{1}, dap);
+  auto shapeResult = TupleShapeType::Create({metadata.dimensions[2], metadata.dimensions[1], metadata.dimensions[0]}, dap.toString());
+  if(shapeResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+  }
+  auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, shapeResult.value(), std::vector<usize>{1}, dap);
   resultOutputActions.value().appendAction(std::move(createArrayAction));
 
   return {.output_actions = std::move(resultOutputActions)};

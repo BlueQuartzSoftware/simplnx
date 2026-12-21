@@ -508,8 +508,12 @@ IFilter::PreflightResult ReadBinaryCTNorthstarFilter::preflightImpl(const DataSt
   resultOutputActions.value().appendAction(std::move(createImageGeometryAction));
 
   DataPath densityArrayPath = pImageGeometryPathValue.createChildPath(pCellAttributeMatrixNameValue).createChildPath(pDensityArrayNameValue);
-  resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(
-      DataType::float32, TupleShapeType({importedGeometryInfo.dimensions[2], importedGeometryInfo.dimensions[1], importedGeometryInfo.dimensions[0]}), std::vector<usize>{1}, densityArrayPath));
+  auto shapeResult = TupleShapeType::Create({importedGeometryInfo.dimensions[2], importedGeometryInfo.dimensions[1], importedGeometryInfo.dimensions[0]}, densityArrayPath.toString());
+  if(shapeResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+  }
+  resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, shapeResult.value(), std::vector<usize>{1}, densityArrayPath));
 
   // Set the preflight updated values
   std::string volumeDescription = GenerateGeometryInfoString(geometryInfo, lengthUnit);

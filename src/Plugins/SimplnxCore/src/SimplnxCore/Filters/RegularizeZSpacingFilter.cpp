@@ -188,8 +188,13 @@ IFilter::PreflightResult RegularizeZSpacingFilter::preflightImpl(const DataStruc
 
   const usize newZDim = ComputeRegularizedZDim(lastZBound, newZRes);
 
-  std::vector<usize> geomDims = {srcDimensions[0], srcDimensions[1], newZDim};  // ImageGeometry dimensions go fastest to slowest, XYZ.
-  const TupleShapeType dataArrayShape({geomDims[2], geomDims[1], geomDims[0]}); // DataArray shape goes slowest to fastest, ZYX.
+  std::vector<usize> geomDims = {srcDimensions[0], srcDimensions[1], newZDim}; // ImageGeometry dimensions go fastest to slowest, XYZ.
+  auto dataArrayShapeResult = TupleShapeType::Create({geomDims[2], geomDims[1], geomDims[0]}, destImagePath.toString());
+  if(dataArrayShapeResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dataArrayShapeResult))};
+  }
+  const auto& dataArrayShape = dataArrayShapeResult.value(); // DataArray shape goes slowest to fastest, ZYX.
   const FloatVec3Type destSpacing = {srcSpacing[0], srcSpacing[1], newZRes};
 
   std::vector<DataPath> ignorePaths; // already handled, so skip these when copying remaining child paths

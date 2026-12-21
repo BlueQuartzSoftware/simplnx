@@ -20,6 +20,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <regex>
 #include <system_error>
@@ -914,6 +915,23 @@ TEST_CASE("SimplnxCore::ReadCSVFileFilter: Empty fields warn while consecutive d
   });
   ReadCSVFileFilter filter;
   DataStructure dataStructure;
+
+  SECTION("Tuple dimension failures retain the earlier empty-field warning")
+  {
+    WriteDelimiterInput(inputPath, "A,B,C\n1,,3\n");
+    auto data = CreateDelimiterData(inputPath, ReadCSVData::HeaderMode::LINE, {','}, false);
+    const bool overflow = GENERATE(false, true);
+    data.tuple_dims = overflow ? ShapeType{std::numeric_limits<usize>::max(), 2} : ShapeType{0};
+    const auto result = filter.preflight(dataStructure, CreateDelimiterArguments(data));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == (overflow ? -79001 : -113));
+    CHECK(HasWarningCode(result.output_actions.warnings(), -201));
+    if(overflow)
+    {
+      CHECK(result.output_actions.errors().front().message.find(inputPath.filename().string()) != std::string::npos);
+    }
+  }
 
   SECTION("First import row")
   {
