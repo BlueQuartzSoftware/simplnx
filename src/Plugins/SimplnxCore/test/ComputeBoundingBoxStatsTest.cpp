@@ -1246,9 +1246,27 @@ void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, flo
 
 void CheckInt64Cancellation(const Arguments& args, unit_test::AlgorithmTestScope* scope)
 {
-  // The middle unit is lost at 2^53 without compensation. Four cells of magnitude 2^52 dominate the Float32 deviation.
+  // Four cells of magnitude 2^52 dominate the Float32 deviation. The middle unit must survive cancellation.
   constexpr int64 k_Value = int64{1} << 52;
   CheckBoxStatistics<int64>({k_Value, k_Value, 1, -k_Value, -k_Value, 0, 0, 0}, args, 1, 0.125F, static_cast<float32>(k_Value / std::numbers::sqrt2), scope);
+
+  // The partial sums reach each Int64 limit exactly. Converting the cells separately loses the unit.
+  constexpr int64 k_Int64Max = std::numeric_limits<int64>::max();
+  constexpr int64 k_Int64Min = std::numeric_limits<int64>::min();
+  const auto deviation = static_cast<float32>(0x1p63 * std::sqrt(2.0 / 3.0));
+  CheckBoxStatistics<int64>({k_Int64Max - 1, 1, -k_Int64Max}, args, 0, 0, deviation, scope);
+  CheckBoxStatistics<int64>({k_Int64Min + 2, -2, k_Int64Max}, args, -1, -1.0F / 3, deviation, scope);
+
+  // The second addition exceeds the upper or lower limit. Keep the subtotal and count every later term once.
+  CheckBoxStatistics<int64>({k_Int64Max, 1, k_Int64Min, 3}, args, 3, 0.75F, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  // A small subtotal has a zero high part. Keep its remainder when the next large cell triggers fallback.
+  CheckBoxStatistics<int64>({1, k_Int64Max, k_Int64Min, 3}, args, 3, 0.75F, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  CheckBoxStatistics<int64>({k_Int64Min, -1, k_Int64Max, 2}, args, 0, 0, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  // The running sum first exceeds Int64 on the fourth cell. Include both the small prefix and the triggering cell.
+  CheckBoxStatistics<int64>({1, 2, k_Int64Max - 3, 2, k_Int64Min}, args, 1, 0.2F, static_cast<float32>(0x1p63 * std::sqrt(2.0 / 5.0)), scope);
+  // The second group needs compensation after the first three cells force fallback and cancel.
+  const auto fallbackDeviation = static_cast<float32>(std::sqrt((2.0 * 0x1p126 + 4.0 * 0x1p104) / 8.0));
+  CheckBoxStatistics<int64>({k_Int64Max, 1, k_Int64Min, k_Value, k_Value, 1, -k_Value, -k_Value}, args, 1, 0.125F, fallbackDeviation, scope);
 }
 } // namespace
 
@@ -1278,9 +1296,16 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation precision", 
     constexpr uint64 k_High = uint64{1} << 63;
     CheckBoxStatistics<uint64>({k_High, k_High}, args, 0x1p64F, 0x1p63F, 0, &scope);
   }
-  SECTION("Int64 cancellation preserves a unit added at the Float64 precision limit")
+  SECTION("Int64 cancellation preserves small terms at and beyond the integer limits")
   {
     CheckInt64Cancellation(args, &scope);
+  }
+  SECTION("Int64 totals outside the signed range do not wrap")
+  {
+    constexpr int64 k_Int64Min = std::numeric_limits<int64>::min();
+    constexpr int64 k_Int64Max = std::numeric_limits<int64>::max();
+    CheckBoxStatistics<int64>({k_Int64Max, k_Int64Max}, args, 0x1p64F, 0x1p63F, 0, &scope);
+    CheckBoxStatistics<int64>({k_Int64Min, k_Int64Min}, args, -0x1p64F, -0x1p63F, 0, &scope);
   }
   SECTION("Int32 cancellation preserves a unit after a partial sum above 2^53")
   {

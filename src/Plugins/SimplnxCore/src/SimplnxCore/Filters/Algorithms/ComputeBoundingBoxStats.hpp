@@ -92,9 +92,10 @@ public:
    * Both paths check for cancellation and return success when cancelled.
    * Cancellation does not undo results already written to the output arrays.
    *
-   * Both paths compute the sum, mean and population standard deviation in
-   * Float64. Each requested result is converted independently to Float32
-   * for storage.
+   * Both paths accumulate Int64 inputs exactly until the next addition
+   * would overflow, then use compensated Float64. Other inputs use Float64.
+   * The mean and population standard deviation use the Float64 sum.
+   * Each requested result is converted independently to Float32 for storage.
    */
   Result<> operator()();
 

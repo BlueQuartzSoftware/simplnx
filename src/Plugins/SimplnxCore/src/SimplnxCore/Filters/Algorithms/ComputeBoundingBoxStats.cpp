@@ -1,5 +1,6 @@
 #include "ComputeBoundingBoxStats.hpp"
 
+#include "ComputeBoundingBoxStatsCommon.hpp"
 #include "ComputeBoundingBoxStatsDirect.hpp"
 #include "ComputeBoundingBoxStatsScanline.hpp"
 
@@ -7,6 +8,18 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 
 using namespace nx::core;
+
+// -----------------------------------------------------------------------------
+void bounding_box_stats::Int64Sum::addSplitValue(int64 value)
+{
+  // Both the multiple of 2^53 and its signed remainder convert exactly to Float64.
+  const int64 remainder = value % k_Scale;
+  m_Fallback.add(value - remainder);
+  if(remainder != 0)
+  {
+    m_Fallback.add(remainder);
+  }
+}
 
 // -----------------------------------------------------------------------------
 ComputeBoundingBoxStats::ComputeBoundingBoxStats(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,

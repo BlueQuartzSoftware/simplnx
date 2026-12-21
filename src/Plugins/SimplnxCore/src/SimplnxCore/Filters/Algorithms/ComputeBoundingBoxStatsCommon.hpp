@@ -13,12 +13,12 @@
 namespace nx::core::bounding_box_stats
 {
 /**
- * @brief Accumulates a box in Float64, compensating Int32, Int64 and floating-point sums and all squared deviations.
+ * @brief Compensates Int32 sums, Int64 fallback terms, floating-point sums and all squared deviations.
  * @tparam T Original cell type.
  * @tparam SquaredDeviation True when adding squared differences from the mean in the second pass.
  */
 template <typename T, bool SquaredDeviation = false>
-class BoxSum
+class Float64Sum
 {
 public:
   void add(std::conditional_t<SquaredDeviation, float64, T> value)
@@ -33,7 +33,7 @@ public:
     }
     else if constexpr(std::is_floating_point_v<T> || std::is_same_v<T, int32> || std::is_same_v<T, int64>)
     {
-      // Large signed partial sums can lose a small term before cancellation. Only floating inputs can give a nonfinite sum.
+      // Even 2^64 Int64 cells sum to at most 2^127 in magnitude. Only floating inputs need a finiteness check.
       if(std::is_integral_v<T> || Magnitude(next) <= std::numeric_limits<float64>::max())
       {
         m_Correction += Magnitude(m_Sum) >= Magnitude(term) ? (m_Sum - next) + term : (term - next) + m_Sum;
@@ -59,6 +59,52 @@ private:
 
   float64 m_Sum = 0;
   float64 m_Correction = 0;
+};
+
+/**
+ * @brief Keeps an exact Int64 subtotal until the next addition would exceed either limit.
+ * The first unsafe addition switches this box to compensated Float64 for the rest of the pass.
+ */
+class Int64Sum
+{
+public:
+  void add(int64 value)
+  {
+    if(!m_UsingFallback)
+    {
+      const bool fits = value > 0 ? m_ExactSum <= std::numeric_limits<int64>::max() - value : m_ExactSum >= std::numeric_limits<int64>::min() - value;
+      if(fits)
+      {
+        m_ExactSum += value;
+        return;
+      }
+      addSplitValue(m_ExactSum);
+      m_UsingFallback = true;
+    }
+    if(value >= -k_Scale && value <= k_Scale)
+    {
+      m_Fallback.add(value);
+    }
+    else
+    {
+      addSplitValue(value);
+    }
+  }
+
+  [[nodiscard]] float64 value() const
+  {
+    return m_UsingFallback ? m_Fallback.value() : static_cast<float64>(m_ExactSum);
+  }
+
+private:
+  static constexpr int64 k_Scale = int64{1} << std::numeric_limits<float64>::digits;
+
+  /// @brief Preserves low bits that can become significant after cancellation.
+  void addSplitValue(int64 value);
+
+  int64 m_ExactSum = 0;
+  bool m_UsingFallback = false;
+  Float64Sum<int64> m_Fallback;
 };
 
 /**
@@ -131,7 +177,7 @@ private:
   usize m_Count = 0;
   T m_Min = std::numeric_limits<T>::max();
   T m_Max = std::numeric_limits<T>::lowest();
-  BoxSum<T> m_Sum;
+  std::conditional_t<std::is_same_v<T, int64>, Int64Sum, Float64Sum<T>> m_Sum;
 };
 
 /** @brief Adds the frequency statistics when requested. */
@@ -166,6 +212,6 @@ public:
 
 private:
   float64 m_Mean;
-  BoxSum<T, true> m_Squares;
+  Float64Sum<T, true> m_Squares;
 };
 } // namespace nx::core::bounding_box_stats
