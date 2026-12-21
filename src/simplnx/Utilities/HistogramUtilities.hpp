@@ -392,7 +392,7 @@ FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<
 
   std::vector<uint64> length(numCurrentFeatures, 0);
   std::vector<T> min(numCurrentFeatures, std::numeric_limits<T>::max());
-  std::vector<T> max(numCurrentFeatures, std::numeric_limits<T>::min());
+  std::vector<T> max(numCurrentFeatures, std::numeric_limits<T>::lowest());
   std::vector<float32> summation(numCurrentFeatures, 0);
   std::vector<std::map<T, uint64>> modalMaps(numCurrentFeatures);
   constexpr usize k_ProgressChunkSize = 4096;

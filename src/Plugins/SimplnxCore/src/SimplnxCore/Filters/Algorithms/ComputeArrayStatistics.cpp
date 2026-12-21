@@ -155,7 +155,8 @@ public:
       }
       if(m_Max)
       {
-        m_MaxArray->initializeTuple(j, max[localFeatureIndex]);
+        // Preserve the empty-feature output for the None range without using it as a lower bound.
+        m_MaxArray->initializeTuple(j, length[localFeatureIndex] == 0 ? std::numeric_limits<T>::min() : max[localFeatureIndex]);
       }
       if(m_Summation)
       {
@@ -1886,18 +1887,10 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   std::vector<float32> standardDeviations(groupCount, 0.0F);
   std::vector<int32> uniqueCounts(groupCount, 0);
   std::vector<uint64> maximumModeCounts(inputValues.find_mode ? groupCount : 0, 0);
-  const bool legacyNoneRange = layout.compute_by_index && inputValues.range_type == to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::None);
   for(usize group = 0; group < groupCount; ++group)
   {
     minimums[group] = std::numeric_limits<T>::max();
-    if constexpr(std::is_floating_point_v<T>)
-    {
-      maximums[group] = legacyNoneRange ? std::numeric_limits<T>::min() : std::numeric_limits<T>::lowest();
-    }
-    else
-    {
-      maximums[group] = std::numeric_limits<T>::min();
-    }
+    maximums[group] = std::numeric_limits<T>::lowest();
   }
 
   using GlobalSumType = std::conditional_t<std::is_integral_v<T>, std::conditional_t<std::is_signed_v<T>, int64, uint64>, float64>;
@@ -2061,6 +2054,11 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
     }
     if(lengths[group] == 0)
     {
+      // Only the None range uses min() for an empty feature's maximum.
+      if(layout.compute_by_index && inputValues.range_type == to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::None))
+      {
+        maximums[group] = std::numeric_limits<T>::min();
+      }
       continue;
     }
     means[group] = static_cast<float32>(static_cast<MeanType>(sums[group]) / static_cast<MeanType>(lengths[group]));
