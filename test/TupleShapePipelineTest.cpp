@@ -323,8 +323,15 @@ TEST_CASE("TupleShapePipeline preserves earlier errors and cancellation", "[simp
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 1);
   CHECK(result.errors().front().code == (fail ? -2 : -1));
-  REQUIRE(result.warnings().size() == 1);
-  CHECK(result.warnings().front().message == "Execution warning");
+  if(fail)
+  {
+    REQUIRE(result.warnings().size() == 1);
+    CHECK(result.warnings().front().message == "Execution warning");
+  }
+  else
+  {
+    CHECK(result.warnings().empty());
+  }
 }
 
 TEST_CASE("TupleShapePipeline respects cancellation and invalid empty results from deferred actions", "[simplnx][TupleShapePipeline]")
