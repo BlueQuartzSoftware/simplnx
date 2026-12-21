@@ -256,7 +256,7 @@ Result<> GroupMicroTextureRegions::operator()()
     return {};
   }
 
-  // handle active array resize
+  // Grouping determines the number of parent rows.
   if(m_NumTuples < 2)
   {
     return MakeErrorResult(-87000, fmt::format("The number of grouped Features was {} which means no grouped features were detected. A grouping value may be set too high", m_NumTuples));
@@ -330,7 +330,7 @@ int GroupMicroTextureRegions::getSeed(int32 newFid)
   if(featureIdSeed >= 0)
   {
     m_FeatureParentIdsCache[featureIdSeed] = newFid;
-    m_NumTuples = newFid + 1;
+    m_NumTuples = static_cast<usize>(newFid) + 1;
 
     if(m_InputValues->use_running_average)
     {

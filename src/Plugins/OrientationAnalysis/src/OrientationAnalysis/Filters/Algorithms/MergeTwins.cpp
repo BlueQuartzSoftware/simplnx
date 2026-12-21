@@ -29,11 +29,10 @@ MergeTwins::MergeTwins(DataStructure& dataStructure, const IFilter::MessageHandl
 MergeTwins::~MergeTwins() noexcept = default;
 
 // -----------------------------------------------------------------------------
-Result<int32> MergeTwins::getSeed(int32 newFid)
+int32 MergeTwins::getSeed(int32 newFid)
 {
   auto& phases = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_phases_array_path)->getDataStoreRef();
   auto& featureParentIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_parent_ids_array_path)->getDataStoreRef();
-  auto& cellFeaturesAttMatrix = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->new_cell_feature_attribute_matrix_path);
 
   auto numFeatures = static_cast<int32>(RequireTupleCount(phases.getNumberOfTuples()));
 
@@ -62,13 +61,8 @@ Result<int32> MergeTwins::getSeed(int32 newFid)
   if(seed >= 0)
   {
     featureParentIds[seed] = newFid;
-    ShapeType tDims = {newFid + 1ULL};
-    if(Result<> resizeResult = cellFeaturesAttMatrix.resizeTuples(tDims); resizeResult.invalid())
-    {
-      return ConvertInvalidResult<int32>(std::move(resizeResult));
-    }
   }
-  return {seed};
+  return seed;
 }
 
 // -----------------------------------------------------------------------------
@@ -154,15 +148,10 @@ Result<> MergeTwins::groupFeaturesExecute()
     }
 
     bool mPatchGrouping = false;
-    parentCount++;
-    Result<int32> seedResult = getSeed(parentCount);
-    if(seedResult.invalid())
-    {
-      return ConvertResult(std::move(seedResult));
-    }
-    featureSeed = seedResult.value();
+    featureSeed = getSeed(parentCount + 1);
     if(featureSeed >= 0)
     {
+      ++parentCount;
       groupList.push_back(featureSeed);
       for(std::vector<int32_t>::size_type groupListIdx = 0; groupListIdx < groupList.size(); groupListIdx++)
       {
@@ -209,7 +198,9 @@ Result<> MergeTwins::groupFeaturesExecute()
     }
     groupList.clear();
   }
-  return {};
+  // Parent IDs are final. Allocate Active once, including the reserved background row.
+  auto& parents = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->new_cell_feature_attribute_matrix_path);
+  return parents.resizeTuples({static_cast<usize>(parentCount) + 1});
 }
 
 Result<> MergeTwins::operator()()
@@ -282,35 +273,20 @@ Result<> MergeTwins::operator()()
   }
   auto mergeWarnings = [&result](Result<> operationResult) { return MergeResults(std::move(result), std::move(operationResult)); };
 
-  featureParentIds[0] = 0; // set feature 0 to be parent 0
-
-  if(Result<> groupingResult = groupFeaturesExecute(); groupingResult.invalid())
+  const usize numFeatures = RequireTupleCount(featureParentIds.getNumberOfTuples());
+  if(numFeatures < 2)
   {
-    return mergeWarnings(std::move(groupingResult));
+    return mergeWarnings(MakeErrorResult(-23501, "The number of grouped Features was 0 or 1 which means no grouped Features were detected. A grouping value may be set too high"));
   }
-
-  auto& active = m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->active_array_path)->getDataStoreRef();
-  active.fill(true);
-
-  auto totalFeaturesResult = ResolveTupleCount(active.getNumberOfTuples(), "active");
-  if(totalFeaturesResult.invalid())
+  featureParentIds[0] = 0;
+  result = MergeResults(std::move(result), groupFeaturesExecute());
+  if(result.invalid() || m_ShouldCancel)
   {
-    return ConvertResult(std::move(totalFeaturesResult));
+    return result;
   }
-  const usize totalFeatures = totalFeaturesResult.value();
-  if(totalFeatures < 2)
-  {
-    return mergeWarnings(
-        ConvertResult(MakeErrorResult<OutputActions>(-23501, "The number of grouped Features was 0 or 1 which means no grouped Features were detected. A grouping value may be set too high")));
-  }
+  m_DataStructure.getDataRefAs<BoolArrayType>(m_InputValues->active_array_path).fill(true);
 
   // The local feature-parent cache avoids random OOC lookup in the cell loop.
-  auto numFeaturesResult = ResolveTupleCount(featureParentIds.getNumberOfTuples(), "feature parent IDs");
-  if(numFeaturesResult.invalid())
-  {
-    return ConvertResult(std::move(numFeaturesResult));
-  }
-  const usize numFeatures = numFeaturesResult.value();
   std::vector<int32> featureParentIdsCache(numFeatures);
   if(Result<> ioResult = featureParentIds.copyIntoBuffer(0, nonstd::span<int32>(featureParentIdsCache.data(), numFeatures)); ioResult.invalid())
   {

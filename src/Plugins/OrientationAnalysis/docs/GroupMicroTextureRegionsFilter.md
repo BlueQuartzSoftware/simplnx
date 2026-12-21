@@ -10,6 +10,10 @@ This Filter groups neighboring **Features** that have c-axes aligned within a us
 
 NOTE: This filter is intended for use with *Hexagonal* materials. While the c-axis is actually just referring to the <001> direction and thus will operate on any symmetry, the utility of grouping by <001> alignment is likely only important/useful in materials with anisotropy in that direction (like materials with *Hexagonal* symmetry). Features whose phase resolves to anything other than *Hexagonal_High* are silently left ungrouped.
 
+### Output size during preflight
+
+The cell and feature parent ID arrays keep the dimensions of the corresponding inputs. The number of parents depends on the grouping. Preflight shows **Execution-dependent** for the new parent Attribute Matrix. The seed array always contains one value.
+
 ### Choosing the C-Axis Alignment Tolerance
 
 The default tolerance is **20 degrees**, which is a typical starting point for microtexture-region

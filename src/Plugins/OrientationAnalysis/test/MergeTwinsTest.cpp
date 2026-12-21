@@ -61,6 +61,18 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Valid Execution", "[Orientatio
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto parents = k_DataContainerPath.createChildPath(kNewFeatureAttributeMatrixName);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, parents).getNumberOfTuples().has_value());
+    CHECK_FALSE(unit_test::GetRequiredData<BoolArrayType>(preview, parents.createChildPath(kActiveArrayName)).getNumberOfTuples().has_value());
+    CHECK(RequireTupleCount(unit_test::GetRequiredData<UInt64ArrayType>(preview, DataPath({"MergeTwins SeedValue"})).getNumberOfTuples()) == 1);
+    for(const auto& source : {kFeatureIdsPath, kFeaturePhasesArrayPath})
+    {
+      const auto& ids = unit_test::GetRequiredData<Int32ArrayType>(preview, source.replaceName("ParentIds"));
+      CHECK(ids.getTupleShape().compareShape(unit_test::GetRequiredData<Int32ArrayType>(dataStructure, source).getTupleShape()) == ShapeComparison::Equal);
+    }
 
     // Execute the filter and check the result
     auto executeResult = filter.execute(dataStructure, args);
@@ -148,6 +160,11 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -23502);
+    const auto activePath = k_DataContainerPath.createChildPath("Bounds Parent Data").createChildPath("Active");
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(dataStructure, activePath.getParent()).getNumberOfTuples().has_value());
+    CHECK_FALSE(unit_test::GetRequiredData<IArray>(dataStructure, activePath).getNumberOfTuples().has_value());
+    unit_test::CheckArraysInheritTupleDims(dataStructure, {activePath});
+    return;
   }
 
   SECTION("Nonpositive Phases are ignored")
@@ -159,6 +176,14 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
     }
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+    // No two features can merge, so each real feature has its own parent.
+    const auto parentPath = k_DataContainerPath.createChildPath("Bounds Parent Data");
+    const auto& active = unit_test::GetRequiredData<BoolArrayType>(dataStructure, parentPath.createChildPath("Active"));
+    CHECK(active.getTupleShape().compareShape(featurePhasesArrayRef.getTupleShape()) == ShapeComparison::Equal);
+    if(Application::Instance()->getIOManager("HDF5-OOC") != nullptr)
+    {
+      unit_test::RequireDiskBackedStore(active);
+    }
   }
 
   const auto numFeatures = static_cast<int32>(RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));

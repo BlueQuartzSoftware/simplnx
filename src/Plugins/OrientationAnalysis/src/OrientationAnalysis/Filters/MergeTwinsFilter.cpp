@@ -142,7 +142,7 @@ IFilter::PreflightResult MergeTwinsFilter::preflightImpl(const DataStructure& da
 
   std::vector<size_t> cDims(1, 1);
 
-  const TupleShapeType tDims({0});
+  const auto tDims = TupleShapeType::ExecutionDependent();
   auto newCellFeatureAction = std::make_unique<CreateAttributeMatrixAction>(pNewCellFeatureAttributeMatrixNameValue, tDims);
   resultOutputActions.value().appendAction(std::move(newCellFeatureAction));
 
