@@ -1244,6 +1244,26 @@ void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, flo
   checkOutput(k_StdDev, deviation);
 }
 
+template <typename T>
+void CheckUnsignedDeviation(const Arguments& args, unit_test::AlgorithmTestScope* scope)
+{
+  CAPTURE(sizeof(T));
+  // The sum exceeds 2^53, but the exact mean is representable in Float64 for both input types.
+  constexpr usize k_Count = usize{1} << 22;
+  constexpr usize k_Stride = 4096;
+  constexpr uint32 k_High = std::numeric_limits<uint32>::max();
+  std::vector<T> values(k_Count, k_High);
+  for(usize i = 0; i < k_Count; i += k_Stride)
+  {
+    --values[i];
+  }
+
+  // A fraction p of the cells are one below the rest, so the population variance is p(1 - p).
+  constexpr float64 k_Fraction = 1.0 / k_Stride;
+  constexpr float64 k_MeanValue = k_High - k_Fraction;
+  CheckBoxStatistics<T>(values, args, static_cast<float32>(k_MeanValue * k_Count), static_cast<float32>(k_MeanValue), static_cast<float32>(std::sqrt(k_Fraction * (1.0 - k_Fraction))), scope);
+}
+
 void CheckInt64Cancellation(const Arguments& args, unit_test::AlgorithmTestScope* scope)
 {
   // Four cells of magnitude 2^52 dominate the Float32 deviation. The middle unit must survive cancellation.
@@ -1295,6 +1315,11 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation precision", 
   {
     constexpr uint64 k_High = uint64{1} << 63;
     CheckBoxStatistics<uint64>({k_High, k_High}, args, 0x1p64F, 0x1p63F, 0, &scope);
+  }
+  SECTION("Unsigned sums above 2^53 preserve small deviations")
+  {
+    CheckUnsignedDeviation<uint32>(args, &scope);
+    CheckUnsignedDeviation<uint64>(args, &scope);
   }
   SECTION("Int64 cancellation preserves small terms at and beyond the integer limits")
   {
@@ -1381,6 +1406,8 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation on disk-back
   CheckBoxStatistics<uint16>({0, 0, 3}, args, 3, 1, std::numbers::sqrt2_v<float32>, nullptr);
   CheckBoxStatistics<float32>({0.1F, 0.1F}, args, 0.2F, 0.1F, 0, nullptr);
   CheckInt64Cancellation(args, nullptr);
+  CheckUnsignedDeviation<uint32>(args, nullptr);
+  CheckUnsignedDeviation<uint64>(args, nullptr);
   CheckBoxStatistics<float64>({0.1, 0.1, 0.1}, args, 0.3F, 0.1F, 0, nullptr);
   k_FillAllArgs(args);
   CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, nullptr);
