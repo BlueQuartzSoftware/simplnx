@@ -809,6 +809,20 @@ protected:
   void setData(DataObject::IdType identifier, const std::shared_ptr<DataObject>& dataObject);
 
 private:
+  friend class MoveDataAction;
+  friend class CopyDataObjectAction;
+
+  enum class PreviewPlacement
+  {
+    Copy,
+    Move
+  };
+
+  /** @brief Previews an array placement when a matrix count comparison depends on execution.
+   * @return No value for ordinary placements, otherwise whether the preview was inserted.
+   */
+  std::optional<bool> insertArrayPreview(const DataPath& source, const DataPath& destination, PreviewPlacement placement);
+
   /**
    * @enum ImportInsertionStage
    * @brief Identifies the last completed mutation in one import insertion.

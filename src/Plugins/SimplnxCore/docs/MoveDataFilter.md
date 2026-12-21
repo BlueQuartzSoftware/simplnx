@@ -14,6 +14,10 @@ When moving a **Data Array** *into* an **Attribute Matrix**, the destination mus
 
 When moving between non-Attribute-Matrix parents (e.g., between two DataGroups), tuple matching is not enforced because DataGroups have no tuple-dimension contract.
 
+### Output size during preflight
+
+If the array or destination matrix has an **Execution-dependent** count, preflight shows the proposed location. The counts must agree when the filter runs. A known mismatch still prevents the move.
+
 ### When to Use This Filter
 
 - Reorganize pipeline output so related arrays end up in one matrix.

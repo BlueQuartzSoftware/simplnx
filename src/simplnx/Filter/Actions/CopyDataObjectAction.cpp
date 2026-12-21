@@ -38,6 +38,14 @@ Result<> CopyDataObjectAction::apply(DataStructure& dataStructure, Mode mode) co
     return MakeErrorResult(-5101, fmt::format("{}Data already exists at path '{}'", k_Prefix, newPath().toString()));
   }
 
+  if(mode == Mode::Preflight)
+  {
+    const auto preview = dataStructure.insertArrayPreview(path(), newPath(), DataStructure::PreviewPlacement::Copy);
+    if(preview.has_value())
+    {
+      return *preview ? Result<>{} : MakeErrorResult(-5102, fmt::format("{}Failed to copy data from '{}' to '{}'", k_Prefix, path().toString(), newPath().toString()));
+    }
+  }
   auto copied = CopyDataObject(*sourcePtr, newPath(), mode);
   if(copied == nullptr)
   {

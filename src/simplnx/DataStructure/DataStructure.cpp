@@ -1264,6 +1264,63 @@ void DataStructure::trackDataObject(const std::shared_ptr<DataObject>& dataObjec
   dataObject->setDataStructure(this);
 }
 
+std::optional<bool> DataStructure::insertArrayPreview(const DataPath& source, const DataPath& destination, PreviewPlacement placement)
+{
+  auto* matrixPtr = getDataAs<AttributeMatrix>(destination.getParent());
+  auto array = std::dynamic_pointer_cast<IArray>(getSharedData(source));
+  if(matrixPtr == nullptr || array == nullptr || matrixPtr->getShape().compareTupleCount(array->getTupleShape()) != ShapeComparison::Undetermined)
+  {
+    return std::nullopt;
+  }
+
+  // The only check deferred here is the tuple count. General graph insertion stays strict.
+  if(!DataObject::IsValidName(destination.getTargetName()) || matrixPtr->contains(destination.getTargetName()))
+  {
+    return false;
+  }
+  if(placement == PreviewPlacement::Copy)
+  {
+    // Copy the metadata with an independent identity. A preview must never copy the backing values.
+    std::shared_ptr<DataObject> copy(array->shallowCopy());
+    copy->setId(generateId());
+    copy->clearParents();
+    copy->m_Name = destination.getTargetName();
+    array = std::dynamic_pointer_cast<IArray>(copy);
+    if(array == nullptr)
+    {
+      return false;
+    }
+    if(array->hasDeferredStore())
+    {
+      auto plan = std::make_shared<IArray::DeferredStore>(*array->m_DeferredStore);
+      plan->path = destination;
+      plan->allocate = false;
+      array->m_DeferredStore = std::move(plan);
+    }
+    uint64 reservedBytes = 0;
+    auto prepared = array->prepareStore(array->getTupleShape(), reservedBytes);
+    if(prepared.invalid())
+    {
+      return false;
+    }
+    prepared.value()();
+  }
+  if(!matrixPtr->BaseGroup::canInsert(array.get()) || !matrixPtr->insertValidated(array))
+  {
+    return false;
+  }
+  if(placement == PreviewPlacement::Copy)
+  {
+    trackDataObject(array);
+    notify(std::make_shared<DataAddedMessage>(this, array->getId()));
+  }
+  else
+  {
+    notify(std::make_shared<DataReparentedMessage>(this, array->getId(), matrixPtr->getId(), true));
+  }
+  return true;
+}
+
 bool DataStructure::setAdditionalParent(DataObject::IdType targetId, DataObject::IdType newParentId)
 {
   auto& target = m_DataObjects[targetId];

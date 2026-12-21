@@ -4,6 +4,7 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -171,4 +172,55 @@ TEST_CASE("SimplnxCore::MoveDataFilter: SIMPL Backwards Compatibility", "[Simpln
   // destination is the DataContainerDestination path.
   CHECK(args.value<DataPath>(MoveDataFilter::k_DestinationParentPath_Key) == DataPath({"DataContainer"}));
   CHECK(args.value<std::vector<DataPath>>(MoveDataFilter::k_SourceDataPaths_Key) == std::vector<DataPath>{DataPath({"DataContainer", "CellData"})});
+}
+
+TEST_CASE("SimplnxCore::MoveDataFilter: preview into a matrix defers only unknown counts", "[SimplnxCore][MoveDataFilter][TupleShape]")
+{
+  const bool pendingSource = GENERATE(false, true);
+  const bool pendingParent = GENERATE(false, true);
+  CAPTURE(pendingSource, pendingParent);
+  DataStructure data;
+  const DataPath source({"Source", "Values"});
+  const DataPath target({"Destination"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  REQUIRE(DataGroup::Create(data, "Source") != nullptr);
+  auto* aliasPtr = DataGroup::Create(data, "Alias");
+  REQUIRE(aliasPtr != nullptr);
+  auto* matrixPtr = AttributeMatrix::Create(data, "Destination", pendingParent ? pending : TupleShapeType({4}));
+  REQUIRE(matrixPtr != nullptr);
+  const CreateArrayAction action(DataType::int32, pendingSource ? pending : TupleShapeType({3}), ShapeType{2}, source);
+  const auto setup = action.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(setup);
+  const auto id = data.getId(source);
+  REQUIRE(id.has_value());
+  REQUIRE(data.setAdditionalParent(*id, aliasPtr->getId()));
+  CHECK_FALSE(data.setAdditionalParent(*id, matrixPtr->getId()));
+  MoveDataFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(MoveDataFilter::k_SourceDataPaths_Key, std::make_any<std::vector<DataPath>>({source}));
+  args.insertOrAssign(MoveDataFilter::k_DestinationParentPath_Key, std::make_any<DataPath>(target));
+  const auto destination = target.createChildPath("Values");
+  auto preflight = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure live(data);
+  const auto rejected = preflight.output_actions.value().applyAll(live, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_INVALID(rejected);
+  CHECK(live.getId(source) == id);
+  CHECK_FALSE(live.containsData(destination));
+  const auto applied = preflight.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+  if(!pendingSource && !pendingParent)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(applied);
+    CHECK(data.getId(source) == id);
+    CHECK_FALSE(data.containsData(destination));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& array = unit_test::GetRequiredData<Int32ArrayType>(data, destination);
+  CHECK(array.getNumberOfTuples().has_value() == !pendingSource);
+  CHECK(array.getNumberOfComponents() == 2);
+  CHECK(data.getId(DataPath({"Alias", "Values"})) == id);
+  CHECK(matrixPtr->getNumberOfTuples().has_value() == !pendingParent);
+  CHECK(data.getId(destination) == id);
+  CHECK_FALSE(data.containsData(source));
 }

@@ -396,6 +396,11 @@ protected:
   void setDataStructure(DataStructure* dataStructure) override;
 
 private:
+  friend class DataStructure;
+
+  /** @brief Links a child after the caller has checked this group's insertion rules. */
+  bool insertValidated(const std::shared_ptr<DataObject>& child);
+
   DataMap m_DataMap;
 };
 } // namespace nx::core

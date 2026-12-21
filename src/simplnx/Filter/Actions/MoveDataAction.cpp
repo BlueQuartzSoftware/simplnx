@@ -30,7 +30,7 @@ MoveDataAction::MoveDataAction(DataPath path, DataPath newParentPath)
 
 MoveDataAction::~MoveDataAction() noexcept = default;
 
-Result<> MoveDataAction::apply(DataStructure& dataStructure, Mode /*mode*/) const
+Result<> MoveDataAction::apply(DataStructure& dataStructure, Mode mode) const
 {
   static constexpr StringLiteralType k_Prefix = "MoveDataAction: ";
   auto* dataObjectPtr = dataStructure.getData(m_Path);
@@ -62,7 +62,9 @@ Result<> MoveDataAction::apply(DataStructure& dataStructure, Mode /*mode*/) cons
     return MakeErrorResult(k_MissingParentObjectCode, fmt::format("{}Could not find a possible parent object at '{}'", k_Prefix, m_NewParentPath.toString()));
   }
 
-  if(!dataStructure.setAdditionalParent(dataObjectPtr->getId(), newParentPtr->getId()))
+  const auto preview =
+      mode == Mode::Preflight ? dataStructure.insertArrayPreview(m_Path, m_NewParentPath.createChildPath(dataObjectPtr->getName()), DataStructure::PreviewPlacement::Move) : std::nullopt;
+  if(!(preview.has_value() ? *preview : dataStructure.setAdditionalParent(dataObjectPtr->getId(), newParentPtr->getId())))
   {
     return MakeErrorResult(k_FailedAddParentCode, fmt::format("{}Could not add new parent at '{}' to DataObject at '{}' ", k_Prefix, m_NewParentPath.toString(), m_Path.toString()));
   }
