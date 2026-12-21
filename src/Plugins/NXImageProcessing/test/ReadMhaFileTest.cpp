@@ -36,6 +36,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -1290,11 +1291,23 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: PhysicalCrop_MaxAtBound", "[NXI
   crop.crop_y = false;
   crop.crop_z = false;
   crop.x_bound_physical = {origin[0], origin[0] + static_cast<float32>(dims[0]) * spacing[0]};
+  const int outside = GENERATE(-1, 0, 1);
+  if(outside < 0)
+  {
+    crop.x_bound_physical[0] -= spacing[0];
+  }
+  if(outside > 0)
+  {
+    crop.x_bound_physical[1] += spacing[0];
+  }
   CAPTURE(origin[0], spacing[0], dims[0], crop.x_bound_physical[1]);
   args.insertOrAssign(ReadMhaFileFilter::k_CroppingOptions_Key, crop);
   DataStructure croppedDataStructure;
   auto croppedPreflight = filter.preflight(croppedDataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedPreflight.output_actions);
+  const auto& warnings = croppedPreflight.output_actions.warnings();
+  REQUIRE(std::ranges::count(warnings, -50503, &Warning::code) == (outside < 0 ? 1 : 0));
+  REQUIRE(std::ranges::count(warnings, -50565, &Warning::code) == (outside > 0 ? 1 : 0));
   auto croppedActions = croppedPreflight.output_actions.value().applyAll(croppedDataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedActions);
   REQUIRE_NOTHROW(croppedDataStructure.getDataRefAs<ImageGeom>(geomPath));

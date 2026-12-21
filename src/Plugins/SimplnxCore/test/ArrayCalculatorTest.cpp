@@ -1430,20 +1430,25 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Preflight distinguishes missing b
 {
   unit_test::LoadPlugins();
   std::string equation;
-  CalculatorErrorCode expected = CalculatorErrorCode::InvalidEquation;
+  int32 expected = -4009;
   SECTION("Missing operand")
   {
     equation = GENERATE("root(1,)", "root(,1)", "log(1,)", "log(,1)", "min(1,)", "min(,1)", "max(1,)", "max(,1)");
   }
+  SECTION("Unexpected closing bracket")
+  {
+    equation = "1]";
+    expected = -74047;
+  }
   SECTION("Extra operand")
   {
     equation = "1 2";
-    expected = CalculatorErrorCode::UnexpectedOutput;
+    expected = static_cast<int32>(CalculatorErrorCode::UnexpectedOutput);
   }
   SECTION("Numeric literal outside the floating point range")
   {
     equation = std::string(400, '9');
-    expected = CalculatorErrorCode::InvalidNumericValue;
+    expected = static_cast<int32>(CalculatorErrorCode::InvalidNumericValue);
   }
   CAPTURE(equation);
   DataStructure dataStructure = ::CreateDataStructure();

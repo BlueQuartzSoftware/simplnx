@@ -144,27 +144,13 @@ struct FloatingScalar
   }
 };
 
-namespace detail
-{
-/**
- * @brief Validate a single Float64 @p value that will be narrowed to an INTEGER pixel type (element-type name
- *        @p typeName, representable range [@p lowest, @p highest]): a non-finite value is rejected with
- *        @p nonFiniteCode, an out-of-range value with @p outOfRangeCode (both are UNDEFINED float->integral
- *        conversions), and a value with a fractional part (representable, truncates toward zero) yields a
- *        @p truncatedWarnCode warning. @p label is the human parameter name used in the messages (e.g.
- *        "Background Value"). This is the single source of the per-value checks + message strings, shared by
- *        @ref BinaryFgBgRangeGuard (once per parameter) and @ref SingleValueRangeGuard.
- */
+/** @brief Checks the integer range and fractional truncation of a finite value before conversion to T. */
 template <class T>
-inline Result<> ValidateOneValueInRange(float64 value, const char* label, int32 nonFiniteCode, int32 outOfRangeCode, int32 truncatedWarnCode)
+inline Result<> ValidateFiniteValueInRange(float64 value, const char* label, int32 outOfRangeCode, int32 truncatedWarnCode)
 {
-  static_assert(std::is_integral_v<T>, "ValidateOneValueInRange handles integer element types only (float types use the float branch of ScalarValueRangeGuard).");
+  static_assert(std::is_integral_v<T>);
   const std::string typeName = DataTypeToString(GetDataType<T>());
   Result<> result;
-  if(!std::isfinite(value))
-  {
-    return MakeErrorResult(nonFiniteCode, fmt::format("{} must be a finite number for the integer input image type '{}', but is {}.", label, typeName, value));
-  }
   const float64 truncated = std::trunc(value);
   // A finite, integer-valued float64 is a well-defined static_cast<T> iff lowest<T> <= truncated <= max<T> as
   // REAL numbers. lowest<T> is exactly representable in float64 at every integer width, but max<T> is NOT for
@@ -187,6 +173,20 @@ inline Result<> ValidateOneValueInRange(float64 value, const char* label, int32 
         Warning{.code = truncatedWarnCode, .message = fmt::format("{} ({}) will be truncated to {} to match the integer input image type '{}'.", label, value, truncated, typeName)});
   }
   return result;
+}
+
+namespace detail
+{
+/** @brief Rejects nonfinite values before checking integer range and fractional truncation. */
+template <class T>
+inline Result<> ValidateOneValueInRange(float64 value, const char* label, int32 nonFiniteCode, int32 outOfRangeCode, int32 truncatedWarnCode)
+{
+  static_assert(std::is_integral_v<T>, "ValidateOneValueInRange handles integer element types only (float types use the float branch of ScalarValueRangeGuard).");
+  if(!std::isfinite(value))
+  {
+    return MakeErrorResult(nonFiniteCode, fmt::format("{} must be a finite number for the integer input image type '{}', but is {}.", label, DataTypeToString(GetDataType<T>()), value));
+  }
+  return ValidateFiniteValueInRange<T>(value, label, outOfRangeCode, truncatedWarnCode);
 }
 
 /**

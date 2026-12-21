@@ -7,12 +7,18 @@
 #include "simplnx/Filter/IFilter.hpp"
 
 #include <array>
+#include <utility>
 #include <vector>
 
 namespace nx::core
 {
 inline constexpr int32 k_CropMinimumClamped = -50503;
 inline constexpr int32 k_CropMaximumClamped = -50565;
+
+class ImageGeom;
+
+/** @brief Converts physical limits on one axis to inclusive voxel indices. Disabled axes retain their full extent. An unmappable bound is marked with the axis extent. */
+SIMPLNX_EXPORT std::pair<uint64, uint64> GetPhysicalCropIndices(const ImageGeom& geometry, usize axis, bool enabled, float64 minimum, float64 maximum);
 
 /**
  * @struct ImageGeometryCropBounds

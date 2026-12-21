@@ -67,7 +67,8 @@ enum class CalculatorErrorCode : int
   InvalidExpressionRange = -74043,       ///< The subexpression extends outside the parsed equation.
   MissingOperator = -74044,              ///< A parsed operator has no definition.
   UnsupportedArity = -74045,             ///< An operator requires a number of operands the evaluator cannot handle.
-  InvalidNumericValue = -74046           ///< A numeric literal cannot be parsed as Float64.
+  InvalidNumericValue = -74046,          ///< A numeric literal cannot be parsed as Float64.
+  UnexpectedBracket = -74047             ///< A closing bracket has no matching index expression.
 };
 
 /**

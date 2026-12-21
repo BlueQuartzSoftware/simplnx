@@ -1442,7 +1442,7 @@ Result<> ArrayCalculatorParser::parse()
 
     case TokenType::LBracket:
     case TokenType::RBracket: {
-      return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InvalidComponent), "Unexpected bracket token encountered.");
+      return MakeErrorResult(static_cast<int>(CalculatorErrorCode::UnexpectedBracket), "Unexpected bracket token encountered.");
     }
     }
   }

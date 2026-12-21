@@ -21,6 +21,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 
 using namespace nx::core;
@@ -37,6 +38,27 @@ FloatVec3Type GetCurrentVolumeDataContainerResolutions(const DataStructure& data
   return imagePtr == nullptr ? FloatVec3Type{0, 0, 0} : imagePtr->getSpacing();
 }
 } // namespace
+
+std::pair<uint64, uint64> nx::core::GetPhysicalCropIndices(const ImageGeom& geometry, usize axis, bool enabled, float64 minimum, float64 maximum)
+{
+  const uint64 last = geometry.getDimensions()[axis] - 1;
+  const auto origin = geometry.getOrigin()[axis];
+  const auto spacing = geometry.getSpacing()[axis];
+  const auto farEdge = geometry.getBoundingBoxf().getMaxPoint()[axis];
+  if(!enabled)
+  {
+    return {0, last};
+  }
+  // A direct reader call can bypass crop preflight. Mark an unmappable endpoint with a one-past-end index.
+  const uint64 extent = geometry.getDimensions()[axis];
+  if(std::isnan(minimum) || minimum > farEdge || maximum < origin)
+  {
+    return {extent, extent};
+  }
+  const uint64 firstIndex = minimum >= origin ? static_cast<uint64>(std::floor((minimum - origin) / spacing)) : 0;
+  const uint64 lastIndex = std::isnan(maximum) ? extent : maximum <= farEdge ? std::min(last, static_cast<uint64>(std::floor((maximum - origin) / spacing))) : last;
+  return {firstIndex, lastIndex};
+}
 
 IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructure& dataStructure, const ImageGeometryCropOptions& options, ImageGeometryCropBounds& bounds)
 {
@@ -194,17 +216,9 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
       }
     }
 
-    // if we have made it here the coordinate bounds are valid so figure out and assign index values to xMax, xMin, ...
-    xMin = (pCropXDim && minCropCoord[0] >= srcOrigin[0]) ? static_cast<uint64>(std::floor((minCropCoord[0] - srcOrigin[0]) / spacing[0])) : 0;
-    yMin = (pCropYDim && minCropCoord[1] >= srcOrigin[1]) ? static_cast<uint64>(std::floor((minCropCoord[1] - srcOrigin[1]) / spacing[1])) : 0;
-    zMin = (pCropZDim && minCropCoord[2] >= srcOrigin[2]) ? static_cast<uint64>(std::floor((minCropCoord[2] - srcOrigin[2]) / spacing[2])) : 0;
-
-    xMax = (pCropXDim && maxCropCoord[0] <= maxPoint[0]) ? std::min<uint64>(static_cast<uint64>(std::floor((maxCropCoord[0] - srcOrigin[0]) / spacing[0])), srcImageGeomPtr->getNumXCells() - 1) :
-                                                           srcImageGeomPtr->getNumXCells() - 1;
-    yMax = (pCropYDim && maxCropCoord[1] <= maxPoint[1]) ? std::min<uint64>(static_cast<uint64>(std::floor((maxCropCoord[1] - srcOrigin[1]) / spacing[1])), srcImageGeomPtr->getNumYCells() - 1) :
-                                                           srcImageGeomPtr->getNumYCells() - 1;
-    zMax = (pCropZDim && maxCropCoord[2] <= maxPoint[2]) ? std::min<uint64>(static_cast<uint64>(std::floor((maxCropCoord[2] - srcOrigin[2]) / spacing[2])), srcImageGeomPtr->getNumZCells() - 1) :
-                                                           srcImageGeomPtr->getNumZCells() - 1;
+    std::tie(xMin, xMax) = GetPhysicalCropIndices(srcImageGeom, 0, pCropXDim, minCropCoord[0], maxCropCoord[0]);
+    std::tie(yMin, yMax) = GetPhysicalCropIndices(srcImageGeom, 1, pCropYDim, minCropCoord[1], maxCropCoord[1]);
+    std::tie(zMin, zMax) = GetPhysicalCropIndices(srcImageGeom, 2, pCropZDim, minCropCoord[2], maxCropCoord[2]);
   }
 
   if(pCropXDim && xMax > srcImageGeomPtr->getNumXCells() - 1)

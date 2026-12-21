@@ -15,6 +15,7 @@
 
 #include <zlib.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <filesystem>
@@ -1506,17 +1507,38 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: PhysicalCrop_MaxAtBound", "[N
   crop.crop_y = false;
   crop.crop_z = false;
   crop.x_bound_physical = {origin[0], origin[0] + static_cast<float32>(dims[0]) * spacing[0]};
+  const int outside = GENERATE(-1, 0, 1);
+  if(outside < 0)
+  {
+    crop.x_bound_physical[0] -= spacing[0];
+  }
+  if(outside > 0)
+  {
+    crop.x_bound_physical[1] += spacing[0];
+  }
   CAPTURE(origin[0], spacing[0], dims[0], crop.x_bound_physical[1]);
   args.insertOrAssign(ReadNIfTIFileFilter::k_CroppingOptions_Key, crop);
   DataStructure croppedDataStructure;
   auto croppedPreflight = filter.preflight(croppedDataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedPreflight.output_actions);
-  auto croppedActions = croppedPreflight.output_actions.value().applyAll(croppedDataStructure, IDataAction::Mode::Preflight);
-  SIMPLNX_RESULT_REQUIRE_VALID(croppedActions);
+  const auto& warnings = croppedPreflight.output_actions.warnings();
+  REQUIRE(std::ranges::count(warnings, -50503, &Warning::code) == (outside < 0 ? 1 : 0));
+  REQUIRE(std::ranges::count(warnings, -50565, &Warning::code) == (outside > 0 ? 1 : 0));
+  if(outside != 0)
+  {
+    return;
+  }
+  auto executed = filter.execute(croppedDataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   REQUIRE_NOTHROW(croppedDataStructure.getDataRefAs<ImageGeom>(geomPath));
   const auto& croppedGeom = croppedDataStructure.getDataRefAs<ImageGeom>(geomPath);
   REQUIRE(croppedGeom.getDimensions() == dims);
   REQUIRE(croppedGeom.getOrigin() == origin);
+  const DataPath arrayPath = geomPath.createChildPath("Cell Data").createChildPath("ImageData");
+  REQUIRE_NOTHROW(croppedDataStructure.getDataRefAs<DataArray<uint8>>(arrayPath));
+  const auto& output = croppedDataStructure.getDataRefAs<DataArray<uint8>>(arrayPath);
+  REQUIRE(output.getSize() == voxels.size());
+  REQUIRE(output[voxels.size() - 1] == voxels.back());
   unit_test::CheckArraysInheritTupleDims(croppedDataStructure);
 }
 
