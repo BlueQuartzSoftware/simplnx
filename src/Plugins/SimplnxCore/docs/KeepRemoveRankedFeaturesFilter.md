@@ -23,9 +23,11 @@ then compacted and the surviving **Features** are renumbered contiguously starti
 
 ### Ranking a table created earlier in the pipeline
 
-You can rank the output of [Compute Attribute Array Statistics](ComputeArrayStatisticsFilter.md) or [Compute Feature Sizes](ComputeFeatureSizesFilter.md) in the same pipeline. When the feature count is **Execution-dependent**, preflight checks the selected arrays and the requested count or percentage. The filter waits for the actual feature count before it clamps a request or warns that the selection removes all or none of the features.
+You can rank the output of [Compute Attribute Array Statistics](ComputeArrayStatisticsFilter.md) or [Compute Feature Sizes](ComputeFeatureSizesFilter.md) in the same pipeline. For statistics, enable *Compute Statistics Per Feature/Ensemble*, set *Feature Range Type* to *None*, and use the same *Cell Feature Ids* in both filters. Ranking uses each row number as its Feature Id. It does not read a separate ID mapping.
 
-The table must contain at least two rows before ranking can run. Row 0 is reserved for background. A table with zero rows or only the background row fails before any values change. If removal can change the number of rows, the preview after this filter shows **Execution-dependent**. The number of cells stays the same.
+When the feature count is **Execution-dependent**, preflight checks the selected arrays and the requested count or percentage. The filter waits for the actual feature count before it clamps a request or warns that the selection removes all or none of the features.
+
+The table must contain at least two rows before ranking can run. Row 0 is reserved for background. A table with zero rows or only the background row fails before any values change. If removal can change the number of rows or flatten a multidimensional table, the preview after this filter shows **Execution-dependent**. The number of cells stays the same.
 
 ### Operation and Rank From
 

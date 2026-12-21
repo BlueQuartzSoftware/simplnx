@@ -2925,7 +2925,9 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: preview declares only know
   }
   if(empty)
   {
-    const auto output = filter.execute(data, args);
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto output = scope.executeFilter(filter, data, args);
     SIMPLNX_RESULT_REQUIRE_VALID(output.result);
     const usize rows = control == RangeType::PaddedCustomRange ? 3 : 0;
     const auto* matrixPtr = data.getDataAs<AttributeMatrix>(destination);
@@ -2948,4 +2950,32 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: preview declares only know
       }
     }
   }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: standardize a rank-zero scalar as one tuple", "[SimplnxCore][ComputeArrayStatisticsFilter][TupleShape]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure data;
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Values", {}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(RequireTupleCount(valuesPtr->getNumberOfTuples()) == 1);
+  valuesPtr->fill(7);
+  ComputeArrayStatisticsFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Values"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Statistics"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMean_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindStdDeviation_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_StandardizeData_Key, std::make_any<bool>(true));
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure projected(data);
+  const auto applied = preview.output_actions.value().applyAll(projected, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto result = scope.executeFilter(filter, data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* standardizedPtr = data.getDataAs<Float32ArrayType>(DataPath({"Standardized"}));
+  REQUIRE(standardizedPtr != nullptr);
+  CHECK(standardizedPtr->getTupleShape().compareShape(TupleShapeType({1})) == ShapeComparison::Equal);
 }

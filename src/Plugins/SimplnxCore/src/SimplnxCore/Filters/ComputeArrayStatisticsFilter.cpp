@@ -148,7 +148,13 @@ OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const A
   if(standardizeDataValue)
   {
     auto arrayPath = filterArgs.value<std::string>(ComputeArrayStatisticsFilter::k_StandardizedArrayName_Key);
-    auto action = std::make_unique<CreateArrayAction>(DataType::float32, inputArrayPtr->getTupleShape(), std::vector<usize>{1}, inputArrayPath.replaceName(arrayPath));
+    // A rank-zero store holds one scalar. Array creation requires at least one tuple dimension.
+    auto standardShape = inputArrayPtr->getTupleShape();
+    if(standardShape.compareShape(TupleShapeType::Scalar()) == ShapeComparison::Equal)
+    {
+      standardShape = TupleShapeType({1});
+    }
+    auto action = std::make_unique<CreateArrayAction>(DataType::float32, std::move(standardShape), std::vector<usize>{1}, inputArrayPath.replaceName(arrayPath));
     actions.appendAction(std::move(action));
   }
   if(pFindNumUniqueValuesValue)

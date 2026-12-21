@@ -924,7 +924,9 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: indexed statistics can feed ra
   SECTION("Known inputs remain unchanged when a request fails")
   {
     auto live = makeInput();
-    const auto stats = StatisticsType().execute(live, statsArgs);
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto stats = scope.executeFilter(StatisticsType(), live, statsArgs);
     SIMPLNX_RESULT_REQUIRE_VALID(stats.result);
     checkRows(live, {0, 1, 2, 3, 4, 5, 6});
     rankArgs.insertOrAssign(RankType::k_NumFeatures_Key, std::make_any<uint64>(0));
@@ -966,7 +968,9 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: indexed statistics can feed ra
       }
     }
     auto live = makeInput();
-    REQUIRE(pipeline.execute(live, false));
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    unit_test::AlgorithmTestScope scope(scenario);
+    REQUIRE(scope.executeFilter(pipeline, live, false));
     if(criterion == 1)
     {
       checkRows(live, {0, 4, 5, 6});
@@ -1012,4 +1016,32 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: only the post-removal feature 
   CHECK(RequireTupleCount(matrixPtr->getNumberOfTuples()) == 5);
   CHECK(ReadFeatureIds(live) == original);
   CHECK(ReadFeatureIds(preview) == original);
+}
+
+TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: keeping all features can still flatten the table", "[SimplnxCore][KeepRemoveRankedFeatures][TupleShape]")
+{
+  const bool flat = GENERATE(true, false);
+  auto live = BuildTestData();
+  auto* matrixPtr = live.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+  REQUIRE(matrixPtr != nullptr);
+  if(!flat)
+  {
+    REQUIRE(matrixPtr->resizeTuples({1, 5}).valid());
+  }
+  KeepRemoveRankedFeaturesFilter filter;
+  const auto args = MakeArgs(0, 0, 4);
+  const auto result = filter.preflight(live, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  DataStructure preview(live);
+  const auto applied = result.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* projectedPtr = preview.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+  REQUIRE(projectedPtr != nullptr);
+  const auto executed = filter.execute(live, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  CHECK(matrixPtr->getShape().compareShape(TupleShapeType({5})) == ShapeComparison::Equal);
+  if(flat || projectedPtr->getNumberOfTuples().has_value())
+  {
+    CHECK(projectedPtr->getShape().compareShape(matrixPtr->getShape()) == ShapeComparison::Equal);
+  }
 }
