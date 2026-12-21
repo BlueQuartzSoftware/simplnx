@@ -126,8 +126,9 @@ IFilter::PreflightResult ScalarSegmentFeaturesFilter::preflightImpl(const DataSt
   }
   auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, cellShape.value(), std::vector<usize>{1}, featureIdsPath, "", "0");
 
-  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeaturesPath, TupleShapeType({1}));
-  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({1}), std::vector<usize>{1}, activeArrayPath, "", "1");
+  const auto featureShape = TupleShapeType::ExecutionDependent();
+  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeaturesPath, featureShape);
+  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, featureShape, ShapeType{1}, activeArrayPath, "", "1");
 
   nx::core::Result<OutputActions> resultOutputActions;
 

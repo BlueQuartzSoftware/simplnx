@@ -327,30 +327,30 @@ Result<> ScalarSegmentFeatures::operator()()
   }
 
   // Final feature IDs include positive labels and the reserved zero tuple.
-  ShapeType tDims = {static_cast<usize>(getFoundFeatures() + 1)};
+  const usize featureRows = static_cast<usize>(getFoundFeatures()) + 1;
   auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
-  Result<> resizeResult = cellFeaturesAM.resizeTuples(tDims);
+  const bool reuseActive = cellFeaturesAM.getNumberOfTuples().has_value();
+  auto resizeResult = MergeResults(std::move(segmentResult), cellFeaturesAM.resizeTuples({featureRows}));
   if(resizeResult.invalid())
   {
     return resizeResult;
   }
 
-  // Positive features start active. Feature zero remains reserved background.
-  auto* activeArrayPtr = getDataStructure().getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
-  activeArrayPtr->getDataStore()->fill(1);
-  (*activeArrayPtr)[0] = 0;
+  // The creation action fills a new store with ones. A repeated run can reuse an existing store.
+  auto& active = getDataStructure().getDataRefAs<UInt8ArrayType>(m_InputValues->active_array_path);
+  if(reuseActive)
+  {
+    active.fill(1);
+  }
+  active[0] = 0;
 
   // A deterministic permutation improves adjacent-feature color contrast.
   if(m_InputValues->randomize_feature_ids)
   {
-    Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, getFoundFeatures() + 1);
-    if(randomizeResult.invalid())
-    {
-      return randomizeResult;
-    }
+    return MergeResults(std::move(resizeResult), randomizeFeatureIds(m_FeatureIdsArray, featureRows));
   }
 
-  return {};
+  return resizeResult;
 }
 
 bool ScalarSegmentFeatures::isValidVoxel(int64 point) const
