@@ -30,6 +30,10 @@ The user may select from a number of options to use as the distance metric.
 
 An advantage of DBSCAN over other clustering approaches (e.g., [Compute K Means](ComputeKMeansFilter.md)) is that the number of clusters is not defined *a priori*.  Additionally, DBSCAN is capable of finding arbitrarily shaped, nonlinear clusters, and is robust to noise.
 
+### Output size during preflight
+
+The cluster ID array keeps the tuple dimensions of the points. Preflight shows **Execution-dependent** for the cluster Attribute Matrix. Execution creates one row per cluster plus row 0 for noise. A nonempty input with no clusters has just row 0. An input with zero tuples fails at execution with error `-54094`. Randomized traversal also creates a single seed value.
+
 ### Required Input Sources
 
 - **Input Data Array** -- any 2D or 3D scalar/multi-component array (other than `bool`) to be clustered. This may already exist in your **DataStructure**, or be assembled from coordinate components using [Combine Attribute Arrays](CombineAttributeArraysFilter.md) (see the **Visualization Tips** section).

@@ -169,7 +169,7 @@ IFilter::PreflightResult DBSCANFilter::preflightImpl(const DataStructure& dataSt
 
   // The algorithm resizes the cluster AttributeMatrix after it determines the cluster count.
   {
-    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, TupleShapeType({1}));
+    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, TupleShapeType::ExecutionDependent());
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

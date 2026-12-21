@@ -600,6 +600,11 @@ TEST_CASE("SimplnxCore::DBSCAN: Analytical Fixture F1 - No Clusters Warning", "[
 
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, featureAMPath).getNumberOfTuples().has_value());
+    CHECK(RequireTupleCount(unit_test::GetRequiredData<Int32ArrayType>(preview, clusterIdsPath).getNumberOfTuples()) == 4);
 
     auto executeResult = scope.executeFilter(filter, dataStructure, args);
     // No core grids -> warning, not error

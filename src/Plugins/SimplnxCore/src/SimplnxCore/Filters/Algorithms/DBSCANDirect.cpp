@@ -1346,12 +1346,7 @@ Result<> DBSCANDirect::operator()()
 
   messageHandler.sendInfoMessage("Resizing clustering Attribute Matrix:");
   auto& featureIdsDataStore = featureIds.getDataStoreRef();
-  int32 maxCluster = *std::ranges::max_element(featureIdsDataStore);
-  Result<> resizeResult = m_DataStructure.getDataAs<AttributeMatrix>(m_InputValues->feature_am)->resizeTuples(ShapeType{static_cast<usize>(maxCluster + 1)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  return result;
+  const int32 maxCluster = featureIdsDataStore.getSize() == 0 ? 0 : *std::ranges::max_element(featureIdsDataStore);
+  auto& clusters = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_am);
+  return MergeResults(std::move(result), clusters.resizeTuples({static_cast<usize>(maxCluster) + 1}));
 }
