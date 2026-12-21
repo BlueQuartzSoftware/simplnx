@@ -1,5 +1,7 @@
 # Porting a Filter
 
+For existing C++ plugins, see [Migrating a C++ filter to typed tuple shapes](TupleShapeMigration.md).
+
 Depending on where the ported filter is coming from determines what you need to
 do. The sections are as follows:
 
