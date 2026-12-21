@@ -477,6 +477,21 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Preflight checks active 
   auto result = filter.preflight(data, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   CHECK(result.output_actions.errors().front().code == -23816);
+
+  args.insertOrAssign(FeatureFilterType::k_HistoBinRangeName_Key, std::string("Bin Ranges"));
+  args.insertOrAssign(FeatureFilterType::k_HistoModalBinRangesName_Key, std::string("Invalid/Name"));
+  result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  CHECK(result.output_actions.errors().front().code == filter_parameter::constants::k_ValidateInvalidDataObjectName);
+
+  args.insertOrAssign(FeatureFilterType::k_HistoModalBinRangesName_Key, std::string("Bin Counts"));
+  result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  CHECK(result.output_actions.errors().front().code == -23816);
+
+  args.insertOrAssign(FeatureFilterType::k_CalculateModalBinRanges_Key, false);
+  result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Reports out-of-range counts per input array", "[SimplnxCore][ComputeArrayHistogramByFeature]")

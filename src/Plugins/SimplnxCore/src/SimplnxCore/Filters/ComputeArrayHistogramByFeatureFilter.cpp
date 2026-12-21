@@ -172,12 +172,13 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
   std::set<std::string> names;
   for(const auto key : {k_HistoBinCountName_Key, k_HistoBinRangeName_Key, k_HistoMostPopulatedBinName_Key, k_HistoModalBinRangesName_Key})
   {
-    if(key.view() == k_HistoModalBinRangesName_Key.view() && !filterArgs.value<bool>(k_CalculateModalBinRanges_Key))
+    const bool isModalName = key.view() == k_HistoModalBinRangesName_Key.view();
+    if(isModalName && !filterArgs.value<bool>(k_CalculateModalBinRanges_Key))
     {
       continue;
     }
     const auto name = filterArgs.value<std::string>(key);
-    if(!DataObject::IsValidName(name))
+    if(!isModalName && !DataObject::IsValidName(name))
     {
       return MakePreflightErrorResult(k_InvalidOutputName, fmt::format("The histogram array name '{}' is invalid. Use a nonempty name without a path separator.", name));
     }
