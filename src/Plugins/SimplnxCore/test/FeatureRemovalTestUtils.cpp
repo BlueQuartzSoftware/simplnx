@@ -1,6 +1,7 @@
 #include "FeatureRemovalTestUtils.hpp"
 
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/DataStructure/StringArray.hpp"
 
 namespace nx::core::feature_removal_test
 {
@@ -96,6 +97,7 @@ void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureVal
   REQUIRE(featuresPtr != nullptr);
   REQUIRE(dataStructure.setAdditionalParent(featureValuesPtr->getId(), featuresPtr->getId()));
   auto* markerPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Marker", {3}, {1}, featuresPtr->getId());
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", ShapeType{3}, {"Background", "One", "Two"}, featuresPtr->getId()) != nullptr);
   REQUIRE(markerPtr != nullptr);
   for(usize index = 0; index < 3; index++)
   {
@@ -111,7 +113,7 @@ void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureVal
 template void BuildInput<int32>(DataStructure&, const std::array<int32, 3>&);
 template void BuildInput<bool>(DataStructure&, const std::array<bool, 3>&);
 
-void CheckModifiedPaths(const IFilter::PreflightResult& preflight)
+void CheckCompactionPreview(const DataStructure& input, const IFilter::PreflightResult& preflight)
 {
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   bool reportsValues = false;
@@ -121,6 +123,19 @@ void CheckModifiedPaths(const IFilter::PreflightResult& preflight)
     reportsValues = reportsValues || modification.modified_path == k_CellPath.createChildPath("Values");
   }
   CHECK(reportsValues);
+
+  DataStructure preview(input);
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto featurePath = k_FeatureValuesPath.getParent();
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, featurePath).getNumberOfTuples().has_value());
+  for(const auto& path : {k_FeatureValuesPath, featurePath.createChildPath("Marker"), featurePath.createChildPath("Names"), DataPath({"Earlier Parent", "Feature Values"})})
+  {
+    CHECK_FALSE(unit_test::GetRequiredData<IArray>(preview, path).getNumberOfTuples().has_value());
+    CHECK(RequireTupleCount(unit_test::GetRequiredData<IArray>(input, path).getNumberOfTuples()) == 3);
+  }
+  CHECK(RequireTupleCount(unit_test::GetRequiredData<IArray>(preview, DataPath({"Earlier Parent", "External Marker"})).getNumberOfTuples()) == 3);
+  CHECK(ReadInt32(preview, k_AliasCellPath.createChildPath("Ids")) == std::vector<int32>{1, 2, 1, 1});
 }
 
 void CheckCompaction(const DataStructure& dataStructure)
@@ -137,6 +152,7 @@ void CheckCompaction(const DataStructure& dataStructure)
   const auto* featuresPtr = dataStructure.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
   CHECK(RequireTupleCount(featuresPtr->getNumberOfTuples()) == 2);
+  CHECK(RequireTupleCount(unit_test::GetRequiredData<StringArray>(dataStructure, featurePath.createChildPath("Names")).getNumberOfTuples()) == 2);
   CHECK(ReadInt32(dataStructure, featurePath.createChildPath("Marker")) == std::vector<int32>{0, 11});
   CHECK(ReadInt32(dataStructure, DataPath({"Earlier Parent", "External Marker"})) == std::vector<int32>{90, 91, 92});
 }

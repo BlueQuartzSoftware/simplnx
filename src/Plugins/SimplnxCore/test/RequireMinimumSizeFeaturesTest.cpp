@@ -275,7 +275,7 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeatures: Shared Cell Paths and Select
   args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeatureNumCellsPath_Key, std::make_any<DataPath>(Fixture::k_FeatureValuesPath));
   args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_MinAllowedFeaturesSize_Key, std::make_any<int64>(2));
   const auto preflight = filter.preflight(dataStructure, args);
-  Fixture::CheckModifiedPaths(preflight);
+  Fixture::CheckCompactionPreview(dataStructure, preflight);
   const auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   Fixture::CheckCompaction(dataStructure);

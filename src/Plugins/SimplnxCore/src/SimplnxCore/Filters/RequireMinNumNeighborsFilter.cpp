@@ -153,6 +153,7 @@ IFilter::PreflightResult RequireMinNumNeighborsFilter::preflightImpl(const DataS
   nx::core::Result<OutputActions> resultOutputActions;
 
   std::vector<PreflightValue> preflightUpdatedValues;
+  resultOutputActions.value().appendExecutionDependentPath(numNeighborsPath.getParent());
   nx::core::AppendStaleFeatureArraysPreflightValue(dataStructure, numNeighborsPath.getParent(), featureIdsPath, preflightUpdatedValues);
 
   std::vector<NamedArrayPath> dataArrayPaths;

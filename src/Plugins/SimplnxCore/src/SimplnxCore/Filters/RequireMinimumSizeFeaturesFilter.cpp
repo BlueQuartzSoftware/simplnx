@@ -131,6 +131,7 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
+  resultOutputActions.value().appendExecutionDependentPath(featureNumCellsPath.getParent());
   nx::core::AppendStaleFeatureArraysPreflightValue(dataStructure, featureNumCellsPath.getParent(), featureIdsPath, preflightUpdatedValues);
 
   // This section will warn the user about the removal of NeighborLists

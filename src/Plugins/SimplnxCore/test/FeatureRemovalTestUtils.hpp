@@ -156,7 +156,8 @@ template <FeatureValue T>
 void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureValues);
 void CheckCompaction(const DataStructure& dataStructure);
 void CheckIgnoredValues(const DataStructure& dataStructure);
-void CheckModifiedPaths(const IFilter::PreflightResult& preflight);
+/** @brief Checks separate input and output shapes for a feature reduction through aliased paths. */
+void CheckCompactionPreview(const DataStructure& input, const IFilter::PreflightResult& preflight);
 } // namespace shared_cell_paths
 
 std::string GetStaleArrayReport(const IFilter::PreflightResult& result, usize expectedCount = 1);

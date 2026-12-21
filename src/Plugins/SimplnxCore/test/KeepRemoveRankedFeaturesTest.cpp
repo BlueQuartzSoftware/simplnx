@@ -696,7 +696,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Shared Cell Paths and Se
   args.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_IgnoredDataArrayPaths_Key,
                       std::make_any<std::vector<DataPath>>(std::vector<DataPath>{ignoreParent.createChildPath("Ignored"), ignoreParent.createChildPath("Ids")}));
   const auto preflight = filter.preflight(dataStructure, args);
-  Fixture::CheckModifiedPaths(preflight);
+  Fixture::CheckCompactionPreview(dataStructure, preflight);
   const auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   Fixture::CheckCompaction(dataStructure);

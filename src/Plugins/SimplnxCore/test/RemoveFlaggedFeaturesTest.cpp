@@ -940,6 +940,12 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Warning - Neighbo
       Arguments args = MakeArgs(functionality, false);
       auto preflightResult = filter.preflight(dataStructure, args);
       SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+      DataStructure preview(dataStructure);
+      const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+      SIMPLNX_RESULT_REQUIRE_VALID(applied);
+      CHECK_FALSE(preview.containsData(neighborListPath));
+      CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAMPath).getNumberOfTuples().has_value());
+      CHECK(dataStructure.containsData(neighborListPath));
       // Exactly one warning for the NeighborList: the filter must not report it twice.
       REQUIRE(preflightResult.output_actions.warnings().size() == 1);
       REQUIRE(preflightResult.output_actions.warnings()[0].code == k_NeighborListRemovalWarning);
@@ -964,6 +970,11 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Warning - Neighbo
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     REQUIRE(preflightResult.output_actions.warnings().empty());
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK(unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAMPath).getShape().compareShape(featureAM.getShape()) == ShapeComparison::Equal);
+    CHECK(unit_test::GetRequiredData<IArray>(preview, neighborListPath).getTupleShape().compareShape(featureAM.getShape()) == ShapeComparison::Equal);
     auto executeResult = ExecuteDispatchedFilter(filter, dataStructure, args, scope);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     REQUIRE(dataStructure.getData(neighborListPath) != nullptr);
@@ -1515,7 +1526,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selec
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key,
                       std::make_any<std::vector<DataPath>>(std::vector<DataPath>{ignoreParent.createChildPath("Ignored"), ignoreParent.createChildPath("Ids")}));
   const auto preflight = filter.preflight(dataStructure, args);
-  Fixture::CheckModifiedPaths(preflight);
+  Fixture::CheckCompactionPreview(dataStructure, preflight);
   const auto execute = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   Fixture::CheckCompaction(dataStructure);
