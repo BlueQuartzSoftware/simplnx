@@ -2752,24 +2752,51 @@ TEST_CASE("CopyDataObjectAction copies nested arrays only during execution", "[s
   CHECK(lists->getList(1) == std::vector<int32>{4, 5});
 }
 
-TEST_CASE("CopyDataObjectAction preflight retains the numeric source format without reading values", "[simplnx][CopyDataObjectAction]")
+TEST_CASE("CopyDataObjectAction preflight plans the numeric destination without reading values", "[simplnx][CopyDataObjectAction]")
 {
   const std::string format = "copy-preflight-store";
   auto probe = std::make_shared<StoreCopyProbe>();
   auto registration = unit_test::RegisterPlaceholderPlanManager(Application::GetOrCreateInstance()->getIOCollection(), format);
   SIMPLNX_RESULT_REQUIRE_VALID(registration);
   DataStructure dataStructure;
-  auto store = std::make_shared<ProbedCopyStore>(ShapeType{3}, ShapeType{2}, probe, format);
+  auto resolver = std::make_shared<CopyPathResolver>();
+  dataStructure.setFormatResolver(resolver);
+  const bool emptySource = GENERATE(false, true);
+  std::shared_ptr<AbstractDataStore<int32>> store;
+  if(emptySource)
+  {
+    auto source = EmptyDataStore<int32>::Create({3}, {2}, "");
+    SIMPLNX_RESULT_REQUIRE_VALID(source);
+    store = std::move(source.value());
+    resolver->selected_format = format;
+  }
+  else
+  {
+    store = std::make_shared<ProbedCopyStore>(ShapeType{3}, ShapeType{2}, probe, format);
+  }
+  const auto initial = GENERATE(std::optional<int32>{-1}, std::optional<int32>{});
+  store->setInitValue(initial);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Source", store) != nullptr);
   const DataPath destination({"Copy"});
   const CopyDataObjectAction action(DataPath({"Source"}), destination, {destination});
   auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  const auto& copy = dataStructure.getDataRefAs<Int32ArrayType>(destination);
+  const auto& preview = dataStructure.getDataRefAs<Int32ArrayType>(destination);
   CHECK(probe->read_sizes.empty());
-  CHECK(copy.getStoreType() == IDataStore::StoreType::Empty);
-  CHECK(copy.getDataFormat() == format);
-  CHECK(copy.getIDataStore()->getPlannedStoreType() == IDataStore::StoreType::OutOfCore);
+  CHECK(preview.getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(preview.getDataStoreRef().getInitValue() == initial);
+  const auto plannedType = preview.getIDataStore()->getPlannedStoreType();
+  const auto plannedBytes = preview.memoryUsage();
+  CHECK(plannedType == (emptySource ? IDataStore::StoreType::OutOfCore : IDataStore::StoreType::InMemory));
+  CHECK(plannedBytes == (emptySource ? 0 : 24));
+  REQUIRE(dataStructure.removeData(destination));
+  auto executed = action.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed);
+  const auto& copy = dataStructure.getDataRefAs<Int32ArrayType>(destination);
+  CHECK(copy.getStoreType() == (emptySource ? IDataStore::StoreType::Empty : IDataStore::StoreType::InMemory));
+  CHECK(copy.getIDataStore()->getPlannedStoreType() == plannedType);
+  CHECK(copy.memoryUsage() == plannedBytes);
+  CHECK(copy.getDataStoreRef().getInitValue() == initial);
 }
 
 TEST_CASE("CopyDataObjectAction preflight creates placeholders for externally owned vertices", "[simplnx][CopyDataObjectAction]")

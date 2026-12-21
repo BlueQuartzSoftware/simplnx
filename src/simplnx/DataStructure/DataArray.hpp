@@ -293,8 +293,8 @@ public:
   /**
    * @brief Inserts an independent array copy or a metadata placeholder.
    * @param copyPath Destination path for policy resolution and insertion.
-   * @param mode CopyMode::MetadataOnly preserves the source shape and storage format without allocating values.
-   * CopyMode::Full selects storage from the destination path and logical byte count.
+   * @param mode CopyMode::MetadataOnly preserves the source shape and growth initializer without allocating values.
+   * Both modes select storage from the destination path and logical byte count.
    * @return Inserted copy, or nullptr if the destination exists, ordinary copying fails, or insertion fails.
    * @throws std::bad_alloc If allocation fails.
    *
@@ -312,23 +312,24 @@ public:
     std::shared_ptr<StoreType> dataStore;
     try
     {
+      const auto bytes = CalculateStoreCopyBytes(getTupleShape(), getComponentShape(), sizeof(T));
+      auto formatResult = ResolveNumericStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
+      if(formatResult.invalid())
+      {
+        return nullptr;
+      }
       if(mode == CopyMode::MetadataOnly)
       {
-        auto placeholder = EmptyDataStore<T>::Create(getTupleShape(), getComponentShape(), getDataFormat());
+        auto placeholder = EmptyDataStore<T>::Create(getTupleShape(), getComponentShape(), formatResult.value());
         if(placeholder.invalid())
         {
           return nullptr;
         }
         dataStore = std::move(placeholder.value());
+        dataStore->setInitValue(getDataStoreRef().getInitValue());
       }
       else
       {
-        const auto bytes = CalculateStoreCopyBytes(getTupleShape(), getComponentShape(), sizeof(T));
-        auto formatResult = ResolveNumericStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
-        if(formatResult.invalid())
-        {
-          return nullptr;
-        }
         const std::shared_ptr<IDataStore> sharedStore = getDataStore()->deepCopy(formatResult.value());
         dataStore = std::dynamic_pointer_cast<StoreType>(sharedStore);
       }

@@ -37,7 +37,7 @@ public:
   enum class CopyMode : uint8
   {
     Full,        ///< Copy available values under the destination storage policy. Placeholder sources remain placeholders.
-    MetadataOnly ///< Preserve array types, shapes and source storage formats without reading values.
+    MetadataOnly ///< Preserve array types and shapes and plan numeric destination storage without reading values.
   };
 
   using EnumType = uint32;
