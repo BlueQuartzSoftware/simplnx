@@ -53,6 +53,12 @@ The user is creating the destination **Attribute Matrix** inside the `DataContai
 ![Images/Compute_Array_Statistics_2.png](Images/Compute_Array_Statistics_2.png)
 The user is creating the destination **Attribute Matrix** inside the `Statistics` group which was created by filter #2 in the pipeline.
 
+### Output size during preflight
+
+Without *Compute Statistics Per Feature/Ensemble*, the statistics occupy one row. With *Compute Statistics Per Feature/Ensemble*, the number of rows normally depends on the **Feature Ids** in the input. Preflight shows **Execution-dependent** until the filter reads those IDs. The statistics, the mode lists and the optional ID mapping share this row count. A standardized array retains the tuple dimensions of the input array.
+
+*Padded Custom Range* with both bounds specified is an exception. The range includes both endpoints, so IDs 2 through 4 always produce three rows, even for empty input. An upper bound of `-1` requires reading the input. *Minimum Size in Custom Range* also depends on the observed IDs because it clips the requested range.
+
 ### Feature Range Type
 
 When computing per-**Feature** statistics, the *Feature Range Type* parameter controls which **Feature** Ids are included and how the output is indexed (these are all dimensionless integer **Feature** Id selections):

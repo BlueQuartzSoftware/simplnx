@@ -1,4 +1,8 @@
 #include "FeatureRemovalTestUtils.hpp"
+#include "SimplnxCore/Filters/ComputeArrayStatisticsFilter.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
+#include <array>
 
 #include "SimplnxCore/Filters/KeepRemoveRankedFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
@@ -846,4 +850,166 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Preflight Stale Arrays",
   CHECK(report.find(neighborListPath.toString()) == std::string::npos);
   CHECK(report.find(labelsPath.toString()) == std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: indexed statistics can feed ranking in a single pipeline", "[SimplnxCore][KeepRemoveRankedFeatures][TupleShape]")
+{
+  using StatisticsType = ComputeArrayStatisticsFilter;
+  using RankType = KeepRemoveRankedFeaturesFilter;
+  const DataPath means = k_FeatureAmPath.createChildPath("MeanValue");
+  const DataPath lengths = k_FeatureAmPath.createChildPath("CellCount");
+  const std::vector<int32> original{0, 1, 2, 3, 4, 5, 6};
+  const auto makeInput = [&] {
+    DataStructure data;
+    auto* imagePtr = ImageGeom::Create(data, k_DataContainer);
+    REQUIRE(imagePtr != nullptr);
+    imagePtr->setDimensions({7, 1, 1});
+    REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
+    auto* cellsPtr = AttributeMatrix::Create(data, k_CellData, TupleShapeType({1, 1, 7}), imagePtr->getId());
+    REQUIRE(cellsPtr != nullptr);
+    imagePtr->setCellData(*cellsPtr);
+    auto* idsPtr = unit_test::CreateTestDataArray<int32>(data, k_FeatureIds, {1, 1, 7}, {1}, cellsPtr->getId());
+    REQUIRE(idsPtr != nullptr);
+    const auto written = idsPtr->getDataStoreRef().copyFromBuffer(0, original);
+    SIMPLNX_RESULT_REQUIRE_VALID(written);
+    return data;
+  };
+  auto statsArgs = StatisticsType().getDefaultArguments();
+  statsArgs.insertOrAssign(StatisticsType::k_ComputeByIndex_Key, std::make_any<bool>(true));
+  statsArgs.insertOrAssign(StatisticsType::k_SelectedArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  statsArgs.insertOrAssign(StatisticsType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  statsArgs.insertOrAssign(StatisticsType::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(k_FeatureAmPath));
+  statsArgs.insertOrAssign(StatisticsType::k_FindLength_Key, std::make_any<bool>(true));
+  statsArgs.insertOrAssign(StatisticsType::k_LengthArrayName_Key, std::make_any<std::string>("CellCount"));
+  statsArgs.insertOrAssign(StatisticsType::k_FindMean_Key, std::make_any<bool>(true));
+  statsArgs.insertOrAssign(StatisticsType::k_MeanArrayName_Key, std::make_any<std::string>("MeanValue"));
+  auto rankArgs = MakeArgs(0, 0, 2);
+  rankArgs.insertOrAssign(RankType::k_RankingArrayPath_Key, std::make_any<DataPath>(means));
+
+  const auto checkRows = [&](const DataStructure& data, const std::vector<float32>& expected) {
+    const auto* matrixPtr = data.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+    const auto* meansPtr = data.getDataAs<Float32ArrayType>(means);
+    const auto* countsPtr = data.getDataAs<UInt64ArrayType>(lengths);
+    REQUIRE(matrixPtr != nullptr);
+    REQUIRE(meansPtr != nullptr);
+    REQUIRE(countsPtr != nullptr);
+    REQUIRE(RequireTupleCount(matrixPtr->getNumberOfTuples()) == expected.size());
+    REQUIRE(meansPtr->getTupleShape().compareShape(matrixPtr->getShape()) == ShapeComparison::Equal);
+    REQUIRE(countsPtr->getTupleShape().compareShape(matrixPtr->getShape()) == ShapeComparison::Equal);
+    for(usize i = 0; i < expected.size(); ++i)
+    {
+      CHECK((*meansPtr)[i] == expected[i]);
+      CHECK((*countsPtr)[i] == 1);
+    }
+  };
+
+  SECTION("A pending table still rejects invalid selection parameters")
+  {
+    auto preview = makeInput();
+    const auto stats = StatisticsType().preflight(preview, statsArgs);
+    SIMPLNX_RESULT_REQUIRE_VALID(stats.output_actions);
+    const auto applied = stats.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto criterion = GENERATE(0ULL, 1ULL, 2ULL);
+    rankArgs.insertOrAssign(RankType::k_Criterion_Key, std::make_any<ChoicesParameter::ValueType>(criterion));
+    rankArgs.insertOrAssign(RankType::k_NumFeatures_Key, std::make_any<uint64>(0));
+    rankArgs.insertOrAssign(RankType::k_Percent_Key, std::make_any<float64>(criterion == 1 ? 0.0 : 101.0));
+    const auto invalid = RankType().preflight(preview, rankArgs);
+    SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+    REQUIRE_FALSE(invalid.output_actions.errors().empty());
+    CHECK(invalid.output_actions.errors().front().code == (criterion == 0 ? -78103 : -78102));
+    CHECK(ReadFeatureIds(preview) == original);
+  }
+
+  SECTION("Known inputs remain unchanged when a request fails")
+  {
+    auto live = makeInput();
+    const auto stats = StatisticsType().execute(live, statsArgs);
+    SIMPLNX_RESULT_REQUIRE_VALID(stats.result);
+    checkRows(live, {0, 1, 2, 3, 4, 5, 6});
+    rankArgs.insertOrAssign(RankType::k_NumFeatures_Key, std::make_any<uint64>(0));
+    const auto rejected = RankType().execute(live, rankArgs);
+    SIMPLNX_RESULT_REQUIRE_INVALID(rejected.result);
+    REQUIRE_FALSE(rejected.result.errors().empty());
+    CHECK(rejected.result.errors().front().code == -78103);
+    CHECK(ReadFeatureIds(live) == original);
+    checkRows(live, {0, 1, 2, 3, 4, 5, 6});
+  }
+
+  SECTION("Each ranking criterion defers population checks and resolves its own output")
+  {
+    const auto criterion = GENERATE(0ULL, 1ULL, 2ULL);
+    rankArgs.insertOrAssign(RankType::k_Criterion_Key, std::make_any<ChoicesParameter::ValueType>(criterion));
+    rankArgs.insertOrAssign(RankType::k_Percent_Key, std::make_any<float64>(50.0));
+    Pipeline pipeline;
+    REQUIRE(pipeline.push_back(std::make_unique<StatisticsType>(), statsArgs));
+    REQUIRE(pipeline.push_back(std::make_unique<RankType>(), rankArgs));
+    auto preview = makeInput();
+    REQUIRE(pipeline.preflight(preview, false));
+    const auto* rankPtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
+    REQUIRE(rankPtr != nullptr);
+    for(const auto code : {-78120, -78121, -78123, -78124})
+    {
+      CHECK_FALSE(HasWarningCode(rankPtr->getWarnings(), code));
+    }
+    for(usize step = 0; step < 2; ++step)
+    {
+      const auto& snapshot = pipeline.at(step)->getPreflightStructure();
+      const auto* matrixPtr = snapshot.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+      REQUIRE(matrixPtr != nullptr);
+      CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+      for(const auto& path : {means, lengths})
+      {
+        const auto* arrayPtr = snapshot.getDataAs<IArray>(path);
+        REQUIRE(arrayPtr != nullptr);
+        CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+      }
+    }
+    auto live = makeInput();
+    REQUIRE(pipeline.execute(live, false));
+    if(criterion == 1)
+    {
+      checkRows(live, {0, 4, 5, 6});
+      CHECK(ReadFeatureIds(live) == std::vector<int32>{0, 0, 0, 0, 1, 2, 3});
+    }
+    else
+    {
+      checkRows(live, {0, 5, 6});
+      CHECK(ReadFeatureIds(live) == std::vector<int32>{0, 0, 0, 0, 0, 1, 2});
+    }
+  }
+}
+
+TEST_CASE("SimplnxCore::KeepRemoveRankedFeatures: only the post-removal feature shape becomes unresolved", "[SimplnxCore][KeepRemoveRankedFeatures][TupleShape]")
+{
+  const auto rows = GENERATE(usize{0}, usize{1}, usize{5});
+  auto live = BuildTestData();
+  auto* matrixPtr = live.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+  REQUIRE(matrixPtr != nullptr);
+  REQUIRE(matrixPtr->resizeTuples({rows}).valid());
+  const auto original = ReadFeatureIds(live);
+  KeepRemoveRankedFeaturesFilter filter;
+  const auto args = MakeArgs(0, 0, 2);
+  const auto result = filter.preflight(live, args);
+  if(rows < 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE_FALSE(result.output_actions.errors().empty());
+    CHECK(result.output_actions.errors().front().code == -78101);
+    const auto rejected = filter.execute(live, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(rejected.result);
+    CHECK(ReadFeatureIds(live) == original);
+    CHECK(RequireTupleCount(matrixPtr->getNumberOfTuples()) == rows);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  DataStructure preview(live);
+  const auto applied = result.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* projectedPtr = preview.getDataAs<AttributeMatrix>(k_FeatureAmPath);
+  REQUIRE(projectedPtr != nullptr);
+  CHECK_FALSE(projectedPtr->getNumberOfTuples().has_value());
+  CHECK(RequireTupleCount(matrixPtr->getNumberOfTuples()) == 5);
+  CHECK(ReadFeatureIds(live) == original);
+  CHECK(ReadFeatureIds(preview) == original);
 }

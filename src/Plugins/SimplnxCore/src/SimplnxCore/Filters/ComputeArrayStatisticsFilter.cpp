@@ -52,7 +52,7 @@ struct IsIntegerType
  * @return Actions for the destination group and selected output arrays.
  *
  * Per-index output uses the supplied tuple dimensions. Standardized output
- * retains the input tuple count.
+ * retains the full input tuple shape.
  */
 OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const Arguments& filterArgs, const TupleShapeType& tupleDims)
 {
@@ -148,9 +148,7 @@ OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const A
   if(standardizeDataValue)
   {
     auto arrayPath = filterArgs.value<std::string>(ComputeArrayStatisticsFilter::k_StandardizedArrayName_Key);
-    const auto outputCount = inputArrayPtr->getNumberOfTuples();
-    auto action = std::make_unique<CreateArrayAction>(DataType::float32, outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{1},
-                                                      inputArrayPath.replaceName(arrayPath));
+    auto action = std::make_unique<CreateArrayAction>(DataType::float32, inputArrayPtr->getTupleShape(), std::vector<usize>{1}, inputArrayPath.replaceName(arrayPath));
     actions.appendAction(std::move(action));
   }
   if(pFindNumUniqueValuesValue)
@@ -365,7 +363,8 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
     auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key);
     inputDataArrayPaths.emplace_back("Cell Feature Ids", pFeatureIdsArrayPathValue);
 
-    tupleDims = TupleShapeType({0});
+    // The observed Feature IDs determine the group count unless both padded bounds are explicit.
+    tupleDims = TupleShapeType::ExecutionDependent();
 
     switch(static_cast<ComputeArrayStatistics::FeatureIdRangeControls>(pRangeTypeValue))
     {
@@ -400,6 +399,15 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
       else if(pRangeValue.at(0) >= pRangeValue.at(1))
       {
         return MakePreflightErrorResult(-57216, fmt::format("Invalid Range Values: Lower bound ({}) must be less than Upper bound ({})", pRangeValue.at(0), pRangeValue.at(1)));
+      }
+      else if(pRangeTypeValue == to_underlying(ComputeArrayStatistics::FeatureIdRangeControls::PaddedCustomRange))
+      {
+        auto count = ComputeArrayStatistics::ComputeGroupCount(pRangeValue[0], pRangeValue[1]);
+        if(count.invalid())
+        {
+          return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(count))};
+        }
+        tupleDims = TupleShapeType({count.value()});
       }
       break;
     }
