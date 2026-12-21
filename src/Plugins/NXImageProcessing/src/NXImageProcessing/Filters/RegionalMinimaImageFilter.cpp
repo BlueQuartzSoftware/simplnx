@@ -19,7 +19,6 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_NonFiniteValue = -8576;
 constexpr int32 k_ValueOutOfRange = -8577;
 constexpr int32 k_ValueTruncated = -8578;
 } // namespace
@@ -102,14 +101,13 @@ IFilter::PreflightResult RegionalMinimaImageFilter::preflightImpl(const DataStru
     return {.output_actions = std::move(resultOutputActions)};
   }
 
-  // The Float64 foreground/background are written into the uint32 output; that narrowing is UNDEFINED for a
-  // non-finite or out-of-uint32-range value, so validate them against the uint32 output type.
-  Result<> fgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, foregroundValue, "Foreground Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  // Parameter validation guarantees finite values. Check conversion to the uint32 output type.
+  Result<> fgGuard = image_processing::ValidateFiniteValueInRange<uint32>(foregroundValue, "Foreground Value", k_ValueOutOfRange, k_ValueTruncated);
   if(fgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(fgGuard), OutputActions{})};
   }
-  Result<> bgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, backgroundValue, "Background Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  Result<> bgGuard = image_processing::ValidateFiniteValueInRange<uint32>(backgroundValue, "Background Value", k_ValueOutOfRange, k_ValueTruncated);
   if(bgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(bgGuard), OutputActions{})};
