@@ -515,7 +515,10 @@ struct RpnNodeShape
 {
   bool is_scalar = false;
   usize num_components = 1;
-  TupleCountType tuple_count = KnownTupleCount{1};
+  ShapeType component_shape{1};
+  // Keep a known operand as an index bound even when the final dimensions are pending.
+  TupleShapeType tuple_shape = TupleShapeType::Scalar();
+  bool pending = false;
 };
 
 /**
@@ -561,9 +564,9 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
       break;
 
     case RpnItem::Type::ArrayRef: {
-      const auto* sourceArrayPtr = dataStructure.getDataAs<IDataArray>(item.array_path);
-      const usize numComps = (sourceArrayPtr != nullptr) ? sourceArrayPtr->getNumberOfComponents() : 1;
-      stack.push_back({false, numComps, sourceArrayPtr != nullptr ? sourceArrayPtr->getNumberOfTuples() : std::nullopt});
+      const auto& array = dataStructure.getDataRefAs<IDataArray>(item.array_path);
+      const auto& shape = array.getTupleShape();
+      stack.push_back({false, array.getNumberOfComponents(), array.getComponentShape(), shape, !shape.getNumberOfTuples().has_value()});
       break;
     }
 
@@ -587,29 +590,36 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
       }
       if(opPtr->num_args == 2)
       {
-        const RpnNodeShape right = stack.back();
+        auto right = std::move(stack.back());
         stack.pop_back();
-        const RpnNodeShape left = stack.back();
-        stack.pop_back();
-        if(!left.is_scalar && !right.is_scalar && left.num_components != right.num_components)
+        auto& left = stack.back();
+        if(left.is_scalar)
         {
-          return MakeErrorResult<ShapeSimResult>(
-              static_cast<int32>(CalculatorErrorCode::InconsistentCompDims),
-              fmt::format("Operator '{}' has array operands with mismatching component counts (left: {}, right: {}). Use arrays with the same number of components or a scalar operand.", opPtr->token,
-                          left.num_components, right.num_components));
+          left = std::move(right);
         }
-        const bool resultScalar = left.is_scalar && right.is_scalar;
-        const usize numComps = left.is_scalar ? right.num_components : left.num_components;
-        // A literal broadcasts, but either array can bound a tuple extraction.
-        const bool useRightCount = left.is_scalar || (!right.is_scalar && !left.tuple_count.has_value());
-        stack.push_back({resultScalar, resultScalar ? 1 : numComps, useRightCount ? right.tuple_count : left.tuple_count});
+        else if(!right.is_scalar)
+        {
+          if(left.component_shape != right.component_shape)
+          {
+            return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InconsistentCompDims),
+                                                   fmt::format("Operator '{}' requires matching array component dimensions or a scalar operand.", opPtr->token));
+          }
+          if(left.tuple_shape.compareTupleCount(right.tuple_shape) == ShapeComparison::Different)
+          {
+            return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InconsistentTuples), "Attribute Array symbols in the infix expression have mismatching number of tuples.");
+          }
+          left.pending = left.pending || right.pending;
+          if(!left.tuple_shape.getNumberOfTuples().has_value())
+          {
+            left.tuple_shape = std::move(right.tuple_shape);
+          }
+          else if(left.tuple_shape.compareShape(right.tuple_shape) == ShapeComparison::Different)
+          {
+            left.tuple_shape = TupleShapeType({RequireTupleCount(left.tuple_shape.getNumberOfTuples())});
+          }
+        }
       }
-      else
-      {
-        const RpnNodeShape operand = stack.back();
-        stack.pop_back();
-        stack.push_back({operand.is_scalar, operand.is_scalar ? 1 : operand.num_components, operand.tuple_count});
-      }
+      // A unary operation preserves the shape already on the stack.
       break;
     }
 
@@ -619,16 +629,16 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
         return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::OrphanedComponent),
                                                fmt::format("Component extraction [{}] at expression item {} has no operand.", item.component_index, i));
       }
-      const RpnNodeShape operand = stack.back();
-      stack.pop_back();
-      const usize numComps = operand.is_scalar ? 1 : operand.num_components;
+      auto& operand = stack.back();
+      const usize numComps = operand.num_components;
       if(item.component_index >= numComps)
       {
         return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::ComponentOutOfRange),
                                                fmt::format("Component index {} is out of range for array with {} components.", item.component_index, numComps));
       }
       // Extracting component zero from a scalar preserves scalar broadcasting.
-      stack.push_back({operand.is_scalar, 1, operand.tuple_count});
+      operand.num_components = 1;
+      operand.component_shape = {1};
       break;
     }
 
@@ -638,7 +648,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
         return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::OrphanedComponent),
                                                fmt::format("Tuple/component extraction [{}, {}] at expression item {} has no operand.", item.tuple_index, item.component_index, i));
       }
-      if(const auto count = stack.back().tuple_count; count.has_value() && item.tuple_index >= count->value)
+      if(const auto count = stack.back().tuple_shape.getNumberOfTuples(); count.has_value() && item.tuple_index >= count->value)
       {
         return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::TupleOutOfRange),
                                                fmt::format("Tuple index {} is out of range for array with {} tuples.", item.tuple_index, count->value));
@@ -662,7 +672,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
     return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::UnexpectedOutput),
                                            fmt::format("Expression item range [{}, {}] leaves {} values, but exactly one result is required.", startIndex, endIndex, stack.size()));
   }
-  out.final_shape = stack.back();
+  out.final_shape = std::move(stack.back());
   return {out};
 }
 
@@ -706,7 +716,7 @@ Result<> ResolveTupleComponentExtracts(const DataStructure& dataStructure, std::
     {
       return ConvertResult(std::move(shapeResult));
     }
-    auto count = ResolveTupleCount(shapeResult.value().final_shape.tuple_count, "Calculator operand");
+    auto count = ResolveTupleCount(shapeResult.value().final_shape.tuple_shape.getNumberOfTuples(), "Calculator operand");
     if(count.invalid())
     {
       return ConvertResult(std::move(count));
@@ -910,7 +920,7 @@ std::vector<Token> ArrayCalculatorParser::Tokenize(const std::string& equation)
   return tokens;
 }
 
-Result<> ArrayCalculatorParser::parse()
+Result<> ArrayCalculatorParser::parse(const TupleShapeType& scalarShape)
 {
   Result<> result;
 
@@ -1653,66 +1663,8 @@ Result<> ArrayCalculatorParser::parse()
     }
   }
 
-  // Component and tuple extraction change the effective shape of an array operand.
-  auto arrayTupleShape = TupleShapeType::ExecutionDependent();
-  std::vector<usize> arrayCompShape;
-  bool unknownShape = false;
-  bool hasArray = false;
-  bool hasNumericValue = false;
-  bool tupleShapesMatch = true;
-
-  for(size_t vi = 0; vi < items.size(); ++vi)
-  {
-    const auto& item = items[vi];
-    if(item.kind == ParsedItem::Kind::Scalar || item.kind == ParsedItem::Kind::ArrayRef)
-    {
-      hasNumericValue = true;
-    }
-    if(item.kind == ParsedItem::Kind::ArrayRef)
-    {
-      const auto& ts = item.array_tuple_shape;
-      std::vector<usize> cs = item.array_comp_shape;
-
-      if(vi + 1 < items.size() && items[vi + 1].kind == ParsedItem::Kind::ComponentExtract)
-      {
-        cs = {1};
-      }
-      else if(vi + 1 < items.size() && items[vi + 1].kind == ParsedItem::Kind::TupleComponentExtract)
-      {
-        // A literal tuple/component extraction is scalar and does not supply output shape.
-        continue;
-      }
-
-      const auto nt = ts.getNumberOfTuples();
-      if(hasArray)
-      {
-        if(!arrayCompShape.empty() && arrayCompShape != cs)
-        {
-          return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InconsistentCompDims), "Attribute Array symbols in the infix expression have mismatching component dimensions.");
-        }
-        if(arrayTupleShape.compareTupleCount(ts) == ShapeComparison::Different)
-        {
-          return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InconsistentTuples), "Attribute Array symbols in the infix expression have mismatching number of tuples.");
-        }
-        if(arrayTupleShape.compareShape(ts) == ShapeComparison::Different)
-        {
-          tupleShapesMatch = false;
-        }
-      }
-
-      hasArray = true;
-      arrayCompShape = cs;
-      if(nt.has_value())
-      {
-        arrayTupleShape = ts;
-      }
-      else
-      {
-        unknownShape = true;
-      }
-    }
-  }
-
+  // Validate operand dimensions after conversion to RPN so an extraction applies to its entire subtree.
+  const bool hasNumericValue = std::ranges::any_of(items, [](const ParsedItem& item) { return item.kind == ParsedItem::Kind::Scalar || item.kind == ParsedItem::Kind::ArrayRef; });
   if(!hasNumericValue)
   {
     return MakeErrorResult(static_cast<int>(CalculatorErrorCode::NoNumericArguments), "The expression does not have any arguments that simplify down to a number.");
@@ -1862,30 +1814,19 @@ Result<> ArrayCalculatorParser::parse()
   const RpnNodeShape& finalShape = shapeResult.value().final_shape;
   if(finalShape.is_scalar)
   {
-    m_ParsedTupleShape = TupleShapeType({1});
-    m_ParsedComponentShape = {1};
+    m_ParsedTupleShape = scalarShape;
   }
   else
   {
-    m_ParsedTupleShape = unknownShape ? TupleShapeType::ExecutionDependent() : arrayTupleShape;
-    if(const auto arrayNumTuples = m_ParsedTupleShape.getNumberOfTuples(); !tupleShapesMatch && arrayNumTuples.has_value())
-    {
-      m_ParsedTupleShape = TupleShapeType({arrayNumTuples->value});
-    }
-    usize arrayNumComponents = 1;
-    for(usize dimension : arrayCompShape)
-    {
-      arrayNumComponents *= dimension;
-    }
-    m_ParsedComponentShape = finalShape.num_components == arrayNumComponents ? arrayCompShape : std::vector<usize>{finalShape.num_components};
+    m_ParsedTupleShape = finalShape.pending ? TupleShapeType::ExecutionDependent() : finalShape.tuple_shape;
   }
-
+  m_ParsedComponentShape = finalShape.component_shape;
   return result;
 }
 
-Result<> ArrayCalculatorParser::parseAndValidate(TupleShapeType& outTupleShape, std::vector<usize>& outComponentShape)
+Result<> ArrayCalculatorParser::parseAndValidate(TupleShapeType& outTupleShape, std::vector<usize>& outComponentShape, const TupleShapeType& scalarShape)
 {
-  Result<> parseResult = parse();
+  Result<> parseResult = parse(scalarShape);
   if(parseResult.invalid())
   {
     return parseResult;
