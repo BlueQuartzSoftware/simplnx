@@ -683,13 +683,25 @@ and
 m_MessageHandler(IFilter::Message::Type::Progress, progressMessage, static_cast<int32_t>(progressInt));
 ```
 
-### Creating Array within an Attribute Matrix
+### Declaring tuple dimensions during preflight
 
-If you have a filter that needs to create an array in something like a cell attribute matrix or
-a feature attribute matrix then the following filters have examples.
+If an output belongs to an existing Attribute Matrix, pass `matrix.getShape()` to its creation action. For a standalone output with the same layout as an input array, pass `input.getTupleShape()`. Both preserve the order of the dimensions and carry an unresolved shape through the pipeline. [Compute Feature Sizes](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureSizesFilter.cpp) does this for all three output arrays.
 
-- TriangleNormalFilter
-- ComputeFeatureSizesFilter
+When a filter must read values to determine a new table's dimensions, use one shape for the matrix and all its children. The component count remains independent. For example, a pair of labels still has two components.
+
+```cpp
+const auto rows = TupleShapeType::ExecutionDependent();
+actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(tablePath, rows));
+actions.appendAction(std::make_unique<CreateArrayAction>(DataType::int32, rows, ShapeType{2}, tablePath.createChildPath("Labels")));
+```
+
+Use concrete shapes such as `TupleShapeType({0})` and `TupleShapeType({1})` only for known counts. A present count of zero still satisfies `count.has_value()`. When comparing arrays, `compareTupleCount()` compares products and `compareShape()` compares ordered dimensions. A result of `ShapeComparison::Undetermined` defers only the comparison that requires that information. Check other known counts, parameters and component constraints during preflight.
+
+When an existing table may change size in place, use `actions.appendExecutionDependentPath(tablePath)` for the preview after that filter. The execution algorithm still receives the original rows. Declare the path only in modes that can change the shape. For example, [Remove/Extract Flagged Features](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.cpp) preserves the original table during extraction alone.
+
+During execution, determine the actual dimensions and call `resizeTuples()` on the matrix or standalone array. Propagate errors and warnings. A matrix resolves all its children together. Acquire output stores, views and pointers after that operation because resolution can replace the backing store. If algorithm selection depends on output storage, resolve the outputs before dispatch. See [per-feature histograms](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeArrayHistogramByFeature.cpp).
+
+Test the preview, a valid execution and invalid final counts. Check empty and one-row outputs independently. For in-place changes, verify that an earlier preview keeps its own dimensions. Every surviving output must have a concrete shape after successful execution.
 
 ### Replace EXECUTE_FUNCTION_TEMPLATE
 
