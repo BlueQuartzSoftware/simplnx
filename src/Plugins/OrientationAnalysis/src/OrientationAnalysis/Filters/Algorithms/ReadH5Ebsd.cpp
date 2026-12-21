@@ -29,6 +29,7 @@ using namespace nx::core;
 
 namespace
 {
+constexpr usize k_ChunkTuples = 65536;
 constexpr int32 k_CellPhaseOutOfRange = -50030;
 
 // A malformed literal fails to compile: the dereference runs in a constant expression.
@@ -194,6 +195,7 @@ nx::core::Result<> CopyData(nx::core::DataStructure& dataStructure, H5EbsdReader
  * @param dcDims Selected volume dimensions.
  * @param floatArrayNames Candidate float arrays.
  * @param intArrayNames Candidate integer arrays.
+ * @param shouldCancel Signals cancellation during phase validation.
  * @return Phase, EbsdLib load, or destination store errors.
  * @pre Dimension products fit usize and destination arrays match the selected volume.
  *
@@ -203,7 +205,7 @@ nx::core::Result<> CopyData(nx::core::DataStructure& dataStructure, H5EbsdReader
 template <typename H5EbsdReaderType, typename PhaseType>
 nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputValues, nx::core::DataStructure& dataStructure, const std::vector<std::string>& eulerNames,
                                 const nx::core::IFilter::MessageHandler& mMessageHandler, std::set<std::string> selectedArrayNames, const std::array<usize, 3>& dcDims,
-                                const std::vector<std::string>& floatArrayNames, const std::vector<std::string>& intArrayNames)
+                                const std::vector<std::string>& floatArrayNames, const std::vector<std::string>& intArrayNames, const std::atomic_bool& shouldCancel)
 {
   std::shared_ptr<H5EbsdReaderType> ebsdReader = std::dynamic_pointer_cast<H5EbsdReaderType>(H5EbsdReaderType::New());
   if(nullptr == ebsdReader)
@@ -265,6 +267,10 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
     const usize ensembleTupleCount = xtalData.getNumberOfTuples();
     for(usize i = 0; i < totalPoints; i++)
     {
+      if(i % k_ChunkTuples == 0 && shouldCancel)
+      {
+        return {};
+      }
       if(phasePtr[i] < 0 || static_cast<usize>(phasePtr[i]) >= ensembleTupleCount)
       {
         return {nx::core::MakeErrorResult(k_CellPhaseOutOfRange,
@@ -298,7 +304,6 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
     }
     // Interleave the three Euler channels in bounded destination pages. Apply
     // Oxford correction in the same pass to avoid a second output scan.
-    constexpr usize k_ChunkTuples = 65536;
     auto eulerBuf = std::make_unique<float32[]>(k_ChunkTuples * 3);
 
     // Reuse the reader-owned phase buffer; cache only the ensemble crystal structures.
@@ -404,8 +409,8 @@ Result<> ReadH5Ebsd::operator()()
     std::vector<std::string> eulerPhaseArrays = {ebsdlib::Ang::Phi1, ebsdlib::Ang::Phi, ebsdlib::Ang::Phi2, ebsdlib::Ang::PhaseData};
     std::vector<std::string> floatArrays = {ebsdlib::Ang::ImageQuality, ebsdlib::Ang::ConfidenceIndex, ebsdlib::Ang::SEMSignal, ebsdlib::Ang::Fit, ebsdlib::Ang::XPosition, ebsdlib::Ang::YPosition};
     std::vector<std::string> intArrays = {};
-    Result<> result =
-        LoadEbsdData<ebsdlib::H5AngVolumeReader, ebsdlib::AngPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays, intArrays);
+    Result<> result = LoadEbsdData<ebsdlib::H5AngVolumeReader, ebsdlib::AngPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays,
+                                                                                  intArrays, m_ShouldCancel);
     if(result.invalid())
     {
       return result;
@@ -416,8 +421,8 @@ Result<> ReadH5Ebsd::operator()()
     std::vector<std::string> eulerPhaseArrays = {ebsdlib::Ctf::Euler1, ebsdlib::Ctf::Euler2, ebsdlib::Ctf::Euler3, ebsdlib::Ctf::Phase};
     std::vector<std::string> floatArrays = {ebsdlib::Ctf::MAD, ebsdlib::Ctf::X, ebsdlib::Ctf::Y};
     std::vector<std::string> intArrays = {ebsdlib::Ctf::Bands, ebsdlib::Ctf::Error, ebsdlib::Ctf::BC, ebsdlib::Ctf::BS};
-    Result<> result =
-        LoadEbsdData<ebsdlib::H5CtfVolumeReader, ebsdlib::CtfPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays, intArrays);
+    Result<> result = LoadEbsdData<ebsdlib::H5CtfVolumeReader, ebsdlib::CtfPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays,
+                                                                                  intArrays, m_ShouldCancel);
     if(result.invalid())
     {
       return result;
@@ -427,6 +432,10 @@ Result<> ReadH5Ebsd::operator()()
   {
     return MakeErrorResult(-50001, fmt::format("Could not determine or match a supported manufacturer from the data file. Supported manufacturer codes are: '{}' and '{}'", ebsdlib::Ctf::Manufacturer,
                                                ebsdlib::Ang::Manufacturer));
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
   }
   if(m_InputValues->use_recommended_transform)
   {

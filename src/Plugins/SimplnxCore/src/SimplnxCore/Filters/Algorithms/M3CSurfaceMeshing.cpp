@@ -185,6 +185,9 @@ static_assert(std::is_trivially_copyable_v<M3CCandidateNodeRecord>);
 // A SiteId indexes the padded Feature Id grid. The 64-bit type prevents overflow
 // when a large grid derives seven candidate-node IDs from each site.
 using SiteIdType = int64;
+constexpr int32 k_FeatureIdUpperBound = -5351;
+constexpr int32 k_FeatureTransferOutOfRange = -62073;
+
 // This sentinel marks candidate slots that are not real mesh nodes.
 constexpr uint32 k_UnusedNodeId = std::numeric_limits<uint32>::max();
 
@@ -3262,6 +3265,14 @@ Result<> M3CSurfaceMeshing::operator()()
     Result<> featureRangeCheck = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, *shortestIter, featureIds, false, m_MessageHandler, &m_ShouldCancel);
     if(featureRangeCheck.invalid())
     {
+      for(auto& error : featureRangeCheck.errors())
+      {
+        if(error.code == k_FeatureIdUpperBound)
+        {
+          error.code = k_FeatureTransferOutOfRange;
+          error.message += ". The number of tuples must be greater than the largest Feature Id.";
+        }
+      }
       return featureRangeCheck;
     }
   }

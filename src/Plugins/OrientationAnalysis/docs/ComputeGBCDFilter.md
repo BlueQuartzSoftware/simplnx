@@ -62,7 +62,7 @@ For an alternative approach to computing the GBCD using continuous metrics inste
 This filter operates on a grain-boundary surface mesh and requires the following upstream steps:
 
 - **Triangle Geometry** -- produced by a surface meshing filter such as [Create Surface Mesh (QuickMesh)](../SimplnxCore/QuickSurfaceMeshFilter.md), optionally followed by [Laplacian Smoothing](../SimplnxCore/LaplacianSmoothingFilter.md).
-- **Face Labels** -- produced alongside the mesh by [Create Surface Mesh (QuickMesh)](../SimplnxCore/QuickSurfaceMeshFilter.md).
+- **Face Labels** -- produced alongside the mesh by [Create Surface Mesh (QuickMesh)](../SimplnxCore/QuickSurfaceMeshFilter.md). Every nonnegative Face Label, including a label on a skipped face, must be a valid tuple index into the Feature arrays, or the filter stops with error `-5351`.
 - **Face Normals** -- produced by [Compute Triangle Normals](../SimplnxCore/TriangleNormalFilter.md).
 - **Face Areas** -- produced by [Compute Triangle Areas](../SimplnxCore/ComputeTriangleAreasFilter.md).
 - **Feature Euler Angles / Feature Phases** -- the feature-level average Euler angles and phases. Get the orientations from [Compute Feature Average Orientations](ComputeAvgOrientationsFilter.md) and the phases from [Compute Feature Phases](../SimplnxCore/ComputeFeaturePhasesFilter.md).

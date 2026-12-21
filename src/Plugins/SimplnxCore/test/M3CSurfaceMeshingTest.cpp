@@ -1682,7 +1682,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Feature Ids index the selected 
   {
     // Both algorithm paths report the Feature Id before they build the mesh.
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-    REQUIRE(executeResult.result.errors().front().code == -5351);
+    REQUIRE(executeResult.result.errors().front().code == -62073);
     return;
   }
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);

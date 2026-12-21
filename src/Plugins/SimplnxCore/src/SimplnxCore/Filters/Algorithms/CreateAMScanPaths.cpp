@@ -448,6 +448,10 @@ Result<> CreateAMScanPaths::operator()()
   int32 maxRegionId = 0;
   for(usize i = 0; i < numCADLayerEdges; i++)
   {
+    if(i % 10'000 == 0 && m_ShouldCancel)
+    {
+      return {};
+    }
     const int32 layer = cadSliceIds[i];
     const int32 region = cadRegionIds[i];
     if(layer < 0)
@@ -557,15 +561,14 @@ Result<> CreateAMScanPaths::operator()()
       return resizeResult;
     }
 
-    int32 currentSliceId = 0;
     // Current output writes use per-value store access and can be slow for
     // disk-backed hatch arrays.
-    for(const auto& lineSegmentVector : regionHatches)
+    for(usize sliceId = 0; sliceId < regionHatches.size(); ++sliceId)
     {
-      for(const auto& lineSegment : lineSegmentVector)
+      for(const auto& lineSegment : regionHatches[sliceId])
       {
         hatchRegionIdsDataStore[edgeStartOffset] = static_cast<int32>(regionId);
-        hatchSliceIdsDataStore[edgeStartOffset] = currentSliceId;
+        hatchSliceIdsDataStore[edgeStartOffset] = static_cast<int32>(sliceId);
 
         hatchVertsDataStore[vertStartOffset * 3] = lineSegment.start[0];
         hatchVertsDataStore[vertStartOffset * 3 + 1] = lineSegment.start[1];
@@ -580,7 +583,6 @@ Result<> CreateAMScanPaths::operator()()
         vertStartOffset++;
         edgeStartOffset++;
       }
-      currentSliceId++;
     }
   }
   return {};

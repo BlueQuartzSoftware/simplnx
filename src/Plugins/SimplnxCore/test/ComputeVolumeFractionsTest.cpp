@@ -159,13 +159,14 @@ TEST_CASE("SimplnxCore::ComputeVolumeFractionsFilter: Cell Phase range", "[Simpl
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-  auto executeResult = filter.execute(dataStructure, args);
   if(expectedCode != 0)
   {
+    auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors().front().code == expectedCode);
     return;
   }
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   // Three of the four cells have phase 1 and one has phase 2.

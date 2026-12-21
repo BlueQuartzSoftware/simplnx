@@ -168,6 +168,10 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
   {
     for(usize i = 0; i < totalCells; i++)
     {
+      if(i % k_ChunkTuples == 0 && m_ShouldCancel)
+      {
+        return {};
+      }
       if(rawPhasePtr[i] >= ensembleTupleCount)
       {
         return MakeErrorResult(k_CellPhaseOutOfRange,

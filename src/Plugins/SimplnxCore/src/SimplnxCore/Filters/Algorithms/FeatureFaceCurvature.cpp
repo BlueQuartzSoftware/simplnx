@@ -105,6 +105,10 @@ Result<> FeatureFaceCurvature::operator()()
   int32 maxFaceId = 0;
   for(int64 t = 0; t < numTriangles; ++t)
   {
+    if(t % 10'000 == 0 && m_ShouldCancel)
+    {
+      return {};
+    }
     const int32 featureFaceId = surfaceMeshFeatureFaceIds[t];
     if(featureFaceId < 0)
     {
