@@ -45,7 +45,13 @@ The `.xdmf` file does not contain a copy of the data — it is a metadata wrappe
 - **ParaView** — open the `.xdmf` to visualize image geometries, triangle meshes, vertex clouds, and any DataArrays attached to them.
 - **VisIt** — same workflow, same capabilities.
 
+For arrays with two or six components, XDMF exposes two attributes named `(Feature 0)` and `(Feature 1)` after the array name. Each holds one scalar or one three-component vector per tuple.
+
 Enabling XDMF costs almost nothing (the file is small and fast to write) and is the recommended setting whenever visualization outside DREAM3D-NX is a possibility. It can safely be left off for intermediate pipeline outputs that will only be re-read by DREAM3D-NX itself.
+
+The filter checks that any requested XDMF file opens, writes and closes.
+
+The filter writes the new files in a temporary folder beside the output file. It replaces an existing `.dream3d` file only after the new `.dream3d` file, and any requested `.xdmf` file, were written completely. If the filter fails or is canceled before that, the existing files are not changed. The output folder needs room for the new files while the old ones still exist.
 
 If the filter reports error `-78500`, it saved the `.dream3d` file and could not save its `.xdmf` file.
 An existing `.xdmf` file at that path may not match the new `.dream3d` file.

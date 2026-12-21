@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/simplnx_export.hpp"
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -204,31 +205,43 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pi
 SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
 /**
- * @brief Writes a DataStructure and optional Pipeline to a DREAM3D path and closes the file.
+ * @brief Saves a DataStructure and optional Pipeline to a DREAM3D file, replacing any existing file.
+ *
+ * Same as the overload with options, using the default options and no cancel flag.
  * @param path Specifies the destination file.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides optional pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
- * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
- * No XDMF file is written after an error.
+ * @return See the overload with options.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline = {}, bool writeXdmf = false);
 
 /**
- * @brief Writes a DataStructure and Pipeline with explicit options and closes the file.
- * @param path Specifies the destination file.
+ * @brief Saves a DataStructure and Pipeline to a DREAM3D file with explicit options, replacing any existing file.
+ *
+ * The save is staged: the .dream3d file, and the .xdmf file when requested, are written in a temporary folder beside
+ * path (see AtomicFile). The existing .dream3d file is replaced only after both writes succeeded and the save was
+ * not cancelled, so an error before that point leaves the existing files unchanged. The .xdmf file is installed
+ * after the .dream3d file. The folder of path must allow creating a folder, and the disk needs room for the old and
+ * the new file until the replacement.
+ * @param path Specifies the destination file. Missing parent folders are created.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
  * @param options Specifies write-time compression and related policies.
- * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
- * No XDMF file is written after an error.
+ * @param shouldCancel Optional cancel flag, checked after the writes and before the existing file is replaced.
+ * @return Success, or the first error. Errors from creating the temporary folder or replacing the file are
+ * AtomicFile's (-15780 to -15785). Errors from writing or closing the HDF5 file (a close error is -20620 or -20623)
+ * or the XDMF file (-6062 to -6064), and a cancel (-1), leave the existing files unchanged. -78500 means the new
+ * .dream3d file was saved and its .xdmf file could not replace the existing one.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
-                                  const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
+                                  const nx::core::hdf5::DataStructureWriter::WriteOptions& options, const std::atomic_bool* shouldCancel = nullptr);
 
 /**
  * @brief Writes a full recovery snapshot or a redirect file and closes it.
+ *
+ * The file is written directly at path, and HDF5 truncates an existing file there. The caller stages it.
  *
  * Without userDataFilePath, in-core arrays write payloads. OOC arrays write
  * placeholders and recovery metadata for backing-store reconstruction.
@@ -359,11 +372,15 @@ SIMPLNX_EXPORT Result<Pipeline> ImportPipelineFromFile(const std::filesystem::pa
 
 /**
  * @brief Writes XDMF metadata for an existing DREAM3D HDF5 file.
+ * Arrays with two or six components produce two feature attributes. Each
+ * hyperslab selects half of the even component axis in HDF5 dimension order.
  * @param filePath Specifies the XDMF destination.
  * @param dataStructure Provides geometry and array metadata.
- * @param hdf5FilePath Specifies the referenced HDF5 path.
+ * @param hdf5FilePath Specifies the referenced HDF5 path in UTF-8.
+ * @return Success, or an error opening (-6062), writing or flushing (-6063),
+ * or closing (-6064) the XDMF file.
  */
-SIMPLNX_EXPORT void WriteXdmf(const std::filesystem::path& filePath, const DataStructure& dataStructure, std::string_view hdf5FilePath);
+[[nodiscard]] SIMPLNX_EXPORT Result<> WriteXdmf(const std::filesystem::path& filePath, const DataStructure& dataStructure, std::string_view hdf5FilePath);
 
 /**
  * @brief Adds every ancestor of selected paths.

@@ -26,6 +26,9 @@ class H5ObjectIO;
  *
  * The writer maps object identifiers to HDF5 paths. It uses hard links for
  * repeated objects and lets registered I/O managers override recovery writes.
+ * Only importable objects become hard-link targets. A helper dataset such as
+ * NeighborList counts is never recorded, so it cannot take the place of a
+ * source object with the same identifier.
  *
  * Geometry connectivity caches are not written. A cache is a DynamicListArray that an INodeGeometry1D references
  * as its vertex incidence (getElementContainingVertId()) or element neighbors (getElementNeighborsId()). Edge,
@@ -83,7 +86,8 @@ public:
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
    * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
-   * @post Replaces an existing file at filepath before creation.
+   * @post An existing file at filepath is truncated when the new file is created. dream3d::WriteFile() with a path
+   * keeps the existing file until the write succeeded.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath);
 
@@ -93,7 +97,8 @@ public:
    * @param filepath Destination file path.
    * @param options Dataset encoding options.
    * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
-   * @post Replaces an existing file at filepath before creation.
+   * @post An existing file at filepath is truncated when the new file is created. dream3d::WriteFile() with a path
+   * keeps the existing file until the write succeeded.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options);
 
@@ -150,10 +155,14 @@ public:
    * The method first skips a connectivity cache that the last
    * writeDataStructure() call identified (see the class description). It
    * returns a valid result, and neither a hard link nor a recovery override
-   * sees the cache. A repeated
-   * object becomes an HDF5 hard link. Recovery writers can replace
+   * sees the cache. A repeated object becomes an HDF5 hard link.
+   * Recovery writers can replace
    * disk-backed arrays with placeholder datasets and backing metadata. The
    * normal type factory writes objects that no override handles.
+   *
+   * Use one writer for one structure and one output file, and pass objects
+   * that the structure owns. Some other write sequences can save wrong data
+   * (simplnx#2123).
    */
   Result<> writeDataObject(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
@@ -224,7 +233,6 @@ protected:
 
 private:
   WriteOptions m_WriteOptions;
-  DataStructure m_DataStructure;
   DataMapType m_IdMap;
   std::set<DataObject::IdType> m_OmittedConnectivityIds;
   std::shared_ptr<DataIOManager> m_IOManager;

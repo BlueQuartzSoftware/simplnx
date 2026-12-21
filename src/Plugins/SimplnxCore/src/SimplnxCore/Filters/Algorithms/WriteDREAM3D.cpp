@@ -1,7 +1,5 @@
 #include "WriteDREAM3D.hpp"
 
-#include "simplnx/Common/AtomicFile.hpp"
-#include "simplnx/Common/FileReplacement.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
@@ -9,23 +7,12 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
-
-#include <fmt/format.h>
-#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
-
-#include <filesystem>
-#include <string_view>
-#include <utility>
 
 using namespace nx::core;
-
-namespace fs = std::filesystem;
 
 namespace
 {
 constexpr int32 k_FailedFindPipelineError = -15;
-constexpr int32 k_XdmfReplacementError = -78500;
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -42,16 +29,6 @@ WriteDREAM3D::WriteDREAM3D(DataStructure& dataStructure, const IFilter::MessageH
 // -----------------------------------------------------------------------------
 Result<> WriteDREAM3D::operator()()
 {
-  auto atomicFileResult = AtomicFile::Create(m_InputValues->export_file_path);
-  if(atomicFileResult.invalid())
-  {
-    return ConvertResult(std::move(atomicFileResult));
-  }
-  AtomicFile atomicFile = std::move(atomicFileResult.value());
-
-  const auto exportFilePath = atomicFile.tempFilePath();
-  const bool writeXdmf = m_InputValues->write_xdmf_file;
-
   Pipeline pipeline;
 
   if(m_InputValues->pipeline_node != nullptr)
@@ -67,39 +44,7 @@ Result<> WriteDREAM3D::operator()()
 
   nx::core::hdf5::DataStructureWriter::WriteOptions writeOptions;
   writeOptions.compression_level = m_InputValues->use_compression ? m_InputValues->compression_level : 0;
-  auto results = dream3d::WriteFile(exportFilePath, m_DataStructure, pipeline, writeXdmf, writeOptions);
-  if(results.invalid())
-  {
-    return results;
-  }
-  if(m_ShouldCancel)
-  {
-    return MakeErrorResult(-1, "Filter cancelled");
-  }
-  auto commitResult = atomicFile.commit();
-  if(commitResult.invalid())
-  {
-    return MergeResults(std::move(results), std::move(commitResult));
-  }
-
-  if(writeXdmf)
-  {
-    fs::path temporarySidecar = exportFilePath;
-    temporarySidecar.replace_extension(".xdmf");
-    fs::path destinationSidecar = m_InputValues->export_file_path;
-    destinationSidecar.replace_extension(".xdmf");
-    const auto outcome = InstallReplacementFile(temporarySidecar, destinationSidecar);
-    if(outcome.error)
-    {
-      const std::string_view recoveryAdvice = outcome.retries_exhausted ? "The .xdmf file may be open in another program, or you may not have permission to replace it. "
-                                                                          "Close programs that use the .xdmf file and run the filter again." :
-                                                                          "The .xdmf file or the output folder may be read-only, or you may not have permission to replace the file. "
-                                                                          "Fix any read-only settings or permissions and run the filter again.";
-      const auto message = fmt::format("The .dream3d file '{}' was saved. Its .xdmf file '{}' could not be saved. "
-                                       "An existing .xdmf file at that path may not match the new .dream3d file. {} {}",
-                                       m_InputValues->export_file_path, destinationSidecar, recoveryAdvice, DescribeFileReplacementSystemError(outcome));
-      return MergeResults(std::move(results), MakeErrorResult(k_XdmfReplacementError, message));
-    }
-  }
-  return results;
+  // The writer stages both files and replaces the existing ones only after the writes succeed and the filter was not
+  // cancelled.
+  return dream3d::WriteFile(m_InputValues->export_file_path, m_DataStructure, pipeline, m_InputValues->write_xdmf_file, writeOptions, &m_ShouldCancel);
 }

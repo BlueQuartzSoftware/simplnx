@@ -4,6 +4,8 @@
 #include "ImageMetadataImport.hpp"
 
 #include "simplnx/Common/Aliases.hpp"
+#include "simplnx/Common/AtomicFile.hpp"
+#include "simplnx/Common/FileReplacement.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -44,6 +46,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -63,6 +66,10 @@ namespace fs = std::filesystem;
 
 namespace
 {
+#if SIMPLNX_BUILD_TESTS
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Per-thread switch injects one XDMF write or close failure.
+thread_local dream3d::XdmfFailure SXdmfFailure = dream3d::XdmfFailure::None;
+#endif
 constexpr StringLiteralType k_DataStructureGroupTag = "DataStructure";
 constexpr StringLiteralType k_LegacyDataStructureGroupTag = "DataContainers";
 constexpr StringLiteralType k_FileVersionTag = "FileVersion";
@@ -520,13 +527,6 @@ std::string GetXdmfArrayType(usize numComp)
 void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view /*dataContainerName*/, const IDataArray& array, std::string_view centering,
                                   usize precision, std::string_view xdmfTypeName, std::string_view hdf5FilePath)
 {
-  ShapeType tupleDims = array.getTupleShape();
-
-  std::string tupleStr = fmt::format("{}", fmt::join(tupleDims.crbegin(), tupleDims.crend(), " "));
-
-  std::string dimStr = fmt::format("{} {}", tupleStr, numComp);
-  std::string dimStrHalf = fmt::format("{} {}", tupleStr, numComp / 2);
-
   std::string arrayName = array.getName();
 
   DataPath arrayPath = array.getDataPaths().at(0);
@@ -535,6 +535,8 @@ void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_
 
   if(numComp == 1 || numComp == 3 || numComp == 9)
   {
+    const auto tupleDims = array.getTupleShape();
+    const auto dimStr = fmt::format("{} {}", fmt::join(tupleDims.crbegin(), tupleDims.crend(), " "), numComp);
     out << "    <Attribute Name=\"" << arrayName << "\" ";
     out << "AttributeType=\"" << attrType << "\" ";
     out << "Center=\"" << centering << "\">"
@@ -552,72 +554,33 @@ void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_
   }
   else if(numComp == 2 || numComp == 6)
   {
-    // First Slab
-    out << "    <Attribute Name=\"" << arrayName << " (Feature 0)\" ";
-    out << "AttributeType=\"" << attrType << "\" ";
+    // HDF5 stores all tuple axes first, followed by all component axes.
+    auto dimensions = array.getTupleShape();
+    const usize tupleRank = dimensions.size();
+    const auto components = array.getComponentShape();
+    dimensions.insert(dimensions.end(), components.begin(), components.end());
 
-    out << "Center=\"" << centering << "\">"
-        << "\n";
-    // Open the <DataItem> Tag
-    out << R"(      <DataItem ItemType="HyperSlab" Dimensions=")" << dimStrHalf << "\" ";
-    out << "Type=\"HyperSlab\" "
-        << "Name=\"" << arrayName << " (Feature 0)\" >"
-        << "\n";
-    out << "        <DataItem Dimensions=\"3 2\" "
-        << "Format=\"XML\" >"
-        << "\n";
-    out << "          0        0"
-        << "\n";
-    out << "          1        1"
-        << "\n";
-    out << "          " << dimStrHalf << " </DataItem>"
-        << "\n";
-    out << "\n";
-    out << R"(        <DataItem Format="HDF" Dimensions=")" << dimStr << "\" "
-        << "NumberType=\"" << xdmfTypeName << "\" "
-        << "Precision=\"" << precision << "\" >"
-        << "\n";
-
-    out << "        " << hdf5DatasetPath << "\n";
-    out << "        </DataItem>"
-        << "\n";
-    out << "      </DataItem>"
-        << "\n";
-    out << "    </Attribute>"
-        << "\n"
-        << "\n";
-
-    // Second Slab
-    out << "    <Attribute Name=\"" << arrayName << " (Feature 1)\" ";
-    out << "AttributeType=\"" << attrType << "\" ";
-
-    out << "Center=\"" << centering << "\">"
-        << "\n";
-    // Open the <DataItem> Tag
-    out << R"(      <DataItem ItemType="HyperSlab" Dimensions=")" << dimStrHalf << "\" ";
-    out << "Type=\"HyperSlab\" "
-        << "Name=\"" << arrayName << " (Feature 1)\" >"
-        << "\n";
-    out << "        <DataItem Dimensions=\"3 2\" "
-        << "Format=\"XML\" >"
-        << "\n";
-    out << "          0        " << (numComp / 2) << "\n";
-    out << "          1        1"
-        << "\n";
-    out << "          " << dimStrHalf << " </DataItem>"
-        << "\n";
-    out << "\n";
-    out << R"(        <DataItem Format="HDF" Dimensions=")" << dimStr << "\" "
-        << "NumberType=\"" << xdmfTypeName << "\" "
-        << "Precision=\"" << precision << "\" >"
-        << "\n";
-    out << "        " << hdf5DatasetPath << "\n";
-    out << "        </DataItem>"
-        << "\n";
-    out << "      </DataItem>"
-        << "\n";
-    out << "    </Attribute>"
-        << "\n";
+    // A product of two or six has exactly one even factor. Split that component axis.
+    auto count = dimensions;
+    auto split = std::find_if(count.begin() + tupleRank, count.end(), [](usize extent) { return extent % 2 == 0; });
+    *split /= 2;
+    const usize componentAxis = std::distance(count.begin(), split);
+    ShapeType start(dimensions.size(), 0);
+    const ShapeType stride(dimensions.size(), 1);
+    const auto slabShape = fmt::format("{}", fmt::join(count, " "));
+    for(usize feature = 0; feature < 2; ++feature)
+    {
+      start[componentAxis] = feature * count[componentAxis];
+      const auto name = fmt::format("{} (Feature {})", arrayName, feature);
+      out << fmt::format("    <Attribute Name=\"{}\" AttributeType=\"{}\" Center=\"{}\">\n", name, attrType, centering);
+      out << fmt::format("      <DataItem ItemType=\"HyperSlab\" Dimensions=\"{}\" Type=\"HyperSlab\" Name=\"{}\" >\n", slabShape, name);
+      out << fmt::format("        <DataItem Dimensions=\"3 {}\" Format=\"XML\" >\n", dimensions.size());
+      out << fmt::format("          {}\n          {}\n", fmt::join(start, " "), fmt::join(stride, " "));
+      out << "          " << slabShape << " </DataItem>\n";
+      out << fmt::format("        <DataItem Format=\"HDF\" Dimensions=\"{}\" NumberType=\"{}\" Precision=\"{}\" >\n", fmt::join(dimensions, " "), xdmfTypeName, precision);
+      out << "          " << hdf5DatasetPath << "\n";
+      out << "        </DataItem>\n      </DataItem>\n    </Attribute>\n";
+    }
   }
 }
 
@@ -704,9 +667,7 @@ void WriteXdmfNodeGeometry3D(std::ostream& out, const INodeGeometry3D& nodeGeom3
 
 void WriteXdmf(std::ostream& out, const DataStructure& dataStructure, std::string_view hdf5FilePath)
 {
-  std::stringstream ss;
-
-  WriteXdmfHeader(ss);
+  WriteXdmfHeader(out);
 
   for(const auto& [identifier, object] : dataStructure)
   {
@@ -724,68 +685,107 @@ void WriteXdmf(std::ostream& out, const DataStructure& dataStructure, std::strin
     {
     case IGeometry::Type::Image: {
       const auto& imageGeom = dynamic_cast<const ImageGeom&>(*object);
-      WriteGeomXdmf(ss, imageGeom, hdf5FilePath);
-      WriteXdmfGridGeometry(ss, imageGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, imageGeom, hdf5FilePath);
+      WriteXdmfGridGeometry(out, imageGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::RectGrid: {
       const auto& rectGridGeom = dynamic_cast<const RectGridGeom&>(*object);
-      WriteGeomXdmf(ss, rectGridGeom, hdf5FilePath);
-      WriteXdmfGridGeometry(ss, rectGridGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, rectGridGeom, hdf5FilePath);
+      WriteXdmfGridGeometry(out, rectGridGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Vertex: {
       const auto& vertexGeom = dynamic_cast<const VertexGeom&>(*object);
-      WriteGeomXdmf(ss, vertexGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry0D(ss, vertexGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, vertexGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry0D(out, vertexGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Edge: {
       const auto& edgeGeom = dynamic_cast<const EdgeGeom&>(*object);
-      WriteGeomXdmf(ss, edgeGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry1D(ss, edgeGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, edgeGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry1D(out, edgeGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Triangle: {
       const auto& triangleGeom = dynamic_cast<const TriangleGeom&>(*object);
-      WriteGeomXdmf(ss, triangleGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry2D(ss, triangleGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, triangleGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry2D(out, triangleGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Quad: {
       const auto& quadGeom = dynamic_cast<const QuadGeom&>(*object);
-      WriteGeomXdmf(ss, quadGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry2D(ss, quadGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, quadGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry2D(out, quadGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Tetrahedral: {
       const auto& tetrahedralGeom = dynamic_cast<const TetrahedralGeom&>(*object);
-      WriteGeomXdmf(ss, tetrahedralGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry3D(ss, tetrahedralGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, tetrahedralGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry3D(out, tetrahedralGeom, geomName, hdf5FilePath);
       break;
     }
     case IGeometry::Type::Hexahedral: {
       const auto& hexahedralGeom = dynamic_cast<const HexahedralGeom&>(*object);
-      WriteGeomXdmf(ss, hexahedralGeom, hdf5FilePath);
-      WriteXdmfNodeGeometry3D(ss, hexahedralGeom, geomName, hdf5FilePath);
+      WriteGeomXdmf(out, hexahedralGeom, hdf5FilePath);
+      WriteXdmfNodeGeometry3D(out, hexahedralGeom, geomName, hdf5FilePath);
       break;
     }
     }
 
-    WriteXdmfGeomFooter(ss, geomName);
+    WriteXdmfGeomFooter(out, geomName);
   }
 
-  WriteXdmfFooter(ss);
-
-  out << ss.str();
+  WriteXdmfFooter(out);
 }
 } // namespace
 
-void dream3d::WriteXdmf(const fs::path& filePath, const DataStructure& dataStructure, std::string_view hdf5FilePath)
+#if SIMPLNX_BUILD_TESTS
+void dream3d::SetXdmfFailureForTesting(XdmfFailure failure)
 {
+  SXdmfFailure = failure;
+}
+#endif
+
+Result<> dream3d::WriteXdmf(const fs::path& filePath, const DataStructure& dataStructure, std::string_view hdf5FilePath)
+{
+  constexpr int32 k_XdmfOpenError = -6062;
+  constexpr int32 k_XdmfWriteError = -6063;
+  constexpr int32 k_XdmfCloseError = -6064;
+#if SIMPLNX_BUILD_TESTS
+  const auto failure = std::exchange(SXdmfFailure, XdmfFailure::None);
+#endif
   std::ofstream file(filePath);
+  if(!file.is_open())
+  {
+    return MakeErrorResult(k_XdmfOpenError, fmt::format("Cannot open the XDMF file '{}' for writing. Check that the folder exists and that you have write permission.", filePath));
+  }
 
   ::WriteXdmf(file, dataStructure, hdf5FilePath);
+  file.flush();
+#if SIMPLNX_BUILD_TESTS
+  if(failure == XdmfFailure::Write)
+  {
+    file.setstate(std::ios_base::badbit);
+  }
+#endif
+  if(file.fail())
+  {
+    return MakeErrorResult(k_XdmfWriteError, fmt::format("Cannot write the XDMF file '{}'. Check the free disk space.", filePath));
+  }
+
+  file.close();
+#if SIMPLNX_BUILD_TESTS
+  if(failure == XdmfFailure::Close)
+  {
+    file.setstate(std::ios_base::failbit);
+  }
+#endif
+  if(file.fail())
+  {
+    return MakeErrorResult(k_XdmfCloseError, fmt::format("Cannot close the XDMF file '{}'. The file may be incomplete. Check the free disk space.", filePath));
+  }
+  return {};
 }
 
 dream3d::FileVersionType dream3d::GetFileVersion(const fs::path& path)
@@ -2936,31 +2936,90 @@ Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline
   return WriteDataStructure(fileWriter, dataStructure, options);
 }
 
+namespace
+{
+constexpr int32 k_WriteCancelledError = -1;
+constexpr int32 k_XdmfReplacementError = -78500;
+
+/**
+ * @brief Creates an HDF5 file at path, writes the DREAM3D content into it and closes it.
+ *
+ * HDF5 truncates an existing file at path when it creates the new one. A caller that must keep the existing file
+ * until the write succeeds passes a staged path.
+ */
+Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, const hdf5::DataStructureWriter::WriteOptions& options)
+{
+  auto fileWriter = hdf5::H5FileIO::WriteFile(path);
+  if(!fileWriter.isValid())
+  {
+    return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path '{}'", path));
+  }
+
+  auto result = dream3d::WriteFile(fileWriter, pipeline, dataStructure, options);
+  return MergeResults(std::move(result), fileWriter.close());
+}
+} // namespace
+
 Result<> dream3d::WriteFile(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf)
 {
   return WriteFile(path, dataStructure, pipeline, writeXdmf, nx::core::hdf5::DataStructureWriter::WriteOptions{});
 }
 
 Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
-                            const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+                            const nx::core::hdf5::DataStructureWriter::WriteOptions& options, const std::atomic_bool* shouldCancel)
 {
-  auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(path);
-  if(!fileWriter.isValid())
+  // Write both files beside the destination first. The existing files change only after every write succeeded.
+  auto atomicFileResult = AtomicFile::Create(path);
+  if(atomicFileResult.invalid())
   {
-    return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path {}", path.string()));
+    return ConvertResult(std::move(atomicFileResult));
   }
+  AtomicFile atomicFile = std::move(atomicFileResult.value());
+  const fs::path stagedPath = atomicFile.tempFilePath();
 
-  auto result = WriteFile(fileWriter, pipeline, dataStructure, options);
-  result = MergeResults(std::move(result), fileWriter.close());
+  auto result = WriteDream3dFileInPlace(stagedPath, dataStructure, pipeline, options);
   if(result.invalid())
   {
     return result;
   }
 
+  // The staged file has the destination's file name, so the XDMF references stay valid after the commit.
+  const fs::path stagedSidecar = fs::path(stagedPath).replace_extension(".xdmf");
   if(writeXdmf)
   {
-    fs::path xdmfFilePath = fs::path(path).replace_extension(".xdmf");
-    WriteXdmf(xdmfFilePath, dataStructure, path.filename().string());
+    result = MergeResults(std::move(result), WriteXdmf(stagedSidecar, dataStructure, fmt::format("{}", path.filename())));
+    if(result.invalid())
+    {
+      return result;
+    }
+  }
+
+  if(shouldCancel != nullptr && *shouldCancel)
+  {
+    return MakeErrorResult(k_WriteCancelledError, "Filter cancelled");
+  }
+
+  auto commitResult = atomicFile.commit();
+  if(commitResult.invalid())
+  {
+    return MergeResults(std::move(result), std::move(commitResult));
+  }
+
+  if(writeXdmf)
+  {
+    const fs::path sidecar = fs::path(path).replace_extension(".xdmf");
+    const auto outcome = InstallReplacementFile(stagedSidecar, sidecar);
+    if(outcome.error)
+    {
+      const std::string_view recoveryAdvice = outcome.retries_exhausted ? "The .xdmf file may be open in another program, or you may not have permission to replace it. "
+                                                                          "Close programs that use the .xdmf file and save again." :
+                                                                          "The .xdmf file or the output folder may be read-only, or you may not have permission to replace the file. "
+                                                                          "Fix any read-only settings or permissions and save again.";
+      const auto message = fmt::format("The .dream3d file '{}' was saved. Its .xdmf file '{}' could not be saved. "
+                                       "An existing .xdmf file at that path may not match the new .dream3d file. {} {}",
+                                       path, sidecar, recoveryAdvice, DescribeFileReplacementSystemError(outcome));
+      return MergeResults(std::move(result), MakeErrorResult(k_XdmfReplacementError, message));
+    }
   }
 
   return result;
@@ -2975,7 +3034,7 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
     auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(path);
     if(!fileWriter.isValid())
     {
-      return MakeErrorResult(-9046, fmt::format("Failed to create recovery file at path {}", path.string()));
+      return MakeErrorResult(-9046, fmt::format("Failed to create recovery file at path '{}'", path));
     }
     auto versionResult = WriteFileVersion(fileWriter);
     if(versionResult.invalid())
@@ -2989,8 +3048,8 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
   }
 
   // Full recovery delegates OOC placeholder metadata to registered recovery writers.
-  // Without one, WriteFile serializes in-core arrays normally.
-  return WriteFile(path, dataStructure, pipeline, false);
+  // Without one, the writer serializes in-core arrays normally. The caller stages the recovery file.
+  return WriteDream3dFileInPlace(path, dataStructure, pipeline, {});
 }
 
 Result<std::optional<fs::path>> dream3d::ReadUserDataFilePathAttribute(const fs::path& recoveryFilePath)
@@ -3021,7 +3080,7 @@ Result<> dream3d::AppendFile(const fs::path& path, const DataStructure& dataStru
   auto file = nx::core::hdf5::H5FileIO::AppendFile(path);
   if(!file.isValid())
   {
-    return MakeErrorResult(-1, fmt::format("DREAM3D::AppendFile: Unable to open '{}' for appending", path.string()));
+    return MakeErrorResult(-1, fmt::format("Unable to open '{}' for appending", path));
   }
 
   const auto fileVersion = GetFileVersion(file);

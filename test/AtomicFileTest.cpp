@@ -220,3 +220,51 @@ TEST_CASE("AtomicFile::MoveAssignmentTransfersTemporaryOutput")
   REQUIRE_FALSE(fs::exists(secondTemporaryDirectory));
   fs::remove(secondOutputPath);
 }
+
+TEST_CASE("AtomicFile: relative Unicode paths survive staging, commit and cleanup", "[simplnx][AtomicFile]")
+{
+  const fs::path directory = fs::path(Uuid::GenerateV4().str()) / fs::path(u8"donn\u00e9es \U0001F600");
+  const fs::path target = directory / fs::path(u8"\u4e2d\u6587.dream3d");
+  const auto cleanup = MakeScopeGuard([&directory]() noexcept {
+    std::error_code error;
+    fs::remove_all(directory.parent_path(), error);
+  });
+  fs::path temporaryDirectory;
+  {
+    auto created = AtomicFile::Create(target);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    const auto staged = created.value().tempFilePath();
+    temporaryDirectory = staged.parent_path();
+    CHECK((staged.filename() == target.filename()));
+    CHECK((temporaryDirectory.parent_path() == fs::absolute(directory)));
+    WriteTemporaryFile(created.value(), "new contents");
+    const auto result = created.value().commit();
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  CHECK_FALSE(fs::exists(temporaryDirectory));
+  CHECK(ReadTextFile(target) == "new contents");
+
+  // The permission check must also accept an existing Unicode directory.
+  auto created = AtomicFile::Create(target);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto missing = created.value().commit();
+  SIMPLNX_RESULT_REQUIRE_INVALID(missing);
+  REQUIRE(missing.errors().size() == 1);
+  CHECK(missing.errors().front().code == -15781);
+  CHECK_THAT(missing.errors().front().message, Catch::Matchers::Contains("\xe4\xb8\xad\xe6\x96\x87.dream3d"));
+}
+
+#ifndef _WIN32
+TEST_CASE("AtomicFile: a failed temporary file lookup differs from a missing file", "[simplnx][AtomicFile]")
+{
+  auto created = AtomicFile::Create(fs::path(unit_test::k_BinaryTestOutputDir.view()) / "lookup.txt");
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  // A link to itself forces a lookup error even when the test runs with elevated permissions.
+  const auto staged = created.value().tempFilePath();
+  fs::create_symlink(staged.filename(), staged);
+  const auto result = created.value().commit();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == -15785);
+}
+#endif

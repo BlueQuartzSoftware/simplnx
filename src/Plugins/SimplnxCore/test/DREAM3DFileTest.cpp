@@ -1298,7 +1298,7 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement",
   CHECK_THAT(result.errors().front().message, Catch::Matchers::StartsWith(fmt::format("The .dream3d file '{}' was saved. Its .xdmf file '{}' could not be saved. "
                                                                                       "An existing .xdmf file at that path may not match the new .dream3d file. "
                                                                                       "The .xdmf file or the output folder may be read-only, or you may not have permission to replace the file. "
-                                                                                      "Fix any read-only settings or permissions and run the filter again. Operating system error: ",
+                                                                                      "Fix any read-only settings or permissions and save again. Operating system error: ",
                                                                                       destination, blockedSidecar)));
   CHECK(fs::is_regular_file(destination));
   CHECK(fs::is_directory(blockedSidecar));

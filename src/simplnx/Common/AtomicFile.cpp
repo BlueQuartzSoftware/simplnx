@@ -7,6 +7,7 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
 #include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
 #include <array>
 #include <cstdint>
@@ -30,6 +31,13 @@ namespace fs = std::filesystem;
 
 namespace
 {
+constexpr int32 k_AbsolutePathError = -15780;
+constexpr int32 k_MissingTemporaryFile = -15781;
+constexpr int32 k_ReplacementError = -15782;
+constexpr int32 k_DirectoryCreationError = -15783;
+constexpr int32 k_UniqueDirectoryError = -15784;
+constexpr int32 k_InspectionError = -15785;
+
 constexpr std::array<char, 62> k_Chars = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U',
                                           'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
 
@@ -125,13 +133,13 @@ Result<AtomicFile> AtomicFile::Create(fs::path filename)
   // If the path is relative, make it absolute.
   if(!atomicFile.m_FilePath.is_absolute())
   {
-    try
+    std::error_code absoluteError;
+    fs::path absolutePath = fs::absolute(atomicFile.m_FilePath, absoluteError);
+    if(absoluteError)
     {
-      atomicFile.m_FilePath = fs::absolute(atomicFile.m_FilePath);
-    } catch(const std::filesystem::filesystem_error& error)
-    {
-      return MakeErrorResult<AtomicFile>(-15780, fmt::format("Could not resolve output path '{}' as an absolute path: {}.", atomicFile.m_FilePath.string(), error.what()));
+      return MakeErrorResult<AtomicFile>(k_AbsolutePathError, fmt::format("Could not resolve output path '{}' as an absolute path: {}.", atomicFile.m_FilePath, absoluteError.message()));
     }
+    atomicFile.m_FilePath = std::move(absolutePath);
   }
 
   // Validate write permissions.
@@ -165,13 +173,13 @@ Result<AtomicFile> AtomicFile::Create(fs::path filename)
       }
       if(createError)
       {
-        return MakeErrorResult<AtomicFile>(-15783, fmt::format("Could not create temporary output directory '{}': {}.", temporaryDirectory.string(), createError.message()));
+        return MakeErrorResult<AtomicFile>(k_DirectoryCreationError, fmt::format("Could not create temporary output directory '{}': {}.", temporaryDirectory, createError.message()));
       }
     }
     if(atomicFile.m_TempFilePath.empty())
     {
-      return MakeErrorResult<AtomicFile>(-15784,
-                                         fmt::format("Could not create a unique temporary output directory beside '{}' after {} attempts.", atomicFile.m_FilePath.string(), k_MaxCreateAttempts));
+      return MakeErrorResult<AtomicFile>(k_UniqueDirectoryError,
+                                         fmt::format("Could not create a unique temporary output directory beside '{}' after {} attempts.", atomicFile.m_FilePath, k_MaxCreateAttempts));
     }
 
     // A cloud-sync hint is optional and must not add diagnostics to an embedding application.
@@ -223,17 +231,17 @@ Result<> AtomicFile::commit()
   const bool tempFileExists = fs::exists(m_TempFilePath, existsError);
   if(existsError)
   {
-    return MakeErrorResult(-15781, fmt::format("Could not inspect temporary output file '{}': {}.", m_TempFilePath.string(), existsError.message()));
+    return MakeErrorResult(k_InspectionError, fmt::format("Could not inspect temporary output file '{}': {}.", m_TempFilePath, existsError.message()));
   }
   if(!tempFileExists)
   {
-    return MakeErrorResult(-15781, fmt::format("Temporary output file '{}' does not exist. Write the output before calling commit().", m_TempFilePath.string()));
+    return MakeErrorResult(k_MissingTemporaryFile, fmt::format("Temporary output file '{}' does not exist. Write the output before calling commit().", m_TempFilePath));
   }
 
   const auto outcome = InstallReplacementFile(m_TempFilePath, m_FilePath, FileReplacementDurability::WriteThrough);
   if(outcome.error)
   {
-    return MakeErrorResult(-15782, DescribeFileReplacementFailure(outcome, m_FilePath));
+    return MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath));
   }
 
   return {};
