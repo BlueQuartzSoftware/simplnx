@@ -28,6 +28,8 @@ The random reference includes all pairs of distinct sample indices among its 1,0
 
 **Number of Bins for RDF** is a dimensionless count and must be at least 1. Preflight rejects zero and negative counts.
 
+The selected phase must contain at least two features with pairwise centroid distances that are not all equal (three or more features in practice), or the filter stops with an error.
+
 ### Required Input Sources
 
 - **Centroids** -- the X, Y, Z coordinates of each Feature's center of mass, produced by [Compute Feature Centroids](ComputeFeatureCentroidsFilter.md).
