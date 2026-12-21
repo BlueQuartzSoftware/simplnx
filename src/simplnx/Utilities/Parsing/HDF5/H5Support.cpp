@@ -6,8 +6,9 @@
 #if SIMPLNX_BUILD_TESTS
 namespace
 {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Per-thread test hook selects the id type whose next close fails.
 thread_local H5I_type_t SFailCloseType = H5I_BADID;
-}
+} // namespace
 
 void nx::core::hdf5::FailNextIdCloseForTesting(H5I_type_t type) noexcept
 {

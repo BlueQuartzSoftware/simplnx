@@ -37,6 +37,7 @@ struct FailCloseFile
   haddr_t eof = 0;
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Atomic test-driver state shared with HDF5 C callbacks, which carry no user context.
 /**
  * @brief True while the close callback must report a failure. Only FailCloseArmGuard sets it.
  */
@@ -56,6 +57,7 @@ inline std::atomic<bool> SWriteArmed{false};
  * @brief Number of write callbacks that reported a failure in this process.
  */
 inline std::atomic<int32_t> SWriteFailureCount{0};
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
  * @brief Moves the stdio position to an HDF5 address with a 64-bit offset on every platform.
