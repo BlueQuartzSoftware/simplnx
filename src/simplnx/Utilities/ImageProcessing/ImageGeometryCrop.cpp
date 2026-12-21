@@ -56,7 +56,11 @@ std::pair<uint64, uint64> nx::core::GetPhysicalCropIndices(const ImageGeom& geom
     return {extent, extent};
   }
   const uint64 firstIndex = minimum >= origin ? static_cast<uint64>(std::floor((minimum - origin) / spacing)) : 0;
-  const uint64 lastIndex = std::isnan(maximum) ? extent : maximum <= farEdge ? std::min(last, static_cast<uint64>(std::floor((maximum - origin) / spacing))) : last;
+  if(std::isnan(maximum))
+  {
+    return {firstIndex, extent};
+  }
+  const uint64 lastIndex = maximum <= farEdge ? std::min(last, static_cast<uint64>(std::floor((maximum - origin) / spacing))) : last;
   return {firstIndex, lastIndex};
 }
 
