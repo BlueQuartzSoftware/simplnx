@@ -153,6 +153,17 @@ TEST_CASE("SimplnxCore::SharedFeatureFaceFilter", "[SimplnxCore][SharedFeatureFa
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto boundaryPath = k_GeometryPath.createChildPath(k_GrainBoundaryAttributeMatrixName);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, boundaryPath).getNumberOfTuples().has_value());
+    const auto& labels = unit_test::GetRequiredData<Int32ArrayType>(preview, boundaryPath.createChildPath(k_FeatureFaceLabelsArrayName));
+    CHECK_FALSE(labels.getNumberOfTuples().has_value());
+    CHECK(labels.getNumberOfComponents() == 2);
+    CHECK_FALSE(unit_test::GetRequiredData<Int32ArrayType>(preview, boundaryPath.createChildPath(k_FeatureNumTrianglesArrayName)).getNumberOfTuples().has_value());
+    const auto& ids = unit_test::GetRequiredData<Int32ArrayType>(preview, k_FaceLabelsPath.replaceName(k_FeatureFaceIdsArrayName));
+    CHECK(ids.getTupleShape().compareShape(unit_test::GetRequiredData<Int32ArrayType>(preview, k_FaceLabelsPath).getTupleShape()) == ShapeComparison::Equal);
 
     // Execute the filter and check the result
     auto executeResult = scope.executeFilter(filter, dataStructure, args);

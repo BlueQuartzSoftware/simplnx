@@ -104,7 +104,7 @@ IFilter::PreflightResult LabelTriangleGeometryFilter::preflightImpl(const DataSt
   }
 
   DataPath triAMPath = pTriangleGeomPathValue.createChildPath(pTriangleAMNameValue);
-  const TupleShapeType tDims({1});
+  const auto tDims = TupleShapeType::ExecutionDependent();
   {
     auto createAMAction = std::make_unique<CreateAttributeMatrixAction>(triAMPath, tDims);
     resultOutputActions.value().appendAction(std::move(createAMAction));

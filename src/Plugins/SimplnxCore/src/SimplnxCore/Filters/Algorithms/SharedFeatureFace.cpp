@@ -238,17 +238,6 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
 
   auto& featureFaceLabels = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.feature_face_labels_array_path).getDataStoreRef();
   auto& featureFaceNumTriangles = dataStructure.getDataRefAs<Int32ArrayType>(inputValues.feature_face_num_triangles_array_path).getDataStoreRef();
-  result = MergeResults(std::move(result), featureFaceLabels.resizeTuples(tDims));
-  if(result.invalid())
-  {
-    return result;
-  }
-  result = MergeResults(std::move(result), featureFaceNumTriangles.resizeTuples(tDims));
-  if(result.invalid())
-  {
-    return result;
-  }
-
   {
     // Each admitted row holds both labels and its count. Cap rows before multiplying to keep byte arithmetic bounded.
     constexpr usize k_MetadataBytesPerRow = 3 * sizeof(int32);
@@ -498,23 +487,9 @@ Result<> SharedFeatureFace::operator()()
 
   auto& surfaceMeshFeatureFaceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_face_labels_array_path)->getDataStoreRef();
   auto& surfaceMeshFeatureFaceNumTriangles = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_face_num_triangles_array_path)->getDataStoreRef();
-  resizeResult = surfaceMeshFeatureFaceLabels.resizeTuples(tDims);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = surfaceMeshFeatureFaceNumTriangles.resizeTuples(tDims);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  // For smaller data sets having data parallelization ON actually runs slower due to
-  // all the overhead of the threads. We are just going to turn this off for
-  // now until we hit a large data set that is better suited for parallelization
-  // Allow data-based parallelization
+  // An adaptive output can become disk-backed even when the input labels are resident.
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setParallelizationEnabled(true);
+  dataAlg.requireStoresInMemory({&surfaceMeshFeatureFaceLabels, &surfaceMeshFeatureFaceNumTriangles});
   dataAlg.setRange(0, index);
   dataAlg.execute(SharedFeatureFaceImpl(faceLabelVector, surfaceMeshFeatureFaceLabels, surfaceMeshFeatureFaceNumTriangles, faceSizeMap, m_ShouldCancel));
 
@@ -526,5 +501,5 @@ Result<> SharedFeatureFace::operator()()
     InitializeStaticVoxelSeedGenerator(distribution, rangeMin, rangeMax);
     ::RandomizeFaceIds(surfaceMeshFeatureFaceIds, index, distribution);
   }
-  return {};
+  return resizeResult;
 }

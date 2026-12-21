@@ -93,7 +93,7 @@ IFilter::PreflightResult SharedFeatureFaceFilter::preflightImpl(const DataStruct
   auto featureFaceIdsArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_FeatureFaceIdsArrayName_Key);
   auto grainBoundaryAttributeMatrixName = filterArgs.value<DataObjectNameParameter::ValueType>(k_GrainBoundaryAttributeMatrixName_Key);
 
-  const TupleShapeType tDims({1});
+  const auto tDims = TupleShapeType::ExecutionDependent();
 
   nx::core::Result<OutputActions> resultOutputActions;
 
