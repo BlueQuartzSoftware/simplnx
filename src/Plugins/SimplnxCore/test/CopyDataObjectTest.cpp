@@ -310,7 +310,7 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent v
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::CopyDataObjectFilter: preflight keeps disk-backed array formats", "[SimplnxCore][CopyDataObjectFilter][.OocStoreContract]")
+TEST_CASE("SimplnxCore::CopyDataObjectFilter: preflight plans the storage that execution uses for disk-backed arrays", "[SimplnxCore][CopyDataObjectFilter][.OocStoreContract]")
 {
   auto& collection = data_store_utilities::GetIOCollection();
   DataStructure dataStructure;
@@ -331,13 +331,20 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: preflight keeps disk-backed array 
   args.insertOrAssign(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>(MultiPathSelectionParameter::ValueType{DataPath({"Numbers"}), DataPath({"Lists"})}));
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  auto result = preflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
+  DataStructure preview(dataStructure);
+  auto result = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 
+  const auto& plannedNumbers = preview.getDataRefAs<Int32ArrayType>(DataPath({"Numbers_COPY"}));
+  const auto& plannedLists = preview.getDataRefAs<Int32NeighborListType>(DataPath({"Lists_COPY"}));
+  CHECK(plannedNumbers.getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(plannedLists.getIListStoreAs<EmptyListStore<int32>>() != nullptr);
+  CHECK(plannedLists.getStore()->isOutOfCore());
+
+  // The destination policy, not the source store, selects the format of a numeric copy.
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto& copiedNumbers = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Numbers_COPY"}));
-  const auto& copiedLists = dataStructure.getDataRefAs<Int32NeighborListType>(DataPath({"Lists_COPY"}));
-  CHECK(copiedNumbers.getStoreType() == IDataStore::StoreType::Empty);
-  CHECK(copiedNumbers.getDataFormat() == numbers->getDataFormat());
-  CHECK(copiedLists.getIListStoreAs<EmptyListStore<int32>>() != nullptr);
-  CHECK(copiedLists.getStore()->isOutOfCore());
+  CHECK(plannedNumbers.getDataFormat() == copiedNumbers.getDataFormat());
+  CHECK(copiedNumbers[0] == 17);
 }
