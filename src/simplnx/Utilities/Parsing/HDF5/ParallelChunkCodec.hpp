@@ -89,7 +89,7 @@ enum class BoundedFaultPointForTesting
   DecoderQuotaAfterPayload,
   SelectedAllocation,
   DecoderCleanup,
-  MetadataCleanup,
+  MetadataCleanup, ///< Fail the codec's creation property list close after the last chunk, before publication.
   NativeGuardCleanup,
   CandidateCleanup,
   SuccessResultConstruction,
@@ -500,9 +500,10 @@ public:
  * order. Ineligible datasets use serial H5Dread fallback paths outside this class.
  * Direct raw reads bypass HDF5 conversion and filter handling.
  *
- * HDF5 metadata and raw-HDF5 calls hold support::ApiLock(). POSIX raw reads use
- * shared positional I/O outside that lock. Windows uses H5Dread_chunk because
- * its HDF5 VFD holds the file range lock. zlib work remains outside the lock.
+ * On POSIX, the codec duplicates the SEC2 file descriptor for the open dataset under support::ApiLock().
+ * With a usable descriptor it reads chunks with pread() outside the lock. Otherwise, and on Windows, it uses H5Dread_chunk() under the lock.
+ * A failed descriptor-setup close throws on ordinary reads and reports bounded_read::MetadataFailure on bounded reads.
+ * Both platforms compress and decompress outside the lock.
  *
  * Chunk tasks use the process-wide oneTBB scheduler when multicore support is
  * available. A serial loop preserves order when it is not. Operations wait for
@@ -539,13 +540,13 @@ public:
 
   /**
    * @brief Binds a codec to an open chunked dataset.
-   * @param filePath Backing HDF5 file path for positional reads.
+   * @param filePath File path for diagnostics and observations. External links can target a different file.
    * @param datasetPath HDF5 dataset path for diagnostics.
    * @param tupleShape Row-major tuple dimensions.
    * @param chunkShape Tuple-space chunk dimensions.
    * @param componentShape Trailing component dimensions that chunks do not split.
    * @param elementSize Bytes in one caller-buffer scalar element.
-   * @param datasetId Open HDF5 dataset identifier that must outlive this codec.
+   * @param datasetId Borrowed HDF5 dataset id. Keep it open until the codec is destroyed.
    * @param memoryTypeId Exact caller-buffer datatype, borrowed only while the constructor probes eligibility.
    * @pre tupleShape and chunkShape have equal nonzero rank. All tuple and chunk
    * dimensions are nonzero.
@@ -581,7 +582,7 @@ public:
   /**
    * @brief Reads checked metadata for one full-rank physical chunk origin.
    * @param fullRankChunkOffset Supplies tuple and component coordinates.
-   * @return A sparse/allocated record, or an invalid query/validation result.
+   * @return A sparse or allocated record, or an invalid result if validation, the query or metadata cleanup fails.
    */
   Result<ChunkInfo> getChunkInfoChecked(nonstd::span<const uint64> fullRankChunkOffset) const;
 
@@ -591,7 +592,8 @@ public:
    * @param destination Receives the exact selected scalar byte count.
    * @param scratchBudgetBytes Limits simultaneous input, decoded, selected-output, and decoder workspace bytes.
    * @return True when complete; false before payload transfer; invalid on a real failure.
-   * @note Every non-success return leaves the entire destination unchanged. Control objects and diagnostic text are outside the grant.
+   * @note A failed metadata close reports bounded_read::MetadataFailure. Every non-success return leaves the entire destination unchanged.
+   * Control objects and diagnostic text are outside the grant.
    */
   Result<bool> readExtentIntoBufferBounded(const Extent& fullValueExtent, nonstd::span<std::byte> destination, uint64 scratchBudgetBytes) const;
 
@@ -611,11 +613,11 @@ public:
    * @param flatChunkIndex Row-major logical chunk index.
    * @return In-bounds chunk bytes in row-major tuple and component order.
    * @throws UnallocatedChunkError if metadata does not supply raw chunk bytes.
-   * @throws std::runtime_error for an allocated chunk raw-read or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails for an allocated chunk.
    * @pre isEligible() is true and flatChunkIndex is valid.
    *
-   * One metadata probe supplies allocation, size, and filter state. POSIX reads
-   * raw bytes through positional I/O. Windows uses H5Dread_chunk. Inflation and
+   * One metadata probe supplies allocation, size, and filter state. POSIX uses positional I/O with a usable SEC2 descriptor.
+   * Otherwise, and on Windows, H5Dread_chunk reads the stored bytes. Inflation and
    * edge clamping run outside support::ApiLock().
    *
    * A false allocation state can identify an unallocated sparse chunk or a
@@ -642,7 +644,7 @@ public:
    * @param chunkInfo Metadata from getChunkInfos() for flatChunkIndex.
    * @return In-bounds chunk bytes in row-major tuple and component order.
    * @throws UnallocatedChunkError if chunkInfo does not supply raw chunk bytes.
-   * @throws std::runtime_error for a raw read or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails.
    * @pre isEligible() is true and flatChunkIndex is valid.
    * @pre chunkInfo describes the same structurally unchanged dataset.
    *
@@ -780,9 +782,9 @@ private:
    * @param storedSize Raw chunk byte count.
    * @param filterMask Chunk filter state.
    * @return In-bounds chunk bytes in row-major tuple and component order.
-   * @throws std::runtime_error for short raw reads or inflate failure.
+   * @throws std::runtime_error if descriptor metadata cleanup, raw reading or inflation fails.
    *
-   * POSIX raw reads use positional I/O. Windows uses H5Dread_chunk under the
+   * POSIX uses positional I/O with a usable SEC2 descriptor. Otherwise, and on Windows, H5Dread_chunk runs under the
    * HDF5 API lock. Deflate inflation and edge clamping remain outside the lock.
    */
   std::vector<std::byte> inflateChunkFromInfo(uint64 flatChunkIndex, const Extent& bounds, uint64 storedAddress, uint64 storedSize, uint32 filterMask) const;
@@ -848,9 +850,15 @@ private:
 
 #ifndef _WIN32
   /**
-   * @brief Returns the lazy POSIX descriptor for positional reads.
-   * @return Shared descriptor for positional reads.
-   * @throws std::runtime_error if the backing file cannot open.
+   * @brief Duplicates the open dataset's SEC2 descriptor.
+   * @return A descriptor, an invalid handle if unavailable, or bounded_read::MetadataFailure if closing a setup id fails.
+   */
+  Result<detail::FileHandleType> duplicateDatasetDescriptor() const;
+
+  /**
+   * @brief Caches the first lookup that completes metadata cleanup, including an unavailable descriptor.
+   * @return Shared descriptor for positional reads, or an invalid handle to select H5Dread_chunk.
+   * @throws std::runtime_error if descriptor metadata cleanup fails. The next call retries acquisition.
    *
    * pread does not change a shared file position, so workers reuse one descriptor.
    */
@@ -863,7 +871,7 @@ private:
   std::vector<uint64> m_ChunkShape;     // Tuple-space chunk dimensions.
   std::vector<uint64> m_ComponentShape; // Unsplittable trailing component dimensions.
   usize m_ElementSize = 1;
-  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed HDF5 identifier; caller owns its lifetime.
+  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed dataset id. The caller keeps the dataset open while the codec uses it.
 
   usize m_NumComponents = 1;        // Product of component dimensions.
   usize m_NominalChunkElements = 1; // Full padded tuple and component count.

@@ -1,5 +1,6 @@
 #include "HDF5DatasetProbe.hpp"
 
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <hdf5.h>
@@ -33,40 +34,34 @@ std::optional<DatasetLayout> TranslateH5Layout(H5D_layout_t layout) noexcept
 std::optional<DatasetProbeInfo> ProbeHdf5Dataset(const std::filesystem::path& filePath, const std::string& datasetPath)
 {
   std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  if(fileId < 0)
+  hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  if(fileId.get() < 0)
   {
     return std::nullopt;
   }
 
-  const hid_t datasetId = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
-  if(datasetId < 0)
+  hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), datasetPath.c_str(), H5P_DEFAULT)};
+  if(datasetId.get() < 0)
   {
-    H5Fclose(fileId);
     return std::nullopt;
   }
 
-  const hid_t dcplId = H5Dget_create_plist(datasetId);
-  if(dcplId < 0)
+  hdf5::PropertyListIdHandle dcplId{H5Dget_create_plist(datasetId.get())};
+  if(dcplId.get() < 0)
   {
-    H5Dclose(datasetId);
-    H5Fclose(fileId);
     return std::nullopt;
   }
 
-  auto layoutOpt = TranslateH5Layout(H5Pget_layout(dcplId));
+  auto layoutOpt = TranslateH5Layout(H5Pget_layout(dcplId.get()));
   if(!layoutOpt.has_value())
   {
-    H5Pclose(dcplId);
-    H5Dclose(datasetId);
-    H5Fclose(fileId);
     return std::nullopt;
   }
 
   DatasetProbeInfo info;
   info.layout = *layoutOpt;
 
-  const int nFilters = H5Pget_nfilters(dcplId);
+  const int nFilters = H5Pget_nfilters(dcplId.get());
   for(int i = 0; i < nFilters; ++i)
   {
     unsigned int flags = 0;
@@ -76,7 +71,7 @@ std::optional<DatasetProbeInfo> ProbeHdf5Dataset(const std::filesystem::path& fi
     std::array<unsigned int, 8> cdValues{};
     std::array<char, 32> filterName{};
     unsigned int filterConfig = 0;
-    const H5Z_filter_t filterId = H5Pget_filter2(dcplId, static_cast<unsigned int>(i), &flags, &cdCapacity, cdValues.data(), filterName.size(), filterName.data(), &filterConfig);
+    const H5Z_filter_t filterId = H5Pget_filter2(dcplId.get(), static_cast<unsigned int>(i), &flags, &cdCapacity, cdValues.data(), filterName.size(), filterName.data(), &filterConfig);
     if(filterId == H5Z_FILTER_DEFLATE)
     {
       info.has_deflate = true;
@@ -85,9 +80,6 @@ std::optional<DatasetProbeInfo> ProbeHdf5Dataset(const std::filesystem::path& fi
     }
   }
 
-  H5Pclose(dcplId);
-  H5Dclose(datasetId);
-  H5Fclose(fileId);
   return info;
 }
 

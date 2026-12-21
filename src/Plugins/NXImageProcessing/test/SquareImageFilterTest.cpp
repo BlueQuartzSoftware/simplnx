@@ -30,8 +30,8 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
@@ -463,7 +463,7 @@ void CheckPixels(const DataStructure& dataStructure, const DataPath& path, const
 
 void CheckSavedSquares(const fs::path& path, const DataPath& square, const std::vector<int64>& expected)
 {
-  auto file = hdf5::FileIO::ReadFile(path);
+  auto file = hdf5::H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("DataStructure/" + square.toString());
   REQUIRE(dataset.getId() > 0);

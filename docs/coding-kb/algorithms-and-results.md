@@ -114,10 +114,11 @@ explicitly and checks the result. A text or binary writer checks the stream stat
 write and after `flush()`. On failure it returns an error before `AtomicFile::commit()`, so an incomplete file never
 replaces the old one.
 
-**Example of the broken rule:** **Write DREAM3D-NX File** returned success while its `FileIO` object was still in
+**Example of the broken rule:** **Write DREAM3D-NX File** returned success while its `H5FileIO` object was still in
 scope, so the destructor closed the file and discarded the result of `H5Fclose()`; an injected close failure still gave
-a valid `Result` (issue #1832; PR #1859 adds `FileIO::closeChecked()`). The same gap is in
-`DataStructureWriter::WriteFile()` and two other functions (issue #1853), and in four filters (issue #1868).
+a valid `Result` (issue #1832). `H5FileIO::close()` returns a `Result<>` that reports a failed close.
+PR #2085 fixed the unchecked close in `DataStructureWriter::WriteFile()` and `dream3d::AppendFile()`. The stream in
+`dream3d::WriteXdmf()` still goes unchecked (issue #1853). Issue #1868 describes the same gap in four filters.
 
 **Why:** HDF5 writes buffered metadata when it closes the file, and a stream buffers its last bytes until `flush()`:
 successful writes before that do not prove that the file is complete.
@@ -125,9 +126,16 @@ successful writes before that do not prove that the file is complete.
 **What to look for:** a path-based writer that returns while its file object is still in scope; a stream that is
 written and closed without a state check; an atomic-file commit that follows either.
 
-**Pattern to use:** merge the write result and a checked close before the commit, as the path-based write of
-`DataStructureWriter` does with `closeChecked()` in PR #1859:
-`return MergeResults(std::move(writeResult), fileWriter.closeChecked());`.
+**Pattern to use:** merge the write result and a checked close before the commit. `H5FileIO::close()` and
+`H5DatasetIO::close()` return a `Result<>`, so the writer merges the close result before it returns or commits, as
+`dream3d::WriteFile()` does with `result = MergeResults(std::move(result), fileWriter.close());`. HDF5 writes a file
+only when its last holder closes, so close every group, dataset and attribute wrapper before the file:
+`H5FileIO::close()` refuses with -20623 while one is open. A successful `close()` means that `H5Fclose()` succeeded
+for that id. It cannot see every holder (a file mounted into another file stays open until it is unmounted), so a
+writer that publishes the file first releases every other holder it controls. A test of the close injects the
+failure with the driver in `simplnx/UnitTest/FailCloseVfd.hpp`, as the "Writers report a failed file close" test
+does. A test that only counts open ids after a successful write passes even when the writer discards the close
+result.
 
 ## Replace files through InstallReplacementFile
 

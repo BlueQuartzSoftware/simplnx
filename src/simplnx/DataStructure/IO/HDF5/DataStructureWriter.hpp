@@ -3,7 +3,7 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <filesystem>
 #include <map>
@@ -18,8 +18,7 @@ class DataFactoryManager;
 namespace hdf5
 {
 class DataIOManager;
-class IDataIO;
-class ObjectIO;
+class H5ObjectIO;
 
 /**
  * @class DataStructureWriter
@@ -38,17 +37,19 @@ class ObjectIO;
  * association. Each omitted or unset association reloads as std::nullopt. Associations to other object types remain
  * serialized. The caller's DataStructure is not changed. A DynamicListArray that no geometry references this way
  * still fails with error -5, because it has no IO factory.
+ * The writer belongs to one write operation, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT DataStructureWriter
 {
-  friend class nx::core::DataObject;
-  friend SIMPLNX_EXPORT Result<> WriteObjectAttributes(DataStructureWriter& /*dataStructureWriter*/, ObjectIO& /*objectWriter*/, const DataObject* /*dataObject*/, bool /*importable*/);
-  friend class hdf5::IDataIO;
-
   using DataMapType = std::map<DataObject::IdType, std::string>;
 
 public:
   DataStructureWriter();
+
+  DataStructureWriter(const DataStructureWriter&) = delete;
+  DataStructureWriter& operator=(const DataStructureWriter&) = delete;
+  DataStructureWriter(DataStructureWriter&&) = delete;
+  DataStructureWriter& operator=(DataStructureWriter&&) = delete;
 
   ~DataStructureWriter() noexcept;
 
@@ -81,7 +82,7 @@ public:
    * @brief Writes a DataStructure to a new HDF5 file.
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
-   * @return File-creation or write errors.
+   * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
    * @post Replaces an existing file at filepath before creation.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath);
@@ -91,20 +92,35 @@ public:
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
    * @param options Dataset encoding options.
-   * @return File-creation or write errors.
+   * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
    * @post Replaces an existing file at filepath before creation.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options);
 
-  static Result<> WriteFile(const DataStructure& dataStructure, FileIO& fileWriter);
+  static Result<> WriteFile(const DataStructure& dataStructure, H5FileIO& fileWriter);
 
-  static Result<> WriteFile(const DataStructure& dataStructure, FileIO& fileWriter, const WriteOptions& options);
+  static Result<> WriteFile(const DataStructure& dataStructure, H5FileIO& fileWriter, const WriteOptions& options);
 
+  /**
+   * @brief Appends one top-level object to an HDF5 file.
+   * @param filepath Destination file path.
+   * @param dataStructure Source data structure.
+   * @param dataPath Top-level object path.
+   * @return File-open, write or close errors. -20620 or -20623 means the file did not close.
+   */
   static Result<> AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath);
 
+  /**
+   * @brief Appends one top-level object to an HDF5 file.
+   * @param filepath Destination file path.
+   * @param dataStructure Source data structure.
+   * @param dataPath Top-level object path.
+   * @param options Dataset encoding options.
+   * @return File-open, write or close errors. -20620 or -20623 means the file did not close.
+   */
   static Result<> AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
 
-  static Result<> AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath);
+  static Result<> AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath);
 
   /**
    * @brief Appends one top-level object to an open HDF5 file with options.
@@ -122,12 +138,12 @@ public:
    * Appending a top-level cache returns a valid result and leaves the file
    * unchanged. Returns -18803 if a cache cannot be removed from the copy.
    */
-  static Result<> AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
+  static Result<> AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
 
   /**
-   * @brief Writes an object under an HDF5 group.
+   * @brief Writes an object under an HDF5 file or group.
    * @param dataObject Object to write.
-   * @param parentGroup Destination HDF5 group.
+   * @param parentGroup Destination HDF5 file or group.
    * @return Write or recovery-override errors.
    * @pre dataObject is non-null.
    *
@@ -139,20 +155,32 @@ public:
    * disk-backed arrays with placeholder datasets and backing metadata. The
    * normal type factory writes objects that no override handles.
    */
-  Result<> writeDataObject(const DataObject* dataObject, GroupIO& parentGroup);
-
-  Result<> writeDataMap(const DataMap& dataMap, GroupIO& parentGroup);
+  Result<> writeDataObject(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
   /**
-   * @brief Writes a data structure below an HDF5 group.
+   * @brief Writes ObjectType, ObjectId and Importable before registering an object for hard links.
+   * @param dataObject Source of the type and identifier.
+   * @param objectWriter Open group or dataset that receives the attributes.
+   * @param importable Whether the reader should import this object into the data structure.
+   * @return The first failed attribute write or close and any accumulated warnings.
+   *
+   * A failed write leaves the identifier map unchanged. Auxiliary datasets such as
+   * neighbor counts have their own identifier space and are never link targets in this map.
+   */
+  [[nodiscard]] Result<> writeObjectAttributes(const DataObject& dataObject, H5ObjectIO& objectWriter, bool importable);
+
+  [[nodiscard]] Result<> writeDataMap(const DataMap& dataMap, H5ContainerIO& parentGroup);
+
+  /**
+   * @brief Writes a data structure under an HDF5 file or group.
    * @param dataStructure Source data structure.
-   * @param parentGroup Destination HDF5 group.
+   * @param parentGroup Destination HDF5 file or group.
    * @return Group validation or write errors.
    *
    * The writer stores the next object identifier and identifies the
    * connectivity caches of dataStructure before writing the root map.
    */
-  Result<> writeDataStructure(const DataStructure& dataStructure, GroupIO& parentGroup);
+  Result<> writeDataStructure(const DataStructure& dataStructure, H5ContainerIO& parentGroup);
 
   /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.
@@ -167,13 +195,13 @@ protected:
   /**
    * @brief Writes a hard link to an existing object path.
    * @param dataObject Object with a mapped HDF5 path.
-   * @param parentGroup Destination HDF5 group.
+   * @param parentGroup Destination HDF5 file or group.
    * @return Link-creation errors.
    * @pre dataObject has a path in this writer's identifier map.
    *
    * NeighborList links also require their NumNeighbors companion link.
    */
-  Result<> writeDataObjectLink(const DataObject* dataObject, GroupIO& parentGroup);
+  Result<> writeDataObjectLink(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
   bool hasDataBeenWritten(const DataObject* targetObject) const;
 
@@ -193,8 +221,6 @@ protected:
   std::string getPathForObjectSibling(DataObject::IdType objectId, const std::string& siblingName) const;
 
   void clearIdMap();
-
-  void addWriter(ObjectIO& objectWriter, DataObject::IdType objectId);
 
 private:
   WriteOptions m_WriteOptions;

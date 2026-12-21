@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/ScalarData.hpp"
 
@@ -53,20 +54,22 @@ public:
    * @param scalarData
    * @param parentGroup
    * @param importable
-   * @return Result<>
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const ScalarData<T>& scalarData, GroupWriterType& parentGroup, bool importable)
   {
     auto datasetWriter = parentGroup.createDataset(scalarData.getName());
 
-    nx::core::hdf5::DatasetIO::DimsType dims = {1};
+    nx::core::hdf5::H5DatasetIO::DimsType dims = {1};
     std::array<T, 1> dataVector = {scalarData.getValue()};
     Result<> h5Result = datasetWriter.writeSpan(dims, nonstd::span<const T>{dataVector});
     if(h5Result.invalid())
     {
       return MakeErrorResult(-460, fmt::format("Failed to write ScalarData '{}'", scalarData.getName()));
     }
-    return WriteObjectAttributes(dataStructureWriter, scalarData, datasetWriter, importable);
+    AppendWriteResult(h5Result, dataStructureWriter.writeObjectAttributes(scalarData, datasetWriter, importable));
+    AppendWriteResult(h5Result, datasetWriter.close());
+    return h5Result;
   }
 
   /**

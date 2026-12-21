@@ -16,30 +16,12 @@ Result<> BaseGroupIO::ReadBaseGroupData(DataStructureReader& dataStructureReader
   return ReadDataMap(dataStructureReader, baseGroup.getDataMap(), groupReader, baseGroup.getId(), useEmptyDataStore);
 }
 
-Result<> BaseGroupIO::WriteBaseGroupData(DataStructureWriter& dataStructureWriter, const BaseGroup& baseGroup, GroupWriterType& parentGroupWriter, bool importable)
+Result<> BaseGroupIO::WriteBaseGroupData(DataStructureWriter& dataStructureWriter, const BaseGroup& baseGroup, H5GroupIO& groupWriter, bool importable)
 {
-  auto groupWriter = parentGroupWriter.createGroup(baseGroup.getName());
-
-  Result<> result = WriteObjectAttributes(dataStructureWriter, baseGroup, groupWriter, importable);
-  if(result.invalid())
+  auto result = dataStructureWriter.writeObjectAttributes(baseGroup, groupWriter, importable);
+  if(result.valid())
   {
-    return result;
-  }
-
-  AppendWriteResult(result, WriteDataMap(dataStructureWriter, baseGroup.getDataMap(), groupWriter, importable));
-  return result;
-}
-
-Result<> BaseGroupIO::WriteDataMap(DataStructureWriter& dataStructureWriter, const DataMap& dataMap, GroupWriterType& parentGroupWriter, bool /*importable*/)
-{
-  Result<> result;
-  for(const auto& [id, dataObject] : dataMap)
-  {
-    AppendWriteResult(result, dataStructureWriter.writeDataObject(dataObject.get(), parentGroupWriter));
-    if(result.invalid())
-    {
-      return result;
-    }
+    AppendWriteResult(result, dataStructureWriter.writeDataMap(baseGroup.getDataMap(), groupWriter));
   }
   return result;
 }

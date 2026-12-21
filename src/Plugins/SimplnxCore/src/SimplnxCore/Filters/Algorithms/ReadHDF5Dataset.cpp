@@ -5,7 +5,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5DataStore.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <filesystem>
 #include <map>
@@ -28,7 +28,7 @@ Result<> ReadHDF5Dataset::operator()()
   fs::path inputFilePath(inputFile);
   auto datasetImportInfoList = m_InputValues->import_hdf5_object.datasets;
 
-  auto h5FileReader = nx::core::hdf5::FileIO::ReadFile(inputFilePath);
+  auto h5FileReader = nx::core::hdf5::H5FileIO::ReadFile(inputFilePath);
   if(!h5FileReader.isValid())
   {
     return MakeErrorResult(-21000, fmt::format("Error Reading HDF5 file: '{}'", inputFile));

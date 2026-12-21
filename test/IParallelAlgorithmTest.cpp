@@ -37,7 +37,11 @@ public:
   {
   }
 
-  ~MockOocDataStore() override = default;
+  MockOocDataStore(const MockOocDataStore&) = default;
+  MockOocDataStore& operator=(const MockOocDataStore&) = delete;
+  MockOocDataStore(MockOocDataStore&&) = delete;
+  MockOocDataStore& operator=(MockOocDataStore&&) = delete;
+  ~MockOocDataStore() noexcept override = default;
 
   IDataStore::StoreType getStoreType() const override
   {
@@ -248,12 +252,12 @@ public:
     return std::make_unique<MockOocDataStore>(m_TupleShape, m_ComponentShape);
   }
 
-  Result<> readHdf5(const hdf5::DatasetIO& /*dataset*/) override
+  Result<> readHdf5(const hdf5::H5DatasetIO& /*dataset*/) override
   {
     return MakeErrorResult(-1, "MockOocDataStore cannot read HDF5");
   }
 
-  Result<> writeHdf5(hdf5::DatasetIO& /*dataset*/) const override
+  Result<> writeHdf5(hdf5::H5DatasetIO& /*dataset*/) const override
   {
     return MakeErrorResult(-1, "MockOocDataStore cannot write HDF5");
   }

@@ -19,7 +19,7 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/ImageMetadataImport.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 
 #include <fmt/format.h>
@@ -37,7 +37,7 @@ namespace nx::core::dream3d
 namespace
 {
 // Match ReadDREAM3DFilter so cached and uncached open failures have one contract.
-constexpr int32 k_FailedOpenFileIOError = -25;
+constexpr int32 k_FailedOpenFileError = -25;
 constexpr int32 k_CacheStoreCopyError = -6210;
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
@@ -104,10 +104,10 @@ std::string MakeKey(const fs::path& filePath)
  */
 Result<NeutralMetadataHandout> ReadFromDisk(const fs::path& filePath, bool neutral)
 {
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
-    return MakeErrorResult<NeutralMetadataHandout>(k_FailedOpenFileIOError, fmt::format("Failed to open the HDF5 file at the specified path: '{}'", filePath.string()));
+    return MakeErrorResult<NeutralMetadataHandout>(k_FailedOpenFileError, fmt::format("Failed to open the HDF5 file at the specified path: '{}'", filePath.string()));
   }
   NeutralMetadataHandout handout;
   handout.file_version = GetFileVersion(fileReader);

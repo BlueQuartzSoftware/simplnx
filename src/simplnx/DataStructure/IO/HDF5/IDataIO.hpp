@@ -3,7 +3,7 @@
 #include "simplnx/DataStructure/DataObject.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataFactory.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 namespace nx::core
 {
@@ -19,10 +19,10 @@ using ErrorType = int32;
 class SIMPLNX_EXPORT IDataIO : public nx::core::IDataFactory
 {
 public:
-  using GroupReaderType = nx::core::hdf5::GroupIO;
-  using GroupWriterType = nx::core::hdf5::GroupIO;
-  using ObjectWriterType = nx::core::hdf5::ObjectIO;
-  using ObjectReaderType = nx::core::hdf5::ObjectIO;
+  using GroupReaderType = nx::core::hdf5::H5ContainerIO;
+  using GroupWriterType = nx::core::hdf5::H5ContainerIO;
+  using ObjectWriterType = nx::core::hdf5::H5ObjectIO;
+  using ObjectReaderType = nx::core::hdf5::H5ObjectIO;
 
   ~IDataIO() noexcept override;
 
@@ -53,10 +53,10 @@ public:
    * @brief Attempts to write a DataObject to HDF5.
    * @param dataStructureWriter
    * @param dataObject
-   * @param parentGroupIO
+   * @param parentContainer The file or group to write the object into.
    * @return Result<>
    */
-  virtual Result<> writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentGroupIO) const = 0;
+  virtual Result<> writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentContainer) const = 0;
 
   virtual std::string getTypeName() const = 0;
 
@@ -82,16 +82,6 @@ protected:
    * @return Result<> Result with any errors or warnings
    */
   static Result<> WriteDataId(ObjectWriterType& objectWriter, const std::optional<DataObject::IdType>& objectId, const std::string& tag);
-
-  /**
-   * @brief Writes common DataObject attributes (name, ID, etc.) to HDF5.
-   * @param dataStructureWriter The DataStructure writer
-   * @param dataObject The DataObject whose attributes to write
-   * @param objectWriter The HDF5 object writer to write to
-   * @param importable Whether the object is importable
-   * @return Result<> Result with any errors or warnings
-   */
-  static Result<> WriteObjectAttributes(DataStructureWriter& dataStructureWriter, const DataObject& dataObject, ObjectWriterType& objectWriter, bool importable);
 
   /**
    * @brief Protected constructor.

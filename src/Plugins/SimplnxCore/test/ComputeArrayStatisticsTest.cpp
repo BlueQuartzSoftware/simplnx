@@ -710,7 +710,8 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: a damaged out-of-core back
   const fs::path backingPath = backingPathIter->second;
   REQUIRE(fs::exists(backingPath));
 
-  ioCollection.finalizeStores(dataStructure);
+  const auto finalized = ioCollection.finalizeStores(dataStructure);
+  SIMPLNX_RESULT_REQUIRE_VALID(finalized);
   ioCollection.shutdownManagers();
   std::error_code resizeError;
   fs::resize_file(backingPath, 1024, resizeError);

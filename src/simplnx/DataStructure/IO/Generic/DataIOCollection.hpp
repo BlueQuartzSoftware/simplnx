@@ -23,8 +23,8 @@
 namespace nx::core::hdf5
 {
 class DataStructureWriter;
-class FileIO;
-class GroupIO;
+class H5FileIO;
+class H5ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -57,6 +57,7 @@ class DataStructure;
  *
  * Registration and lifecycle changes are not synchronized with lookups. Finish
  * registration before concurrent creation, import, or manager iteration.
+ * Callers share this collection, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT DataIOCollection
 {
@@ -118,6 +119,11 @@ public:
    * were added.
    */
   DataIOCollection();
+
+  DataIOCollection(const DataIOCollection&) = delete;
+  DataIOCollection& operator=(const DataIOCollection&) = delete;
+  DataIOCollection(DataIOCollection&&) = delete;
+  DataIOCollection& operator=(DataIOCollection&&) = delete;
 
   /**
    * @brief Destroys the collection and its shared managers.
@@ -257,10 +263,13 @@ public:
    * @brief Finalizes stores through every registered manager.
    * @param dataStructure DataStructure that owns pipeline output stores.
    *
-   * Managers run in map order. An out-of-core manager can close write handles
-   * and reopen read handles. The core in-memory manager is a no-op.
+   * @return The first failure and all warnings up to that point, or success with any warnings.
+   *
+   * Managers run in map order and stop at the first failure. Earlier changes remain in effect.
+   * Display results only after success. Retry a recoverable failure with the same data structure.
+   * If a manager reports a lost write, regenerate the results.
    */
-  void finalizeStores(DataStructure& dataStructure);
+  [[nodiscard]] Result<> finalizeStores(DataStructure& dataStructure);
 
   /**
    * @brief Reports whether deferred DREAM3D import finalization is available.
@@ -282,16 +291,16 @@ public:
    * eager-loads those remaining placeholders in memory. If invalid configuration
    * provides more than one finalizer, map order selects the first manager.
    */
-  std::optional<Result<>> onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::FileIO& fileReader);
+  std::optional<Result<>> onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::H5FileIO& fileReader);
 
   /**
    * @brief Offers a recovery-write override to registered managers.
    * @param writer Active DREAM3D writer borrowed for this call.
    * @param dataObject DataObject to write.
-   * @param parentGroup Destination group borrowed for this call.
+   * @param parentGroup Destination file or group, borrowed for this call.
    * @return First manager result in map order, or std::nullopt for normal serialization.
    */
-  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup);
+  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup);
 
   /**
    * @brief Propagates a working-file base directory to all managers.

@@ -112,6 +112,10 @@ public:
   float getYStep() const;
 
 private:
+  // The header read already holds hdf5::support::ApiLock() when it calls these helpers.
+  herr_t readPhaseInfoLocked(hid_t parentId);
+  herr_t findAvailableDctDatasetsLocked(hid_t labDctGid);
+
   bool m_ReadDctData = false;
   bool m_ReadAbsorptionData = false;
 

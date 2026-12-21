@@ -46,7 +46,8 @@ Result<> IGeometryIO::WriteGeometryData(DataStructureWriter& dataStructureWriter
     return result;
   }
 
-  return BaseGroupIO::WriteBaseGroupData(dataStructureWriter, geometry, parentGroup, importable);
+  AppendWriteResult(result, BaseGroupIO::WriteBaseGroupData(dataStructureWriter, geometry, groupWriter, importable));
+  return result;
 }
 
 } // namespace nx::core::hdf5

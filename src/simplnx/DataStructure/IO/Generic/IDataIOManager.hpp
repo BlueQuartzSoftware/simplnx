@@ -23,8 +23,8 @@
 namespace nx::core::hdf5
 {
 class DataStructureWriter;
-class FileIO;
-class GroupIO;
+class H5FileIO;
+class H5ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -53,6 +53,7 @@ enum class DataStoreInitializationMode : uint8
  * Derived managers register factories during application setup.
  *
  * Registration and lifecycle changes are not synchronized with factory lookup. Complete manager configuration before concurrent store creation or import.
+ * The collection shares this manager by pointer, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT IDataIOManager
 {
@@ -108,6 +109,11 @@ public:
    * @brief Maps format names to StringArray-store factories.
    */
   using StringStoreCreationMapType = std::map<std::string, StringStoreCreateFncType>;
+
+  IDataIOManager(const IDataIOManager&) = delete;
+  IDataIOManager& operator=(const IDataIOManager&) = delete;
+  IDataIOManager(IDataIOManager&&) = delete;
+  IDataIOManager& operator=(IDataIOManager&&) = delete;
 
   /**
    * @brief Destroys the I/O manager.
@@ -219,7 +225,7 @@ public:
    * sweep eagerly loads those remaining placeholders in memory. The manager must
    * not retain fileReader after this call.
    */
-  virtual Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, [[maybe_unused]] const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::FileIO& fileReader)
+  virtual Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, [[maybe_unused]] const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::H5FileIO& fileReader)
   {
     return {};
   }
@@ -228,10 +234,10 @@ public:
    * @brief Optionally writes a recovery representation for one DataObject.
    * @param writer Active DREAM3D writer borrowed for this call.
    * @param dataObject DataObject to write.
-   * @param parentGroup Destination group borrowed for this call.
+   * @param parentGroup Destination file or group, borrowed for this call.
    * @return Write result when handled, or std::nullopt to use normal serialization.
    */
-  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::GroupIO& parentGroup)
+  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::H5ContainerIO& parentGroup)
   {
     return std::nullopt;
   }
@@ -240,11 +246,14 @@ public:
    * @brief Finalizes this manager's stores after pipeline execution.
    * @param dataStructure DataStructure that owns the stores.
    *
-   * An out-of-core manager can close write handles and reopen read handles. The
-   * base implementation is a no-op.
+   * @return Warnings or a failure preparing stores for reading. The default succeeds without changing any stores.
+   *
+   * A retry can revisit stores that already succeeded. Preserve those results and report any
+   * unrecoverable write failure on every attempt.
    */
-  virtual void onFinalizeStores([[maybe_unused]] DataStructure& dataStructure)
+  [[nodiscard]] virtual Result<> onFinalizeStores([[maybe_unused]] DataStructure& dataStructure)
   {
+    return {};
   }
 
   /**

@@ -26,17 +26,6 @@ public:
   BaseGroupIO& operator=(const BaseGroupIO& rhs) = delete;
   BaseGroupIO& operator=(BaseGroupIO&& rhs) = delete;
 
-  /**
-   * @brief Attempts to write the DataMap to HDF5.
-   * Returns a Result<> with any errors or warnings encountered during the process.
-   * @param dataStructureWriter
-   * @param dataMap
-   * @param parentGroup
-   * @param importable
-   * @return Result<>
-   */
-  static Result<> WriteDataMap(DataStructureWriter& dataStructureWriter, const DataMap& dataMap, GroupWriterType& parentGroup, bool importable);
-
 protected:
   /**
    * @brief Attempts to read the BaseGroup data from HDF5.
@@ -54,15 +43,14 @@ protected:
                                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false);
 
   /**
-   * @brief attempts to write the BaseGroup data to HDF5.
-   * Returns a Result<> with any errors or warnings encountered during the process.
-   * @param dataStructureWriter
-   * @param baseGroup
-   * @param parentGroup
-   * @param importable
-   * @return Result<>
+   * @brief Writes common attributes and children into the group opened by the concrete writer.
+   * @param dataStructureWriter Writer that tracks object paths and children.
+   * @param baseGroup Source group.
+   * @param groupWriter Open group containing any type-specific metadata.
+   * @param importable Whether the reader should import the group.
+   * @return Attribute and child write diagnostics.
    */
-  static Result<> WriteBaseGroupData(DataStructureWriter& dataStructureWriter, const BaseGroup& baseGroup, GroupWriterType& parentGroup, bool importable);
+  [[nodiscard]] static Result<> WriteBaseGroupData(DataStructureWriter& dataStructureWriter, const BaseGroup& baseGroup, H5GroupIO& groupWriter, bool importable);
 };
 } // namespace hdf5
 } // namespace nx::core

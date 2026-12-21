@@ -13,7 +13,7 @@
 
 namespace nx::core::hdf5
 {
-class FileIO;
+class H5FileIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -76,14 +76,14 @@ SIMPLNX_EXPORT FileVersionType GetFileVersion(const std::filesystem::path& path)
  * @param fileReader Provides an open file.
  * @return Stored file version or first read-error message.
  */
-SIMPLNX_EXPORT FileVersionType GetFileVersion(const nx::core::hdf5::FileIO& fileReader);
+SIMPLNX_EXPORT FileVersionType GetFileVersion(const nx::core::hdf5::H5FileIO& fileReader);
 
 /**
  * @brief Returns the DREAM3D pipeline version.
  * @param fileReader Provides an open file.
  * @return Stored pipeline version, or k_InvalidPipelineVersion on failure.
  */
-SIMPLNX_EXPORT PipelineVersionType GetPipelineVersion(const nx::core::hdf5::FileIO& fileReader);
+SIMPLNX_EXPORT PipelineVersionType GetPipelineVersion(const nx::core::hdf5::H5FileIO& fileReader);
 
 /**
  * @brief Imports a Pipeline and DataStructure from an open DREAM3D file.
@@ -93,7 +93,7 @@ SIMPLNX_EXPORT PipelineVersionType GetPipelineVersion(const nx::core::hdf5::File
  * @param preflight Creates placeholder array stores when true.
  * @return Imported pair or read error.
  */
-SIMPLNX_EXPORT Result<FileDataType> ReadFile(const nx::core::hdf5::FileIO& fileReader, bool preflight = false);
+SIMPLNX_EXPORT Result<FileDataType> ReadFile(const nx::core::hdf5::H5FileIO& fileReader, bool preflight = false);
 
 /**
  * @brief Imports a Pipeline and DataStructure from a DREAM3D path.
@@ -175,55 +175,60 @@ SIMPLNX_EXPORT Result<DataStructure> LoadDataStructureArraysMetadata(const std::
 
 /**
  * @brief Writes Pipeline and DataStructure data to an open DREAM3D file.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param fileData Provides Pipeline and DataStructure data.
  * @return First HDF5 write error, or success.
  */
-SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::FileIO& fileWriter, const FileDataType& fileData);
+SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const FileDataType& fileData);
 
 /**
  * @brief Writes a Pipeline and DataStructure to an open DREAM3D file.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.
  * @return First HDF5 write error, or success.
  */
-SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure);
+SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure);
 
 /**
  * @brief Writes a Pipeline and DataStructure with explicit options.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.
  * @param options Specifies write-time compression and related policies.
  * @return First HDF5 write error, or success.
  */
-SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
+SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
 /**
- * @brief Writes a DataStructure and optional Pipeline to a DREAM3D path.
+ * @brief Writes a DataStructure and optional Pipeline to a DREAM3D path and closes the file.
  * @param path Specifies the destination file.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides optional pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * No XDMF file is written after an error.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline = {}, bool writeXdmf = false);
 
 /**
- * @brief Writes a DataStructure and Pipeline with explicit options.
+ * @brief Writes a DataStructure and Pipeline with explicit options and closes the file.
  * @param path Specifies the destination file.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
  * @param options Specifies write-time compression and related policies.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * No XDMF file is written after an error.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
                                   const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
 /**
- * @brief Writes a full recovery snapshot or a redirect file.
+ * @brief Writes a full recovery snapshot or a redirect file and closes it.
  *
  * Without userDataFilePath, in-core arrays write payloads. OOC arrays write
  * placeholders and recovery metadata for backing-store reconstruction.
@@ -235,7 +240,8 @@ SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataS
  * @param dataStructure Provides final pipeline data for a full snapshot.
  * @param pipeline Provides embedded pipeline metadata for a full snapshot.
  * @param userDataFilePath Selects redirect mode and its authoritative file.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * If writing the redirect file version fails, only that write error is reported.
  */
 SIMPLNX_EXPORT Result<> WriteRecoveryFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline = {},
                                           std::optional<std::filesystem::path> userDataFilePath = std::nullopt);
@@ -251,11 +257,12 @@ SIMPLNX_EXPORT Result<> WriteRecoveryFile(const std::filesystem::path& path, con
 SIMPLNX_EXPORT Result<std::optional<std::filesystem::path>> ReadUserDataFilePathAttribute(const std::filesystem::path& recoveryFilePath);
 
 /**
- * @brief Appends one DataObject to an existing DREAM3D file.
+ * @brief Appends one DataObject to an existing DREAM3D file and closes it.
  * @param path Identifies the destination file.
  * @param dataStructure Provides the object and its dependencies.
  * @param dataPath Identifies the object to append.
- * @return File, lookup, or HDF5 write error, or success.
+ * @return Success, or errors from opening, validating, writing or closing the file. A close error is -20620 or -20623.
+ * An incompatible file version returns its validation error before the checked close.
  */
 SIMPLNX_EXPORT Result<> AppendFile(const std::filesystem::path& path, const DataStructure& dataStructure, const DataPath& dataPath);
 
@@ -265,7 +272,7 @@ SIMPLNX_EXPORT Result<> AppendFile(const std::filesystem::path& path, const Data
  * @param preflight Creates placeholder stores when true.
  * @return Imported DataStructure or read error.
  */
-SIMPLNX_EXPORT Result<DataStructure> ImportDataStructureFromFile(const nx::core::hdf5::FileIO& fileReader, bool preflight);
+SIMPLNX_EXPORT Result<DataStructure> ImportDataStructureFromFile(const nx::core::hdf5::H5FileIO& fileReader, bool preflight);
 
 /**
  * @brief Imports one DataObject and its stored data from an open file.
@@ -273,7 +280,7 @@ SIMPLNX_EXPORT Result<DataStructure> ImportDataStructureFromFile(const nx::core:
  * @param dataPath Identifies the object.
  * @return Imported object or read error.
  */
-SIMPLNX_EXPORT Result<std::shared_ptr<DataObject>> ImportDataObjectFromFile(const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath);
+SIMPLNX_EXPORT Result<std::shared_ptr<DataObject>> ImportDataObjectFromFile(const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath);
 
 /**
  * @brief Imports selected DataObjects from an open file.
@@ -281,7 +288,7 @@ SIMPLNX_EXPORT Result<std::shared_ptr<DataObject>> ImportDataObjectFromFile(cons
  * @param dataPaths Identifies requested objects.
  * @return Imported objects or first read error.
  */
-SIMPLNX_EXPORT Result<std::vector<std::shared_ptr<DataObject>>> ImportSelectDataObjectsFromFile(const nx::core::hdf5::FileIO& fileReader, const std::vector<DataPath>& dataPaths);
+SIMPLNX_EXPORT Result<std::vector<std::shared_ptr<DataObject>>> ImportSelectDataObjectsFromFile(const nx::core::hdf5::H5FileIO& fileReader, const std::vector<DataPath>& dataPaths);
 
 /**
  * @brief Inserts one metadata-only object without reopening its source file.
@@ -304,7 +311,7 @@ SIMPLNX_EXPORT Result<> FinishImportingObjectPreflight(DataStructure& importStru
  * @param preflight Inserts only metadata when true.
  * @return Lookup, insertion, or HDF5 read error, or success.
  */
-SIMPLNX_EXPORT Result<> FinishImportingObject(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::FileIO& fileReader, bool preflight);
+SIMPLNX_EXPORT Result<> FinishImportingObject(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::H5FileIO& fileReader, bool preflight);
 
 /**
  * @brief Imports a current or legacy DataStructure from a file path.
@@ -321,7 +328,7 @@ SIMPLNX_EXPORT Result<DataStructure> ImportDataStructureFromFile(const std::file
  * @param fileReader Provides an open file.
  * @return Imported Pipeline or read error.
  */
-SIMPLNX_EXPORT Result<Pipeline> ImportPipelineFromFile(const nx::core::hdf5::FileIO& fileReader);
+SIMPLNX_EXPORT Result<Pipeline> ImportPipelineFromFile(const nx::core::hdf5::H5FileIO& fileReader);
 
 /**
  * @brief Imports Pipeline JSON from an open DREAM3D file.
@@ -330,7 +337,7 @@ SIMPLNX_EXPORT Result<Pipeline> ImportPipelineFromFile(const nx::core::hdf5::Fil
  * @param fileReader Provides an open file.
  * @return Imported JSON or read error.
  */
-SIMPLNX_EXPORT Result<nlohmann::json> ImportPipelineJsonFromFile(const nx::core::hdf5::FileIO& fileReader);
+SIMPLNX_EXPORT Result<nlohmann::json> ImportPipelineJsonFromFile(const nx::core::hdf5::H5FileIO& fileReader);
 
 /**
  * @brief Imports Pipeline JSON from a DREAM3D path.

@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/EmptyListStore.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStoreIO.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
@@ -46,7 +47,8 @@ public:
    * The NumNeighbors companion array maps flat values to ragged tuple vectors.
    * Metadata import returns EmptyListStore until finishImportingData().
    */
-  static std::shared_ptr<StoreType> ReadHdf5Data(const nx::core::hdf5::GroupIO& parentGroup, const nx::core::hdf5::DatasetIO& dataReader, bool useEmptyDataStore, std::vector<Warning>& warnings)
+  static std::shared_ptr<StoreType> ReadHdf5Data(const nx::core::hdf5::H5ContainerIO& parentGroup, const nx::core::hdf5::H5DatasetIO& dataReader, bool useEmptyDataStore,
+                                                 std::vector<Warning>& warnings)
   {
     try
     {
@@ -241,7 +243,7 @@ public:
    * @param neighborList Source NeighborList.
    * @param parentGroupWriter Destination HDF5 group.
    * @param importable Stored importable state.
-   * @return Write warnings or errors.
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    * @pre Each list size fits int32 and the packed value count fits usize.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable)
@@ -288,17 +290,17 @@ public:
     // the packed array as well as the companion counts.
     auto datasetWriter = parentGroupWriter.createDataset(neighborList.getName());
     datasetWriter.setCompressionLevel(dataStructureWriter.getWriteOptions().compression_level);
-    result = data_store_io::WriteDataStore<T>(datasetWriter, flattenedData);
-    if(result.invalid())
+    AppendWriteResult(result, data_store_io::WriteDataStore<T>(datasetWriter, flattenedData));
+    if(result.valid())
     {
-      return result;
+      AppendWriteResult(result, datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName()));
     }
-    result = datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName());
-    if(result.invalid())
+    if(result.valid())
     {
-      return result;
+      AppendWriteResult(result, dataStructureWriter.writeObjectAttributes(neighborList, datasetWriter, importable));
     }
-    return WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
+    AppendWriteResult(result, datasetWriter.close());
+    return result;
   }
 
   /**

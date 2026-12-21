@@ -22,7 +22,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
@@ -203,7 +203,7 @@ fs::path WriteLegacyStatisticsWarningFile(const std::string& fileName)
   const fs::path filePath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fileName;
   fs::remove(filePath);
   {
-    auto file = hdf5::FileIO::WriteFile(filePath);
+    auto file = hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(file.isValid());
     REQUIRE(file.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str()).valid());
     auto containers = file.createGroup("DataContainers");
@@ -263,7 +263,7 @@ TEST_CASE("Dream3dPreflightCache: miss then hit with equivalent structure", "[Dr
   REQUIRE(cache.hitCount() == 1);
 
   // Hit handout is structurally equivalent to a direct preflight import.
-  auto fileReader = hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = hdf5::H5FileIO::ReadFile(filePath);
   Result<DataStructure> direct = dream3d::ImportDataStructureFromFile(fileReader, true);
   REQUIRE(direct.valid());
   auto expectedPaths = direct.value().getAllDataPaths();
@@ -515,7 +515,7 @@ TEST_CASE("Dream3dPreflightCache: benchmark under simulated storage latency", "[
   const hid_t driverId = delay_vfd::Register();
   REQUIRE(driverId != H5I_INVALID_HID);
   delay_vfd::SetDelayMicroseconds(2000);
-  hdf5::FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
+  hdf5::H5FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
 
   using ClockType = std::chrono::steady_clock;
 
@@ -531,7 +531,7 @@ TEST_CASE("Dream3dPreflightCache: benchmark under simulated storage latency", "[
   REQUIRE(cache.fetch(filePath).valid());
   const auto warmUs = std::chrono::duration_cast<std::chrono::microseconds>(ClockType::now() - warmStart).count();
 
-  hdf5::FileIO::SetFaplConfigurator({});
+  hdf5::H5FileIO::SetFaplConfigurator({});
   delay_vfd::SetDelayMicroseconds(0);
 
   WARN(fmt::format("PreflightCache benchmark @2ms/op: cold (uncached, = old per-edit cost) {} us | warm (cached) {} us", coldUs, warmUs));
