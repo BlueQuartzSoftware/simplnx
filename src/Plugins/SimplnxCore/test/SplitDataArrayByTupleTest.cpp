@@ -943,3 +943,26 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTuple: saved ratio split needs known out
     CHECK(known.containsData(DataPath({"Split", "Input_4"})) == (rows == 8));
   }
 }
+
+TEST_CASE("SimplnxCore::SplitDataArrayByTuple: reject a split count beyond the name index range", "[SimplnxCore][SplitDataArrayByTuple][TupleShape]")
+{
+  DataStructure data;
+  constexpr usize k_TooMany = static_cast<usize>(std::numeric_limits<int32>::max()) + 1;
+  const CreateArrayAction input(DataType::uint8, TupleShapeType({k_TooMany}), {1}, DataPath({"Input"}));
+  const auto created = input.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  REQUIRE(AttributeMatrix::Create(data, "Destination", TupleShapeType({1})) != nullptr);
+  SplitDataArrayByTupleFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(DataPath({"Input"})));
+  const auto container = GENERATE(2ULL, 3ULL);
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer, std::make_any<uint64>(container));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_NewAttributeMatrixPath, std::make_any<DataPath>(DataPath({"New"})));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_AttrMatrixTupleShape_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{1}}));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<uint64>(0));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_ExistingAttributeMatrixPath, std::make_any<DataPath>(DataPath({"Destination"})));
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  CHECK(result.output_actions.errors().front().code == to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier));
+  CHECK(data.containsData(DataPath({"Input"})));
+}
