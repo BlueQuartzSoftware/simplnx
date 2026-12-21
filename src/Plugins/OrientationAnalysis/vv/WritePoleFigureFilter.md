@@ -1,128 +1,170 @@
 # V&V Report: WritePoleFigureFilter
 
-|           |                          |
-|-----------|--------------------------|
-| Plugin    | OrientationAnalysis      |
-| SIMPLNX UUID | 00cbb97e-a5c2-43e6-9a35-17a0f9ce26ed |
-| DREAM3D 6.5.171 equivalent | WritePoleFigure (legacy SIMPL UUID `a10bb78e-fcff-553d-97d6-830a43c85385`) |
+|        |              |
+|--------|--------------|
+| Plugin | OrientationAnalysis |
+| SIMPLNX UUID | `00cbb97e-a5c2-43e6-9a35-17a0f9ce26ed` |
+| SIMPLNX Human Name | Generate and Write Pole Figure Images |
+| DREAM.3D v6.5.171 equivalent | `WritePoleFigure` (SIMPL UUID `a10bb78e-fcff-553d-97d6-830a43c85385`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
-| Sign-off | Michael Jackson <mike.jackson@bluequartz.net> — 2026-07-16 |
+| Status | READY FOR REVIEW |
+| Sign-off | Michael Jackson, 2026-06-30; second engineer: Jared Duffey, 2026-07-09 |
 
 ## At a glance
 
-| Aspect                 | Current state            |
-|------------------------|--------------------------|
-| Algorithm Relationship | **Rewrite** — same intent (generate `<001>/<011>/<111>` pole figures) but a different output medium and rendering stack: legacy writes a **PDF per phase** via libharu; SIMPLNX creates an **image geometry** (+ optional intensity arrays) and optional raster image on disk, rendered by the **EbsdLib compositor**. |
-| Oracle (confirmed) | Class 5 expert-visual and Class 4 wiring invariants are retained; the new Class 1 HDF5 boundary oracle checks exact discrete pole counts and the entire <001> intensity image. |
-| Code paths enumerated | 12 of 15 listed paths exercised; layout selection and two defensive validation/warning rows remain unasserted, and the marker-radius guard `-680003` in row 12 is not directly tested. Empty-phase skipping is not separately proven. |
-| Tests today | 8 visible cases and 2 hidden store-contract cases (the HDF5 65536-block oracle and the two-phase tuple-shape case). Results recorded before the rebase onto develop: the in-core Release selection passed 5/5 (2026-11-12), and develop's two-phase tuple-shape cases passed in-core and with `HDF5-OOC` stores. The combined selection has not been re-run since the two-phase case moved to Image Size 128. The Material Name selection regression (`Rejects a DataArray for Material Name`, #1833) passes in-core and out-of-core Release builds. |
-| Exemplar archive       | `Pole_Figure_Exemplars_v6.tar.gz` (inputs only — 502 hex-Ti orientations + 251/251 mask). No baked image exemplar (deliberate: avoids coupling CI to EbsdLib pixel byte-identity). |
-| Legacy comparison      | Three-way expert-visual (6.5.171 / patched local legacy build / SIMPLNX) on hex **and** cubic. 6.5.171 matches the patched local legacy build (byte-identical). Data (pole positions, intensity, color mapping) visually identical; 4 cosmetic/rendering deviations. |
-| Bug flags              | No listed legacy deviation is a correctness defect. The later-phase tuple-shape defect is corrected; see "Bugs found and fixed". |
-| V&V phase | Historical COMPLETE status and sign-off retained. The later-phase tuple-shape correction and its synthetic tests pass in paired Release builds. |
+| Aspect | Current state |
+|--------|---------------|
+| Algorithm Relationship | Rewrite of `WritePoleFigure` in DREAM.3D v6.5.171. SIMPLNX uses the EbsdLib compositor and adds image geometry and count-array outputs. |
+| Oracle (confirmed) | Class 4 output-change invariants are encoded in three tests in `test/WritePoleFigureTest.cpp`. All pass in CI. |
+| Code paths enumerated | 27 of 65 exercised. Other layouts, additional crystal classes, some invalid inputs and failure returns lack direct coverage in the cited CI tests. |
+| Tests today | Ten test cases: eight default test cases and two hidden HDF5 fixtures. The eight default test cases run in CI. |
+| Exemplar archive | `Pole_Figure_Exemplars_v6.tar.gz` supplies orientation, phase, mask and ensemble inputs. Tests derive expectations without a stored image baseline. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran the cubic and hexagonal pipelines again in-core and out-of-core. Both output folders are unchanged. All four Color and Discrete PNGs match the archived DREAM3D-NX images pixel for pixel. The visual comparison with the DREAM.3D v6.5.171 PDFs still applies (D1 through D5). |
+| Bug flags | None. |
+| V&V phase | The legacy recheck is complete. A second engineer must review the changes since sign-off. |
 
 ## Summary
 
-`WritePoleFigureFilter` generates `<001>/<011>/<111>` (or the hexagonal/trigonal equivalents) pole figures for each phase from per-cell Euler angles, phases, and crystal structures, optionally masked. It was verified by expert (Class 5) side-by-side comparison of hex and cubic pole figures rendered through DREAM3D 6.5.171, a patched local legacy build, and SIMPLNX (EbsdLib 3.1.0), backed by Class 4 invariant unit tests for the simplnx-unique wiring. The pole-figure data is visually identical across all versions; the only differences are cosmetic labeling/font and an intentional discrete-marker rendering improvement — four documented, non-defect deviations.
+`WritePoleFigureFilter` generates pole figures from Euler angles, phase IDs and crystal structures, with an optional mask. Class 4 tests check the effect of masking, the hexagonal basis convention and discrete marker size. All pass in CI. Other tests check the tuple shape of later-phase count arrays, the preflight composite dimensions, the supported sampling ranges, the Material Name array kind and the units of both output geometries.
 
 ## Algorithm Relationship
 
-**Rewrite**
+*Classification:* Rewrite
 
-*Evidence:* SIMPLNX inherits the legacy SIMPL UUID `a10bb78e-…`, but the implementation and output are substantially different:
-
-1. **Output medium** — legacy writes one **PDF per phase** to disk (libharu/HPDF); nothing enters the data structure. SIMPLNX creates an **ImageGeometry** with an RGB `Phase_N` array (and optional Float64 intensity arrays) in the DataStructure, and optionally writes a raster image (TIFF/PNG) to disk.
-2. **Rendering stack** — legacy draws pole-figure chrome (circle, axes, labels, color bar) directly with libharu primitives; SIMPLNX delegates to the **EbsdLib pole-figure compositor** (`GeneratePoleFigureComposite`), whose rasterized output is byte-tested upstream in `PoleFigureCompositorTest::All_Laue_Classes`.
-3. **Discrete mode** — SIMPLNX renders discrete figures with EbsdLib 3.1.0's **vector-marker renderer** (configurable **Discrete Marker Radius**), replacing legacy's single-black-pixel-per-orientation.
-4. **New capabilities** — optional intensity Float64 arrays, MRD normalization, in-DataStructure image geometry, and the X‖a / X‖a* Hex/Trig basis convention parameter.
-
-The shared pole-figure projection math (modified Lambert for Color, stereographic for Discrete) descends from the same lineage, which is why the rendered figures agree visually. Being a Rewrite under the same UUID, the Deviations file defends the equivalence claim.
+*Evidence:* `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/OrientationAnalysisLegacyUUIDMapping.hpp` maps the legacy UUID to this filter; the PDF renderer is replaced by an EbsdLib compositor with PNG, RGB image geometry and optional count-array outputs.
 
 ## Oracle
 
-*Class:* **5 (Expert-visual)** primary, **4 (Invariant)** companion.
+*Class:* 4 (Invariant); Class 5 visual comparison artifacts and a Class 1 analytical fixture are described in provenance.
 
-*Justification for Class 5:* the filter's output is a rasterized pole-figure image whose correctness is inherently visual; legacy DREAM3D emits **only PDFs** (no numeric ground truth to diff), and the pixel-level rendering is owned and byte-tested by EbsdLib upstream. No Class 1–3 oracle fully specifies the rendered image. The analytically-checkable part (pole positions) and the simplnx-unique wiring are covered by the Class 4 invariants below.
+*Applied:* Paired runs must change more than 1% of RGB components when the mask, hexagonal basis, rendering mode or marker radius changes; the basis test also checks intensity differences. Count arrays for every populated phase must have the tuple shape of their Cell Attribute Matrix. Preflight must report the composite dimensions that execution renders.
 
-*Applied:* the same 502 hex-Ti orientations (and a cubic-relabeled variant) were rendered through DREAM3D 6.5.171, a patched local legacy build, and SIMPLNX (EbsdLib 3.1.0) in Color and Discrete modes; a domain expert reviewed the figures side by side. Pole positions, intensity distribution, and color-intensity mapping are visually identical across all three; the only differences are the four cosmetic/rendering items in the Deviations file.
+*Encoded:* `src/Plugins/OrientationAnalysis/test/WritePoleFigureTest.cpp` — `Mask filter changes the rendered pole figure`, `HexConvention choice reaches algorithm`, and `Discrete mode and marker radius reach algorithm`: three paired-output fixtures. All pass in CI. `two populated phases preserve count array tuple shape` encodes the tuple-shape invariant. `composite dimensions use the measured X width` requires the hand-derived dimensions `{580, 176, 1}` at Image Size 128, Horizontal, in preflight and execution.
 
-*Encoded:*
-- **Class 4 (Invariant):** `test/WritePoleFigureTest.cpp::"OrientationAnalysis::WritePoleFigureFilter: Mask filter changes the rendered pole figure"` (masked output differs from unmasked by >1% of bytes → mask is wired) and `::"…: HexConvention choice reaches algorithm"` (X‖a vs X‖a* rotates the basal families 30° in both the intensity array and the composite RGB → both plumbing paths honor the convention). Both pass against EbsdLib 3.1.0.
-- **Class 5 (Expert-visual):** the hex + cubic renders (legacy PDFs + SIMPLNX PNGs), signed off. Generator scripts + pipelines are committed under `Code_Review/vv/WritePoleFigure/`; the binary renders are archived to OneDrive — see the provenance sidecar and that folder's `README.md`.
-- **Class 2 (Reference), cited not duplicated:** EbsdLib `PoleFigureCompositorTest::All_Laue_Classes` pins per-Laue-class pixel reproduction.
-
-*Second-engineer review:* **Signed off by Michael Jackson (technical authority), 2026-07-16.**
+*Second-engineer review:* Michael Jackson, 2026-07-16, as recorded for the oracle review.
 
 ## Bugs found and fixed
 
-The later-phase intensity arrays used geometry-order tuple shape `{N,N,1}`, while their owning Cell Attribute Matrix used `{1,N,N}`. Later phases now take the tuple shape from that matrix for all three arrays. The flat value transfers, tuple counts, component counts, and intensity generation remain unchanged.
+All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `WritePoleFigureFilter-D6` through `WritePoleFigureFilter-D9`. The fixes for `WritePoleFigureFilter-D11` through `WritePoleFigureFilter-D13` will be in the DREAM3D-NX release after v7.4.2.
 
-Two synthetic regressions check both populated phases and whole-DataStructure tuple inheritance. One forces in-memory stores; the hidden companion requires `HDF5-OOC` stores for all three numeric inputs and all six intensity outputs. Both regressions fail before the correction (the phase-two arrays have shape `{32,32,1}`) and pass after it, in-core and out-of-core Release builds. The existing legacy deviations and exemplar archive remain unchanged.
-
-Issue #1957 (2026-11-12, also #1908 items L89 and L90): preflight now accepts only the supported sampling dimensions. *Image Size* must be 128 to 8000 (`-680002`). For *Color Intensity* only, *Lambert Image Size* must be 16 to 1024 (`-680004`) and *Number of Colors* must be 4 to 256 (`-680005`); *Discrete* does not use these two values and does not check them. All limits include both ends. The legacy migration impact is recorded in `WritePoleFigureFilter-D6` in the deviations sidecar. All invalid active sampling values are reported in one preflight. Before this change, preflight rejected only an *Image Size* of 0 or less, so an *Image Size* of 1 and unchecked Lambert and color values reached the algorithm.
-
-PR #1973 review (issue #1867, saved composite item): preflight created the composite Image Geometry as `{1, height, width}` and left out one margin per panel, so it disagreed with the executed `{width, height, 1}` page (`{1, 176, 565}` against `{580, 176, 1}` at *Image Size* 128, Horizontal). Preflight now calls EbsdLib's `PoleFigureCompositor::computeLayoutMetrics()`, the layout that renders the page. `composite dimensions use the measured X width` requires both to equal the hand-derived `{580, 176, 1}`.
+| Deviation | Defect | Affected released versions | Resolution |
+|-----------|--------|----------------------------|------------|
+| `WritePoleFigureFilter-D6` | Preflight accepted non-positive image sizes; the new marker-radius setting also lacked a lower bound during development. | DREAM3D-NX v7.0.0 through v7.4.1 lacked the image-size check. DREAM.3D v6.5.171 was affected by that omission. No release contained the marker-radius omission. | Reject image sizes below 1 with `-680002` and discrete marker radii below 1 with `-680003`. The release after v7.4.2 narrows Image Size to 128 to 8000 (`WritePoleFigureFilter-D10`). |
+| `WritePoleFigureFilter-D7` | SIMPL conversion reused an input container name for the new output geometry and could fail preflight. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Keep the default `PoleFigure` output geometry path. |
+| `WritePoleFigureFilter-D8` | PNG output had a TIFF example extension and TIFF error text during development. | No released version. DREAM.3D v6.5.171 was not affected. | The example extension and writer error text identify PNG. |
+| `WritePoleFigureFilter-D9` | A temporary default selected Discrete instead of Color Intensity. | No released version. DREAM.3D v6.5.171 was not affected. | Default to Color Intensity. |
+| `WritePoleFigureFilter-D11` | Count arrays for phases above 1 had tuple shape `{N, N, 1}`, but their Cell Attribute Matrix had `{1, N, N}`. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Later phases take the tuple shape from the Cell Attribute Matrix for all three arrays. |
+| `WritePoleFigureFilter-D12` | Preflight gave composite Image Geometry dimensions that differ from the executed page. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Preflight takes the page size from the EbsdLib compositor layout that renders the page. |
+| `WritePoleFigureFilter-D13` | The composite and intensity geometries labeled pixel coordinates as micrometers. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 wrote PDFs. | Both geometries now use Unspecified length units. |
 
 ## Code path coverage
 
-12 of 15 listed simplnx-wrapper paths exercised. The filter wraps the EbsdLib compositor, which owns and tests per-Laue-class projection and pixel rendering. The filter validates parameters and creates arrays in preflight, translates parameters to enums, filters each phase by mask, generates intensities, and generates composite images.
+27 of 65 paths exercised. The algorithm has no separate out-of-core branch. Coverage includes the hidden HDF5 cases in the out-of-core build.
 
-Source: `Algorithms/WritePoleFigure.cpp` (536 lines), plus `WritePoleFigureFilter.cpp` preflight.
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` (534 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/WritePoleFigureFilter.cpp` (378 lines).
 
-| #  | Phase              | Path                                                                     | Test case                                                        |
-|----|--------------------|--------------------------------------------------------------------------|------------------------------------------------------------------|
-| 1  | (b) Param→enum     | GenerationAlgorithm = Color (0)                                          | Mask + HexConvention tests; legacy A/B (hex + cubic)             |
-| 2  | (b) Param→enum     | GenerationAlgorithm = Discrete (1) → vector markers                     | `Discrete mode and marker radius reach algorithm` (CI) + legacy A/B Discrete renders (hex + cubic), expert sign-off |
-| 3  | (b) Param→enum     | HexConvention X‖a (0) vs X‖a* (1)                                        | `HexConvention choice reaches algorithm` (intensity + composite) |
-| 4  | (b) Param→enum     | ImageLayout (Horizontal/Vertical/Square)                                | *Not directly asserted; Horizontal exercised in all runs. EbsdLib layout enum — low-value to sweep here.* |
-| 5  | (c) Mask filter    | UseMask off / on                                                        | `Mask filter changes the rendered pole figure`                   |
-| 6  | (c) Per-phase      | per-phase Euler extraction; empty phase → skip                          | Single-phase fixtures exercise extraction. *Empty-phase skip not directly tested — defensive guard.* |
-| 7  | (d) Intensity      | SaveIntensityDataArrays on + NormalizeToMRD; phase-one and later-phase array creation | `HexConvention choice reaches algorithm` (SaveIntensity=true, MRD=true); `two populated phases preserve count array tuple shape` and `real HDF5 two populated phases preserve count array tuple shape` check all six array shapes with MRD=false (pass in-core and out-of-core). |
-| 8  | (d) Intensity      | crystal-structure dispatch (Cubic_High, Hexagonal_High)                 | Hex: tests + A/B; Cubic: A/B. Other Laue classes owned by EbsdLib upstream. |
-| 9  | (d) Intensity      | unknown crystal structure → warning, skip                              | *Not directly tested — defensive warning branch.*                |
-| 10 | (e) Composite      | SaveAsImageGeometry / WriteImageToDisk; DiscreteMarkerRadius            | `Discrete mode and marker radius reach algorithm` (1 px vs 10 px composites differ); A/B renders (write-to-disk); Mask/HexConv tests (image geometry) |
-| 11 | (a) Preflight      | mask array wrong type → error `-53900`                                  | *Not directly tested — low-value validation branch.*             |
-| 12 | (a) Preflight      | ImageSize outside 128–8000 → error `-680002`; Color Intensity with Lambert Size outside 16–1024 → error `-680004` or Number of Colors outside 4–256 → error `-680005` (Discrete ignores both); Discrete mode with marker radius < 1 → error `-680003` | `supported sampling dimensions` (each range below, at and above both limits; Image Size boundaries also checked under Discrete; Discrete ignores out-of-range Lambert and color values; one case checks all three error codes together). *The marker-radius guard `-680003` is not directly tested.* |
-| 13 | (h) SIMPL convert  | 6.4 / 6.5 SIMPL JSON → Arguments (legacy ImageFormat dropped, D5)       | `SIMPL Backwards Compatibility`                                  |
-| 14 | OOC storage | 65536-block discrete-count oracle | `real HDF5 65536-block discrete-count oracle` — independent exact values across the boundary |
-| 15 | (a) Preflight | The Material Name selection rejects a numeric DataArray with error `-211`. | `Rejects a DataArray for Material Name` selects the scalar Crystal Structures array for Material Name and checks the error code and parameter key. |
+Test names omit the common `OrientationAnalysis::WritePoleFigureFilter: ` prefix. The algorithm has no cancellation check.
+
+| # | Phase | Path | Test case |
+|---|-------|------|-----------|
+| 1 | Render | Color Intensity mode | `Mask filter changes the rendered pole figure` |
+| 2 | Render | Discrete mode; marker radii 1 and 10 pixels | `Discrete mode and marker radius reach algorithm` |
+| 3 | Basis | X parallel to a | `HexConvention choice reaches algorithm` |
+| 4 | Basis | X parallel to a* | `HexConvention choice reaches algorithm` |
+| 5 | Layout | Horizontal composite | `Mask filter changes the rendered pole figure` |
+| 6 | Layout | Vertical composite | *Not directly tested. No fixture selects Vertical.* |
+| 7 | Layout | Square composite | *Not directly tested. No fixture selects Square.* |
+| 8 | Selection | Mask disabled | `Mask filter changes the rendered pole figure` |
+| 9 | Selection | Mask enabled | `Mask filter changes the rendered pole figure` |
+| 10 | Selection | Count and extract phase-one Euler angles | `Mask filter changes the rendered pole figure` |
+| 11 | Selection | No selected Euler angles in a phase; skip | *Not directly tested. No default fixture masks all orientations or has an empty phase.* |
+| 12 | Selection | No phase after background; empty outer loop | *Not directly tested. No fixture supplies only the background ensemble.* |
+| 13 | Selection | Extraction crosses the 65,536-tuple boundary | `real HDF5 65536-block discrete-count oracle` checks orientations on both sides of the block boundary |
+| 14 | Intensity | Count-array output disabled | `Mask filter changes the rendered pole figure` |
+| 15 | Intensity | Color count arrays with MRD normalization | `HexConvention choice reaches algorithm` |
+| 16 | Intensity | Color count arrays without MRD normalization | *Not directly tested. No Color fixture disables normalization.* |
+| 17 | Intensity | Discrete counts and southern-hemisphere reflection | `real HDF5 65536-block discrete-count oracle` checks literal bin counts and the three family sums |
+| 18 | Dispatch | Hexagonal_High intensity and RGB output | `HexConvention choice reaches algorithm` |
+| 19 | Dispatch | Cubic_High intensity | `real HDF5 65536-block discrete-count oracle` checks the cubic intensity histogram |
+| 20 | Dispatch | Cubic_Low intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 21 | Dispatch | Hexagonal_Low intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 22 | Dispatch | Trigonal_High intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 23 | Dispatch | Trigonal_Low intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 24 | Dispatch | Tetragonal_High intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 25 | Dispatch | Tetragonal_Low intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 26 | Dispatch | OrthoRhombic intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 27 | Dispatch | Monoclinic intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 28 | Dispatch | Triclinic intensity and composite dispatch | *Not directly tested. No current fixture selects this crystal class.* |
+| 29 | Dispatch | Unknown crystal structure; warn and omit intensity | *Not directly tested. Requires a selected phase with an unsupported crystal-structure value.* |
+| 30 | Intensity | Create arrays for phase numbers above 1 with the Cell Attribute Matrix tuple shape | `two populated phases preserve count array tuple shape` |
+| 31 | Intensity | Resize and populate phase metadata | *Not directly tested. Tests do not assert metadata values.* |
+| 32 | Output | Save RGB image geometry; resize and pack RGBA to RGB | `Discrete mode and marker radius reach algorithm` |
+| 33 | Output | Discard temporary image geometry | `two populated phases preserve count array tuple shape` |
+| 34 | Output | Disk output disabled | `Mask filter changes the rendered pole figure` |
+| 35 | Output | Disk output enabled; existing or newly created directory | *Not directly tested. Default fixtures disable disk output.* |
+| 36 | Output | Both composite outputs disabled | `two populated phases preserve count array tuple shape` |
+| 37 | Output | Compositor returns no image; skip | *Not directly tested. Requires a compositor failure fixture.* |
+| 38 | Validation | Image Size outside 128 to 8000, both limits included; error -680002 | `supported sampling dimensions` |
+| 39 | Validation | Discrete marker radius below 1; error -680003 | *Not directly tested. No invalid-radius fixture exists.* |
+| 40 | Validation | Material Name selection is a numeric DataArray; parameter error -211 | `Rejects a DataArray for Material Name` |
+| 41 | Validation | Mask instantiation fails; error -53900 | *Not directly tested. Requires a direct algorithm call that bypasses parameter validation.* |
+| 42 | Validation | Invalid hexagonal convention; error -680010 | *Not directly tested. Requires a value outside the two parameter choices.* |
+| 43 | Failure | Initial image AttributeMatrix resize fails | *Not directly tested. Requires an injected resize failure.* |
+| 44 | Failure | Phase read fails during the count scan | *Not directly tested. Requires an injected store read failure.* |
+| 45 | Failure | Phase read fails during the extraction scan | *Not directly tested. Requires an injected store read failure.* |
+| 46 | Failure | Euler read fails during the extraction scan | *Not directly tested. Requires an injected store read failure.* |
+| 47 | Failure | Creation of later-phase intensity array 1 fails | *Not directly tested. Requires a second material phase and an injected creation failure.* |
+| 48 | Failure | Creation of later-phase intensity array 2 fails | *Not directly tested. Requires a second material phase and an injected creation failure.* |
+| 49 | Failure | Creation of later-phase intensity array 3 fails | *Not directly tested. Requires a second material phase and an injected creation failure.* |
+| 50 | Failure | Transfer of intensity array 1 fails | *Not directly tested. Requires an injected store write failure.* |
+| 51 | Failure | Transfer of intensity array 2 fails | *Not directly tested. Requires an injected store write failure.* |
+| 52 | Failure | Transfer of intensity array 3 fails | *Not directly tested. Requires an injected store write failure.* |
+| 53 | Failure | Metadata resize fails | *Not directly tested. Requires an injected StringArray resize failure.* |
+| 54 | Failure | Composite AttributeMatrix resize fails | *Not directly tested. Requires an injected allocation or creation failure.* |
+| 55 | Failure | RGB array creation fails | *Not directly tested. Requires an injected allocation or creation failure.* |
+| 56 | Failure | RGB transfer fails | *Not directly tested. Requires an injected store write failure.* |
+| 57 | Failure | Output directory creation fails; error -67020 | *Not directly tested. Requires a filesystem failure fixture.* |
+| 58 | Failure | PNG writing fails; error -53900 | *Not directly tested. Requires a filesystem or writer failure fixture.* |
+| 59 | Conversion | SIMPL JSON conversion; preserve default output geometry | `SIMPL Backwards Compatibility` |
+| 60 | Validation | Color Intensity with Lambert Image Size outside 16 to 1024; error -680004 | `supported sampling dimensions` |
+| 61 | Validation | Color Intensity with Number of Colors outside 4 to 256; error -680005 | `supported sampling dimensions` |
+| 62 | Validation | Discrete mode; skip the Lambert Image Size and Number of Colors checks | `supported sampling dimensions` |
+| 63 | Preflight | Size the composite image geometry from the EbsdLib compositor layout | `composite dimensions use the measured X width` |
+| 64 | Dispatch | Cubic_High RGB output | *Not directly tested. The cubic count fixture disables composite output.* |
+| 65 | Geometry | Set composite and intensity geometry units to Unspecified | `HexConvention choice reaches algorithm` checks both geometry units |
 
 ## Test inventory
 
+All ten `TEST_CASE` definitions are in `src/Plugins/OrientationAnalysis/test/WritePoleFigureTest.cpp`. On 2026-12-07 the eight ordinary cases passed in both builds. Both hidden cases passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
+
 | Test case | Status | Notes |
 |-----------|--------|-------|
-| `Mask filter changes the rendered pole figure` | kept | Class 4 invariant: masked vs unmasked composite RGB differ by >1% of bytes. Consumes `Pole_Figure_Exemplars_v6`. Passes on EbsdLib 3.1.0. |
-| `HexConvention choice reaches algorithm` | kept | Class 4 invariant: X‖a vs X‖a* differ in both the intensity array and the composite RGB (both plumbing paths). Passes on EbsdLib 3.1.0. |
-| `Discrete mode and marker radius reach algorithm` | new-for-V&V | Class 4 invariant: Discrete vs Color composites differ; 1 px vs 10 px marker radii differ. Pins the GenerationAlgorithm and DiscreteMarkerRadius plumbing in CI (previously covered only by manual A/B renders). |
-| `supported sampling dimensions` | new (issue #1957) | Class 1 contract oracle: the user-specified inclusive ranges. For each of Image Size (128–8000, `-680002`), Lambert Image Size (16–1024, `-680004`) and Number of Colors (4–256, `-680005`), the value below the minimum and above the maximum fails with exactly that code, and both limits pass. Discrete accepts out-of-range Lambert and color values. Image Size 1 fails with `-680002`. Color Intensity accepts 8000/1024/256 together in preflight, and executes at 128/16/4 with a 128×128 count array. |
-| `SIMPL Backwards Compatibility` | kept | 6.4 + 6.5 SIMPL JSON → Arguments round-trip. The legacy `ImageFormat` key is intentionally not converted (D5). |
-| `Rejects a DataArray for Material Name` | added in #1833 | A synthetic scalar numeric array produces the array-kind validation error `-211` for `material_name_array_path`. |
-| `real HDF5 65536-block discrete-count oracle` | new-for-V&V | 29 assertions; Two selected cubic orientations straddle the 65,536-tuple extraction boundary: identity and a 45-degree Z rotation. A third phase-one orientation is masked out. Independent cubic family multiplicities give total discrete counts [12,24,16]. The complete 128×128 <001> count image (32×32 before issue #1957 set the minimum Image Size to 128) is compared with a constructed histogram: four center counts, four cardinal equatorial poles, and four diagonal poles after the documented row flip. This Class 1 numerical oracle supplements the historical expert-visual renderer verification. |
-| `two populated phases preserve count array tuple shape` | new-for-V&V | Synthetic Class 4 structural invariant: two identity orientations in two cubic phases, discrete counts, image size 128, Lambert size 64. Checks in-memory inputs/outputs, matrix shape `{1,128,128}`, six Float64 array tuple shapes and scalar component shapes, and whole-DataStructure tuple inheritance. No archive or image file is used. Passes in in-core and out-of-core Release builds. |
-| `real HDF5 two populated phases preserve count array tuple shape` | new-for-V&V | Same synthetic structural oracle with forced out-of-core storage. Requires the registered `HDF5-OOC` manager and that format on all three numeric inputs and all six outputs. Runs through `OrientationAnalysisOocStoreContracts`; passes in the out-of-core Release build. |
-
-OOC recertification (2026-09-21): 4/4 entries pass in both DREAM3DNX CTest selections. The hidden `real HDF5 65536-block discrete-count oracle` passes 29 assertions. Two selected cubic orientations straddle the 65,536-tuple extraction boundary: identity and a 45-degree Z rotation. A third phase-one orientation is masked out. Independent cubic family multiplicities give total discrete counts [12,24,16]. The complete 32×32 <001> count image is compared with a constructed histogram: four center counts, four cardinal equatorial poles, and four diagonal poles after the documented row flip. This Class 1 numerical oracle supplements the historical expert-visual renderer verification. Upstream oracle expectations are retained. This campaign changes no production algorithms or historical sign-offs and claims no new legacy binary comparison.
-
-Issue #1957 (2026-11-12) moved the hidden oracle from a 32×32 to a 128×128 image, the new minimum Image Size. The expected indices were derived again by hand: half size 64, radial scale 63, stored row = 127 − y. The center is (64,63); the cardinal poles are at x = 1 and x = 127 on row 63 and at x = 64 on rows 0 and 126; the diagonal poles are at x = 20 and x = 108 on rows 19 and 107 (63 × 0.7071 = 44.5, truncated to 44). The family sums [12,24,16] do not change. The test compiles, but it has not been re-run in an out-of-core build since this change. The 2026-09-21 result above is for the 32×32 version.
+| `OrientationAnalysis::WritePoleFigureFilter: Mask filter changes the rendered pole figure` | kept | Compares masked and unmasked RGB arrays. Requires equal nonzero sizes and more than 1% differing components. |
+| `OrientationAnalysis::WritePoleFigureFilter: HexConvention choice reaches algorithm` | kept | Checks Unspecified units on both geometries and more than 1% differing basal-intensity pixels and RGB components between the two basis choices. |
+| `OrientationAnalysis::WritePoleFigureFilter: Discrete mode and marker radius reach algorithm` | new-for-V&V | Compares Color with Discrete, and discrete radii of 1 and 10 pixels. Requires more than 1% differing RGB components in each comparison. |
+| `OrientationAnalysis::WritePoleFigureFilter: real HDF5 65536-block discrete-count oracle` | new-for-V&V | Hidden fixture. Constructs two selected cubic orientations across the 65,536-tuple boundary and masks a third. Asserts count sums [12, 24, 16] and the full 128×128 <001> histogram. The expected indices were derived again by hand when the minimum Image Size became 128. |
+| `OrientationAnalysis::WritePoleFigureFilter: two populated phases preserve count array tuple shape` | kept | Added by #1919. Synthetic fixture with one identity orientation in each of two Cubic_High phases, Discrete counts, Image Size 128 and in-memory stores. Requires all six count arrays to have tuple shape `{1, 128, 128}`, 16,384 tuples and component shape `{1}`. Fails before the D11 correction. |
+| `OrientationAnalysis::WritePoleFigureFilter: real HDF5 two populated phases preserve count array tuple shape` | kept | Added by #1919. Hidden fixture. Same checks as the in-memory case. Requires `HDF5-OOC` stores for all three numeric inputs and all six count arrays. |
+| `OrientationAnalysis::WritePoleFigureFilter: composite dimensions use the measured X width` | kept | Added by #1973. Requires `{580, 176, 1}` at Image Size 128, Horizontal, in preflight and execution (D12). The expected width comes from the embedded Lato Bold font table. |
+| `OrientationAnalysis::WritePoleFigureFilter: supported sampling dimensions` | kept | Added by #1973. Checks each limit of Image Size, Lambert Image Size and Number of Colors, and one value past each limit. Checks that Discrete ignores the Lambert and color limits, that one preflight reports all three errors, and that Color Intensity executes at 128/16/4 (D10). |
+| `OrientationAnalysis::WritePoleFigureFilter: Rejects a DataArray for Material Name` | kept | Added by #2006. Selects a scalar numeric array for Material Name. Requires error `-211` for `material_name_array_path`. |
+| `OrientationAnalysis::WritePoleFigureFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 fixtures. Checks the converted rendering settings, input paths, disk output settings and default PoleFigure geometry path (D7). |
 
 ## Exemplar archive
 
-- **Archive:** `Pole_Figure_Exemplars_v6.tar.gz` (inputs only — 502 hex-Ti orientations + 251/251 mask + crystal structures + phase names).
-- **SHA512:** *(see `test/CMakeLists.txt` `download_test_data(... Pole_Figure_Exemplars_v6.tar.gz ...)`)*
+- **Archive:** `Pole_Figure_Exemplars_v6.tar.gz`
+- **SHA512:** `23ad8853c38c66f498c7a9c43d6152419506b2bcb6c7e4854728dd3ad81efd309541981bf703ad9b0a1e9b506a0098da918599d5209cb06353281d9cecf39223`
 - **Provenance:** `src/Plugins/OrientationAnalysis/vv/provenance/WritePoleFigureFilter.md`
-- No baked image exemplar: pixel-level reproduction is owned by EbsdLib upstream; duplicating it here couples simplnx CI to EbsdLib byte-identity (the source of prior v5 baseline drift).
 
-## Deviations from DREAM3D 6.5.171
+## Deviations from DREAM.3D v6.5.171
 
-Established by expert (Class 5) visual comparison on hex and cubic; 6.5.171 matches the patched local legacy build. Full renders archived to OneDrive; regeneration scripts committed under `Code_Review/vv/WritePoleFigure/`. D1–D5 describe cosmetic, labeling, rendering or output-format choices. D6 records the supported sampling ranges introduced by issue #1957, based on legacy source inspection.
+See `vv/deviations/WritePoleFigureFilter.md` for the root cause, affected users and recommendation. This table lists Part 1 only.
 
-- `WritePoleFigureFilter-D1` — axis labels `X`/`Y` (legacy) → `A1`/`A2` (SIMPLNX). Cosmetic.
-- `WritePoleFigureFilter-D2` — font/text-metrics differ (libharu Helvetica → EbsdLib canvas_ity). Library, cosmetic.
-- `WritePoleFigureFilter-D3` — hex/trig per-figure family labels differ but name symmetry-equivalent families. Cosmetic.
-- `WritePoleFigureFilter-D4` — Discrete markers: filled circles (configurable radius) → intentional rendering improvement over legacy single black pixels.
-- `WritePoleFigureFilter-D5` — legacy Image Format choice (tif/bmp/png/pdf) dropped; SIMPLNX always writes PNG. The legacy `ImageFormat` key is not converted from SIMPL JSON.
-
-- `WritePoleFigureFilter-D6` — converted legacy sampling values outside the supported ranges now fail preflight; users must change the values.
-
-See `vv/deviations/WritePoleFigureFilter.md`.
+| Deviation | Observed difference |
+|-----------|---------------------|
+| `WritePoleFigureFilter-D1` | Sample-axis labels change from X/Y to A1/A2. |
+| `WritePoleFigureFilter-D2` | Font shapes and text spacing differ. |
+| `WritePoleFigureFilter-D3` | Hexagonal and trigonal family-label conventions differ. |
+| `WritePoleFigureFilter-D4` | Discrete plots use filled-circle markers with a configurable radius. |
+| `WritePoleFigureFilter-D5` | Disk output changes from PDF to PNG; SIMPLNX also offers image geometry and count arrays. |
+| `WritePoleFigureFilter-D10` | Preflight rejects sampling values outside the supported ranges, which DREAM.3D v6.5.171 accepted. |
