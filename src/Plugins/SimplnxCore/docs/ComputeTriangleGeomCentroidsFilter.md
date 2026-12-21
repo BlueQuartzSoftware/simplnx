@@ -24,6 +24,10 @@ A **Face Labels** value of -1 indicates the exterior of the sample (the triangle
 
 Centroid coordinates are reported in the **geometry length units** of the **Triangle Geometry** vertices (for example, micrometers if the mesh coordinates are stored in micrometers).
 
+### Output size during preflight
+
+The selected Feature Attribute Matrix can grow to include a larger face label. For a nonempty label array, preflight shows **Execution-dependent** for the resulting table size. Each centroid still has three components.
+
 ### Required Input Sources
 
 - **Triangle Geometry** -- a surface mesh, typically produced by a surface-meshing filter such as [Create Surface Mesh (Surface Nets)](SurfaceNetsFilter.md) or [Create Surface Mesh (QuickMesh)](QuickSurfaceMeshFilter.md).

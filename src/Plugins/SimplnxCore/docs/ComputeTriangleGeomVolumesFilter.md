@@ -28,6 +28,10 @@ This method only yields a correct value for a **watertight** (closed, gap-free) 
 
 Volume is reported in **cubed geometry length units** (length^3), using whatever length unit the **Triangle Geometry** vertices are stored in (for example, micrometers^3 if the mesh coordinates are in micrometers).
 
+### Output size during preflight
+
+For a nonempty label array, preflight shows **Execution-dependent** for the resulting feature table size. This applies to every array in the table. An empty label array preserves the current table dimensions.
+
 ### Required Input Sources
 
 - **Triangle Geometry** -- a closed (watertight) surface mesh, typically produced by a surface-meshing filter such as [Create Surface Mesh (Surface Nets)](SurfaceNetsFilter.md) or [Create Surface Mesh (QuickMesh)](QuickSurfaceMeshFilter.md).

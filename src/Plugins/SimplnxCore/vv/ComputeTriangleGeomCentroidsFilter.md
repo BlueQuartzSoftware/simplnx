@@ -38,6 +38,8 @@ For worked instances see `src/Plugins/OrientationAnalysis/vv/BadDataNeighborOrie
 
 ## Oracle
 
+The periodic fixture starts with either one row or five rows. Preflight leaves the original table intact and defers the output row count. Both cases resolve five rows and use the same centroid oracle.
+
 *Class:* **1 (Analytical)** + **4 (Invariant)**
 
 *Applied:* A hand-built triangle mesh on periodic domain X∈[0,4] (all z=0, one distinct y per feature, so only X trips the periodic condition). Expected minimum-image centroids derived by hand via the largest-empty-gap method: F1 non-wrapping (2,1,0); F2 symmetric wrap (0,2,0); F3 asymmetric wrap (3.625,3,0) — **the discriminating case: the old constant offset yields 4.625, outside the domain**; F4 domain-filling → arithmetic-mean fallback (2,1,0). Class 4: every non-empty centroid lies within the geometry bounding box.

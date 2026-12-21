@@ -78,6 +78,24 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve
   args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_FaceLabelsArrayPath_Key, k_FaceLabelsPath);
   args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_FeatureAttributeMatrixPath_Key, k_FeatureAttributeMatrixPath);
   args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_VolumesArrayName_Key, k_VolumesArrayName);
+  const auto preflight = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview(data);
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& table = unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAttributeMatrixPath);
+  const auto& projected = unit_test::GetRequiredData<Float32ArrayType>(preview, k_FeatureAttributeMatrixPath.createChildPath(k_VolumesArrayName));
+  if(faceCount == 0)
+  {
+    CHECK(table.getShape().compareShape(featuresPtr->getShape()) == ShapeComparison::Equal);
+    CHECK(projected.getTupleShape().compareShape(featuresPtr->getShape()) == ShapeComparison::Equal);
+  }
+  else
+  {
+    CHECK_FALSE(table.getNumberOfTuples().has_value());
+    CHECK_FALSE(projected.getNumberOfTuples().has_value());
+    CHECK_FALSE(unit_test::GetRequiredData<Int32ArrayType>(preview, k_FeatureAttributeMatrixPath.createChildPath("Tags")).getNumberOfTuples().has_value());
+  }
   const auto result = filter.execute(data, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
 

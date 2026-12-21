@@ -167,6 +167,15 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-co
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, analytical_fixtures::k_FeatureAMPath).getNumberOfTuples().has_value());
+    const auto& projected = unit_test::GetRequiredData<IDataArray>(preview, analytical_fixtures::k_OutputFeaturePath);
+    CHECK_FALSE(projected.getNumberOfTuples().has_value());
+    CHECK(projected.getNumberOfComponents() == 1);
+    CHECK(RequireTupleCount(unit_test::GetRequiredData<AttributeMatrix>(dataStructure, analytical_fixtures::k_FeatureAMPath).getNumberOfTuples()) == 1);
+
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     REQUIRE(executeResult.result.warnings().empty()); // Class 4: 0 warnings when all features are consistent

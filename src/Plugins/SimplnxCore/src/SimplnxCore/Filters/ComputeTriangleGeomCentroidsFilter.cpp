@@ -4,6 +4,7 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
@@ -104,6 +105,13 @@ IFilter::PreflightResult ComputeTriangleGeomCentroidsFilter::preflightImpl(const
     DataPath createdArrayPath = pFeatureAttributeMatrixPath.createChildPath(createdArrayName);
     auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, featureAttrMatrixPtr->getShape(), std::vector<usize>{3}, createdArrayPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
+  }
+
+  // The existing table is the execution input. Only its post-filter shape depends on the labels.
+  const auto labelCount = dataStructure.getDataRefAs<IDataArray>(pFaceLabelsArrayPath).getNumberOfTuples();
+  if(!labelCount.has_value() || labelCount->value != 0)
+  {
+    resultOutputActions.value().appendExecutionDependentPath(pFeatureAttributeMatrixPath);
   }
 
   // No preflight updated values are generated in this filter
