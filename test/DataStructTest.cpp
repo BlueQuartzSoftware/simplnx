@@ -3518,6 +3518,8 @@ TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[
   class PendingStringStore : public EmptyStringStore
   {
   public:
+    using EmptyStringStore::operator=;
+
     const TupleShapeType& getTupleShape() const override
     {
       return m_Shape;
