@@ -4,9 +4,11 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -70,6 +72,34 @@ Arguments CreateBinCountClusteringFixture(DataStructure& dataStructure, int32 nu
   args.insertOrAssign(ComputeFeatureClusteringFilter::k_CellEnsembleAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"BinCountGeometry", "Ensembles"})));
   args.insertOrAssign(ComputeFeatureClusteringFilter::k_BiasedFeaturesArrayPath_Key, std::make_any<DataPath>(featuresPath.createChildPath("Biased")));
   return args;
+}
+
+/**
+ * @brief Executes the filter, requires the expected distance-range error, and checks that every output keeps its initial value.
+ */
+void CheckDistanceRangeError(DataStructure& dataStructure, const Arguments& args, int32 expectedCode)
+{
+  const auto result = ComputeFeatureClusteringFilter{}.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  REQUIRE(result.result.errors().front().code == expectedCode);
+
+  const DataPath ensembles({"BinCountGeometry", "Ensembles"});
+  for(const std::string arrayName : {"RDF", "RDFMaxMinDistances"})
+  {
+    const auto& array = dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath(arrayName));
+    for(const auto value : array)
+    {
+      CHECK(value == 0.0F);
+    }
+  }
+  const auto& clustering = dataStructure.getDataRefAs<NeighborList<float32>>(DataPath({"BinCountGeometry", "Features", "ClusteringList"}));
+  REQUIRE(clustering.getNumberOfLists() == 4);
+  for(int32 feature = 0; feature < 4; feature++)
+  {
+    CHECK(clustering.getListSize(feature) == 0);
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
 
@@ -288,6 +318,26 @@ TEST_CASE("SimplnxCore::ComputeFeatureClustering: invalid bins execute leaves da
   CHECK(std::vector<float32>(centroids.begin(), centroids.end()) == originalCentroids);
   CHECK(std::vector<bool>(biased.begin(), biased.end()) == originalBiased);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureClustering: phase has no feature pairs", "[SimplnxCore][ComputeFeatureClustering]")
+{
+  DataStructure dataStructure;
+  const Arguments args = CreateBinCountClusteringFixture(dataStructure, 4);
+  auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"}));
+  phases[1] = GENERATE(0, 1);
+  phases[2] = 0;
+  phases[3] = 0;
+  CheckDistanceRangeError(dataStructure, args, -54097);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureClustering: phase has one distinct pair distance", "[SimplnxCore][ComputeFeatureClustering]")
+{
+  DataStructure dataStructure;
+  const Arguments args = CreateBinCountClusteringFixture(dataStructure, 4);
+  auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"}));
+  phases[3] = 0;
+  CheckDistanceRangeError(dataStructure, args, -54098);
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureClustering: RDF cache indices", "[SimplnxCore][ComputeFeatureClustering]")

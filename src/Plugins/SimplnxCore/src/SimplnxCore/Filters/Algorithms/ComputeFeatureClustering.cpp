@@ -13,6 +13,9 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_NoPairDistances = -54097;
+constexpr int32 k_EqualPairDistances = -54098;
+
 /**
  * @brief Creates a normalized random-reference distance distribution.
  * @param minDistance Identifies the first RDF distance.
@@ -268,6 +271,17 @@ Result<> ComputeFeatureClustering::operator()()
         min = std::min(value, min);
       }
     }
+  }
+
+  // Each distance is binned by its offset from min in steps of (max - min) / number_of_bins.
+  // That needs at least one pair distance and two distinct distances.
+  if(std::ranges::all_of(clusters, [](const auto& distances) { return distances.empty(); }))
+  {
+    return MakeErrorResult(k_NoPairDistances, fmt::format("Phase {} must contain at least two features to compute pairwise centroid distances.", m_InputValues->phase_number));
+  }
+  if(max <= min)
+  {
+    return MakeErrorResult(k_EqualPairDistances, fmt::format("Phase {} must have at least two distinct pairwise centroid distances to compute the RDF.", m_InputValues->phase_number));
   }
 
   const float32 stepSize = (max - min) / m_InputValues->number_of_bins;
