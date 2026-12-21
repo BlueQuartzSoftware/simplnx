@@ -260,7 +260,23 @@ void RunSparseTypeOracle(unit_test::AlgorithmTestScope& scope)
       const bool empty = id == 0 || id == 3;
       const float64 lo = id == 2 ? 2 : 0;
       const std::vector<float64> automatic = empty ? std::vector<float64>(5, fixtures::k_Nan) : std::vector<float64>{lo, lo + 0.25, lo + 0.5, lo + 0.75, lo + 1};
-      const std::vector<uint64> counts = empty ? std::vector<uint64>(4) : (!custom ? std::vector<uint64>{1, 0, 0, 1} : (id == 2 ? std::vector<uint64>{0, 0, 1, 1} : std::vector<uint64>{1, 1, 0, 0}));
+      std::vector<uint64> counts;
+      if(empty)
+      {
+        counts.resize(4);
+      }
+      else if(!custom)
+      {
+        counts = {1, 0, 0, 1};
+      }
+      else if(id == 2)
+      {
+        counts = {0, 0, 1, 1};
+      }
+      else
+      {
+        counts = {1, 1, 0, 0};
+      }
       CheckRow(data, 5, id, {.counts = counts, .edges = custom ? edges : automatic, .modes = {}}, false, false, custom ? "Custom" : "Histograms");
     }
   }

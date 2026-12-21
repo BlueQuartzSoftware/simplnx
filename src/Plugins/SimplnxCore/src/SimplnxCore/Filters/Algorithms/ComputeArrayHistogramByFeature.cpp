@@ -494,7 +494,11 @@ public:
         RecordType right;
         std::memcpy(&left, lhs.data(), sizeof(left));
         std::memcpy(&right, rhs.data(), sizeof(right));
-        return left < right ? -1 : (right < left ? 1 : 0);
+        if(left < right)
+        {
+          return -1;
+        }
+        return right < left ? 1 : 0;
       };
       auto provider = data_store_utilities::GetIOCollection().createExternalSort(config);
       if(provider.valid())
@@ -987,7 +991,7 @@ struct Compute
     // shared domain, stream buffers and the bounded sort stack have fixed allowances.
     const uint64 edgeBudget = (static_cast<uint64>(input.bins) + 1) * (sizeof(float64) + sizeof(int16) + sizeof(T));
     constexpr uint64 k_InputBytes = sizeof(T) + sizeof(int32) + std::max(sizeof(bool), sizeof(uint8));
-    constexpr uint64 k_SortBytes = std::max(k_InputBytes + sizeof(Record<T>) + 2 * sizeof(uint64), 3 * sizeof(Record<T>));
+    constexpr uint64 k_SortBytes = std::max<uint64>(k_InputBytes + sizeof(Record<T>) + 2 * sizeof(uint64), 3 * sizeof(Record<T>));
     const uint64 rowBytes = 24 * static_cast<uint64>(input.bins) + edgeBudget + k_Fixed;
     auto& manager = CacheMemoryBudgetManager::Instance();
     const usize size = input.values.getIDataStoreRef().getSize();
