@@ -9,7 +9,8 @@ namespace nx::core
 {
 /**
  * @class ComputeGBCDFilter
- * @brief This filter will ....
+ * @brief Computes a grain boundary character distribution for each phase.
+ * The angular spacing ranges from 2 to 180 degrees, inclusive.
  */
 class ORIENTATIONANALYSIS_EXPORT ComputeGBCDFilter : public IFilter
 {

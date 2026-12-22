@@ -394,9 +394,7 @@ Result<> ComputeGBCD::operator()()
   std::vector<float64> normalsBuf(triangleChunkSize * 3);
   std::vector<float64> areasBuf(triangleChunkSize);
 
-  // Local GBCD histogram accumulator. Size is bounded by totalPhases *
-  // totalGBCDBins (determined by angular resolution, not by cell count),
-  // so it fits in RAM even for multi-phase datasets.
+  // The accumulator holds every phase, even when the output is stored on disk.
   const usize gbcdTotalElements = gbcd.getSize();
   std::vector<float64> gbcdBuf(gbcdTotalElements, 0.0);
 
@@ -489,7 +487,9 @@ Result<> ComputeGBCD::operator()()
           {
             hemisphere = 1;
           }
-          usize gbcdIdx = (phase * totalGBCDBins) + (2 * sizeGbcd.m_gbcd_bins[gbcdBinIdx] + hemisphere);
+          // At 2 degrees, the phase 2 offset exceeds int32 even though each phase fits.
+          const usize phaseOffset = static_cast<usize>(phase) * static_cast<usize>(totalGBCDBins);
+          const usize gbcdIdx = phaseOffset + (2 * sizeGbcd.m_gbcd_bins[gbcdBinIdx] + hemisphere);
           gbcdBuf[gbcdIdx] += area;
           totalFaceArea[phase] += area;
         }
