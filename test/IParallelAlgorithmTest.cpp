@@ -43,11 +43,6 @@ public:
   MockOocDataStore& operator=(MockOocDataStore&&) = delete;
   ~MockOocDataStore() noexcept override = default;
 
-  MockOocDataStore(const MockOocDataStore&) = default;
-  MockOocDataStore(MockOocDataStore&&) = default;
-  MockOocDataStore& operator=(const MockOocDataStore&) = delete;
-  MockOocDataStore& operator=(MockOocDataStore&&) = delete;
-
   IDataStore::StoreType getStoreType() const override
   {
     return IDataStore::StoreType::OutOfCore;

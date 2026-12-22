@@ -15,10 +15,10 @@ public:
    */
   DataIOManager();
   ~DataIOManager() noexcept override;
-  DataIOManager(const DataIOManager&) = default;
-  DataIOManager(DataIOManager&&) = default;
-  DataIOManager& operator=(const DataIOManager&) = default;
-  DataIOManager& operator=(DataIOManager&&) = default;
+  DataIOManager(const DataIOManager&) = delete;
+  DataIOManager(DataIOManager&&) = delete;
+  DataIOManager& operator=(const DataIOManager&) = delete;
+  DataIOManager& operator=(DataIOManager&&) = delete;
 
   /**
    * @brief Returns the format name for the IDataIOManager as a string.
