@@ -27,6 +27,10 @@ public:
   RenamedMessage(Pipeline* pipeline, std::string newName, std::string oldName);
 
   ~RenamedMessage() override;
+  RenamedMessage(const RenamedMessage&) = default;
+  RenamedMessage(RenamedMessage&&) = default;
+  RenamedMessage& operator=(const RenamedMessage&) = default;
+  RenamedMessage& operator=(RenamedMessage&&) = default;
 
   /**
    * @brief Returns the Pipeline's new name.

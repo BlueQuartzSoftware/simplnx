@@ -33,7 +33,34 @@ public:
 
   NeighborList() = default;
 
+  ~NeighborList() override = default;
   NeighborList(const NeighborList& other);
+
+  /**
+   * @brief Copies another NeighborList instead of moving it. The source can still be registered in a DataStructure, so
+   * it keeps its store, and both lists share that store.
+   * @param other NeighborList to copy.
+   */
+  NeighborList(NeighborList&& other) noexcept(false);
+
+  /**
+   * @brief Replaces this destination's values with an independent copy.
+   * @param rhs Source list whose values and tuple shape to copy.
+   * @return This destination list.
+   * @throws std::runtime_error If this destination has no DataStructure path or copy selection fails.
+   * @throws std::bad_alloc If allocation fails.
+   *
+   * The first available path in parent order supplies policy context. Tuple count times sizeof(T) is the lower-bound size estimate.
+   * A failure leaves the original store unchanged.
+   */
+  NeighborList& operator=(const NeighborList& rhs);
+
+  /**
+   * @brief Move assignment operator.
+   * @param rhs The NeighborList to move from
+   * @return NeighborList& Reference to this NeighborList
+   */
+  NeighborList& operator=(NeighborList&& rhs) noexcept;
 
   /**
    * @brief Creates a new NeighborList in the specified DataStructure with the given tuple shape.
@@ -76,8 +103,6 @@ public:
    * @return NeighborList<T>* Pointer to the imported NeighborList, or nullptr if import failed
    */
   static NeighborList* Import(DataStructure& dataStructure, const std::string& name, IdType importId, const std::shared_ptr<StoreType>& dataStore, const std::optional<IdType>& parentId = {});
-
-  ~NeighborList() override = default;
 
   /**
    * @brief Returns a shallow copy of the NeighborList without copying data.
@@ -455,25 +480,6 @@ public:
    * @return const_iterator Const iterator past the last neighbor list
    */
   const_iterator cend() const;
-
-  /**
-   * @brief Replaces this destination's values with an independent copy.
-   * @param rhs Source list whose values and tuple shape to copy.
-   * @return This destination list.
-   * @throws std::runtime_error If this destination has no DataStructure path or copy selection fails.
-   * @throws std::bad_alloc If allocation fails.
-   *
-   * The first available path in parent order supplies policy context. Tuple count times sizeof(T) is the lower-bound size estimate.
-   * A failure leaves the original store unchanged.
-   */
-  NeighborList& operator=(const NeighborList& rhs);
-
-  /**
-   * @brief Move assignment operator.
-   * @param rhs The NeighborList to move from
-   * @return NeighborList& Reference to this NeighborList
-   */
-  NeighborList& operator=(NeighborList&& rhs) noexcept;
 
 protected:
   /**

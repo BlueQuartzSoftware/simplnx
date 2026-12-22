@@ -99,5 +99,12 @@ public:
    * @return A valid result or a read-only, capacity, storage, or cancellation error.
    */
   virtual Result<> resize(uint64 recordCount, const std::atomic_bool& shouldCancel) = 0;
+
+protected:
+  ITemporaryRecordStore() = default;
+  ITemporaryRecordStore(const ITemporaryRecordStore&) = default;
+  ITemporaryRecordStore(ITemporaryRecordStore&&) noexcept = default;
+  ITemporaryRecordStore& operator=(const ITemporaryRecordStore&) = default;
+  ITemporaryRecordStore& operator=(ITemporaryRecordStore&&) noexcept = default;
 };
 } // namespace nx::core

@@ -314,7 +314,9 @@ public:
   void clear();
 
   CacheMemoryBudgetManager(const CacheMemoryBudgetManager&) = delete;
+  CacheMemoryBudgetManager(CacheMemoryBudgetManager&&) = delete;
   CacheMemoryBudgetManager& operator=(const CacheMemoryBudgetManager&) = delete;
+  CacheMemoryBudgetManager& operator=(CacheMemoryBudgetManager&&) = delete;
 
 private:
   CacheMemoryBudgetManager();

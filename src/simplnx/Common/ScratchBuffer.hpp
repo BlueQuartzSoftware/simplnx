@@ -27,9 +27,11 @@ public:
   {
   }
 
+  ~ScratchBuffer() noexcept = default;
+
   ScratchBuffer(const ScratchBuffer&) = delete;
-  ScratchBuffer& operator=(const ScratchBuffer&) = delete;
   ScratchBuffer(ScratchBuffer&&) noexcept = default;
+  ScratchBuffer& operator=(const ScratchBuffer&) = delete;
   ScratchBuffer& operator=(ScratchBuffer&&) noexcept = default;
 
   T* data()
@@ -81,8 +83,9 @@ public:
   {
   }
 
+  ~ScratchBuffer() noexcept = default;
+
   ScratchBuffer(const ScratchBuffer&) = delete;
-  ScratchBuffer& operator=(const ScratchBuffer&) = delete;
 
   ScratchBuffer(ScratchBuffer&& other) noexcept
   : m_Data(std::move(other.m_Data))
@@ -90,6 +93,7 @@ public:
   {
   }
 
+  ScratchBuffer& operator=(const ScratchBuffer&) = delete;
   ScratchBuffer& operator=(ScratchBuffer&& other) noexcept
   {
     if(this != &other)

@@ -97,5 +97,12 @@ public:
   virtual Result<uint64> read(uint64 recordOffset, uint64 recordCount, nonstd::span<std::byte> records, const std::atomic_bool& shouldCancel) const = 0;
 
   virtual uint64 recordCount() const = 0;
+
+protected:
+  IExternalSort() = default;
+  IExternalSort(const IExternalSort&) = default;
+  IExternalSort(IExternalSort&&) noexcept = default;
+  IExternalSort& operator=(const IExternalSort&) = default;
+  IExternalSort& operator=(IExternalSort&&) noexcept = default;
 };
 } // namespace nx::core

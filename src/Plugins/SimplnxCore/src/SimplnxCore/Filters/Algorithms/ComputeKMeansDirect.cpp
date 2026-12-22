@@ -88,7 +88,9 @@ public:
   ~ComputeKMeansTemplate() = default;
 
   ComputeKMeansTemplate(const ComputeKMeansTemplate&) = delete;
-  void operator=(const ComputeKMeansTemplate&) = delete;
+  ComputeKMeansTemplate(ComputeKMeansTemplate&&) noexcept = delete;
+  ComputeKMeansTemplate& operator=(const ComputeKMeansTemplate&) = delete;
+  ComputeKMeansTemplate& operator=(ComputeKMeansTemplate&&) noexcept = delete;
 
   // -----------------------------------------------------------------------------
   /**

@@ -63,6 +63,11 @@ public:
 
   virtual ~CalculateTriangleGroupCurvatures();
 
+  CalculateTriangleGroupCurvatures(const CalculateTriangleGroupCurvatures&) = default;
+  CalculateTriangleGroupCurvatures(CalculateTriangleGroupCurvatures&&) noexcept = default;
+  CalculateTriangleGroupCurvatures& operator=(const CalculateTriangleGroupCurvatures&) = delete;
+  CalculateTriangleGroupCurvatures& operator=(CalculateTriangleGroupCurvatures&&) noexcept = delete;
+
   /**
    * @brief Fits curvature to the selected triangle group.
    * A triangle without a usable tangent frame gets NaN in every requested output and contributes to the filter warning.

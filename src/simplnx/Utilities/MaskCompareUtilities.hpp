@@ -23,6 +23,7 @@ namespace nx::core::mask_compare_utilities
  */
 struct MaskCompare
 {
+  MaskCompare() = default;
   virtual ~MaskCompare() noexcept = default;
 
   /**
@@ -57,6 +58,12 @@ struct MaskCompare
   virtual usize getNumberOfComponents() const = 0;
 
   virtual usize countTrueValues() const = 0;
+
+protected:
+  MaskCompare(const MaskCompare&) = default;
+  MaskCompare(MaskCompare&&) = default;
+  MaskCompare& operator=(const MaskCompare&) = default;
+  MaskCompare& operator=(MaskCompare&&) = default;
 };
 
 struct BoolMaskCompare : public MaskCompare
@@ -66,6 +73,10 @@ struct BoolMaskCompare : public MaskCompare
   {
   }
   ~BoolMaskCompare() noexcept override = default;
+  BoolMaskCompare(const BoolMaskCompare&) = default;
+  BoolMaskCompare(BoolMaskCompare&&) = default;
+  BoolMaskCompare& operator=(const BoolMaskCompare&) = delete;
+  BoolMaskCompare& operator=(BoolMaskCompare&&) = delete;
 
   AbstractDataStore<bool>& m_data_store;
   bool bothTrue(usize indexA, usize indexB) const override
@@ -106,6 +117,10 @@ struct UInt8MaskCompare : public MaskCompare
   {
   }
   ~UInt8MaskCompare() noexcept override = default;
+  UInt8MaskCompare(const UInt8MaskCompare&) = default;
+  UInt8MaskCompare(UInt8MaskCompare&&) = default;
+  UInt8MaskCompare& operator=(const UInt8MaskCompare&) = delete;
+  UInt8MaskCompare& operator=(UInt8MaskCompare&&) = delete;
 
   AbstractDataStore<uint8>& m_data_store;
   bool bothTrue(usize indexA, usize indexB) const override

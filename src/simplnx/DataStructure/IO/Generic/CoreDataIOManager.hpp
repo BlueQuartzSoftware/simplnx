@@ -33,6 +33,10 @@ public:
    * @brief Destroys the core data I/O manager.
    */
   ~CoreDataIOManager() noexcept override;
+  CoreDataIOManager(const CoreDataIOManager&) = delete;
+  CoreDataIOManager(CoreDataIOManager&&) = delete;
+  CoreDataIOManager& operator=(const CoreDataIOManager&) = delete;
+  CoreDataIOManager& operator=(CoreDataIOManager&&) = delete;
 
   /**
    * @brief Returns the reserved explicit in-memory format name.

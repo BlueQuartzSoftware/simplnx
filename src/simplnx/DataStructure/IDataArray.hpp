@@ -15,6 +15,8 @@ public:
   static constexpr StringLiteralType k_TypeName = "IDataArray";
 
   ~IDataArray() override = default;
+  IDataArray& operator=(const IDataArray&) = delete;
+  IDataArray& operator=(IDataArray&&) noexcept = delete;
 
   /**
    * @brief Returns the tuple shape.
@@ -189,5 +191,7 @@ protected:
   : IArray(dataStructure, std::move(name), importId)
   {
   }
+  IDataArray(const IDataArray&) = default;
+  IDataArray(IDataArray&&) noexcept = default;
 };
 } // namespace nx::core

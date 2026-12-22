@@ -56,6 +56,13 @@ public:
   };
 
   /**
+   * @brief Destroys the BaseGroup and removes it from the list of it's
+   * children's known parents. If a child no longer has any parents, the
+   * DataObject is destroyed.
+   */
+  ~BaseGroup() override;
+
+  /**
    * @brief Copy constructor creates a BaseGroup as a shallow copy of the
    * provided group.
    * @param other The BaseGroup to copy from
@@ -69,12 +76,8 @@ public:
    */
   BaseGroup(BaseGroup&& other) noexcept;
 
-  /**
-   * @brief Destroys the BaseGroup and removes it from the list of it's
-   * children's known parents. If a child no longer has any parents, the
-   * DataObject is destroyed.
-   */
-  ~BaseGroup() override;
+  BaseGroup& operator=(const BaseGroup&) = delete;
+  BaseGroup& operator=(BaseGroup&&) noexcept = delete;
 
   /**
    * @brief Returns an enumeration of the class or subclass. Used for quick comparison or type deduction

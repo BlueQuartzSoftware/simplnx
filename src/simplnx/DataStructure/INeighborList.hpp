@@ -20,6 +20,8 @@ public:
   static constexpr StringLiteralType k_TypeName = "INeighborList";
 
   ~INeighborList() noexcept override;
+  INeighborList& operator=(const INeighborList&) = delete;
+  INeighborList& operator=(INeighborList&&) noexcept = delete;
 
   /**
    * @brief Returns a pointer to the array's IListStore.
@@ -180,6 +182,8 @@ protected:
    * @param importId
    */
   INeighborList(DataStructure& dataStructure, const std::string& name, IdType importId);
+  INeighborList(const INeighborList&) = default;
+  INeighborList(INeighborList&&) noexcept = default;
 
 private:
   std::string m_NumNeighborsArrayName;

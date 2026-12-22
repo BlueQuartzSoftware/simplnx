@@ -709,6 +709,11 @@ class PythonPlugin : public AbstractPlugin
 public:
   ~PythonPlugin() noexcept override = default;
 
+  PythonPlugin(const PythonPlugin&) = default;
+  PythonPlugin(PythonPlugin&&) = default;
+  PythonPlugin& operator=(const PythonPlugin&) = default;
+  PythonPlugin& operator=(PythonPlugin&&) = default;
+
   static std::shared_ptr<PythonPlugin> Create(py::module_& mod)
   {
     py::gil_scoped_acquire gil;

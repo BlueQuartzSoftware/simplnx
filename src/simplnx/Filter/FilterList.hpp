@@ -36,6 +36,10 @@ public:
    * @brief Default destructor.
    */
   ~FilterList();
+  FilterList(const FilterList&) = default;
+  FilterList(FilterList&&) = default;
+  FilterList& operator=(const FilterList&) = default;
+  FilterList& operator=(FilterList&&) = default;
 
   /**
    * @brief Returns the number of filters available.

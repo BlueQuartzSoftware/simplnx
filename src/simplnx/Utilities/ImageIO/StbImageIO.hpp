@@ -16,6 +16,10 @@ class SIMPLNX_EXPORT StbImageIO : public IImageIO
 public:
   StbImageIO() = default;
   ~StbImageIO() noexcept override = default;
+  StbImageIO(const StbImageIO&) = delete;
+  StbImageIO(StbImageIO&&) = delete;
+  StbImageIO& operator=(const StbImageIO&) = delete;
+  StbImageIO& operator=(StbImageIO&&) = delete;
 
   Result<ImageMetadata> readMetadata(const std::filesystem::path& filePath) const override;
   /**

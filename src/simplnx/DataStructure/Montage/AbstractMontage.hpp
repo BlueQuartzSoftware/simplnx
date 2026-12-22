@@ -25,6 +25,8 @@ public:
 
   static constexpr StringLiteralType k_TypeName = "AbstractMontage";
 
+  ~AbstractMontage() override;
+
   /**
    * @brief Creates a copy of the target AbstractMontage but does not add it to
    * DataStructure. The caller is responsible for deleting the constructed
@@ -40,7 +42,8 @@ public:
    */
   AbstractMontage(AbstractMontage&& other) noexcept;
 
-  ~AbstractMontage() override;
+  AbstractMontage& operator=(const AbstractMontage&) = delete;
+  AbstractMontage& operator=(AbstractMontage&&) noexcept = delete;
 
   /**
    * @brief Returns an enumeration of the class or subclass. Used for quick comparison or type deduction

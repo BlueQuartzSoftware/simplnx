@@ -24,6 +24,7 @@ public:
    * @brief Creates an empty TooltipGenerator.
    */
   TooltipGenerator();
+  ~TooltipGenerator();
 
   /**
    * @brief Copy constructor
@@ -37,7 +38,8 @@ public:
    */
   TooltipGenerator(TooltipGenerator&& other) noexcept;
 
-  ~TooltipGenerator();
+  TooltipGenerator& operator=(const TooltipGenerator&) = delete;
+  TooltipGenerator& operator=(TooltipGenerator&&) = delete;
 
   /**
    * @brief Adds a title-type row with the specified name to the end of the

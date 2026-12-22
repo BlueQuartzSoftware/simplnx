@@ -110,6 +110,11 @@ public:
   }
   virtual ~ComputeFeatureMisorientationPerTriangleImpl() = default;
 
+  ComputeFeatureMisorientationPerTriangleImpl(const ComputeFeatureMisorientationPerTriangleImpl&) = default;
+  ComputeFeatureMisorientationPerTriangleImpl(ComputeFeatureMisorientationPerTriangleImpl&&) noexcept = default;
+  ComputeFeatureMisorientationPerTriangleImpl& operator=(const ComputeFeatureMisorientationPerTriangleImpl&) = delete;
+  ComputeFeatureMisorientationPerTriangleImpl& operator=(ComputeFeatureMisorientationPerTriangleImpl&&) noexcept = delete;
+
   void generate(const usize start, const usize end) const
   {
     // Since our meshes use unified triangles, there are two triangles

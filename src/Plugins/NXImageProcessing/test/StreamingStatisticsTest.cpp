@@ -118,7 +118,9 @@ public:
   }
 
   StatisticsCacheBudgetScope(const StatisticsCacheBudgetScope&) = delete;
+  StatisticsCacheBudgetScope(StatisticsCacheBudgetScope&&) = delete;
   StatisticsCacheBudgetScope& operator=(const StatisticsCacheBudgetScope&) = delete;
+  StatisticsCacheBudgetScope& operator=(StatisticsCacheBudgetScope&&) = delete;
 
 private:
   CacheMemoryBudgetManager& m_Manager;

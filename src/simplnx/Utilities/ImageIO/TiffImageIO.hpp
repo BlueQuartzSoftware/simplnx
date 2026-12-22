@@ -25,6 +25,10 @@ class SIMPLNX_EXPORT TiffImageIO : public IImageIO
 public:
   TiffImageIO() = default;
   ~TiffImageIO() noexcept override = default;
+  TiffImageIO(const TiffImageIO&) = delete;
+  TiffImageIO(TiffImageIO&&) = delete;
+  TiffImageIO& operator=(const TiffImageIO&) = delete;
+  TiffImageIO& operator=(TiffImageIO&&) = delete;
 
   Result<ImageMetadata> readMetadata(const std::filesystem::path& filePath) const override;
   Result<std::vector<PageMetadata>> readPageLayouts(const std::filesystem::path& filePath) const override;

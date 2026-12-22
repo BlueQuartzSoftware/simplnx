@@ -31,6 +31,10 @@ public:
     {
     }
     ~ConstReferenceList() = default;
+    ConstReferenceList(const ConstReferenceList&) = default;
+    ConstReferenceList(ConstReferenceList&&) noexcept = default;
+    ConstReferenceList& operator=(const ConstReferenceList&) = delete;
+    ConstReferenceList& operator=(ConstReferenceList&&) noexcept = delete;
 
     const T& operator[](usize i) const
     {
@@ -103,19 +107,41 @@ public:
     , m_Index(tupleIndex)
     {
     }
-    ReferenceList(ReferenceList&& other) noexcept
-    : m_ListStore(std::move(other.m_ListStore))
-    , m_List(std::move(other.m_List))
-    , m_Index(other.m_Index)
-    , m_Edited(other.m_Edited)
-    {
-    }
+
     ~ReferenceList()
     {
       if(m_Edited)
       {
         m_ListStore.setList(m_Index, m_List);
       }
+    }
+    ReferenceList(const ReferenceList&) = delete;
+
+    /**
+     * @brief Takes over the list and the pending write-back of another proxy. Only this proxy writes the edited list
+     * back to the tuple, so the tuple is written once.
+     * @param other Proxy to move from.
+     */
+    ReferenceList(ReferenceList&& other) noexcept
+    : m_Edited(std::exchange(other.m_Edited, false))
+    , m_List(std::move(other.m_List))
+    , m_Index(other.m_Index)
+    , m_ListStore(other.m_ListStore)
+    {
+    }
+
+    // The proxy keeps its own store and tuple, so assigning writes the list of rhs into this tuple. The move assignment
+    // copies on purpose: taking the list out of an edited rhs would make rhs write an empty list to its own tuple.
+    ReferenceList& operator=(const ReferenceList& rhs)
+    {
+      m_Edited = true;
+      m_List = rhs.m_List;
+      return *this;
+    }
+    ReferenceList& operator=(ReferenceList&& rhs) noexcept(false)
+    {
+      *this = static_cast<const ReferenceList&>(rhs);
+      return *this;
     }
 
     T& operator[](usize i)
@@ -132,14 +158,6 @@ public:
       return m_List.at(i);
     }
 
-    // The proxy keeps its own store and tuple, so assigning writes the list of rhs into this tuple. There is no move
-    // assignment on purpose: taking the list out of an edited rhs would make rhs write an empty list to its own tuple.
-    ReferenceList& operator=(const ReferenceList& rhs)
-    {
-      m_Edited = true;
-      m_List = rhs.m_List;
-      return *this;
-    }
     ReferenceList& operator=(const ConstReferenceList& rhs)
     {
       m_Edited = true;
@@ -519,6 +537,8 @@ public:
   using const_reference = const value_type&;
 
   ~AbstractListStore() override = default;
+  AbstractListStore& operator=(const AbstractListStore&) = delete;
+  AbstractListStore& operator=(AbstractListStore&&) noexcept = delete;
 
   /**
    * @brief Copies list storage into the required destination format.

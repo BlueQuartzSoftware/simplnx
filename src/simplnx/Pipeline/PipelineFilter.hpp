@@ -76,6 +76,10 @@ public:
   PipelineFilter(IFilter::UniquePointerType&& filter, Arguments args = {});
 
   ~PipelineFilter() noexcept override;
+  PipelineFilter(const PipelineFilter&) = delete;
+  PipelineFilter(PipelineFilter&&) = delete;
+  PipelineFilter& operator=(const PipelineFilter&) = delete;
+  PipelineFilter& operator=(PipelineFilter&&) = delete;
 
   /**
    * @brief Returns the filter's human label.

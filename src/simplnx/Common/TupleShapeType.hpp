@@ -35,6 +35,7 @@ enum class ShapeComparison
  * A concrete shape owns its dimensions in slowest-to-fastest order. Its count is checked
  * once at construction. Copy the shape itself to preserve uncertainty in derived outputs.
  */
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions) The by-value assignment operator is both the copy and the move assignment.
 class SIMPLNX_EXPORT TupleShapeType
 {
 public:

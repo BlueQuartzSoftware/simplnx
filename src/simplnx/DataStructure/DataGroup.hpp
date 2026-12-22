@@ -52,6 +52,8 @@ public:
    */
   static DataGroup* Import(DataStructure& dataStructure, std::string name, IdType importId, const std::optional<IdType>& parentId = {});
 
+  ~DataGroup() override;
+
   /**
    * @brief Constructs a shallow copy of the DataGroup. This copy is not added
    * to the DataStructure by default.
@@ -65,7 +67,8 @@ public:
    */
   DataGroup(DataGroup&& other) noexcept;
 
-  ~DataGroup() override;
+  DataGroup& operator=(const DataGroup&) = delete;
+  DataGroup& operator=(DataGroup&&) noexcept = delete;
 
   /**
    * @brief Returns an enumeration of the class or subclass. Used for quick comparison or type deduction

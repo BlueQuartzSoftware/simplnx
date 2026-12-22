@@ -166,5 +166,9 @@ protected:
    * @brief Creates a data store.
    */
   IDataStore() = default;
+  IDataStore(const IDataStore&) = default;
+  IDataStore(IDataStore&&) noexcept = default;
+  IDataStore& operator=(const IDataStore&) = default;
+  IDataStore& operator=(IDataStore&&) noexcept = default;
 };
 } // namespace nx::core

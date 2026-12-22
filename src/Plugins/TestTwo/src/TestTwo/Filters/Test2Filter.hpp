@@ -12,6 +12,11 @@ public:
   Test2Filter();
   ~Test2Filter() override;
 
+  Test2Filter(const Test2Filter&) = delete;
+  Test2Filter(Test2Filter&&) noexcept = delete;
+  Test2Filter& operator=(const Test2Filter&) = delete;
+  Test2Filter& operator=(Test2Filter&&) noexcept = delete;
+
   /**
    * @brief Returns the name of the filter.
    * @return std::string

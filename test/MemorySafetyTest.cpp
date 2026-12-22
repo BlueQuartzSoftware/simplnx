@@ -165,6 +165,11 @@ public:
   MockOomFilter() = default;
   ~MockOomFilter() noexcept override = default;
 
+  MockOomFilter(const MockOomFilter&) = delete;
+  MockOomFilter(MockOomFilter&&) = delete;
+  MockOomFilter& operator=(const MockOomFilter&) = delete;
+  MockOomFilter& operator=(MockOomFilter&&) = delete;
+
   std::string name() const override
   {
     return "MockOomFilter";

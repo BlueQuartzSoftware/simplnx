@@ -61,6 +61,11 @@ public:
    */
   ~ComputeMaskImpl() = default;
 
+  ComputeMaskImpl(const ComputeMaskImpl&) = default;
+  ComputeMaskImpl(ComputeMaskImpl&&) noexcept = default;
+  ComputeMaskImpl& operator=(const ComputeMaskImpl&) = delete;
+  ComputeMaskImpl& operator=(ComputeMaskImpl&&) noexcept = delete;
+
   /**
    * @brief Writes mask values for a cell interval.
    * @param start Identifies the first cell.

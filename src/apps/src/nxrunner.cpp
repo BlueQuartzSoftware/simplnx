@@ -110,6 +110,11 @@ public:
   CliStream() = default;
   ~CliStream() noexcept = default;
 
+  CliStream(const CliStream&) = delete;
+  CliStream(CliStream&&) noexcept(false) = default;
+  CliStream& operator=(const CliStream&) = delete;
+  CliStream& operator=(CliStream&&) noexcept(false) = default;
+
   /**
    * @brief Opens a log file and truncates its existing content.
    * @param filepath Nonempty destination path.
@@ -801,6 +806,8 @@ int main(int argc, char* argv[])
    */
   struct PreferencesCacheBudgetRestorer
   {
+    PreferencesCacheBudgetRestorer() = default;
+
     Preferences* prefs = nullptr;
     bool was_present = false;
     uint64 original_value = 0;
@@ -822,6 +829,11 @@ int main(int argc, char* argv[])
         prefs->removeValue(Preferences::k_CacheMemoryBudgetBytes_Key);
       }
     }
+
+    PreferencesCacheBudgetRestorer(const PreferencesCacheBudgetRestorer&) = delete;
+    PreferencesCacheBudgetRestorer(PreferencesCacheBudgetRestorer&&) = delete;
+    PreferencesCacheBudgetRestorer& operator=(const PreferencesCacheBudgetRestorer&) = delete;
+    PreferencesCacheBudgetRestorer& operator=(PreferencesCacheBudgetRestorer&&) = delete;
   };
   PreferencesCacheBudgetRestorer cacheBudgetRestorer;
 

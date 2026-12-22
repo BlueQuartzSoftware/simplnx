@@ -46,6 +46,11 @@ public:
   }
   ~SharedFeatureFaceImpl() = default;
 
+  SharedFeatureFaceImpl(const SharedFeatureFaceImpl&) = default;
+  SharedFeatureFaceImpl(SharedFeatureFaceImpl&&) noexcept = default;
+  SharedFeatureFaceImpl& operator=(const SharedFeatureFaceImpl&) = delete;
+  SharedFeatureFaceImpl& operator=(SharedFeatureFaceImpl&&) noexcept = delete;
+
   void operator()(const Range& range) const
   {
     for(usize i = range.min(); i < range.max(); i++)
