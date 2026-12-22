@@ -31,6 +31,18 @@ The input array may also be *standardized*, meaning that the array values are ad
 
 Special operations occur for certain statistics if the supplied array is of type *bool* (for example, a mask array produced from threshold filters). The *length*, *minimum*, *maximum*, *median*, *mode*, and *summation* are computed as normal (although the resulting values may be platform dependent). For a boolean array, the *mean* is the fraction of selected values that are *true*. The population *standard deviation* is `sqrt(p * (1 - p))`, where `p` is that fraction. When statistics are grouped, each feature uses its own selected values. *Standardize Data* uses this mean and standard deviation to write a float output array. The input array stays unchanged. These operations for boolean inputs are chosen as a basic convention, and are not intended to be representative of true boolean logic.
 
+### Median
+
+Enable **Find Length** when you enable **Find Median**. The filter orders the selected values
+within each group. For an odd count, it returns the middle value. For an even count, it
+averages the two middle values. For example, the median of *1, 1, 2, 2* is *1.5*.
+An empty group has a median of *0*. Use **Length** to distinguish it from a group whose
+median is zero.
+
+The filter uses 64-bit arithmetic to avoid overflow when averaging large values. The
+**Median** array stores 32-bit floating-point values. Large integers and high-precision
+inputs can round, and a result beyond the output range can become infinity.
+
 ## Destination Attribute Matrix
 
 The user must create a destination **Attribute Matrix** in which the computed statistics are stored. DREAM3D-NX enforces a rule that an **Attribute Matrix** cannot contain another **Attribute Matrix**. With this in mind, the user should select a destination that is not itself an **Attribute Matrix**, such as the top level of a **Geometry** or the top level of the Data Structure itself. The user could also have created a group (using a previous filter) and use that group as the destination.
