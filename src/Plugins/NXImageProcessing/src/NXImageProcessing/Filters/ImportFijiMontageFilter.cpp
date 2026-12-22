@@ -145,7 +145,8 @@ Parameters ImportFijiMontageFilter::parameters() const
       std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The new origin of the montage's minimum corner.", std::vector<float32>(3), std::vector<std::string>{"X", "Y", "Z"}));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ConvertToGrayScale_Key, "Convert To GrayScale", "Convert each imported RGB tile to a single-channel grayscale image.", false));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_ColorWeights_Key, "Color Weighting", "The luminosity weights used for the grayscale conversion.",
-                                                             std::vector<float32>{0.2125f, 0.7154f, 0.0721f}, std::vector<std::string>{"R", "G", "B"}));
+                                                             std::vector<float32>{0.2125f, 0.7154f, 0.0721f}, std::vector<std::string>{"R", "G", "B"},
+                                                             VectorFloat32ParameterType::BoundsType::NonNegative()));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ChangeDataType_Key, "Set Image Data Type", "Cast every imported tile array to a chosen data type.", false));
   params.insert(std::make_unique<ChoicesParameter>(k_ImageDataType_Key, "Output Data Type", "Numeric type of the created image arrays.", 0ULL,
                                                    ChoicesParameter::ChoicesType{"uint8", "uint16", "uint32"})); // Sequence Dependent DO NOT REORDER
@@ -240,6 +241,7 @@ IFilter::PreflightResult ImportFijiMontageFilter::preflightImpl(const DataStruct
   auto changeOrigin = filterArgs.value<bool>(k_ChangeOrigin_Key);
   auto originValues = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Origin_Key);
   auto convertToGrayScale = filterArgs.value<bool>(k_ConvertToGrayScale_Key);
+  auto colorWeights = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_ColorWeights_Key);
   auto imagePrefix = filterArgs.value<StringParameter::ValueType>(k_DataContainerPath_Key);
   auto cellAmName = filterArgs.value<StringParameter::ValueType>(k_CellAttributeMatrixName_Key);
   auto imageArrayName = filterArgs.value<StringParameter::ValueType>(k_ImageDataArrayName_Key);
@@ -295,6 +297,7 @@ IFilter::PreflightResult ImportFijiMontageFilter::preflightImpl(const DataStruct
   }
 
   const DataType destType = changeDataType ? ChoiceToImageDataType(dataTypeChoice) : DataType::uint8;
+  bool grayscaleWeightsChecked = false;
 
   for(usize i = 0; i < tiles.size(); i++)
   {
@@ -321,6 +324,17 @@ IFilter::PreflightResult ImportFijiMontageFilter::preflightImpl(const DataStruct
     const DataType arrayType = changeDataType ? destType : md.data_type;
     if(convertToGrayScale && IsGrayscaleConvertible(arrayType, md.num_components))
     {
+      if(!grayscaleWeightsChecked)
+      {
+        auto weightsResult = PreflightLuminosityWeights(colorWeights);
+        if(weightsResult.invalid())
+        {
+          return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(weightsResult))};
+        }
+        auto& values = weightsResult.value();
+        preflightUpdatedValues.insert(preflightUpdatedValues.end(), values.begin(), values.end());
+        grayscaleWeightsChecked = true;
+      }
       resultOutputActions.value().appendAction(std::make_unique<CreateMontageGrayscaleArrayAction>(arrayTupleDims, md.num_components, paths.array_path));
     }
     else
