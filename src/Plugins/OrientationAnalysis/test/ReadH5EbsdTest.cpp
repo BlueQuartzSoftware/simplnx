@@ -1133,9 +1133,10 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL cell Phase range", "[Orientation
   const auto selection = GENERATE(std::vector<std::string>{constants::k_EulerAngles}, std::vector<std::string>{constants::k_Phases});
   CAPTURE(invalidPhase, selection);
   {
-    const hid_t fileId = H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
     const std::string datasetPath = fmt::format("/0/Data/{}", ebsdlib::Ctf::Phase);
     REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
     REQUIRE(H5Support::H5Lite::writeVectorDataset<int32>(fileId, datasetPath, {3}, {1, invalidPhase, 0}) >= 0);
