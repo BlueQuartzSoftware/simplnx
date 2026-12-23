@@ -142,10 +142,15 @@ void MeasureResidentStatistics(std::string_view request)
     REQUIRE(outputPtr != nullptr);
     REQUIRE(outputPtr->getNumberOfTuples() == k_Count);
     REQUIRE(outputPtr->getDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
+    // A Float64 reference with a small tolerance accepts any correct rounding of the standardized value.
+    const float64 referenceMean = sum / count;
+    const float64 referenceDeviation = std::sqrt(squares / count - referenceMean * referenceMean);
     for(usize i = 0; i < k_Count; ++i)
     {
-      const float32 expected = masked && i % 4 == 0 ? 0.0F : (static_cast<float32>(values[i]) - mean) / deviation;
-      if((*outputPtr)[i] != expected)
+      const bool unselected = masked && i % 4 == 0;
+      const float64 expected = unselected ? 0.0 : (static_cast<float64>(values[i]) - referenceMean) / referenceDeviation;
+      const float64 actual = (*outputPtr)[i];
+      if(unselected ? actual != 0.0 : std::abs(actual - expected) > 1e-5 * std::max(1.0, std::abs(expected)))
       {
         FAIL("Incorrect standardized value at " << i);
       }
