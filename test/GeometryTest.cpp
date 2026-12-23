@@ -75,7 +75,7 @@ void CheckGeometryDimensions(uint32 unitDimension)
   checkDimensions(GeometryT::Create(dataStructure, "Created"));
   auto* importedPtr = GeometryT::Import(dataStructure, "Imported", 100);
   checkDimensions(importedPtr);
-  const auto copy = importedPtr->deepCopy(DataPath({"Copy"}));
+  const auto copy = importedPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full);
   checkDimensions(dynamic_cast<const GeometryT*>(copy.get()));
 }
 
