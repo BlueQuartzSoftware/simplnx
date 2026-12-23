@@ -354,3 +354,31 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: cancellation and close failure pre
     }
   }
 }
+
+TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: empty file list after preflight", "[OrientationAnalysis][EbsdToH5Ebsd]")
+{
+  DataStructure dataStructure;
+  EbsdToH5EbsdFilter filter;
+  auto args = filter.getDefaultArguments();
+  const auto output = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "missing_input.h5ebsd";
+  args.insertOrAssign(EbsdToH5EbsdFilter::k_OutputPath_Key, output);
+  args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, k_FileListInfo);
+  {
+    const unit_test::TestFileSentinel input(unit_test::k_TestFilesDir, "Small_IN100.tar.gz", "Small_IN100");
+    const auto preflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  }
+  // The input directory disappeared after a valid preflight. A fresh preflight and the pending write must agree.
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors().front().code == -60801);
+
+  EbsdToH5EbsdInputValues values{};
+  values.input_file_list_info = k_FileListInfo;
+  values.output_path = output;
+  values.z_spacing = 1.0F;
+  const std::atomic_bool shouldCancel = false;
+  const auto result = EbsdToH5Ebsd(dataStructure, {}, shouldCancel, &values)();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -60801);
+}

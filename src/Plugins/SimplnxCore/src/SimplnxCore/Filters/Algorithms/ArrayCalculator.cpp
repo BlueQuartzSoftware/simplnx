@@ -439,7 +439,7 @@ Result<float64> EvaluateSingleValue(const DataStructure& dataStructure, const st
     const auto* sourceArrayPtr = dataStructure.getDataAs<IDataArray>(item.array_path);
     if(sourceArrayPtr == nullptr)
     {
-      return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+      return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InvalidArrayName),
                                       fmt::format("Internal error: array '{}' could not be resolved during evaluation.", item.array_path.toString()));
     }
     const usize numComps = sourceArrayPtr->getNumberOfComponents();
@@ -452,7 +452,7 @@ Result<float64> EvaluateSingleValue(const DataStructure& dataStructure, const st
     const OperatorDef* opPtr = item.op;
     if(opPtr == nullptr)
     {
-      return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InvalidEquation), "Internal error: null operator encountered during scalar evaluation.");
+      return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::MissingOperator), "Internal error: null operator encountered during scalar evaluation.");
     }
 
     if(opPtr->num_args == 1)
@@ -499,10 +499,10 @@ Result<float64> EvaluateSingleValue(const DataStructure& dataStructure, const st
   }
 
   case RpnItem::Type::TupleComponentExtract:
-    return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InvalidEquation), "Internal error: nested TupleComponentExtract encountered during scalar evaluation.");
+    return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InconsistentIndexing), "Internal error: nested TupleComponentExtract encountered during scalar evaluation.");
   }
 
-  return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::InvalidEquation), "Internal error: unrecognized RPN item type during scalar evaluation.");
+  return MakeErrorResult<float64>(static_cast<int32>(CalculatorErrorCode::UnrecognizedItem), "Internal error: unrecognized RPN item type during scalar evaluation.");
 }
 
 /**
@@ -543,7 +543,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
 {
   if(rpn.empty() || startIndex > endIndex || endIndex >= rpn.size())
   {
-    return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+    return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidExpressionRange),
                                            fmt::format("Expression item range [{}, {}] is invalid for an expression with {} items.", startIndex, endIndex, rpn.size()));
   }
 
@@ -570,12 +570,12 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
       const OperatorDef* opPtr = item.op;
       if(opPtr == nullptr)
       {
-        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidEquation), fmt::format("Expression item {} has no operator definition.", i));
+        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::MissingOperator), fmt::format("Expression item {} has no operator definition.", i));
       }
       if(opPtr->num_args != 1 && opPtr->num_args != 2)
       {
         return MakeErrorResult<ShapeSimResult>(
-            static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+            static_cast<int32>(CalculatorErrorCode::UnsupportedArity),
             fmt::format("Operator '{}' at expression item {} has an unsupported argument count of {}. Only one or two arguments are supported.", opPtr->token, i, opPtr->num_args));
       }
       if(stack.size() < static_cast<usize>(opPtr->num_args))
@@ -613,7 +613,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
     case RpnItem::Type::ComponentExtract: {
       if(stack.empty())
       {
-        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::OrphanedComponent),
                                                fmt::format("Component extraction [{}] at expression item {} has no operand.", item.component_index, i));
       }
       const RpnNodeShape operand = stack.back();
@@ -632,7 +632,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
     case RpnItem::Type::TupleComponentExtract:
       if(stack.empty())
       {
-        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+        return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::OrphanedComponent),
                                                fmt::format("Tuple/component extraction [{}, {}] at expression item {} has no operand.", item.tuple_index, item.component_index, i));
       }
       // Literal tuple/component extraction supplies a scalar without reading its value.
@@ -646,7 +646,7 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
 
   if(stack.size() != 1)
   {
-    return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+    return MakeErrorResult<ShapeSimResult>(static_cast<int32>(CalculatorErrorCode::UnexpectedOutput),
                                            fmt::format("Expression item range [{}, {}] leaves {} values, but exactly one result is required.", startIndex, endIndex, stack.size()));
   }
   out.final_shape = stack.back();
@@ -1184,7 +1184,7 @@ Result<> ArrayCalculatorParser::parse()
         numValue = std::stod(tok.text);
       } catch(const std::exception&)
       {
-        return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InvalidEquation), fmt::format("Invalid numeric value '{}'.", tok.text));
+        return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InvalidNumericValue), fmt::format("Invalid numeric value '{}'.", tok.text));
       }
 
       ParsedItem pi;
@@ -1442,7 +1442,7 @@ Result<> ArrayCalculatorParser::parse()
 
     case TokenType::LBracket:
     case TokenType::RBracket: {
-      return MakeErrorResult(static_cast<int>(CalculatorErrorCode::InvalidEquation), "Unexpected bracket token encountered.");
+      return MakeErrorResult(static_cast<int>(CalculatorErrorCode::UnexpectedBracket), "Unexpected bracket token encountered.");
     }
     }
   }
@@ -1971,7 +1971,7 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
       resolvedArrays[i] = m_DataStructure.getDataAs<IDataArray>(rpn[i].array_path);
       if(resolvedArrays[i] == nullptr)
       {
-        return MakeErrorResult(static_cast<int32>(CalculatorErrorCode::InvalidEquation),
+        return MakeErrorResult(static_cast<int32>(CalculatorErrorCode::InvalidArrayName),
                                fmt::format("Internal error: array '{}' could not be resolved during evaluation.", rpn[i].array_path.toString()));
       }
     }

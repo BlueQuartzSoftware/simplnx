@@ -15,7 +15,9 @@
 #include "NXImageProcessing/Filters/ReadZeissTxmFileFilter.hpp"
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -175,17 +177,37 @@ TEST_CASE("NXImageProcessing::ReadZeissTxmFileFilter: PhysicalCrop_MaxAtBound", 
   crop.crop_y = false;
   crop.crop_z = false;
   crop.x_bound_physical = {origin[0], origin[0] + static_cast<float32>(dims[0]) * spacing[0]};
+  const int outside = GENERATE(-1, 0, 1);
+  if(outside < 0)
+  {
+    crop.x_bound_physical[0] -= spacing[0];
+  }
+  if(outside > 0)
+  {
+    crop.x_bound_physical[1] += spacing[0];
+  }
   CAPTURE(origin[0], spacing[0], dims[0], crop.x_bound_physical[1]);
   args.insertOrAssign(ReadZeissTxmFileFilter::k_CroppingOptions_Key, crop);
   DataStructure croppedDataStructure;
   auto croppedPreflight = filter.preflight(croppedDataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedPreflight.output_actions);
-  auto croppedActions = croppedPreflight.output_actions.value().applyAll(croppedDataStructure, IDataAction::Mode::Preflight);
-  SIMPLNX_RESULT_REQUIRE_VALID(croppedActions);
+  const auto& warnings = croppedPreflight.output_actions.warnings();
+  REQUIRE(std::ranges::count(warnings, -50503, &Warning::code) == (outside < 0 ? 1 : 0));
+  REQUIRE(std::ranges::count(warnings, -50565, &Warning::code) == (outside > 0 ? 1 : 0));
+  if(outside != 0)
+  {
+    return;
+  }
+  auto executed = filter.execute(croppedDataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   REQUIRE_NOTHROW(croppedDataStructure.getDataRefAs<ImageGeom>(geomPath));
   const auto& croppedGeom = croppedDataStructure.getDataRefAs<ImageGeom>(geomPath);
   REQUIRE(croppedGeom.getDimensions() == dims);
   REQUIRE(croppedGeom.getOrigin() == origin);
+  const DataPath arrayPath = geomPath.createChildPath("Cell Data").createChildPath("ImageData");
+  const auto exemplar = LoadDataStructure(filePath.parent_path() / "ReadZeissTxmFileTest.dream3d");
+  const DataPath expected({"ImageGeometry 001 (CroppingOptions=[NoCropping, False, False, False])", "Cell Data", "CT Data"});
+  unit_test::CompareArrays(croppedDataStructure.getDataAs<IArray>(arrayPath), exemplar.getDataAs<IArray>(expected));
   unit_test::CheckArraysInheritTupleDims(croppedDataStructure);
 }
 
@@ -199,4 +221,30 @@ TEST_CASE("NXImageProcessing::ReadZeissTxmFileFilter: replace origin and spacing
   args.insertOrAssign(ReadZeissTxmFileFilter::k_CreatedImageGeometryPath_Key, geometry);
   unit_test::SetReaderGeometryOverrides(args, {4, -3, 8}, {2, 3, 4});
   unit_test::RequireReaderGeometryExecution(ReadZeissTxmFileFilter{}, args, geometry, {4, -3, 8}, {2, 3, 4});
+}
+
+TEST_CASE("NXImageProcessing::ReadZeissTxmFileFilter: unsupported data type fails during header validation", "[NXImageProcessing][ReadZeissTxmFileFilter]")
+{
+  const unit_test::TestFileSentinel sentinel(unit_test::k_TestFilesDir, "ReadZeissTxmFileTest_v2.tar.gz", "ReadZeissTxmFileTest");
+  const auto source = fs::path(unit_test::k_TestFilesDir.view()) / "ReadZeissTxmFileTest/ReadZeissTxmFileTest.txm";
+  const auto path = source.parent_path() / "unsupported_type.txm";
+  fs::copy_file(source, path, fs::copy_options::overwrite_existing);
+  {
+    // Byte offset of the four-byte /ImageInfo/DataType stream in the v2 fixture.
+    constexpr std::streamoff k_DataTypeOffset = 37312;
+    std::fstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+    file.seekg(k_DataTypeOffset);
+    REQUIRE(file.get() == 5);
+    file.seekp(k_DataTypeOffset);
+    file.put(99);
+    file.close();
+    REQUIRE(file.good());
+  }
+  DataStructure dataStructure;
+  ReadZeissTxmFileFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ReadZeissTxmFileFilter::k_TxmInputFilePath_Key, path);
+  const auto result = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -33522);
 }

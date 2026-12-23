@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/OStreamUtilities.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <fmt/printf.h>
 #include <memory>
@@ -157,6 +158,9 @@ std::string TypeForPrimitive(const IFilter::MessageHandler& messageHandler)
  */
 struct WriteVtkDataArrayFunctor
 {
+  static constexpr int32 k_ReadChunkFailed = -2090;
+  static constexpr int32 k_WriteChunkFailed = -12078;
+
   /**
    * @brief Writes the array selected by @p arrayPath to an open VTK file.
    * @tparam T Primitive component type selected from the array's runtime type.
@@ -208,8 +212,8 @@ struct WriteVtkDataArrayFunctor
         auto copyResult = dataStore.copyIntoBuffer(offset, nonstd::span<T>(buf.get(), count));
         if(copyResult.invalid())
         {
-          return MakeErrorResult(-2090, fmt::format("Failed to read chunk [{}, {}) from data array '{}' while writing VTK file: {}", offset, offset + count, arrayPath.toString(),
-                                                    copyResult.errors().empty() ? "unknown error" : copyResult.errors()[0].message));
+          return MakeErrorResult(k_ReadChunkFailed, fmt::format("Failed to read chunk [{}, {}) from data array '{}' while writing VTK file: {}", offset, offset + count, arrayPath.toString(),
+                                                                copyResult.errors().empty() ? "unknown error" : copyResult.errors()[0].message));
         }
 
         if constexpr(std::is_same_v<T, bool>)
@@ -220,7 +224,7 @@ struct WriteVtkDataArrayFunctor
           }
           if(fwrite(boolBytes.get(), sizeof(uint8), count, outputFile) != count)
           {
-            return MakeErrorResult(-2090, fmt::format("Failed to write chunk [{}, {}) from data array '{}' while writing VTK file.", offset, offset + count, arrayPath.toString()));
+            return MakeErrorResult(k_WriteChunkFailed, fmt::format("Failed to write chunk [{}, {}) from data array '{}' while writing VTK file.", offset, offset + count, arrayPath.toString()));
           }
         }
         else
@@ -234,7 +238,7 @@ struct WriteVtkDataArrayFunctor
           }
           if(fwrite(buf.get(), sizeof(T), count, outputFile) != count)
           {
-            return MakeErrorResult(-2090, fmt::format("Failed to write chunk [{}, {}) from data array '{}' while writing VTK file.", offset, offset + count, arrayPath.toString()));
+            return MakeErrorResult(k_WriteChunkFailed, fmt::format("Failed to write chunk [{}, {}) from data array '{}' while writing VTK file.", offset, offset + count, arrayPath.toString()));
           }
         }
       }

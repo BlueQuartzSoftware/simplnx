@@ -137,8 +137,7 @@ TEST_CASE("NXImageProcessing::RegionalMaximaImageFilter: hand-computed peak mark
 }
 
 // -----------------------------------------------------------------------------
-// (4) Preflight fg/bg range guard: for an integer input, an out-of-range Foreground Value is rejected; a valid one
-//     preflights cleanly.
+// (4) Parameter finiteness and conversion of foreground/background values to the uint32 output type.
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::RegionalMaximaImageFilter: preflight fg/bg range guard", "[NXImageProcessing][RegionalMaximaImageFilter]")
 {
@@ -161,6 +160,23 @@ TEST_CASE("NXImageProcessing::RegionalMaximaImageFilter: preflight fg/bg range g
   };
 
   RegionalMaximaImageFilter filter;
+
+  SECTION("Nonfinite foreground is rejected during parameter validation")
+  {
+    const auto result = filter.preflight(dataStructure, makeArgs(std::numeric_limits<float64>::infinity()));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -86200);
+  }
+
+  SECTION("Fractional background warns about truncation")
+  {
+    auto args = makeArgs(1.0);
+    args.insertOrAssign(RegionalMaximaImageFilter::k_BackgroundValue_Key, std::make_any<float64>(2.5));
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    REQUIRE(result.output_actions.warnings().size() == 1);
+    REQUIRE(result.output_actions.warnings().front().code == -8575);
+  }
 
   SECTION("valid fg preflights cleanly")
   {

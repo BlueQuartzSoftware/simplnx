@@ -110,6 +110,8 @@ int64 LinesInFile(const std::string& filepath)
 
 Result<> ValidateCSVFile(const std::string& filePath)
 {
+  constexpr int32 k_CsvInputIsDirectory = -305;
+  constexpr int32 k_CsvOpenFailed = -301;
   constexpr int64_t k_BufferSize = 2048;
 
   auto absPath = std::filesystem::absolute(filePath);
@@ -120,7 +122,7 @@ Result<> ValidateCSVFile(const std::string& filePath)
   }
   if(std::filesystem::is_directory({absPath}))
   {
-    return MakeErrorResult(-301, fmt::format("CSV input file is a directory: {}", absPath.string()));
+    return MakeErrorResult(k_CsvInputIsDirectory, fmt::format("CSV input file is a directory: {}", absPath.string()));
   }
 
   usize fileSize = std::filesystem::file_size(absPath);
@@ -128,7 +130,7 @@ Result<> ValidateCSVFile(const std::string& filePath)
   std::ifstream in(absPath.c_str(), std::ios_base::binary);
   if(!in.is_open())
   {
-    return MakeErrorResult(-301, fmt::format("Could not open file for reading: {}", absPath.string()));
+    return MakeErrorResult(k_CsvOpenFailed, fmt::format("Could not open file for reading: {}", absPath.string()));
   }
 
   auto isUtf8 = IsUtf8(absPath);

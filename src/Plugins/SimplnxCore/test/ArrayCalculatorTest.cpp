@@ -1426,10 +1426,30 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Sub-expression Tuple Component Ex
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Preflight rejects missing binary function operands", "[SimplnxCore][ArrayCalculatorFilter]")
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Preflight distinguishes missing binary function operands from other expression errors", "[SimplnxCore][ArrayCalculatorFilter]")
 {
   unit_test::LoadPlugins();
-  const std::string equation = GENERATE("root(1,)", "root(,1)", "log(1,)", "log(,1)", "min(1,)", "min(,1)", "max(1,)", "max(,1)");
+  std::string equation;
+  int32 expected = -4009;
+  SECTION("Missing operand")
+  {
+    equation = GENERATE("root(1,)", "root(,1)", "log(1,)", "log(,1)", "min(1,)", "min(,1)", "max(1,)", "max(,1)");
+  }
+  SECTION("Unexpected closing bracket")
+  {
+    equation = "1]";
+    expected = -74047;
+  }
+  SECTION("Extra operand")
+  {
+    equation = "1 2";
+    expected = static_cast<int32>(CalculatorErrorCode::UnexpectedOutput);
+  }
+  SECTION("Numeric literal outside the floating point range")
+  {
+    equation = std::string(400, '9');
+    expected = static_cast<int32>(CalculatorErrorCode::InvalidNumericValue);
+  }
   CAPTURE(equation);
   DataStructure dataStructure = ::CreateDataStructure();
   ArrayCalculatorFilter filter;
@@ -1444,7 +1464,7 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Preflight rejects missing binary 
   REQUIRE_NOTHROW(preflightResult = filter.preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors().front().code == static_cast<int32>(CalculatorErrorCode::InvalidEquation));
+  REQUIRE(preflightResult.output_actions.errors().front().code == static_cast<int32>(expected));
   REQUIRE_FALSE(dataStructure.containsData(k_AttributeArrayPath));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

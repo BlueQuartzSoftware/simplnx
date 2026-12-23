@@ -25,6 +25,7 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_HeaderTruncated = -27884;
 using TriStoreType = AbstractDataStore<IGeometry::MeshIndexArrayType::value_type>;
 using VertexStoreType = AbstractDataStore<IGeometry::SharedVertexListType::value_type>;
 
@@ -184,9 +185,9 @@ struct LimitBoundAtomicFileFactory
   int32 triCount = 0;
 
   {
-    if(header.size() >= 80)
+    if(header.size() > 80)
     {
-      result = MakeWarningVoidResult(-27884,
+      result = MakeWarningVoidResult(k_HeaderTruncated,
                                      fmt::format("Warning: Writing STL File '{}'. Header was over the 80 characters supported by STL. Length of header: {}. Only the first 80 bytes will be written.",
                                                  path.filename().string(), header.length()));
     }
@@ -463,12 +464,12 @@ public:
     int32 triCount = 0;
 
     {
-      if(m_Header.size() >= 80)
+      if(m_Header.size() > 80)
       {
         result = MergeResults(std::move(result),
-                              MakeWarningVoidResult(-27874, fmt::format("Warning: Writing STL File '{}'. Header was over the 80 characters supported by STL. Length of header: {}. Only the "
-                                                                        "first 80 bytes will be written.",
-                                                                        activePath.filename().string(), m_Header.length())));
+                              MakeWarningVoidResult(k_HeaderTruncated, fmt::format("Warning: Writing STL File '{}'. Header was over the 80 characters supported by STL. Length of header: {}. Only the "
+                                                                                   "first 80 bytes will be written.",
+                                                                                   activePath.filename().string(), m_Header.length())));
       }
 
       std::array<char, 80> stlFileHeader = {};

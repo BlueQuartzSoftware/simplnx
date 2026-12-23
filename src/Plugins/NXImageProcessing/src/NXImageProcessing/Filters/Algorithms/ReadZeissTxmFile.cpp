@@ -4,12 +4,21 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageGeometryCrop.hpp"
 #include "simplnx/Utilities/Math/GeometryMath.hpp"
 
 #include "oless/oless.h"
 #include "oless/pole.h"
 
+#include <tuple>
+
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_InvalidCropStart = -33520;
+constexpr int32 k_UnsupportedTxmType = -33522;
+} // namespace
 
 namespace read_zeiss_txm
 {
@@ -44,6 +53,12 @@ Result<ZeissTxmHeaderMetadata> ReadHeaderMetaData(const std::string& inputFilePa
   // fmt::print("Image Width: {}\n Image Height: {}\n PixelSize:{}\n DataType: {}\n NumImages: {}\n", imageWidth, imageHeight, pixelSize, to_underlying(dataType), numImages);
   storage->close();
 
+  if(dataType != ZeissTxmDataType::FLOAT_TYPE && dataType != ZeissTxmDataType::INT16_TYPE && dataType != ZeissTxmDataType::UCHAR_TYPE)
+  {
+    return MakeErrorResult<ZeissTxmHeaderMetadata>(k_UnsupportedTxmType,
+                                                   fmt::format("TXM file '{}' has unsupported data type {}. Select a UInt8, UInt16 or Float32 volume.", inputFilePath, to_underlying(dataType)));
+  }
+
   ZeissTxmHeaderMetadata metadata;
   metadata.dimensions = {imageWidth, imageHeight, numImages};
   metadata.spacing = {pixelSize, pixelSize, pixelSize};
@@ -58,20 +73,6 @@ using namespace read_zeiss_txm;
 
 namespace
 {
-
-size_t ConvertDataTypeToByteCount(ZeissTxmDataType txmDataType)
-{
-  switch(txmDataType)
-  {
-  case ZeissTxmDataType::FLOAT_TYPE:
-    return 4;
-  case ZeissTxmDataType::INT16_TYPE:
-    return 2;
-  case ZeissTxmDataType::UCHAR_TYPE:
-    return 1;
-  }
-  return 0;
-}
 
 template <typename T>
 Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructure& dataStructure, const ZeissTxmHeaderMetadata& metadata, const IFilter::MessageHandler& m_MessageHandler,
@@ -130,32 +131,27 @@ Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructur
       return result;
     }
 
-    // Convert full source data dimensions to coordinates
-    auto startCoords = srcImageGeomPtr->getCoordsf(xStart, yStart, zStart);
-    auto endCoords = srcImageGeomPtr->getCoordsf(xEnd, yEnd, zEnd);
+    const auto& opts = inputValues->cropping_options;
+    const auto startCoords = srcImageGeomPtr->getCoordsf(xStart, yStart, zStart);
+    const auto endCoords = srcImageGeomPtr->getCoordsf(xEnd, yEnd, zEnd);
 
     // For each dimension, if cropping, use the physical cropping range.. otherwise if not cropping, use the full dimension coordinates
-    FloatVec2Type xBoundPhysical = inputValues->cropping_options.crop_x ? inputValues->cropping_options.x_bound_physical : FloatVec2Type{startCoords[0], endCoords[0]};
-    FloatVec2Type yBoundPhysical = inputValues->cropping_options.crop_y ? inputValues->cropping_options.y_bound_physical : FloatVec2Type{startCoords[1], endCoords[1]};
-    FloatVec2Type zBoundPhysical = inputValues->cropping_options.crop_z ? inputValues->cropping_options.z_bound_physical : FloatVec2Type{startCoords[2], endCoords[2]};
+    const FloatVec2Type xBoundPhysical = opts.crop_x ? opts.x_bound_physical : FloatVec2Type{startCoords[0], endCoords[0]};
+    const FloatVec2Type yBoundPhysical = opts.crop_y ? opts.y_bound_physical : FloatVec2Type{startCoords[1], endCoords[1]};
+    const FloatVec2Type zBoundPhysical = opts.crop_z ? opts.z_bound_physical : FloatVec2Type{startCoords[2], endCoords[2]};
 
-    // Convert starting coordinates back to voxels
-    std::optional<usize> result = srcImageGeomPtr->getIndex(xBoundPhysical[0], yBoundPhysical[0], zBoundPhysical[0]);
-    if(!result.has_value())
+    std::tie(xStart, xEnd) = GetPhysicalCropIndices(*srcImageGeomPtr, 0, opts.crop_x, xBoundPhysical[0], xBoundPhysical[1]);
+    std::tie(yStart, yEnd) = GetPhysicalCropIndices(*srcImageGeomPtr, 1, opts.crop_y, yBoundPhysical[0], yBoundPhysical[1]);
+    std::tie(zStart, zEnd) = GetPhysicalCropIndices(*srcImageGeomPtr, 2, opts.crop_z, zBoundPhysical[0], zBoundPhysical[1]);
+    if(xStart >= metadata.dimensions[0] || yStart >= metadata.dimensions[1] || zStart >= metadata.dimensions[2])
     {
       storage->close();
-      return MakeErrorResult(-33520,
+      return MakeErrorResult(k_InvalidCropStart,
                              fmt::format("Could not calculate the image geometry cell index that corresponds to the cropped geometry's starting physical bounds ({}, {}, {}).  This index is needed to "
                                          "determine which block of image geometry cells to crop.",
                                          xBoundPhysical[0], yBoundPhysical[0], zBoundPhysical[0]));
     }
-    xStart = result.value() % metadata.dimensions[0];
-    yStart = (result.value() / metadata.dimensions[0]) % metadata.dimensions[1];
-    zStart = result.value() / (metadata.dimensions[0] * metadata.dimensions[1]);
-
-    // Convert ending coordinates back to voxels
-    result = srcImageGeomPtr->getIndex(xBoundPhysical[1], yBoundPhysical[1], zBoundPhysical[1]);
-    if(!result.has_value())
+    if(xEnd >= metadata.dimensions[0] || yEnd >= metadata.dimensions[1] || zEnd >= metadata.dimensions[2])
     {
       storage->close();
       return MakeErrorResult(-33521,
@@ -163,13 +159,10 @@ Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructur
                                          "determine which block of image geometry cells to crop.",
                                          xBoundPhysical[1], yBoundPhysical[1], zBoundPhysical[1]));
     }
-    xEnd = result.value() % metadata.dimensions[0];
-    yEnd = (result.value() / metadata.dimensions[0]) % metadata.dimensions[1];
-    zEnd = result.value() / (metadata.dimensions[0] * metadata.dimensions[1]);
   }
 
   size_t totalPixels = metadata.dimensions[0] * metadata.dimensions[1];
-  size_t totalBytes = totalPixels * ConvertDataTypeToByteCount(metadata.data_type);
+  size_t totalBytes = totalPixels * sizeof(T);
   size_t readBytes = 0;
   std::vector<T> buffer(totalPixels);
 
@@ -265,7 +258,7 @@ Result<> ReadZeissTxmFile::operator()() const
     return ReadImages<uint16>(m_InputValues, m_DataStructure, metaData, m_MessageHandler, m_ShouldCancel);
   case ZeissTxmDataType::UCHAR_TYPE:
     return ReadImages<uint8>(m_InputValues, m_DataStructure, metaData, m_MessageHandler, m_ShouldCancel);
-  default:;
+  default:
+    return MakeErrorResult(k_UnsupportedTxmType, fmt::format("Unsupported TXM data type {} in '{}'.", to_underlying(metaData.data_type), m_InputValues->txm_data_file.string()));
   }
-  return MakeErrorResult(-33520, fmt::format("Unsupported data type: {}", to_underlying(metaData.data_type)));
 }

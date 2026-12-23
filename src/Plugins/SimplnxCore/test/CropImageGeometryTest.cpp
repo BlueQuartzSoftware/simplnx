@@ -590,20 +590,22 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback cancellation preserves compl
   CHECK(destinationStore->data()[k_CropX - 1] == -1);
 }
 
-TEST_CASE("SimplnxCore::CropImageGeometry: rejects a store size that disagrees with the source geometry", "[SimplnxCore][CropImageGeometryFilter][CropScratch]")
+TEST_CASE("SimplnxCore::CropImageGeometry: rejects an empty interval or a mismatched store size", "[SimplnxCore][CropImageGeometryFilter][CropScratch]")
 {
   unit_test::LoadPlugins();
-  auto sourceStore = std::make_shared<CropProbeStore<int32>>(ShapeType{2, 3, 3}, ShapeType{1}, false);
+  const bool emptyInterval = GENERATE(false, true);
+  const usize width = emptyInterval ? 4 : 3;
+  auto sourceStore = std::make_shared<CropProbeStore<int32>>(ShapeType{2, 3, width}, ShapeType{1}, false);
   auto destinationStore = std::make_shared<CropProbeStore<int32>>(ShapeType{2, 1, 2}, ShapeType{1}, false);
   auto dataStructure = CreateCropProbeData(sourceStore, destinationStore, SizeVec3Type{4, 3, 2}, SizeVec3Type{2, 1, 2});
-  auto values = CreateCropInputValues(1, 2, 1, 1, 0, 1);
+  auto values = CreateCropInputValues(emptyInterval ? 3 : 1, 2, 1, 1, 0, 1);
   const std::atomic_bool shouldCancel = false;
 
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
-  REQUIRE(result.invalid());
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 1);
-  CHECK(result.errors().front().code == -953);
+  CHECK(result.errors().front().code == (emptyInterval ? -50566 : -953));
   CHECK(sourceStore->counters().read_calls == 0);
   CHECK(destinationStore->counters().write_calls == 0);
 }
@@ -2704,4 +2706,46 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Reject another geometry element
   CHECK(result.output_actions.errors()[0].message.find("OtherGeometry") != std::string::npos);
   CHECK(otherPtr.getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
+}
+
+TEST_CASE("SimplnxCore::CropImageGeometryFilter: physical bounds diagnostics distinguish each end", "[SimplnxCore][CropImageGeometryFilter]")
+{
+  DataStructure dataStructure;
+  const DataPath source({"Source"});
+  const CreateImageGeometryAction action(source, {5, 4, 3}, {2.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}, "Cells", IGeometry::LengthUnit::Micrometer);
+  const auto created = action.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  // The image spans [2, 7] along X.
+  struct CropCase
+  {
+    float64 lower;
+    float64 upper;
+    int32 code;
+    bool overlaps;
+  };
+  const auto crop = GENERATE(from_range(std::vector<CropCase>{{0, 1, -50560, false}, {8, 9, -50562, false}, {0, 4, -50503, true}, {4, 9, -50565, true}}));
+  CAPTURE(crop.lower, crop.upper);
+  CropImageGeometryFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CropImageGeometryFilter::k_SelectedImageGeometryPath_Key, source);
+  args.insertOrAssign(CropImageGeometryFilter::k_CreatedImageGeometryPath_Key, DataPath({"Cropped"}));
+  args.insertOrAssign(CropImageGeometryFilter::k_RemoveOriginalGeometry_Key, false);
+  args.insertOrAssign(CropImageGeometryFilter::k_ClearFeatureAttributeMatrix_Key, false);
+  args.insertOrAssign(CropImageGeometryFilter::k_UsePhysicalBounds_Key, true);
+  args.insertOrAssign(CropImageGeometryFilter::k_MinCoord_Key, std::vector<float64>{crop.lower, 0.0, 0.0});
+  args.insertOrAssign(CropImageGeometryFilter::k_MaxCoord_Key, std::vector<float64>{crop.upper, 2.0, 2.0});
+  const auto result = filter.preflight(dataStructure, args);
+  if(crop.overlaps)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    REQUIRE_FALSE(result.output_actions.warnings().empty());
+    REQUIRE(result.output_actions.warnings().front().code == crop.code);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == crop.code);
+    CHECK(error.message.find(crop.upper < 2 ? "bounds (2)" : "bounds (7)") != std::string::npos);
+  }
 }

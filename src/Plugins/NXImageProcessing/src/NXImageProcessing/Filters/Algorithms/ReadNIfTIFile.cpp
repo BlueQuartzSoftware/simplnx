@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageGeometryCrop.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <fmt/format.h>
@@ -17,6 +18,8 @@
 #include <cmath>
 #include <type_traits>
 #include <vector>
+
+#include <tuple>
 
 using namespace nx::core;
 
@@ -52,12 +55,10 @@ struct CropBounds
  *   flag is set; other axes default to the full extent.
  * - `PhysicalSubvolume` → a temporary axis-aligned `ImageGeom` is
  *   built from the NIfTI metadata's origin / spacing / dimensions and
- *   `ImageGeom::getIndex()` converts the physical bounds into voxel
- *   indices. Bounds that don't map to a valid voxel produce
- *   `-34740` / `-34741`.
+ *   the shared crop planner converts the physical limits to inclusive indices.
  *
  * Returns errors:
- * - `-34740` / `-34741` — physical bound does not resolve to a voxel.
+ * - `-34740` / `-34741` — the starting or ending physical bound cannot map to a voxel.
  * - `-34742` — start > end on at least one axis.
  * - `-34743` — end voxel exceeds the volume extent on at least one axis.
  */
@@ -109,29 +110,23 @@ Result<CropBounds> ComputeCropBounds(const nx::core::nifti::NiftiMetadata& md, c
     const auto startCoords = srcImageGeomPtr->getCoordsf(b.x_start, b.y_start, b.z_start);
     const auto endCoords = srcImageGeomPtr->getCoordsf(b.x_end, b.y_end, b.z_end);
 
-    FloatVec2Type xBoundPhysical = opts.crop_x ? opts.x_bound_physical : FloatVec2Type{startCoords[0], endCoords[0]};
-    FloatVec2Type yBoundPhysical = opts.crop_y ? opts.y_bound_physical : FloatVec2Type{startCoords[1], endCoords[1]};
-    FloatVec2Type zBoundPhysical = opts.crop_z ? opts.z_bound_physical : FloatVec2Type{startCoords[2], endCoords[2]};
+    const FloatVec2Type xBoundPhysical = opts.crop_x ? opts.x_bound_physical : FloatVec2Type{startCoords[0], endCoords[0]};
+    const FloatVec2Type yBoundPhysical = opts.crop_y ? opts.y_bound_physical : FloatVec2Type{startCoords[1], endCoords[1]};
+    const FloatVec2Type zBoundPhysical = opts.crop_z ? opts.z_bound_physical : FloatVec2Type{startCoords[2], endCoords[2]};
 
-    auto startIndex = srcImageGeomPtr->getIndex(xBoundPhysical[0], yBoundPhysical[0], zBoundPhysical[0]);
-    if(!startIndex.has_value())
+    std::tie(b.x_start, b.x_end) = GetPhysicalCropIndices(*srcImageGeomPtr, 0, opts.crop_x, xBoundPhysical[0], xBoundPhysical[1]);
+    std::tie(b.y_start, b.y_end) = GetPhysicalCropIndices(*srcImageGeomPtr, 1, opts.crop_y, yBoundPhysical[0], yBoundPhysical[1]);
+    std::tie(b.z_start, b.z_end) = GetPhysicalCropIndices(*srcImageGeomPtr, 2, opts.crop_z, zBoundPhysical[0], zBoundPhysical[1]);
+    if(b.x_start >= md.dimensions[0] || b.y_start >= md.dimensions[1] || b.z_start >= md.dimensions[2])
     {
       return MakeErrorResult<CropBounds>(
           -34740, fmt::format("Could not map starting physical bounds ({}, {}, {}) to a valid voxel index within the NIfTI volume.", xBoundPhysical[0], yBoundPhysical[0], zBoundPhysical[0]));
     }
-    b.x_start = startIndex.value() % md.dimensions[0];
-    b.y_start = (startIndex.value() / md.dimensions[0]) % md.dimensions[1];
-    b.z_start = startIndex.value() / (md.dimensions[0] * md.dimensions[1]);
-
-    auto endIndex = srcImageGeomPtr->getIndex(xBoundPhysical[1], yBoundPhysical[1], zBoundPhysical[1]);
-    if(!endIndex.has_value())
+    if(b.x_end >= md.dimensions[0] || b.y_end >= md.dimensions[1] || b.z_end >= md.dimensions[2])
     {
       return MakeErrorResult<CropBounds>(
           -34741, fmt::format("Could not map ending physical bounds ({}, {}, {}) to a valid voxel index within the NIfTI volume.", xBoundPhysical[1], yBoundPhysical[1], zBoundPhysical[1]));
     }
-    b.x_end = endIndex.value() % md.dimensions[0];
-    b.y_end = (endIndex.value() / md.dimensions[0]) % md.dimensions[1];
-    b.z_end = endIndex.value() / (md.dimensions[0] * md.dimensions[1]);
   }
 
   if(b.x_start > b.x_end || b.y_start > b.y_end || b.z_start > b.z_end)

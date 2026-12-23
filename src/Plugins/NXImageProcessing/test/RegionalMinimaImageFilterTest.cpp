@@ -162,6 +162,23 @@ TEST_CASE("NXImageProcessing::RegionalMinimaImageFilter: preflight fg/bg range g
 
   RegionalMinimaImageFilter filter;
 
+  SECTION("Nonfinite foreground is rejected during parameter validation")
+  {
+    const auto result = filter.preflight(dataStructure, makeArgs(std::numeric_limits<float64>::infinity()));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -86200);
+  }
+
+  SECTION("Fractional background warns about truncation")
+  {
+    auto args = makeArgs(1.0);
+    args.insertOrAssign(RegionalMinimaImageFilter::k_BackgroundValue_Key, std::make_any<float64>(2.5));
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    REQUIRE(result.output_actions.warnings().size() == 1);
+    REQUIRE(result.output_actions.warnings().front().code == -8578);
+  }
+
   SECTION("valid fg preflights cleanly")
   {
     auto result = filter.preflight(dataStructure, makeArgs(1.0));

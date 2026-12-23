@@ -326,6 +326,8 @@ IFilter::PreflightResult ReadMhaFileFilter::preflightImpl(const DataStructure& d
     {
       return cropImageResult;
     }
+    const auto& cropWarnings = cropImageResult.output_actions.warnings();
+    resultOutputActions.warnings().insert(resultOutputActions.warnings().end(), cropWarnings.begin(), cropWarnings.end());
     Result<> actionsResult = cropImageResult.output_actions.value().applyAll(tmpDs, IDataAction::Mode::Preflight);
     if(actionsResult.invalid())
     {

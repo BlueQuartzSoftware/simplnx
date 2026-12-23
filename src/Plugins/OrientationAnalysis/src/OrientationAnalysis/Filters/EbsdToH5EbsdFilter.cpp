@@ -110,7 +110,7 @@ IFilter::PreflightResult EbsdToH5EbsdFilter::preflightImpl(const DataStructure& 
   std::vector<std::string> fileList = generatedFileListInfo.generate();
   if(fileList.empty())
   {
-    return {MakePreflightErrorResult(-60801, "Generated file list is empty.")};
+    return {MakePreflightErrorResult(ebsd_to_h5_ebsd_input_constants::k_EmptyFileList, "Generated file list is empty.")};
   }
 
   // Store the preflight updated value(s) into the preflightUpdatedValues vector using

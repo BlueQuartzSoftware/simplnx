@@ -23,12 +23,6 @@ namespace nx::core
 using FeatureIdsArrayType = Int32ArrayType;
 using NumCellsArrayType = Int32ArrayType;
 
-namespace
-{
-constexpr int32 k_BadMinAllowedFeatureSize = -5555;
-
-} // namespace
-
 std::string RequireMinimumSizeFeaturesFilter::name() const
 {
   return FilterTraits<RequireMinimumSizeFeaturesFilter>::name;
@@ -60,7 +54,7 @@ Parameters RequireMinimumSizeFeaturesFilter::parameters() const
   Parameters params;
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<NumberParameter<int64>>(k_MinAllowedFeaturesSize_Key, "Minimum Allowed Features Size", "Minimum allowed features size", 0));
+  params.insert(std::make_unique<Int64ParameterType>(k_MinAllowedFeaturesSize_Key, "Minimum Allowed Features Size", "Minimum allowed features size", 0, Int64ParameterType::BoundsType::NonNegative()));
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ApplySinglePhase_Key, "Apply to Single Phase", "Apply to Single Phase", false));
   params.insert(std::make_unique<NumberParameter<int32>>(k_SinglePhaseNumber_Key, "Phase Index", "Target phase to remove", 0));
@@ -102,7 +96,6 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
   auto imageGeomPath = filterArgs.value<DataPath>(k_ImageGeomPath_Key);
   auto featureNumCellsPath = filterArgs.value<DataPath>(k_FeatureNumCellsPath_Key);
   auto applyToSinglePhase = filterArgs.value<bool>(k_ApplySinglePhase_Key);
-  auto minAllowedFeatureSize = filterArgs.value<int64>(k_MinAllowedFeaturesSize_Key);
 
   auto featureIdsResult = ValidateArrayInGeometryCellData(dataStructure, imageGeomPath, featureIdsPath, -5562, "Cell Feature Ids");
   if(featureIdsResult.invalid())
@@ -121,12 +114,6 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
   featureIdsPath = MapToGeometryCellDataPath(cellDataPath, featureIdsPath);
 
   std::vector<DataPath> dataArrayPaths;
-
-  if(minAllowedFeatureSize < 0)
-  {
-    std::string ss = fmt::format("The minimum Feature size ({}) must be 0 or positive", minAllowedFeatureSize);
-    return {.output_actions = MakeErrorResult<OutputActions>(-k_BadMinAllowedFeatureSize, ss)};
-  }
 
   dataArrayPaths.push_back(featureNumCellsPath);
 

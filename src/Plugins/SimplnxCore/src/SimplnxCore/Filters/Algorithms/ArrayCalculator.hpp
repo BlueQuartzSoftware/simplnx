@@ -32,7 +32,7 @@ namespace nx::core
 enum class CalculatorErrorCode : int
 {
   Success = 0,                           ///< No calculation error.
-  InvalidEquation = -4009,               ///< Expression syntax or semantics cannot form a calculation.
+  InvalidEquation = -4009,               ///< A parsed operator is missing an operand.
   InvalidComponent = -4010,              ///< Bracket-index syntax is invalid.
   EmptyEquation = -4011,                 ///< Expression contains no tokens.
   EmptyCalArray = -4012,                 ///< Calculated array has no values.
@@ -42,9 +42,9 @@ enum class CalculatorErrorCode : int
   InconsistentTuples = -4016,            ///< Referenced arrays have different tuple counts.
   UnrecognizedItem = -4017,              ///< Token cannot resolve to an operator or array.
   MismatchedParentheses = -4018,         ///< Parentheses do not balance.
-  UnexpectedOutput = -4019,              ///< Output layout is unsupported.
+  UnexpectedOutput = -4019,              ///< The expression does not produce exactly one result.
   ComponentOutOfRange = -4020,           ///< Selected component is outside its operand.
-  InvalidArrayName = -4022,              ///< Quoted array path cannot resolve.
+  InvalidArrayName = -4022,              ///< An array reference cannot be resolved.
   InconsistentIndexing = -4023,          ///< Referenced arrays use incompatible indexing.
   InconsistentCompDims = -4024,          ///< Referenced arrays have different component shapes.
   AttrArrayZeroTuplesWarning = -4025,    ///< Referenced array has no tuples.
@@ -63,7 +63,12 @@ enum class CalculatorErrorCode : int
   AttributeMatrixInsertionError = -4038, ///< Output group cannot accept the calculated array.
   AmbiguousArrayName = -4039,            ///< Unquoted name resolves to multiple arrays.
   TupleOutOfRange = -4040,               ///< Selected tuple is outside its operand.
-  NonFiniteIntegerResult = -74041        ///< An integer output cannot represent NaN or infinity.
+  NonFiniteIntegerResult = -74041,       ///< An integer output cannot represent NaN or infinity.
+  InvalidExpressionRange = -74043,       ///< The subexpression extends outside the parsed equation.
+  MissingOperator = -74044,              ///< A parsed operator has no definition.
+  UnsupportedArity = -74045,             ///< An operator requires a number of operands the evaluator cannot handle.
+  InvalidNumericValue = -74046,          ///< A numeric literal cannot be parsed as Float64.
+  UnexpectedBracket = -74047             ///< A closing bracket has no matching index expression.
 };
 
 /**

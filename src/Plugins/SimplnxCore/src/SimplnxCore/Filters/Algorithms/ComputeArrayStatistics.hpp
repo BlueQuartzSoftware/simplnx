@@ -74,6 +74,8 @@ struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsInputValues
 class SIMPLNXCORE_EXPORT ComputeArrayStatistics
 {
 public:
+  static constexpr int32 k_ModeRequiresInteger = -57211;
+
   /**
    * @brief Initializes array-statistics calculation.
    * @param dataStructure Owns all inputs and precreated outputs.

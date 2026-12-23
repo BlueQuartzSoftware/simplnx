@@ -52,6 +52,7 @@ Result<int32> FindMaximumGrainId(const Int32AbstractDataStoreType& featureIdsRef
 
 namespace
 {
+constexpr int32 k_ShortElementSetRead = -12016;
 constexpr std::array<std::string_view, 5> k_FileSuffixes = {"_nodes.inp", "_elems.inp", "_sects.inp", "_elset.inp", ".inp"};
 
 /**
@@ -329,7 +330,7 @@ Result<> WriteExternalSortedElsets(std::ostream& output, const HeaderType& heade
     }
     if(readResult.value() != count)
     {
-      return MakeErrorResult(-1117, "Abaqus element-set external sort returned a short read.");
+      return MakeErrorResult(k_ShortElementSetRead, fmt::format("The Abaqus element set requires {} records at offset {}, but the external sort returned {}.", count, offset, readResult.value()));
     }
     for(uint64 i = 0; i < count; ++i)
     {

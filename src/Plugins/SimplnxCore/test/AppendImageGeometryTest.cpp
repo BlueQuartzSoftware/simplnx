@@ -569,3 +569,29 @@ TEST_CASE("SimplnxCore::AppendImageGeometryFilter: In-place X overlap", "[Simpln
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::AppendImageGeometryFilter: dimension diagnostics identify the mismatched axis", "[SimplnxCore][AppendImageGeometryFilter]")
+{
+  const usize axis = GENERATE(0, 1, 2);
+  CAPTURE(axis);
+  DataStructure dataStructure;
+  auto* inputPtr = ImageGeom::Create(dataStructure, "Input");
+  auto* destinationPtr = ImageGeom::Create(dataStructure, "Destination");
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(destinationPtr != nullptr);
+  SizeVec3Type dims = {2, 3, 4};
+  destinationPtr->setDimensions(dims);
+  dims[axis]++;
+  inputPtr->setDimensions(dims);
+
+  AppendImageGeometryFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(AppendImageGeometryFilter::k_InputGeometries_Key, std::make_any<std::vector<DataPath>>({DataPath({"Input"})}));
+  args.insertOrAssign(AppendImageGeometryFilter::k_DestinationGeometry_Key, std::make_any<DataPath>(DataPath({"Destination"})));
+  const auto direction = axis == 0 ? copy_from_array::Direction::Y : copy_from_array::Direction::X;
+  args.insertOrAssign(AppendImageGeometryFilter::k_Direction_Key, std::make_any<uint64>(to_underlying(direction)));
+  const auto result = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  constexpr std::array<int32, 3> k_ExpectedCodes = {-8200, -8201, -8212};
+  REQUIRE(result.output_actions.errors().front().code == k_ExpectedCodes[axis]);
+}

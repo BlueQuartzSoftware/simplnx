@@ -36,6 +36,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -363,11 +364,24 @@ TEST_CASE("NXImageProcessing::MetaImageUtilities: rejects bad headers", "[NXImag
     WriteMhaAttached(p, {"ObjectType = Image", "NDims = 4", "DimSize = 2 2 2 2", "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"}, {});
     REQUIRE(mhd::ReadMetaImageHeader(p).invalid());
   }
-  SECTION("DimSize count != NDims")
+  SECTION("Dimension and channel diagnostics")
   {
-    const fs::path p = MhaOutputDir() / "hdr_dim_mismatch.mha";
-    WriteMhaAttached(p, {"ObjectType = Image", "NDims = 3", "DimSize = 2 2", "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"}, {});
-    REQUIRE(mhd::ReadMetaImageHeader(p).invalid());
+    struct HeaderCase
+    {
+      std::string dimensions;
+      std::string size;
+      std::string channels;
+      int32 code;
+    };
+    const auto header = GENERATE(from_range(std::vector<HeaderCase>{{"bad", "2 2", "1", -35806}, {"2", "2 bad", "1", -35815}, {"2", "2 2", "bad", -35816}, {"3", "2 2", "1", -35817}}));
+    CAPTURE(header.code);
+    const fs::path path = MhaOutputDir() / "hdr_bad_dimensions.mha";
+    WriteMhaAttached(
+        path, {"ObjectType = Image", "NDims = " + header.dimensions, "DimSize = " + header.size, "ElementNumberOfChannels = " + header.channels, "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"},
+        {});
+    const auto result = mhd::ReadMetaImageHeader(path);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == header.code);
   }
   SECTION("ObjectType not Image")
   {
@@ -1277,11 +1291,23 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: PhysicalCrop_MaxAtBound", "[NXI
   crop.crop_y = false;
   crop.crop_z = false;
   crop.x_bound_physical = {origin[0], origin[0] + static_cast<float32>(dims[0]) * spacing[0]};
+  const int outside = GENERATE(-1, 0, 1);
+  if(outside < 0)
+  {
+    crop.x_bound_physical[0] -= spacing[0];
+  }
+  if(outside > 0)
+  {
+    crop.x_bound_physical[1] += spacing[0];
+  }
   CAPTURE(origin[0], spacing[0], dims[0], crop.x_bound_physical[1]);
   args.insertOrAssign(ReadMhaFileFilter::k_CroppingOptions_Key, crop);
   DataStructure croppedDataStructure;
   auto croppedPreflight = filter.preflight(croppedDataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedPreflight.output_actions);
+  const auto& warnings = croppedPreflight.output_actions.warnings();
+  REQUIRE(std::ranges::count(warnings, -50503, &Warning::code) == (outside < 0 ? 1 : 0));
+  REQUIRE(std::ranges::count(warnings, -50565, &Warning::code) == (outside > 0 ? 1 : 0));
   auto croppedActions = croppedPreflight.output_actions.value().applyAll(croppedDataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(croppedActions);
   REQUIRE_NOTHROW(croppedDataStructure.getDataRefAs<ImageGeom>(geomPath));
