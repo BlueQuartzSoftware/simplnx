@@ -3,6 +3,7 @@
 #include <catch2/catch.hpp>
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -256,5 +257,30 @@ TEST_CASE("ChunkAlignedTransfer splits ranges into chunk-aligned pieces", "[simp
   {
     CHECK(Plan({100}, {10}, 100, 0, 30).empty());
     CHECK(ComputeNextChunkAlignedPiece({100}, {10}, 40, 0, 30) == 0);
+  }
+}
+
+TEST_CASE("ChunkAlignedTransfer ends an unaligned piece within the dataset near the usize limit", "[simplnx][ChunkAlignedTransfer]")
+{
+  // These shapes hold more tuples than memory can, but planning a piece allocates no data. In both, the start lies in
+  // the last chunk, so the next chunk boundary is at or past the dataset end.
+  constexpr usize k_Max = std::numeric_limits<usize>::max();
+  constexpr usize k_Half = usize{1} << 63;
+  constexpr usize k_Quarter = usize{1} << 62;
+
+  SECTION("The next boundary past the dataset end does not wrap")
+  {
+    // The next multiple of the chunk extent, 2^64, wraps to 0 without the clamp.
+    CHECK(Plan({k_Max}, {k_Half}, k_Half + 1, 1, 1) == PiecesType{{k_Half + 1, 1, false}});
+    const usize toEnd = k_Max - k_Half - 1;
+    CHECK(Plan({k_Max}, {k_Half}, k_Half + 1, toEnd, toEnd) == PiecesType{{k_Half + 1, toEnd, false}});
+  }
+
+  SECTION("A boundary exactly at the dataset end")
+  {
+    // Three chunks of 2^62 tuples. From inside the last chunk, the next boundary is the dataset end.
+    const usize toEnd = k_Quarter - 1;
+    CHECK(Plan({3 * k_Quarter}, {k_Quarter}, k_Half + 1, toEnd, toEnd) == PiecesType{{k_Half + 1, toEnd, false}});
+    CHECK(Plan({3 * k_Quarter}, {k_Quarter}, k_Half + 1, toEnd, toEnd - 1) == PiecesType{{k_Half + 1, toEnd - 1, false}, {3 * k_Quarter - 1, 1, false}});
   }
 }

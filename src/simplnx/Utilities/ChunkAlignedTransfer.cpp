@@ -174,9 +174,11 @@ bool IsAlignedStart(const ShapeType& position, const ShapeType& tupleShape, cons
  * @param tupleShape Row-major tuple shape.
  * @param geometry Geometry of the grid.
  * @param changingDimension Dimension c.
- * @return Candidate flat tuple. It can be equal to or larger than the tuple count.
+ * @return Candidate flat tuple, at most the end of the block of dimension c that holds the start. It can be equal to
+ * the tuple count.
  *
- * The candidate does not check the slower dimensions. The caller checks it with IsAlignedStart().
+ * The candidate does not check the slower dimensions. The caller checks it with IsAlignedStart(). The distance to the
+ * next chunk boundary is clamped to the end of the block before it is added, so the sum cannot wrap.
  */
 usize NextAlignedStartCandidate(usize startTuple, const ShapeType& tupleShape, const GridGeometry& geometry, usize changingDimension)
 {
@@ -184,8 +186,7 @@ usize NextAlignedStartCandidate(usize startTuple, const ShapeType& tupleShape, c
   const usize stepTuples = geometry.chunk_extents[changingDimension] * geometry.strides[changingDimension];
   const usize blockStart = startTuple - (startTuple % blockTuples);
   const usize offset = startTuple - blockStart;
-  const usize nextOffset = offset - (offset % stepTuples) + stepTuples;
-  return blockStart + std::min(nextOffset, blockTuples);
+  return blockStart + offset + std::min(stepTuples - offset % stepTuples, blockTuples - offset);
 }
 } // namespace
 
