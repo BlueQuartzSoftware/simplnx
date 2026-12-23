@@ -20,7 +20,9 @@ The image in question demonstrates what geometric shapes would be considered con
 
 ### Output size during preflight
 
-Each triangle has one region ID. The number of connected regions depends on which triangles share edges. The region Attribute Matrix and its triangle counts show **Execution-dependent** until labeling finishes.
+Each triangle receives one **Region ID**. A standalone Region IDs array keeps the tuple dimensions of the triangle list. If you place Region IDs in an existing **Attribute Matrix**, that matrix must have one tuple per triangle. The output keeps the matrix’s tuple dimensions.
+
+The number of connected regions depends on which triangles share edges. The region Attribute Matrix and its triangle counts show **Execution-dependent** until labeling finishes. These counts are separate from the number of triangles.
 
 ## Example Output
 

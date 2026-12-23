@@ -67,16 +67,23 @@ const std::atomic_bool& LabelTriangleGeometry::getCancel()
 // -----------------------------------------------------------------------------
 Result<> LabelTriangleGeometry::operator()()
 {
-  // Scope other values since underlying arrays will be changed by the time they are need again
-  std::vector<uint32> triangleCounts = {0, 0};
   auto& triangle = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geom_path);
+  auto& regionIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->region_ids_path);
+  const auto& faces = triangle.getFacesRef();
+  // Only the per-region outputs can remain unresolved while finding connected components.
+  const std::array requiredIds = {triangle.getVerticesRef().getId(), faces.getId(), regionIds.getId()};
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const usize numTris = RequireTupleCount(faces.getNumberOfTuples());
+  std::vector<uint32> triangleCounts = {0, 0};
   const std::array entryIds = {triangle.getElementNeighborsId(), triangle.getElementContainingVertId()};
   const std::array childExisted = {m_DataStructure.getData(m_InputValues->triangle_geom_path.createChildPath(TriangleGeom::k_EltNeighbors)) != nullptr,
                                    m_DataStructure.getData(m_InputValues->triangle_geom_path.createChildPath(TriangleGeom::k_EltsContainingVert)) != nullptr};
 
   {
-    usize numTris = triangle.getNumberOfFaces();
-
     Result<> result = triangle.findElementNeighbors(false); // use auto since return time is a class declared typename
     if(result.invalid())
     {
@@ -86,7 +93,7 @@ Result<> LabelTriangleGeometry::operator()()
 
     const TriangleGeom::ElementDynamicListType* triangleNeighborsPtr = triangle.getElementNeighbors();
 
-    auto& regionIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->region_ids_path)->getDataStoreRef();
+    auto& regionIdsStore = regionIds.getDataStoreRef();
 
     usize chunkSize = 1000;
     std::vector<int32> triList(chunkSize, -1);

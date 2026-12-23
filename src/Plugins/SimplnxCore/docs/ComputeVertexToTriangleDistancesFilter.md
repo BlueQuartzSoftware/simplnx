@@ -18,9 +18,13 @@ The sign of each distance depends on the **Triangle Normals**. For the sign to b
 - **Triangle Geometry** -- the surface mesh measured against, typically produced by a surface-meshing filter such as [Quick Surface Mesh](QuickSurfaceMeshFilter.md) or read from a CAD mesh via [Read STL File](ReadStlFileFilter.md).
 - **Triangle Normals** -- per-face normals on the **Triangle Geometry**, produced by [Compute Triangle Normals](TriangleNormalFilter.md); required for correct distance signs.
 
-% Auto generated parameter table will be inserted here
+### Output dimensions
 
-**Triangle Normals** must have 3 components.
+The source point cloud must have a **Vertex Attribute Matrix**. The distance and closest triangle ID arrays keep the tuple dimensions of this matrix. Each source vertex receives one distance and one triangle ID.
+
+**Triangle Normals** must contain one three-component normal per target triangle, in triangle order. The number of query points can differ from the number of triangles. If a count depends on execution, the filter checks the remaining known counts during preflight and checks the final counts before computing distances.
+
+% Auto generated parameter table will be inserted here
 
 ## License & Copyright
 

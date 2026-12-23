@@ -1,9 +1,12 @@
 #include "SimplnxCore/Filters/ComputeTriangleAreasFilter.hpp"
+#include "SimplnxCore/Filters/ComputeVertexToTriangleDistancesFilter.hpp"
+#include "SimplnxCore/Filters/LabelTriangleGeometryFilter.hpp"
 #include "SimplnxCore/Filters/TriangleCentroidFilter.hpp"
 #include "SimplnxCore/Filters/TriangleDihedralAngleFilter.hpp"
 #include "SimplnxCore/Filters/TriangleNormalFilter.hpp"
 
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -173,5 +176,329 @@ TEMPLATE_TEST_CASE("SimplnxCore::Triangle face outputs preserve the destination 
     SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
     REQUIRE_FALSE(execution.result.errors().empty());
     CHECK(execution.result.errors().front().code == -79012);
+  }
+}
+
+namespace
+{
+const DataPath k_Queries({"Queries"});
+const DataPath k_QueryData = k_Queries.createChildPath("Point Data");
+const DataPath k_Normals({"Normals"});
+const DataPath k_Distances = k_QueryData.createChildPath("Distances");
+const DataPath k_ClosestIds = k_QueryData.createChildPath("Closest");
+
+Arguments CreateDistanceInputs(DataStructure& data, const TupleShapeType& queryShape, const TupleShapeType& normalShape)
+{
+  auto* queriesPtr = VertexGeom::Create(data, k_Queries.getTargetName());
+  REQUIRE(queriesPtr != nullptr);
+  queriesPtr->setUnits(IGeometry::LengthUnit::Meter);
+  const auto xyz = k_Queries.createChildPath("XYZ");
+  const auto created = CreateArrayAction(DataType::float32, queryShape, {3}, xyz).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  queriesPtr->setVertexListId(data.getId(xyz));
+  const auto normals = CreateArrayAction(DataType::float64, normalShape, {3}, k_Normals).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(normals);
+  using FilterType = ComputeVertexToTriangleDistancesFilter;
+  Arguments args;
+  args.insertOrAssign(FilterType::k_SelectedVertexGeometryPath_Key, k_Queries);
+  args.insertOrAssign(FilterType::k_SelectedTriangleGeometryPath_Key, k_Mesh);
+  args.insertOrAssign(FilterType::k_TriangleNormalsArrayPath_Key, k_Normals);
+  args.insertOrAssign(FilterType::k_DistancesArrayName_Key, k_Distances.getTargetName());
+  args.insertOrAssign(FilterType::k_ClosestTriangleIdArrayName_Key, k_ClosestIds.getTargetName());
+  return args;
+}
+
+AttributeMatrix* AddQueryMatrix(DataStructure& data, const TupleShapeType& queryTableShape)
+{
+  auto* sourcePtr = data.getDataAs<VertexGeom>(k_Queries);
+  REQUIRE(sourcePtr != nullptr);
+  auto* matrixPtr = AttributeMatrix::Create(data, k_QueryData.getTargetName(), queryTableShape, sourcePtr->getId());
+  REQUIRE(matrixPtr != nullptr);
+  sourcePtr->setVertexAttributeMatrix(*matrixPtr);
+  return matrixPtr;
+}
+
+void CheckArrayShape(const DataStructure& data, const DataPath& path, const TupleShapeType& expected)
+{
+  const auto* arrayPtr = data.getDataAs<IArray>(path);
+  REQUIRE(arrayPtr != nullptr);
+  if(expected.getNumberOfTuples().has_value())
+  {
+    CHECK(arrayPtr->getTupleShape().copyDimensions() == expected.copyDimensions());
+  }
+  else
+  {
+    CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+  }
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: query and target shapes are independent", "[SimplnxCore][ComputeVertexToTriangleDistancesFilter]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const TupleShapeType queries({2, 1});
+  const TupleShapeType triangles({1, 3});
+  auto vertexShape = TupleShapeType({2});
+  auto queryTableShape = queries;
+  auto faceShape = triangles;
+  auto normalShape = TupleShapeType({3});
+  auto meshPoints = TupleShapeType({5});
+  SECTION("Ordered dimensions")
+  {
+  }
+  SECTION("Pending query points with a known destination")
+  {
+    vertexShape = pending;
+  }
+  SECTION("Pending destination")
+  {
+    queryTableShape = pending;
+  }
+  SECTION("Pending query and target")
+  {
+    queryTableShape = vertexShape = faceShape = normalShape = pending;
+  }
+  SECTION("Pending target connectivity")
+  {
+    faceShape = pending;
+  }
+  SECTION("Pending target coordinates")
+  {
+    meshPoints = pending;
+  }
+  SECTION("Pending normals")
+  {
+    normalShape = pending;
+  }
+  SECTION("Empty query is known")
+  {
+    vertexShape = queryTableShape = TupleShapeType({0});
+  }
+  CreateMesh(data, meshPoints, faceShape);
+  const auto args = CreateDistanceInputs(data, vertexShape, normalShape);
+  AddQueryMatrix(data, queryTableShape);
+
+  ComputeVertexToTriangleDistancesFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyRegular(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CheckArrayShape(snapshot, k_Distances, queryTableShape);
+  CheckArrayShape(snapshot, k_ClosestIds, queryTableShape);
+  CheckArrayShape(snapshot, DataPath({"Triangle Bounds"}), faceShape);
+  if(!vertexShape.getNumberOfTuples() || !queryTableShape.getNumberOfTuples() || !faceShape.getNumberOfTuples() || !normalShape.getNumberOfTuples() || !meshPoints.getNumberOfTuples())
+  {
+    const auto result = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE_FALSE(result.result.errors().empty());
+    CHECK(result.result.errors().front().code == -79012);
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: one normal per triangle", "[SimplnxCore][ComputeVertexToTriangleDistancesFilter]")
+{
+  DataStructure data;
+  const bool pending = GENERATE(false, true);
+  const usize normals = GENERATE(usize{0}, usize{3});
+  auto* meshPtr = CreateMesh(data, TupleShapeType({4}), pending ? TupleShapeType::ExecutionDependent() : TupleShapeType({2}));
+  auto* faceDataPtr = AttributeMatrix::Create(data, "Face Data", TupleShapeType({2}), meshPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  meshPtr->setFaceAttributeMatrix(*faceDataPtr);
+  const auto args = CreateDistanceInputs(data, TupleShapeType({1}), TupleShapeType({normals}));
+  AddQueryMatrix(data, TupleShapeType({1}));
+  const auto result = ComputeVertexToTriangleDistancesFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE_FALSE(result.output_actions.errors().empty());
+  CHECK(result.output_actions.errors().front().code == -86901);
+}
+
+TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: region IDs follow their destination or the faces", "[SimplnxCore][LabelTriangleGeometryFilter]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const TupleShapeType faces({1, 2});
+  const TupleShapeType table({2, 1});
+  const bool pendingFaces = GENERATE(false, true);
+  const auto faceShape = pendingFaces ? pending : faces;
+  auto* meshPtr = CreateMesh(data, TupleShapeType({4}), faceShape);
+  DataPath output({"Regions"});
+  auto expected = faceShape;
+  SECTION("Standalone output")
+  {
+  }
+  SECTION("Destination matrix")
+  {
+    const bool pendingTable = GENERATE(false, true);
+    expected = pendingTable ? pending : table;
+    REQUIRE(AttributeMatrix::Create(data, "Destination", expected) != nullptr);
+    output = DataPath({"Destination", "Regions"});
+  }
+  SECTION("A known mismatch cannot hide behind pending connectivity")
+  {
+    auto* faceDataPtr = AttributeMatrix::Create(data, "Face Data", faces, meshPtr->getId());
+    REQUIRE(faceDataPtr != nullptr);
+    meshPtr->setFaceAttributeMatrix(*faceDataPtr);
+    REQUIRE(AttributeMatrix::Create(data, "Wrong", TupleShapeType({3})) != nullptr);
+    output = DataPath({"Wrong", "Regions"});
+  }
+  LabelTriangleGeometryFilter filter;
+  Arguments args;
+  args.insertOrAssign(LabelTriangleGeometryFilter::k_TriangleGeomPath_Key, k_Mesh);
+  args.insertOrAssign(LabelTriangleGeometryFilter::k_CreatedRegionIdsPath_Key, output);
+  const auto preview = filter.preflight(data, args);
+  if(output.getParent() == DataPath({"Wrong"}))
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(preview.output_actions);
+    REQUIRE_FALSE(preview.output_actions.errors().empty());
+    CHECK(preview.output_actions.errors().front().code == -34511);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CheckArrayShape(snapshot, output, expected);
+  if(pendingFaces || !expected.getNumberOfTuples().has_value())
+  {
+    const auto executed = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executed.result);
+    REQUIRE_FALSE(executed.result.errors().empty());
+    CHECK(executed.result.errors().front().code == -79012);
+    CHECK_FALSE(meshPtr->getElementNeighborsId().has_value());
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: missing query matrix fails selection for output", "[SimplnxCore][ComputeVertexToTriangleDistancesFilter]")
+{
+  DataStructure data;
+  CreateMesh(data, TupleShapeType({3}), TupleShapeType({1}));
+  const auto args = CreateDistanceInputs(data, TupleShapeType({1}), TupleShapeType({1}));
+  const auto preview = ComputeVertexToTriangleDistancesFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preview.output_actions);
+  REQUIRE(preview.output_actions.errors().size() == 1);
+  CHECK(preview.output_actions.errors().front().code == -86900);
+  CHECK(preview.output_actions.errors().front().message.find("Queries") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::ComputeVertexToTriangleDistancesFilter: distances after resolving query points", "[SimplnxCore][ComputeVertexToTriangleDistancesFilter]")
+{
+  DataStructure data;
+  auto* targetPtr = CreateMesh(data, TupleShapeType({3}), TupleShapeType({1}));
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const auto args = CreateDistanceInputs(data, pending, TupleShapeType({1, 1}));
+  auto* matrixPtr = AddQueryMatrix(data, pending);
+  ComputeVertexToTriangleDistancesFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CheckArrayShape(snapshot, k_Distances, pending);
+  CheckArrayShape(snapshot, k_ClosestIds, pending);
+
+  auto* queriesPtr = data.getDataAs<VertexGeom>(k_Queries);
+  REQUIRE(queriesPtr != nullptr);
+  const auto points = queriesPtr->resizeVertexList(2);
+  SIMPLNX_RESULT_REQUIRE_VALID(points);
+  const auto table = matrixPtr->resizeTuples({1, 2});
+  SIMPLNX_RESULT_REQUIRE_VALID(table);
+  queriesPtr->setVertexCoordinate(0, {0.25F, 0.25F, 2.0F});
+  queriesPtr->setVertexCoordinate(1, {0.25F, 0.25F, -3.0F});
+  targetPtr->setVertexCoordinate(0, {0, 0, 0});
+  targetPtr->setVertexCoordinate(1, {1, 0, 0});
+  targetPtr->setVertexCoordinate(2, {0, 1, 0});
+  const std::array<uint64, 3> triangle{0, 1, 2};
+  const auto write = targetPtr->getFacesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint64>(triangle));
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+  auto* normalsPtr = data.getDataAs<Float64ArrayType>(k_Normals);
+  REQUIRE(normalsPtr != nullptr);
+  normalsPtr->fill(0);
+  (*normalsPtr)[2] = 1;
+  const auto executed = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  CheckArrayShape(data, k_Distances, TupleShapeType({1, 2}));
+  CheckArrayShape(data, k_ClosestIds, TupleShapeType({1, 2}));
+  const auto* distancesPtr = data.getDataAs<Float32ArrayType>(k_Distances);
+  const auto* idsPtr = data.getDataAs<Int64ArrayType>(k_ClosestIds);
+  REQUIRE(distancesPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  CHECK((*distancesPtr)[0] == 2.0F);
+  CHECK((*distancesPtr)[1] == -3.0F);
+  CHECK((*idsPtr)[0] == 0);
+  CHECK((*idsPtr)[1] == 0);
+  CHECK_FALSE(data.containsData(DataPath({"Triangle Bounds"})));
+  CheckArrayShape(snapshot, k_Distances, pending);
+}
+
+TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: resolved faces label a square", "[SimplnxCore][LabelTriangleGeometryFilter]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto* meshPtr = CreateMesh(data, TupleShapeType({4}), pending);
+  const DataPath output({"Regions"});
+  Arguments args;
+  args.insertOrAssign(LabelTriangleGeometryFilter::k_TriangleGeomPath_Key, k_Mesh);
+  args.insertOrAssign(LabelTriangleGeometryFilter::k_CreatedRegionIdsPath_Key, output);
+  LabelTriangleGeometryFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CheckArrayShape(snapshot, output, pending);
+  const auto resized = meshPtr->getFacesRef().resizeTuples({1, 2});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const std::array<uint64, 6> indices{0, 1, 2, 0, 2, 3};
+  const auto write = meshPtr->getFacesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint64>(indices));
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+  const auto executed = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  CheckArrayShape(data, output, TupleShapeType({1, 2}));
+  const auto* labelsPtr = data.getDataAs<Int32ArrayType>(output);
+  REQUIRE(labelsPtr != nullptr);
+  CHECK((*labelsPtr)[0] == 1);
+  CHECK((*labelsPtr)[1] == 1);
+  CheckArrayShape(snapshot, output, pending);
+}
+
+TEST_CASE("SimplnxCore::Mesh consumers recheck a deferred face count before creating outputs", "[SimplnxCore][ComputeVertexToTriangleDistancesFilter][LabelTriangleGeometryFilter]")
+{
+  DataStructure data;
+  auto* meshPtr = CreateMesh(data, TupleShapeType({4}), TupleShapeType::ExecutionDependent());
+  SECTION("The final mesh has more faces than normals")
+  {
+    const auto args = CreateDistanceInputs(data, TupleShapeType({1}), TupleShapeType({1}));
+    AddQueryMatrix(data, TupleShapeType({1}));
+    ComputeVertexToTriangleDistancesFilter filter;
+    const auto preview = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+    const auto resized = meshPtr->resizeFaceList(2);
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().size() == 1);
+    CHECK(result.result.errors().front().code == -86901);
+    CHECK_FALSE(data.containsData(k_Distances));
+    CHECK_FALSE(data.containsData(k_ClosestIds));
+  }
+  SECTION("The final mesh has fewer faces than the region destination")
+  {
+    const DataPath output({"Destination", "Regions"});
+    REQUIRE(AttributeMatrix::Create(data, "Destination", TupleShapeType({2})) != nullptr);
+    Arguments args;
+    args.insertOrAssign(LabelTriangleGeometryFilter::k_TriangleGeomPath_Key, k_Mesh);
+    args.insertOrAssign(LabelTriangleGeometryFilter::k_CreatedRegionIdsPath_Key, output);
+    LabelTriangleGeometryFilter filter;
+    const auto preview = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+    const auto resized = meshPtr->resizeFaceList(1);
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().size() == 1);
+    CHECK(result.result.errors().front().code == -34511);
+    CHECK_FALSE(data.containsData(output));
   }
 }
