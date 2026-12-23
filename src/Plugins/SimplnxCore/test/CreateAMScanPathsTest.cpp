@@ -410,9 +410,10 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Scan vector geometry below an A
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  auto* sliceGeomPtr = EdgeGeom::Create(dataStructure, "Slice Geometry");
-  REQUIRE(sliceGeomPtr != nullptr);
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({1}), sliceGeomPtr->getId());
+  const DataPath slicePath({"Slice Geometry"});
+  const auto created = CreateEdgeGeometryActionType(slicePath, 1, 2, "Vertex Data", "Edge Data", "Vertices", "Edges").apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  auto* edgeDataPtr = dataStructure.getDataAs<AttributeMatrix>(slicePath.createChildPath("Edge Data"));
   REQUIRE(edgeDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {1}, {1}, edgeDataPtr->getId()) != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {1}, {1}, edgeDataPtr->getId()) != nullptr);

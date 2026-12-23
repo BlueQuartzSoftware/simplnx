@@ -771,19 +771,30 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON Feature Id tuple c
   DataStructure dataStructure = CreateFeatureRemovalFixture();
   auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(DataPath({"Vertex"}));
   REQUIRE(vertexGeomPtr != nullptr);
-  // Keep the Vertex AM internally consistent, but give the geometry one extra vertex.
-  auto resizeResult = vertexGeomPtr->resizeVertexList(9);
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
   RemoveFlaggedVerticesFilter filter;
-  auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors().front().code == -67424);
-  CHECK(result.output_actions.errors().front().message ==
-        "**Vertex Feature Ids** DataArray 'Vertex/Vertex Data/FeatureIds' has 8 tuples, but the selected Vertex Geometry 'Vertex' has 9 vertices. Select a DataArray with one tuple per vertex.");
-  resizeResult = vertexGeomPtr->resizeVertexList(8);
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  SECTION("Matrix and vertices disagree")
+  {
+    const auto resized = vertexGeomPtr->resizeVertexList(9);
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -4500);
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+  }
+  SECTION("Only the Feature Ids array has the wrong count")
+  {
+    auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Vertex", "Vertex Data", "FeatureIds"}));
+    REQUIRE(idsPtr != nullptr);
+    const auto resized = idsPtr->resizeTuples({7});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -67424);
+    CHECK(result.output_actions.errors().front().message ==
+          "**Vertex Feature Ids** DataArray 'Vertex/Vertex Data/FeatureIds' has 7 tuples, but the selected Vertex Geometry 'Vertex' has 8 vertices. Select a DataArray with one tuple per vertex.");
+  }
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON validates source Feature Id range", "[SimplnxCore][RemoveFlaggedVerticesFilter][ClearFeatureAM]")

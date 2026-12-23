@@ -2,6 +2,8 @@
 
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 
+#include <string_view>
+
 namespace nx::core
 {
 class SIMPLNX_EXPORT INodeGeometry1D : public INodeGeometry0D
@@ -262,7 +264,8 @@ public:
   void setElementCentroidsId(const std::optional<IdType>& centroidsId);
 
   /**
-   * @brief Checks node list and Attribute Matrix counts, deferring only comparisons with an execution-dependent count.
+   * @brief Checks vertices and edge connectivity. Derived edges on surfaces and volumes are optional.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;
@@ -274,6 +277,16 @@ public:
   uint32 getUnitDimensionality() const override;
 
 protected:
+  /**
+   * @brief Checks a connectivity list and its associated matrix without reading index values.
+   * @param listPtr Primary or derived connectivity for this element kind.
+   * @param matrixPtr Optional attributes for these elements.
+   * @param width Number of vertex indices per element.
+   * @param element Element name used in diagnostics.
+   * @return A structural error or a known count mismatch. Pending counts defer only the corresponding comparison.
+   */
+  Result<> validateConnectivity(const MeshIndexArrayType* listPtr, const AttributeMatrix* matrixPtr, usize width, std::string_view element) const;
+
   /**
    * @brief Constructs an INodeGeometry1D with the specified name.
    * @param dataStructure The DataStructure this geometry belongs to

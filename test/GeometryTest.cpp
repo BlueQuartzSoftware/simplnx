@@ -1298,3 +1298,95 @@ TEST_CASE("simplnx::Geometry actions reject unrepresentable cell shapes before c
   CHECK(data.getData(path.getParent()) == nullptr);
   CHECK(data.getData(path) == nullptr);
 }
+
+TEMPLATE_TEST_CASE("simplnx::Node geometry validation requires only the primary lists", "[simplnx][NodeGeometryValidation]", VertexGeom, EdgeGeom, TriangleGeom, QuadGeom, TetrahedralGeom,
+                   HexahedralGeom)
+{
+  DataStructure data;
+  auto* meshPtr = CreateGeom<TestType>(data);
+  meshPtr->setUnits(IGeometry::LengthUnit::Meter);
+  const auto missingVertices = meshPtr->validate();
+  SIMPLNX_RESULT_REQUIRE_INVALID(missingVertices);
+  REQUIRE_FALSE(missingVertices.errors().empty());
+  CHECK(missingVertices.errors().front().code == -4510);
+
+  SECTION("Vertex components must be XYZ")
+  {
+    auto* pointsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(data, "Points", {0}, {2}, meshPtr->getId());
+    REQUIRE(pointsPtr != nullptr);
+    meshPtr->setVertices(*pointsPtr);
+    const auto result = meshPtr->validate();
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE_FALSE(result.errors().empty());
+    CHECK(result.errors().front().code == -4511);
+  }
+  SECTION("Empty lists require no attributes or derived topology")
+  {
+    meshPtr->setVertices(*CreateVertexList(meshPtr));
+    if constexpr(!std::is_same_v<TestType, VertexGeom>)
+    {
+      const auto missingCells = meshPtr->validate();
+      SIMPLNX_RESULT_REQUIRE_INVALID(missingCells);
+      REQUIRE(missingCells.errors().size() == 1);
+      CHECK(missingCells.errors().front().code == -4512);
+      // Independent connectivity widths for edges, triangles, quads, tetrahedra and hexahedra.
+      usize width = 4;
+      if constexpr(std::is_same_v<TestType, EdgeGeom>)
+      {
+        width = 2;
+      }
+      else if constexpr(std::is_same_v<TestType, TriangleGeom>)
+      {
+        width = 3;
+      }
+      else if constexpr(std::is_same_v<TestType, HexahedralGeom>)
+      {
+        width = 8;
+      }
+      using IndexType = IGeometry::MeshIndexType;
+      auto* cellsPtr = DataArray<IndexType>::CreateWithStore<DataStore<IndexType>>(data, "Cells", {0}, {width}, meshPtr->getId());
+      REQUIRE(cellsPtr != nullptr);
+      if constexpr(std::is_same_v<TestType, EdgeGeom>)
+      {
+        meshPtr->setEdgeList(*cellsPtr);
+      }
+      else if constexpr(std::is_base_of_v<INodeGeometry3D, TestType>)
+      {
+        meshPtr->setPolyhedraList(*cellsPtr);
+      }
+      else
+      {
+        meshPtr->setFaceList(*cellsPtr);
+      }
+
+      SECTION("Reject a wrong connectivity width even for zero cells")
+      {
+        const auto changed = cellsPtr->setDataStore(std::make_shared<DataStore<IndexType>>(ShapeType{0}, ShapeType{1}, 0));
+        SIMPLNX_RESULT_REQUIRE_VALID(changed);
+        const auto invalid = meshPtr->validate();
+        SIMPLNX_RESULT_REQUIRE_INVALID(invalid);
+        REQUIRE_FALSE(invalid.errors().empty());
+        CHECK(invalid.errors().front().code == -4513);
+      }
+      SECTION("A nonempty cell list requires vertices")
+      {
+        const auto resized = cellsPtr->resizeTuples({1});
+        SIMPLNX_RESULT_REQUIRE_VALID(resized);
+        const auto invalid = meshPtr->validate();
+        SIMPLNX_RESULT_REQUIRE_INVALID(invalid);
+        REQUIRE_FALSE(invalid.errors().empty());
+        CHECK(invalid.errors().front().code == -4514);
+      }
+      SECTION("Both lists are present and empty")
+      {
+        const auto valid = meshPtr->validate();
+        SIMPLNX_RESULT_REQUIRE_VALID(valid);
+      }
+    }
+    else
+    {
+      const auto valid = meshPtr->validate();
+      SIMPLNX_RESULT_REQUIRE_VALID(valid);
+    }
+  }
+}

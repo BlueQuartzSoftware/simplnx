@@ -306,28 +306,7 @@ uint32 INodeGeometry3D::getUnitDimensionality() const
 
 Result<> INodeGeometry3D::validate() const
 {
-  // Validate the next lower dimension geometry
-  Result<> result = INodeGeometry2D::validate();
-
-  const AttributeMatrix* amPtr = getPolyhedraAttributeMatrix();
-  if(nullptr == amPtr)
-  {
-    return result;
-  }
-  const auto matrixCount = amPtr->getNumberOfTuples();
-  const auto* listPtr = getPolyhedra();
-  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
-  {
-    return result;
-  }
-  const usize numTuples = getNumberOfPolyhedra();
-  const usize amNumTuples = matrixCount->value;
-
-  if(numTuples != amNumTuples)
-  {
-    return MergeResults(
-        result, MakeErrorResult(-4501, fmt::format("Hex/Tet Geometry '{}' has {} cells but the cell Attribute Matrix '{}' has {} total tuples.", getName(), numTuples, amPtr->getName(), amNumTuples)));
-  }
-  return result;
+  auto result = INodeGeometry2D::validate();
+  return MergeResults(std::move(result), validateConnectivity(getPolyhedra(), getPolyhedraAttributeMatrix(), getNumberOfVerticesPerCell(), "cell"));
 }
 } // namespace nx::core

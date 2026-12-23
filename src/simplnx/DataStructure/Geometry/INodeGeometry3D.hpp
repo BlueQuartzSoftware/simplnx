@@ -203,7 +203,8 @@ public:
   void setPolyhedraAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief Checks node list and Attribute Matrix counts, deferring only comparisons with an execution-dependent count.
+   * @brief Checks vertices and cell connectivity without requiring derived edges or faces.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

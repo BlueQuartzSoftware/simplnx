@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -76,9 +77,12 @@ GbcdBoundaryFixture CreateGbcdBoundaryFixture(const usize faceCount, const std::
   fixture.crystal_structures_path = phaseDataPath.createChildPath(constants::k_CrystalStructures);
   fixture.output_path = fixture.triangle_geometry_path.createChildPath("GBCD Face Ensemble Data").createChildPath(constants::k_GbcdName);
 
-  auto* triangleGeomPtr = TriangleGeom::Create(fixture.data_structure, fixture.triangle_geometry_path.getTargetName());
+  const auto created = CreateTriangleGeometryActionType(fixture.triangle_geometry_path, faceCount, 3, "Vertex Data", faceDataPath.getTargetName(), "Vertices", "Faces")
+                           .apply(fixture.data_structure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto* triangleGeomPtr = fixture.data_structure.getDataAs<TriangleGeom>(fixture.triangle_geometry_path);
   REQUIRE(triangleGeomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(fixture.data_structure, faceDataPath.getTargetName(), TupleShapeType({faceCount}), triangleGeomPtr->getId());
+  const auto* faceDataPtr = triangleGeomPtr->getFaceAttributeMatrix();
   REQUIRE(faceDataPtr != nullptr);
   auto* featureDataPtr = AttributeMatrix::Create(fixture.data_structure, featureDataPath.getTargetName(), TupleShapeType({3}), triangleGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);

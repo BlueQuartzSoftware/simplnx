@@ -184,7 +184,8 @@ public:
   void setVertexAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief Checks node list and Attribute Matrix counts, deferring only comparisons with an execution-dependent count.
+   * @brief Checks the required XYZ vertex list and any associated vertex matrix.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

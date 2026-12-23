@@ -1018,14 +1018,28 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON Feature Id tuple count"
   auto ds = CreateFeatureCropFixture();
   auto* geomPtr = ds.getDataAs<EdgeGeom>(DataPath({"Edge"}));
   REQUIRE(geomPtr != nullptr);
-  auto resizeResult = geomPtr->getEdgeAttributeMatrixRef().resizeTuples({3});
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
   CropEdgeGeometryFilter filter;
-  auto result = filter.preflight(ds, MakeFeatureCropArgs(true, true));
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors().front().code == -67414);
-  unit_test::CheckArraysInheritTupleDims(ds);
+  SECTION("The edge matrix itself disagrees with the geometry")
+  {
+    const auto resized = geomPtr->getEdgeAttributeMatrixRef().resizeTuples({3});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(ds, MakeFeatureCropArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -4501);
+    unit_test::CheckArraysInheritTupleDims(ds);
+  }
+  SECTION("Only the Feature Ids array has the wrong count")
+  {
+    auto* idsPtr = ds.getDataAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"}));
+    REQUIRE(idsPtr != nullptr);
+    const auto resized = idsPtr->resizeTuples({3});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(ds, MakeFeatureCropArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -67414);
+  }
 }
 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON accepts shared parent paths", "[SimplnxCore][CropEdgeGeometryFilter][ClearFeatureAM]")

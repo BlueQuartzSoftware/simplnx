@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -251,15 +252,10 @@ TEST_CASE("SimplnxCore::SharedFeatureFaceFilter: hand-counted labels and reserve
   const DataPath geometryPath({"Mesh"});
   const DataPath faceDataPath = geometryPath.createChildPath("FaceData");
   const DataPath labelsPath = faceDataPath.createChildPath("Labels");
-  auto* geometryPtr = TriangleGeom::Create(dataStructure, "Mesh");
-  REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({6}), geometryPtr->getId());
+  const auto created = CreateTriangleGeometryActionType(geometryPath, 6, 3, "VertexData", "FaceData", "Vertices", "Faces").apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto* faceDataPtr = dataStructure.getDataAs<AttributeMatrix>(faceDataPath);
   REQUIRE(faceDataPtr != nullptr);
-  geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
-  auto connectivityStore = data_store_utilities::CreateDataStore<IGeometry::MeshIndexType>(dataStructure, geometryPath.createChildPath("Faces"), {6}, {3});
-  auto* connectivityPtr = DataArray<IGeometry::MeshIndexType>::Create(dataStructure, "Faces", connectivityStore, geometryPtr->getId());
-  REQUIRE(connectivityPtr != nullptr);
-  geometryPtr->setFaceList(*connectivityPtr);
   auto inputStore = data_store_utilities::CreateDataStore<int32>(dataStructure, labelsPath, {6}, {2});
   auto* inputPtr = Int32ArrayType::Create(dataStructure, "Labels", inputStore, faceDataPtr->getId());
   REQUIRE(inputPtr != nullptr);

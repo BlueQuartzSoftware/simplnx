@@ -216,7 +216,8 @@ public:
   void setFaceAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief Checks node list and Attribute Matrix counts, deferring only comparisons with an execution-dependent count.
+   * @brief Checks vertices and face connectivity. Derived faces on volumes are optional.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

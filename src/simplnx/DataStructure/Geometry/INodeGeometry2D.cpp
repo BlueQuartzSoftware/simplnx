@@ -295,29 +295,14 @@ uint32 INodeGeometry2D::getUnitDimensionality() const
 
 Result<> INodeGeometry2D::validate() const
 {
-  // Validate the next lower dimension geometry
-  Result<> result = INodeGeometry1D::validate();
-
-  const AttributeMatrix* amPtr = getFaceAttributeMatrix();
-  if(nullptr == amPtr)
+  auto result = INodeGeometry1D::validate();
+  // Faces are primary for a surface mesh and optional for a volume mesh.
+  const auto* facesPtr = getFaces();
+  if(getGeomType() != Type::Triangle && getGeomType() != Type::Quad && facesPtr == nullptr)
   {
     return result;
   }
-  const auto matrixCount = amPtr->getNumberOfTuples();
-  const auto* listPtr = getFaces();
-  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
-  {
-    return result;
-  }
-  const usize numTuples = getNumberOfFaces();
-  const usize amNumTuples = matrixCount->value;
-
-  if(numTuples != amNumTuples)
-  {
-    return MergeResults(result, MakeErrorResult(-4501, fmt::format("Triangle/Quad Geometry '{}' has {} faces but the face Attribute Matrix '{}' has {} total tuples.", getName(), numTuples,
-                                                                   amPtr->getName(), amNumTuples)));
-  }
-  return result;
+  return MergeResults(std::move(result), validateConnectivity(facesPtr, getFaceAttributeMatrix(), getNumberOfVerticesPerFace(), "face"));
 }
 
 } // namespace nx::core

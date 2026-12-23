@@ -12,7 +12,8 @@ namespace nx::core
 {
 /**
  * @brief This Filter Parameter describes a specific DataPath where the last DataObject in
- * the path is a geometry of the specified type.
+ * the path is a geometry of the specified type. Node geometries must have structurally valid
+ * vertex and primary connectivity lists. Validation reads metadata only.
  */
 class SIMPLNX_EXPORT GeometrySelectionParameter : public MutableDataParameter
 {
