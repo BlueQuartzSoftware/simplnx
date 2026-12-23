@@ -18,6 +18,7 @@
 #include "simplnx/Utilities/TemplateHelpers.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -230,6 +231,20 @@ Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_
     arrays.emplace_back(parameterName, arrayPath);
   }
   return ValidateSameTupleCount(dataStructure, arrays, errorCode);
+}
+
+Result<> ValidateMeshTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr, const DataPath& arrayPath,
+                                int32 errorCode)
+{
+  const auto listCount = elementList.getNumberOfTuples();
+  const auto matrixCount = elementMatrixPtr != nullptr ? elementMatrixPtr->getNumberOfTuples() : std::nullopt;
+  const auto arrayCount = dataStructure.getDataRefAs<IArray>(arrayPath).getNumberOfTuples();
+  if(CompareTupleCounts(std::array{listCount, matrixCount, arrayCount}) == ShapeComparison::Different)
+  {
+    return MakeErrorResult(errorCode, fmt::format("The selected array '{}' has {} tuples. Geometry '{}' requires {} tuples, one per entry in '{}'.", arrayPath.toString(), FormatTupleCount(arrayCount),
+                                                  geometryPath.toString(), FormatTupleCount(listCount.has_value() ? listCount : matrixCount), elementList.getName()));
+  }
+  return {};
 }
 
 bool IsChildOfAttributeMatrix(const DataStructure& dataStructure, const DataPath& arrayPath, const AttributeMatrix& attributeMatrix)

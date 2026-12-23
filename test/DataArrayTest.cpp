@@ -215,6 +215,39 @@ TEST_CASE("DataArrayUtilities::ValidateCellTupleCount", "[simplnx][DataArrayUtil
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("DataArrayUtilities::ValidateMeshTupleCount uses each known constraint", "[simplnx][DataArrayUtilities][TupleCount]")
+{
+  DataStructure data;
+  auto* meshPtr = VertexGeom::Create(data, "Cloud");
+  REQUIRE(meshPtr != nullptr);
+  const DataPath points({"Cloud", "Points"});
+  const DataPath selected({"Values"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const bool listKnown = GENERATE(true, false);
+  const bool matrixKnown = GENERATE(true, false);
+  const auto vertices = CreateArrayAction(DataType::float32, listKnown ? TupleShapeType({3}) : pending, {3}, points).apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(vertices);
+  meshPtr->setVertexListId(data.getId(points));
+  auto* matrixPtr = AttributeMatrix::Create(data, "Vertex Data", matrixKnown ? TupleShapeType({3}) : pending, meshPtr->getId());
+  REQUIRE(matrixPtr != nullptr);
+  meshPtr->setVertexAttributeMatrix(*matrixPtr);
+  const auto values = CreateArrayAction(DataType::int32, TupleShapeType({2}), {1}, selected).apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(values);
+  const auto result = ValidateMeshTupleCount(data, DataPath({"Cloud"}), meshPtr->getVerticesRef(), matrixPtr, selected, -1234);
+  if(listKnown || matrixKnown)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == -1234);
+    CHECK(result.errors().front().message.find("'Values' has 2 tuples") != std::string::npos);
+    CHECK(result.errors().front().message.find("'Cloud' requires 3 tuples") != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+}
+
 TEST_CASE("DataArrayUtilities::ValidateCellTupleCount arrays", "[simplnx][DataArrayUtilities][TupleCount]")
 {
   DataStructure dataStructure;

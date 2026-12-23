@@ -83,9 +83,11 @@ value-dependent checks in the algorithm.
 **Rule:**
 
 - **An element array that the filter only reads** has one tuple per geometry element (cell, face, edge or vertex), in
-  any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node geometries compare
-  the selected array's tuple count with the corresponding list's tuple count. Defer only comparisons with an
-  execution-dependent count. Take the cell count from the geometry, never from `getCellData()->getNumberOfTuples()`.
+  any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`. Take the cell count from
+  the geometry. For node geometries use `ValidateMeshTupleCount()` with the vertex or connectivity list and
+  its optional Attribute Matrix. Compare all known counts, including zero. For example, a pending face list
+  still allows preflight to reject two Face Labels tuples against a three-row Face Attribute Matrix (#1863).
+  Check that all required inputs have resolved before execution indexes them.
 - **Sibling inputs** read with the same index have the same tuple count. `ValidateSameTupleCount()` is the only way to
   compare the tuple counts of arrays: pass each array with its parameter display name, or one multiple-array selection
   with its one name, and return its error unchanged. Do not compare `getNumberOfTuples()` of two arrays by hand and do

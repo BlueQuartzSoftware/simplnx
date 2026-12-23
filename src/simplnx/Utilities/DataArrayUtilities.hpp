@@ -189,6 +189,20 @@ SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructur
 SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_view parameterName, const std::vector<DataPath>& arrayPaths, int32 errorCode);
 
 /**
+ * @brief Checks that selected data has one tuple per vertex, edge, face or cell of a node geometry.
+ * @pre The geometry and array selections are valid. elementList and elementMatrixPtr describe the same elements.
+ * @param dataStructure Resolves the selected array.
+ * @param geometryPath Selected node geometry.
+ * @param elementList Vertex or connectivity list for the elements being indexed.
+ * @param elementMatrixPtr Associated Attribute Matrix, or nullptr if none is assigned.
+ * @param arrayPath Selected element data, which may be outside the geometry.
+ * @param errorCode Error code to return for a mismatch.
+ * @return An error if any known counts differ. Execution must resolve pending inputs before indexing them.
+ */
+SIMPLNX_EXPORT Result<> ValidateMeshTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr,
+                                               const DataPath& arrayPath, int32 errorCode);
+
+/**
  * @brief Tests whether a path's parent identifies the specified Attribute Matrix.
  * @param dataStructure Resolves path identifiers.
  * @param arrayPath Candidate child path.
