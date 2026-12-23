@@ -87,8 +87,9 @@ A large scratch buffer that holds part of an out-of-core array in memory, such a
 `AbstractDataStore::copyFrom()`, reserves its bytes with `CacheMemoryBudgetManager::Instance().reserveWorkingMemory()`
 and is sized from `reservation.sizeBytes()`. `PlanWorkingMemory()` (`simplnx/Utilities/WorkingMemoryPlan.hpp`) makes
 that reservation from the bytes the caller would like and the fewest bytes it can use. When the grant is below the
-minimum, run a small fixed fallback piece without a reservation when the work has one (`copyFrom()` uses a 1 MiB page);
-otherwise return an error that names the granted and required bytes.
+minimum, run a small fixed fallback piece without a reservation when the work has one (`copyFrom()` uses a 1 MiB page;
+the largest fallback in simplnx is 2.625 MiB, the 16-bit histogram with a mask on disk); otherwise return an error that
+names the granted and required bytes.
 
 Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives
 during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful

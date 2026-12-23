@@ -13,7 +13,6 @@ Select one or more statistics. **Length** counts the selected values. **Number o
 ### Selecting values and outputs
 
 - With **Use Mask Array**, supply a single-component Boolean or UInt8 mask with the same tuple count as the input. A true or nonzero mask value selects the corresponding tuple.
-- Enable **Find Length** when you select **Find Median**. For an even count, the median is the mean of the two middle values.
 - **Find Mode** accepts signed and unsigned integers. Boolean and floating-point arrays do not support this option. For a whole array, the mode list contains all values tied for the highest frequency in ascending order.
 - For Boolean input, the sum counts true values. The mean is the fraction `p` of selected values that are true. The population standard deviation is `sqrt(p * (1 - p))`.
 - **Length** uses UInt64. **Number of Unique Values** uses Int32. Minimum, maximum and mode retain the input type. The other statistics use Float32, so large values can lose precision.
@@ -21,9 +20,23 @@ Select one or more statistics. **Length** counts the selected values. **Number o
 
 ### Standardizing the data
 
-Select **Find Mean** and **Find Standard Deviation** to use **Standardize Data**. The filter stores the result next to the input and leaves the input unchanged. For a whole array, it converts each selected value to Float32, subtracts the mean and divides by the population standard deviation. The result is dimensionless. When the standard deviation is zero, every selected value of that array or group is NaN in the output.
+Select **Find Mean** and **Find Standard Deviation** to use **Standardize Data**. The filter stores the result next to the input and leaves the input unchanged. For a whole array, it computes each result in Float64: the distance of the value from the mean, divided by the population standard deviation, rounded once to Float32. The result is dimensionless. When the standard deviation is zero, every selected value of that array or group is NaN in the output.
 
 With grouping enabled, each selected value uses the statistics of its own group. The reported statistics describe the original values. Masked-out tuples keep their initial output values.
+
+### Precision
+
+For a whole array, the filter adds integer values exactly, at any count and magnitude, and computes the mean, the standard deviation and the standardized values in Float64. It rounds each result once to Float32. A constant array has a standard deviation of exactly zero.
+
+With **Compute Statistics Per Feature/Ensemble**, the per-feature results use an older calculation that rounds the mean in Float32. The same values can therefore give a slightly different **Summation**, **Mean** and **Standard Deviation** with the option on and off.
+
+Whole-array results can differ slightly from those of earlier DREAM3D-NX versions:
+
+- **Summation** of integer input whose sum passes the 64-bit range is now exact before rounding.
+- **Mean** divides in Float64 instead of Float32.
+- **Standard Deviation** uses the Float64 mean and corrects for its rounding. It is exactly zero for a constant array.
+- Standardized values use the Float64 terms for every input type.
+- **Median** of wide input, requested without mode or unique count, averages the two middle values in 64-bit arithmetic.
 
 ### Median
 
@@ -65,10 +78,10 @@ Select a scalar array from an earlier processing step or from imported data. Whe
 
 ## Algorithm
 
-For a whole array, the filter reads resident values in place and reads disk-backed values in pages. It processes independent blocks in parallel. The working-memory grant limits the size of disk-backed pages and the number of simultaneous histograms. If the grant cannot hold the minimum working set, increase the memory budget or wait for other calculations to finish.
+For a whole array, the filter reads resident values in place and reads disk-backed values in pages. It processes independent blocks in parallel. The working-memory grant limits the size of disk-backed pages and the number of simultaneous histograms. When the grant cannot hold the minimum working set, the filter processes small pieces of at most a few MiB without a reservation, so it finishes with the same results.
 
 - For Boolean and 8-bit or 16-bit integer values, the filter counts each possible value. It combines the counts and computes statistics in value order.
-- For wider integers and floating-point values, it computes partial sums and extrema in fixed blocks of 1 MiB of input values. It combines the partial results in input order. A second pass computes the squared differences from the mean when standard deviation is requested.
+- For wider integers and floating-point values, it computes partial sums and extrema in fixed blocks of 1 MiB of input values. It combines the partial results in input order. When standard deviation is requested, a second pass sums the differences of each value from a first estimate of the mean, measured from the minimum, and corrects the estimate with them.
 - For wider types, median, mode and unique count require additional work. For resident input, the filter copies the selected values. When median is the only order statistic, it selects the middle value or values directly. For mode or unique count, it sorts the copy once. Disk-backed or mixed inputs use an external sort when available. Otherwise the filter can read the data repeatedly to find successive distinct values.
 - Standardization uses a separate pass after the reduction buffers are released.
 
