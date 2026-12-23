@@ -386,6 +386,11 @@ private:
 template <typename T>
 using FeatureHasDataStatsType = std::tuple<std::vector<uint64>, std::vector<T>, std::vector<T>, std::vector<float32>, std::vector<std::map<T, uint64>>>;
 
+/**
+ * @brief Computes statistics for selected tuples in each feature.
+ * @note Check the feature's length before using its extrema. If the length is zero, the minimum
+ * and maximum retain their initial values, numeric_limits<T>::max() and numeric_limits<T>::lowest().
+ */
 template <typename T>
 FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<T>& inputDataStore, const AbstractDataStore<int32>& featureIdsStore, usize startFeatureId, usize endFeatureId,
                                                         const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask, const std::function<void(usize)>& reportProgress,
@@ -396,7 +401,7 @@ FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<
 
   std::vector<uint64> length(numCurrentFeatures, 0);
   std::vector<T> min(numCurrentFeatures, std::numeric_limits<T>::max());
-  std::vector<T> max(numCurrentFeatures, std::numeric_limits<T>::min());
+  std::vector<T> max(numCurrentFeatures, std::numeric_limits<T>::lowest());
   std::vector<float32> summation(numCurrentFeatures, 0);
   std::vector<std::map<T, uint64>> modalMaps(numCurrentFeatures);
   constexpr usize k_ProgressChunkSize = 4096;
