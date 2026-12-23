@@ -2411,55 +2411,125 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: grants bound disk pages an
   compare(MakeWholeArrayInput<float32>(k_Count), k_Block * 9);
 }
 
-TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: insufficient disk scratch leaves outputs untouched", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: small grants run every phase on fallback pieces", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
 {
   unit_test::LoadPlugins();
   if(!data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
   {
+    SUCCEED("No out-of-core store format is registered.");
     return;
   }
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
-  const ScanSeamScope seams(4096, 64);
-  const usize count = GENERATE(17, 128);
-  const usize minimum = 2 * 65536 * sizeof(uint64) + std::min<usize>(count, 64) * sizeof(uint16);
-  const auto available = GENERATE_COPY(usize{0}, minimum - 1, minimum);
-  CAPTURE(count, available);
-  DataStructure data;
-  const DataPath path({"Values"});
-  auto input = data_store_utilities::CreateDataStore<uint16>(data, path, {count}, {1});
-  REQUIRE(input != nullptr);
-  REQUIRE(input->getStoreType() == IDataStore::StoreType::OutOfCore);
-  REQUIRE(UInt16ArrayType::Create(data, "Values", input) != nullptr);
-  auto* groupPtr = AttributeMatrix::Create(data, "Statistics", {1});
-  REQUIRE(groupPtr != nullptr);
-  auto* lengthPtr = UInt64ArrayType::CreateWithStore<DataStore<uint64>>(data, "Length", {1}, {1}, groupPtr->getId());
-  REQUIRE(lengthPtr != nullptr);
-  lengthPtr->fill(991);
-  auto values = CreateMinimalStatisticsInputValues(path, DataPath({"Statistics"}));
-  values.find_length = true;
   auto& budget = CacheMemoryBudgetManager::Instance();
-  const auto pressure = budget.reserveWorkingMemory(budget.maximumWorkingMemoryBytes() - budget.reservedWorkingMemoryBytes() - available);
-  const auto before = budget.reservedWorkingMemoryBytes();
-  const std::atomic_bool cancel = false;
-  const IFilter::MessageHandler handler;
-  ComputeArrayStatistics algorithm(data, handler, cancel, &values);
-  auto result = algorithm();
-  CHECK(budget.reservedWorkingMemoryBytes() == before);
-  if(available == minimum)
+  const auto initial = budget.reservedWorkingMemoryBytes();
+  // Runs one array in memory, then on disk with no free working memory and with one byte less than the smallest
+  // phase minimum. Every phase then falls back to its fixed piece, gives the same outputs and reserves nothing.
+  const auto compare = [&]<typename T>(const std::vector<T>& input, WholeArrayMask maskKind, uint64 smallestMinimum, usize standardizeTupleBytes) {
+    CAPTURE(std::string(DataTypeToString(GetDataType<T>()).view()), input.size());
+    std::optional<WholeArrayResult<T>> reference;
+    for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+    {
+      unit_test::AlgorithmTestScope scope(scenario);
+      const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+      auto actual = RunWholeArrayCase<T>(execute, input, maskKind, true);
+      if(!reference)
+      {
+        reference = actual;
+      }
+      RequireBitIdentical(*reference, actual);
+    }
+    const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+    for(const uint64 available : {uint64{0}, smallestMinimum - 1})
+    {
+      CAPTURE(available);
+      const auto execute = [&](auto& filter, auto& data, const auto& args) {
+        const auto pressure = budget.reserveWorkingMemory(budget.maximumWorkingMemoryBytes() - initial - available);
+        const auto before = budget.reservedWorkingMemoryBytes();
+        ResetComputeArrayStatisticsScanWitnessForTesting();
+        uint64 highest = 0;
+        const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+          if(message.progress >= 0)
+          {
+            highest = std::max(highest, budget.reservedWorkingMemoryBytes() - before);
+          }
+        }};
+        auto result = filter.execute(data, args, nullptr, handler);
+        // A grant below the minimum must be released, not kept.
+        CHECK(highest == 0);
+        CHECK(budget.reservedWorkingMemoryBytes() == before);
+        return result;
+      };
+      const auto actual = RunWholeArrayCase<T>(execute, input, maskKind, true, true);
+      RequireBitIdentical(*reference, actual);
+      const auto witness = GetComputeArrayStatisticsScanWitnessForTesting();
+      CHECK(witness.largest_standardize_piece > 0);
+      CHECK(witness.largest_standardize_piece <= 1024 * 1024 / standardizeTupleBytes);
+      CHECK(budget.reservedWorkingMemoryBytes() == initial);
+    }
+  };
+  // The minimums follow PlanReductionPages() with the production block of 1 MiB of input values.
   {
-    SIMPLNX_RESULT_REQUIRE_VALID(result);
-    CHECK((*lengthPtr)[0] == count);
+    // UInt8: the histogram phase has the smallest minimum, two histograms of 256 counters, 256 mode bytes and one
+    // block of 300,000 values. The Standardize fallback piece of 209,715 tuples is smaller than that block.
+    constexpr usize k_Count = 300000;
+    compare(MakeWholeArrayInput<uint8>(k_Count), WholeArrayMask::None, 2 * 256 * sizeof(uint64) + 256 + k_Count, sizeof(uint8) + sizeof(float32));
   }
-  else
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors().size() == 1);
-    CHECK(result.errors()[0].code == -57321);
-    CHECK(result.errors()[0].message.find("Values") != std::string::npos);
-    CHECK(result.errors()[0].message.find(std::to_string(minimum)) != std::string::npos);
-    CHECK(result.errors()[0].message.find(std::to_string(available)) != std::string::npos);
-    CHECK((*lengthPtr)[0] == 991);
+    // UInt16 with a mask on disk: two histograms of 65,536 counters, the mode bytes and one masked block of
+    // 524,288 tuples, 2.625 MiB, the largest fallback of the statistics engines.
+    constexpr usize k_Block = 1024 * 1024 / sizeof(uint16);
+    compare(MakeWholeArrayInput<uint16>(600000), WholeArrayMask::UInt8, 2 * 65536 * sizeof(uint64) + 65536 * sizeof(uint16) + k_Block * (sizeof(uint16) + sizeof(uint8)),
+            sizeof(uint16) + sizeof(uint8) + sizeof(float32));
   }
+  {
+    // Int64 with a mask, order statistics over several order pages, deviation and Standardize. The moments phase
+    // needs one masked block and one block partial: count, minimum, maximum and the sum, 32 bytes. The order
+    // pass needs one page of 65,536 tuples, with sort records when an external sort is available.
+    constexpr usize k_Block = 1024 * 1024 / sizeof(int64);
+    const uint64 moments = k_Block * (sizeof(int64) + sizeof(uint8)) + 32;
+    const uint64 recordBytes = data_store_utilities::GetIOCollection().hasExternalSortCapability() ? sizeof(int32) + sizeof(int64) + sizeof(uint64) : 0;
+    const uint64 order = 65536 * (sizeof(int64) + sizeof(uint8) + recordBytes);
+    compare(MakeWholeArrayInput<int64>(200003), WholeArrayMask::UInt8, std::min(moments, order), sizeof(int64) + sizeof(uint8) + sizeof(float32));
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: an out-of-core standardized output reserves its pieces", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+{
+  unit_test::LoadPlugins();
+  if(!data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
+  {
+    SUCCEED("No out-of-core store format is registered.");
+    return;
+  }
+  constexpr usize k_Block = 64;
+  constexpr usize k_Count = 3 * k_Block + 7;
+  // A 4096-byte page fits 12 blocks of 5 logical bytes per tuple, so one page holds all four blocks.
+  constexpr usize k_PlannedPageTuples = 4 * k_Block;
+  const ScanSeamScope seams(4096, k_Block);
+  auto& budget = CacheMemoryBudgetManager::Instance();
+  const auto initial = budget.reservedWorkingMemoryBytes();
+  // The input stays an in-memory DataStore. Only the outputs follow the out-of-core preference.
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  uint64 highest = 0;
+  const auto execute = [&](auto& filter, auto& data, const auto& args) {
+    const auto before = budget.reservedWorkingMemoryBytes();
+    const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+      if(message.progress >= 0)
+      {
+        highest = std::max(highest, budget.reservedWorkingMemoryBytes() - before);
+      }
+    }};
+    auto result = filter.execute(data, args, nullptr, handler);
+    const auto& input = data.template getDataRefAs<UInt8ArrayType>(DataPath({"Input", "Values"}));
+    const auto& output = data.template getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"}));
+    CHECK(input.getDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
+    CHECK(output.getDataStoreRef().getStoreType() == IDataStore::StoreType::OutOfCore);
+    return result;
+  };
+  RunWholeArrayCase<uint8>(execute, MakeWholeArrayInput<uint8>(k_Count), WholeArrayMask::None, true);
+  // The resident input reserves nothing in the reduction phases. Standardize reserves its output page.
+  CHECK(highest == k_PlannedPageTuples * sizeof(float32));
+  CHECK(GetComputeArrayStatisticsScanWitnessForTesting().standardize_pages == 1);
+  CHECK(budget.reservedWorkingMemoryBytes() == initial);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: progress follows completed pages on the caller", "[SimplnxCore][ComputeArrayStatisticsFilter]")

@@ -15,6 +15,7 @@
 #include "simplnx/Utilities/MaskCompareUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
+#include "simplnx/Utilities/WorkingMemoryPlan.hpp"
 
 #include <nonstd/span.hpp>
 
@@ -1845,10 +1846,11 @@ constexpr usize k_ScanBlockBytes = 1024ULL * 1024ULL;
 std::atomic<usize> GScanPageBytesOverride{0};   // Test page byte budget; 0 selects the production size.
 std::atomic<usize> GScanBlockTuplesOverride{0}; // Test block tuple count; 0 selects the production size.
 std::atomic<usize> GHistogramSlots{0};
-std::atomic<usize> GHistogramPages{0};   // Parallel histogram page dispatches.
-std::atomic<usize> GMomentPages{0};      // Parallel count, extrema, and sum page dispatches.
-std::atomic<usize> GDeviationPages{0};   // Parallel squared-difference page dispatches.
-std::atomic<usize> GStandardizePages{0}; // Parallel standardization page dispatches.
+std::atomic<usize> GHistogramPages{0};          // Parallel histogram page dispatches.
+std::atomic<usize> GMomentPages{0};             // Parallel count, extrema, and sum page dispatches.
+std::atomic<usize> GDeviationPages{0};          // Parallel squared-difference page dispatches.
+std::atomic<usize> GStandardizePages{0};        // Parallel standardization page dispatches.
+std::atomic<usize> GLargestStandardizePiece{0}; // Most tuples in one standardization piece.
 #endif
 
 /**
@@ -1895,16 +1897,10 @@ usize ScanBlockTuples()
   return k_ScanBlockBytes / sizeof(T);
 }
 
-constexpr int32 k_InsufficientStatisticsMemory = -57321;
 using ReservationType = CacheMemoryBudgetManager::WorkingMemoryReservation;
 
-Result<> InsufficientStatisticsMemory(const DataPath& path, uint64 granted, uint64 required)
-{
-  return MakeErrorResult(
-      k_InsufficientStatisticsMemory,
-      fmt::format("Statistics for array '{}' received {} bytes of working memory and require at least {} bytes. Increase the memory budget or wait for other calculations to finish.", path.toString(),
-                  granted, required));
-}
+// Largest unreserved Standardize piece: values, mask and output bytes together.
+constexpr usize k_StandardizeFallbackBytes = 1024ULL * 1024ULL;
 
 // A derived store can override bulk reads. Bypassing those reads can change its values or hide a failure.
 template <typename T>
@@ -1934,16 +1930,30 @@ struct ReductionPagePlan
 
 /**
  * @brief Fits whole blocks and their simultaneous scratch into one phase grant.
- * @details Only the last block may be short. A histogram phase needs one merged histogram and at least
- * one worker histogram. A moments phase needs one partial per block. Resident input uses ordinary allocations.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param reservation Receives the grant in Reserved mode; stays empty otherwise.
+ * @param input Input values.
+ * @param mask Optional mask.
+ * @param output Standardized output, or nullptr for a reduction phase.
+ * @param scratch Phase scratch sizes.
+ * @return The block size, the page size and the number of worker histograms of the phase.
+ *
+ * Only the last block may be short. A histogram phase needs one merged histogram and at least one worker
+ * histogram. A moments phase needs one partial per block. When no store is out of core, the phase uses the
+ * in-memory page and reserves nothing. A grant below the minimum runs a fixed fallback page without a
+ * reservation: one block with one worker histogram, or for Standardize, a piece of at most
+ * k_StandardizeFallbackBytes. Standardize reduces nothing, so its piece size cannot change a value.
  */
 template <typename T, typename MaskT>
-Result<> PlanReductionPages(ReductionPagePlan& plan, ReservationType& reservation, const AbstractDataStore<T>& input, const AbstractDataStore<MaskT>* mask, const DataPath& path, PhaseScratch scratch)
+ReductionPagePlan PlanReductionPages(ReservationType& reservation, const AbstractDataStore<T>& input, const AbstractDataStore<MaskT>* mask, const AbstractDataStore<float32>* output,
+                                     PhaseScratch scratch)
 {
+  ReductionPagePlan plan;
   const usize count = input.getNumberOfTuples();
   if(count == 0)
   {
-    return {};
+    return plan;
   }
   plan.block_tuples = std::min({ScanBlockTuples<T>(), count, k_ScanPageBytes / sizeof(T)});
   const usize logicalBytes = sizeof(T) + (mask == nullptr ? 0 : sizeof(MaskT)) + scratch.output;
@@ -1957,29 +1967,40 @@ Result<> PlanReductionPages(ReductionPagePlan& plan, ReservationType& reservatio
 #endif
   }
   plan.page_tuples = blocks * plan.block_tuples;
-  if(input.getStoreType() != IDataStore::StoreType::OutOfCore && (mask == nullptr || mask->getStoreType() != IDataStore::StoreType::OutOfCore))
-  {
-    return {};
-  }
 
   const usize bytesPerTuple = (ResidentValues(input) == nullptr ? sizeof(T) : 0) + (mask != nullptr && ResidentValues(*mask) == nullptr ? sizeof(MaskT) : 0) + scratch.output;
   const usize perBlock = plan.block_tuples * bytesPerTuple + scratch.partial;
   const usize fixed = scratch.histogram + scratch.modes;
-  const usize minimum = fixed + perBlock + scratch.histogram;
-  reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(fixed + blocks * perBlock + plan.histogram_slots * scratch.histogram);
-  const uint64 grant = reservation.sizeBytes();
-  if(grant < minimum)
+  WorkingMemoryPlan memory = PlanWorkingMemory(
+      {.stores = {&input, mask, output}, .preferred_bytes = fixed + blocks * perBlock + plan.histogram_slots * scratch.histogram, .minimum_bytes = fixed + perBlock + scratch.histogram});
+  switch(memory.mode)
   {
-    return InsufficientStatisticsMemory(path, grant, minimum);
+  case WorkingMemoryMode::Resident:
+    return plan;
+  case WorkingMemoryMode::Fallback:
+    if(scratch.output != 0)
+    {
+      plan.page_tuples = std::max<usize>(1, std::min(plan.block_tuples, k_StandardizeFallbackBytes / logicalBytes));
+    }
+    else
+    {
+      plan.page_tuples = plan.block_tuples;
+      plan.histogram_slots = scratch.histogram != 0 ? 1 : 0;
+    }
+    return plan;
+  case WorkingMemoryMode::Reserved:
+    break;
   }
 
-  const usize available = grant - fixed;
+  // Some store is out of core here, so its bytes or the output bytes make perBlock nonzero.
+  reservation = std::move(memory.reservation);
+  const usize available = reservation.sizeBytes() - fixed;
   plan.histogram_slots = std::min(plan.histogram_slots, available / (perBlock + scratch.histogram));
   const usize slotBytes = plan.histogram_slots * scratch.histogram;
   const usize grantedBlocks = std::min(blocks, (available - slotBytes) / perBlock);
   plan.page_tuples = grantedBlocks * plan.block_tuples;
   reservation.shrinkTo(fixed + slotBytes + grantedBlocks * perBlock);
-  return {};
+  return plan;
 }
 
 /**
@@ -2366,13 +2387,7 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
     return {WholeArrayStatistics<T>{}};
   }
   constexpr usize k_Bins = k_HistogramBins<T>;
-  ReductionPagePlan plan;
-  auto planned =
-      PlanReductionPages(plan, reservation, inputStore, maskStore, inputValues.selected_array_path, {.histogram = k_Bins * sizeof(uint64), .modes = inputValues.find_mode ? k_Bins * sizeof(T) : 0});
-  if(planned.invalid())
-  {
-    return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(planned));
-  }
+  const ReductionPagePlan plan = PlanReductionPages(reservation, inputStore, maskStore, nullptr, {.histogram = k_Bins * sizeof(uint64), .modes = inputValues.find_mode ? k_Bins * sizeof(T) : 0});
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
   GHistogramSlots.store(plan.histogram_slots, std::memory_order_relaxed);
 #endif
@@ -2581,12 +2596,7 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
     return {WholeArrayStatistics<T>{}};
   }
   ReservationType reservation;
-  ReductionPagePlan plan;
-  auto planned = PlanReductionPages(plan, reservation, inputStore, maskStore, inputValues.selected_array_path, {.partial = std::max(sizeof(BlockMoments<T>), sizeof(BlockDeviation))});
-  if(planned.invalid())
-  {
-    return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(planned));
-  }
+  const ReductionPagePlan plan = PlanReductionPages(reservation, inputStore, maskStore, nullptr, {.partial = std::max(sizeof(BlockMoments<T>), sizeof(BlockDeviation))});
   const usize capacityTuples = std::min(plan.page_tuples, tupleCount);
   StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, capacityTuples);
   const usize maximumBlocks = (capacityTuples + plan.block_tuples - 1) / plan.block_tuples;
@@ -2715,12 +2725,7 @@ Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const Abs
     return diagnostics;
   }
   ReservationType reservation;
-  ReductionPagePlan plan;
-  diagnostics = MergeResults(std::move(diagnostics), PlanReductionPages(plan, reservation, inputStore, maskStore, inputValues.selected_array_path, {.output = sizeof(float32)}));
-  if(diagnostics.invalid())
-  {
-    return diagnostics;
-  }
+  const ReductionPagePlan plan = PlanReductionPages(reservation, inputStore, maskStore, &standardizedStore, {.output = sizeof(float32)});
   const usize pieceCapacity = std::min(tupleCount, plan.page_tuples);
   const usize blockTuples = plan.block_tuples;
   StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, pieceCapacity);
@@ -2736,6 +2741,9 @@ Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const Abs
     // Query the current grid because an earlier write can change it.
     const ShapeType chunkShape = standardizedStore.getChunkShape().value_or(ShapeType{});
     const usize count = ComputeNextChunkAlignedPiece(tupleShape, chunkShape, offset, tupleCount - offset, pieceCapacity);
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+    GLargestStandardizePiece.store(std::max(GLargestStandardizePiece.load(std::memory_order_relaxed), count), std::memory_order_relaxed);
+#endif
     diagnostics = MergeResults(std::move(diagnostics), reader.read(offset, count));
     if(diagnostics.invalid() || shouldCancel)
     {
@@ -2943,18 +2951,13 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
   const bool paged = input.getStoreType() == IDataStore::StoreType::OutOfCore || (mask != nullptr && mask->getStoreType() == IDataStore::StoreType::OutOfCore);
   bounded = bounded || paged;
   const bool external = bounded && data_store_utilities::GetIOCollection().hasExternalSortCapability();
-  usize capacity = std::min(tuples, k_ChunkTuples);
+  const usize capacity = std::min(tuples, k_ChunkTuples);
   ReservationType reservation;
   if(paged)
   {
+    // The page and the sort batches keep their size. A grant below the whole page runs the same page without a reservation.
     const usize cost = (ResidentValues(input) == nullptr ? sizeof(T) : 0) + (mask != nullptr && ResidentValues(*mask) == nullptr ? sizeof(MaskT) : 0) + (external ? k_RecordBytes : 0);
-    reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(capacity * cost);
-    capacity = reservation.sizeBytes() / cost;
-    if(capacity == 0)
-    {
-      return InsufficientStatisticsMemory(inputValues.selected_array_path, reservation.sizeBytes(), cost);
-    }
-    reservation.shrinkTo(capacity * cost);
+    reservation = PlanWorkingMemory({.stores = {&input, mask, nullptr}, .preferred_bytes = capacity * cost, .minimum_bytes = capacity * cost}).reservation;
   }
 
   StatisticsPageReader<T, MaskT> reader(input, mask, inputValues, capacity);
@@ -4026,6 +4029,7 @@ ComputeArrayStatisticsScanWitness nx::core::GetComputeArrayStatisticsScanWitness
   witness.moment_pages = GMomentPages.load(std::memory_order_relaxed);
   witness.deviation_pages = GDeviationPages.load(std::memory_order_relaxed);
   witness.standardize_pages = GStandardizePages.load(std::memory_order_relaxed);
+  witness.largest_standardize_piece = GLargestStandardizePiece.load(std::memory_order_relaxed);
   return witness;
 }
 
@@ -4036,5 +4040,6 @@ void nx::core::ResetComputeArrayStatisticsScanWitnessForTesting()
   GMomentPages.store(0, std::memory_order_relaxed);
   GDeviationPages.store(0, std::memory_order_relaxed);
   GStandardizePages.store(0, std::memory_order_relaxed);
+  GLargestStandardizePiece.store(0, std::memory_order_relaxed);
 }
 #endif

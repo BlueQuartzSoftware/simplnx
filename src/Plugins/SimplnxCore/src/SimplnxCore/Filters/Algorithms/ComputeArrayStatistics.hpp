@@ -154,11 +154,12 @@ private:
  */
 struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness
 {
-  usize histogram_slots = 0;   ///< Independent value histograms used by the last histogram scan.
-  usize histogram_pages = 0;   ///< Pages reduced into value histograms (bool and 8/16-bit input).
-  usize moment_pages = 0;      ///< Pages reduced into count, extrema, and sum partials.
-  usize deviation_pages = 0;   ///< Pages reduced into squared-difference partials.
-  usize standardize_pages = 0; ///< Pages transformed into standardized values.
+  usize histogram_slots = 0;           ///< Independent value histograms used by the last histogram scan.
+  usize histogram_pages = 0;           ///< Pages reduced into value histograms (bool and 8/16-bit input).
+  usize moment_pages = 0;              ///< Pages reduced into count, extrema, and sum partials.
+  usize deviation_pages = 0;           ///< Pages reduced into squared-difference partials.
+  usize standardize_pages = 0;         ///< Pages transformed into standardized values.
+  usize largest_standardize_piece = 0; ///< Most tuples in one standardization piece.
 };
 
 /**
