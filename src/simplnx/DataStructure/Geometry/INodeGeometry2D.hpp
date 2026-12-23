@@ -221,6 +221,10 @@ public:
    */
   Result<> validate() const override;
 
+  /**
+   * @brief Returns the topological dimension of a face.
+   * @return 2
+   */
   uint32 getUnitDimensionality() const override;
 
 protected:

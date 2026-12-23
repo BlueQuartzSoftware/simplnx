@@ -267,6 +267,10 @@ public:
    */
   Result<> validate() const override;
 
+  /**
+   * @brief Returns the topological dimension of an edge.
+   * @return 1
+   */
   uint32 getUnitDimensionality() const override;
 
 protected:

@@ -208,6 +208,10 @@ public:
    */
   Result<> validate() const override;
 
+  /**
+   * @brief Returns the topological dimension of a cell.
+   * @return 3
+   */
   uint32 getUnitDimensionality() const override;
 
 protected:
