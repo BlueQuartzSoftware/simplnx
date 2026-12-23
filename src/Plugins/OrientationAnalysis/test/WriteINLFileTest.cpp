@@ -12,6 +12,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -513,6 +514,58 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Rejects a DataArray or Attri
   const auto expectedCode = selectAttributeMatrix ? filter_parameter::constants::k_ValidateTypeError : filter_parameter::constants::k_ValidateArrayTypeError;
   CHECK(error.code == expectedCode);
   CHECK(error.message.find("material_name_array_path") != std::string::npos);
+}
+
+TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Ensemble tuple counts", "[OrientationAnalysis][WriteINLFileFilter][TupleCount]")
+{
+  using FilterType = WriteINLFileFilter;
+  const auto [nameCount, structureCount, featureCount, valid] = GENERATE(table<usize, usize, usize, bool>({{2, 2, 2, true}, {1, 2, 2, false}, {3, 2, 2, false}, {2, 1, 2, false}, {2, 2, 1, false}}));
+  CAPTURE(nameCount, structureCount, featureCount);
+  DataStructure dataStructure;
+  auto* gridPtr = ImageGeom::Create(dataStructure, "Grid");
+  unit_test::SetGridDimensionsAndCellData(gridPtr, {1, 1, 1}, {1, 1, 1});
+  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1}, {1});
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1}, {1});
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {1}, {3});
+  auto* namesPtr = AttributeMatrix::Create(dataStructure, "Names", {nameCount});
+  REQUIRE(namesPtr != nullptr);
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Materials", {nameCount}, std::vector<std::string>(nameCount, "Phase"), namesPtr->getId()) != nullptr);
+  auto* structuresPtr = AttributeMatrix::Create(dataStructure, "Structures", {structureCount});
+  REQUIRE(structuresPtr != nullptr);
+  unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {structureCount}, {1}, structuresPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {featureCount});
+  REQUIRE(featuresPtr != nullptr);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "NumFeatures", {featureCount}, {1}, featuresPtr->getId());
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_ImageGeomPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(FilterType::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Phases"})));
+  args.insertOrAssign(FilterType::k_CellEulerAnglesArrayPath_Key, std::make_any<DataPath>(DataPath({"Eulers"})));
+  args.insertOrAssign(FilterType::k_MaterialNameArrayPath_Key, std::make_any<DataPath>(DataPath({"Names", "Materials"})));
+  args.insertOrAssign(FilterType::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(DataPath({"Structures", "CrystalStructures"})));
+  args.insertOrAssign(FilterType::k_NumFeaturesArrayPath_Key, std::make_any<DataPath>(DataPath({"Features", "NumFeatures"})));
+  args.insertOrAssign(FilterType::k_OutputFile_Key, std::make_any<fs::path>(fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ensemble-count.inl"));
+
+  if(!valid)
+  {
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -78432);
+    CHECK(error.message == fmt::format("**Material Names** 'Names/Materials' has {} tuples, **Crystal Structures** 'Structures/CrystalStructures' has {} tuples and **Number of Features** "
+                                       "'Features/NumFeatures' has {} tuples. Select arrays with the same number of tuples.",
+                                       nameCount, structureCount, featureCount));
+  }
+  else
+  {
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    CAPTURE(scenario);
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto result = scope.executeFilter(filter, dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  }
 }
 
 TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Geometry cell tuple counts", "[OrientationAnalysis][WriteINLFileFilter][TupleCount]")

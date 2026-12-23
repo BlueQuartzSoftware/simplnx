@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -115,6 +116,17 @@ IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataSt
   auto pFaceLabelsArrayPath = filterArgs.value<ArraySelectionParameter::ValueType>(k_FaceLabelsArrayPath_Key);
   auto pTwinBoundariesName = filterArgs.value<DataObjectNameParameter::ValueType>(k_TwinBoundariesName_Key);
   auto pTwinBoundariesIncoherenceName = filterArgs.value<DataObjectNameParameter::ValueType>(k_TwinBoundariesIncoherenceName_Key);
+
+  if(pFindCoherence)
+  {
+    constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Face Labels", pFaceLabelsArrayPath}, {"Face Normals", filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}}, k_FaceNormalTupleCountMismatch);
+    if(tupleResult.invalid())
+    {
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+    }
+  }
 
   nx::core::Result<OutputActions> resultOutputActions;
 

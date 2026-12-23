@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <limits>
@@ -131,11 +132,9 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
     return MakePreflightErrorResult(-7360, "At least one attribute array must be selected");
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(pSelectedDataArrayPathsValue);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, "Attribute Arrays to Copy", pSelectedDataArrayPathsValue, -7361); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-7361, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   if(auto validation = ValidateResampleDimensionProduct(pDimensionsValue); validation.invalid())
@@ -207,10 +206,10 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
   const SizeVec3Type srcDims = rectGridGeom.getDimensions();
   std::stringstream rectGridGeometryDesc;
   rectGridGeometryDesc << srcDims[0] << " Voxels\n" << srcDims[1] << " Voxels\n" << srcDims[2] << " Voxels\n";
-  preflightUpdatedValues.push_back({"Rect Grid Geometry Info", rectGridGeometryDesc.str()});
+  preflightUpdatedValues.emplace_back("Rect Grid Geometry Info", rectGridGeometryDesc.str());
   std::stringstream createdGeometryDesc;
   createdGeometryDesc << dims[0] << " Voxels\n" << dims[1] << " Voxels\n" << dims[2] << " Voxels\n";
-  preflightUpdatedValues.push_back({"Created Image Geometry Info", createdGeometryDesc.str()});
+  preflightUpdatedValues.emplace_back("Created Image Geometry Info", createdGeometryDesc.str());
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
 }

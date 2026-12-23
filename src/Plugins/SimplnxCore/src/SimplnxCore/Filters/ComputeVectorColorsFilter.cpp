@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -87,6 +88,17 @@ IFilter::PreflightResult ComputeVectorColorsFilter::preflightImpl(const DataStru
 {
   auto pVectorsArrayPathValue = filterArgs.value<DataPath>(k_VectorsArrayPath_Key);
   auto pCellVectorColorsArrayNameValue = filterArgs.value<std::string>(k_CellVectorColorsArrayName_Key);
+
+  if(filterArgs.value<bool>(k_UseMask_Key))
+  {
+    constexpr int32 k_MaskTupleCountMismatch = -54701;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Vector Attribute Array", pVectorsArrayPathValue}, {"Mask Array", filterArgs.value<DataPath>(k_MaskArrayPath_Key)}}, k_MaskTupleCountMismatch);
+    if(tupleResult.invalid())
+    {
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+    }
+  }
 
   PreflightResult preflightResult;
   nx::core::Result<OutputActions> resultOutputActions;

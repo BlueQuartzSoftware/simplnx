@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/NeighborListSelectionParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/NumberParameter.hpp"
@@ -145,7 +146,7 @@ IFilter::PreflightResult MergeTwinsFilter::preflightImpl(const DataStructure& da
   auto newCellFeatureAction = std::make_unique<CreateAttributeMatrixAction>(pNewCellFeatureAttributeMatrixNameValue, tDims);
   resultOutputActions.value().appendAction(std::move(newCellFeatureAction));
 
-  std::vector<DataPath> dataArrayPaths;
+  std::vector<NamedArrayPath> dataArrayPaths;
 
   // Cell Data
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
@@ -154,21 +155,20 @@ IFilter::PreflightResult MergeTwinsFilter::preflightImpl(const DataStructure& da
 
   // Feature Data
   const auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesArrayPathValue);
-  dataArrayPaths.push_back(pFeaturePhasesArrayPathValue);
+  dataArrayPaths.emplace_back("Phases", pFeaturePhasesArrayPathValue);
 
   auto featureParentIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, phases.getIDataStore()->getTupleShape(), cDims, pFeatureParentIdsArrayNameValue);
   resultOutputActions.value().appendAction(std::move(featureParentIdsAction));
 
-  dataArrayPaths.push_back(pAvgQuatsArrayPathValue);
+  dataArrayPaths.emplace_back("Average Quaternions", pAvgQuatsArrayPathValue);
 
   // New Feature Data
   auto activeAction = std::make_unique<CreateArrayAction>(DataType::boolean, tDims, cDims, pActiveArrayNameValue);
   resultOutputActions.value().appendAction(std::move(activeAction));
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -2071); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   {

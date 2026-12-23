@@ -179,6 +179,52 @@ Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPa
   return {};
 }
 
+Result<> ValidateSameTupleCount(const DataStructure& dataStructure, const std::vector<NamedArrayPath>& arrays, int32 errorCode)
+{
+  std::vector<usize> tupleCounts;
+  tupleCounts.reserve(arrays.size());
+  bool countsMatch = true;
+  for(const auto& array : arrays)
+  {
+    const auto* arrayPtr = dataStructure.getDataAs<IArray>(array.path);
+    if(arrayPtr == nullptr)
+    {
+      return MakeErrorResult(errorCode,
+                             fmt::format("**{}** '{}' is not a DataArray, StringArray or NeighborList, so its tuple count cannot be compared. Select an array.", array.name, array.path.toString()));
+    }
+    tupleCounts.push_back(arrayPtr->getNumberOfTuples());
+    countsMatch = countsMatch && tupleCounts.back() == tupleCounts.front();
+  }
+  if(countsMatch)
+  {
+    return {};
+  }
+
+  // Name every array, not only the first mismatch, so that one message shows which selection to change.
+  std::string message;
+  for(usize i = 0; i < arrays.size(); i++)
+  {
+    if(i > 0)
+    {
+      message += (i + 1 == arrays.size()) ? " and " : ", ";
+    }
+    message += fmt::format("**{}** '{}' has {} tuples", arrays[i].name, arrays[i].path.toString(), tupleCounts[i]);
+  }
+  message += ". Select arrays with the same number of tuples.";
+  return MakeErrorResult(errorCode, std::move(message));
+}
+
+Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_view parameterName, const std::vector<DataPath>& arrayPaths, int32 errorCode)
+{
+  std::vector<NamedArrayPath> arrays;
+  arrays.reserve(arrayPaths.size());
+  for(const auto& arrayPath : arrayPaths)
+  {
+    arrays.emplace_back(parameterName, arrayPath);
+  }
+  return ValidateSameTupleCount(dataStructure, arrays, errorCode);
+}
+
 bool IsChildOfAttributeMatrix(const DataStructure& dataStructure, const DataPath& arrayPath, const AttributeMatrix& attributeMatrix)
 {
   if(arrayPath.getLength() < 2)
@@ -333,17 +379,6 @@ bool CheckArraysAreSameType(const DataStructure& dataStructure, const std::vecto
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(dataPath);
     types.insert(dataArrayPtr->getDataType());
-  }
-  return types.size() == 1;
-}
-
-bool CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths)
-{
-  std::set<size_t> types;
-  for(const auto& dataPath : dataArrayPaths)
-  {
-    const auto* iArrayPtr = dataStructure.getDataAs<IArray>(dataPath);
-    types.insert(iArrayPtr->getNumberOfTuples());
   }
   return types.size() == 1;
 }

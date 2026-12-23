@@ -160,21 +160,20 @@ IFilter::PreflightResult AlignSectionsMisorientationFilter::preflightImpl(const 
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  std::vector<DataPath> dataPaths;
+  std::vector<NamedArrayPath> dataPaths;
 
-  dataPaths.push_back(pQuatsArrayPath);
+  dataPaths.emplace_back("Cell Quaternions", pQuatsArrayPath);
 
-  dataPaths.push_back(pCellPhasesArrayPath);
+  dataPaths.emplace_back("Cell Phases", pCellPhasesArrayPath);
 
   if(pUseGoodVoxels)
   {
-    dataPaths.push_back(pGoodVoxelsArrayPath);
+    dataPaths.emplace_back("Cell Mask Array", pGoodVoxelsArrayPath);
   }
   // Ensure all DataArrays have the same number of Tuples
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, k_InconsistentTupleCount); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   std::vector<DataPath> cellArrayPaths = {pQuatsArrayPath, pCellPhasesArrayPath};

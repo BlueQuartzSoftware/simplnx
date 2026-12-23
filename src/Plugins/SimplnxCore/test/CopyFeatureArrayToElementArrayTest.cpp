@@ -304,7 +304,7 @@ TEST_CASE("SimplnxCore::CopyFeatureArrayToElementArrayFilter: Preflight Error - 
   // FeatureIds must exist, but it is not part of the feature-array tuple-count check.
   Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellFeatureIdsArrayName, {30}, {1});
 
-  // Selected feature arrays with three and four tuples reach error -3020 in validateNumberOfTuples().
+  // Selected feature arrays with three and four tuples reach error -3020 in ValidateSameTupleCount().
   Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_FeatureTemperatureName, {3}, {1});
   Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_FeatureDataArrayName, {4}, {1});
 

@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
 #include "simplnx/Utilities/SIMPLConversion.hpp"
@@ -350,32 +351,32 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
     return {.output_actions = ConvertResultTo<OutputActions>(MakeWarningVoidResult(-57200, "No statistics have been selected, so this filter will perform no operations"), {})};
   }
 
-  std::vector<DataPath> inputDataArrayPaths;
+  std::vector<NamedArrayPath> inputDataArrayPaths;
 
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(pSelectedArrayPathValue);
 
-  inputDataArrayPaths.push_back(pSelectedArrayPathValue);
+  inputDataArrayPaths.emplace_back("Attribute Array to Compute Statistics", pSelectedArrayPathValue);
 
   ShapeType tupleDims = {1};
   if(pComputeByIndexValue)
   {
     auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key);
-    inputDataArrayPaths.push_back(pFeatureIdsArrayPathValue);
+    inputDataArrayPaths.emplace_back("Cell Feature Ids", pFeatureIdsArrayPathValue);
 
     tupleDims = {0};
 
     switch(static_cast<ComputeArrayStatistics::FeatureIdRangeControls>(pRangeTypeValue))
     {
     case ComputeArrayStatistics::FeatureIdRangeControls::None: {
-      preflightUpdatedValues.push_back({"`None` Selected", "Values for `Custom Feature ID Range` and `Feature ID Indexing Name` will be unused."});
+      preflightUpdatedValues.emplace_back("`None` Selected", "Values for `Custom Feature ID Range` and `Feature ID Indexing Name` will be unused.");
       break;
     }
     case ComputeArrayStatistics::FeatureIdRangeControls::IgnoreZero: {
-      preflightUpdatedValues.push_back({"`Ignore Feature 0` Selected", "Values for `Custom Feature ID Range` will be unused."});
+      preflightUpdatedValues.emplace_back("`Ignore Feature 0` Selected", "Values for `Custom Feature ID Range` will be unused.");
       break;
     }
     case ComputeArrayStatistics::FeatureIdRangeControls::ShrinkToFit: {
-      preflightUpdatedValues.push_back({"`Shrink To Fit` Selected", "Values for `Custom Feature ID Range` will be unused."});
+      preflightUpdatedValues.emplace_back("`Shrink To Fit` Selected", "Values for `Custom Feature ID Range` will be unused.");
       break;
     }
     case ComputeArrayStatistics::FeatureIdRangeControls::PaddedCustomRange: {
@@ -405,7 +406,7 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
 
   if(pUseMaskValue)
   {
-    inputDataArrayPaths.push_back(pMaskArrayPathValue);
+    inputDataArrayPaths.emplace_back("Mask Array", pMaskArrayPathValue);
   }
 
   if(pStandardizeDataValue)
@@ -426,10 +427,9 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
     return MakePreflightErrorResult(-57211, "Finding the mode requires selecting an input array with an integer data type (int8, uint8, int16, uint16, int32, uint32, int64, uint64).");
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(inputDataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, inputDataArrayPaths, -57212); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-57212, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   resultOutputActions.value().actions = CreateCompatibleArrays(dataStructure, filterArgs, tupleDims).actions;

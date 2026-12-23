@@ -112,6 +112,17 @@ IFilter::PreflightResult WriteINLFileFilter::preflightImpl(const DataStructure& 
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
+  constexpr int32 k_EnsembleTupleCountMismatch = -78432;
+  auto ensembleResult = ValidateSameTupleCount(dataStructure,
+                                               {{"Material Names", filterArgs.value<DataPath>(k_MaterialNameArrayPath_Key)},
+                                                {"Crystal Structures", filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key)},
+                                                {"Number of Features", filterArgs.value<DataPath>(k_NumFeaturesArrayPath_Key)}},
+                                               k_EnsembleTupleCountMismatch);
+  if(ensembleResult.invalid())
+  {
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(ensembleResult), {})};
+  }
+
   return {};
 }
 

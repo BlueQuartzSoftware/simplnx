@@ -138,6 +138,52 @@ SIMPLNX_EXPORT Result<> ValidateCellTupleCount(const IGridGeometry& geometry, co
 SIMPLNX_EXPORT Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const std::vector<DataPath>& dataPaths, int32 errorCode);
 
 /**
+ * @brief Names one selected array for ValidateSameTupleCount().
+ */
+struct NamedArrayPath
+{
+  /**
+   * @brief Pairs a parameter display name with the array selected for it.
+   * @param displayName Parameter display name used in the error. It must outlive this object.
+   * @param arrayPath Identifies the selected array.
+   */
+  NamedArrayPath(std::string_view displayName, DataPath arrayPath)
+  : name(displayName)
+  , path(std::move(arrayPath))
+  {
+  }
+
+  /// Parameter display name used in the error.
+  std::string_view name;
+  /// Identifies the selected array.
+  DataPath path;
+};
+
+/**
+ * @brief Checks that arrays read with the same index have the same tuple count.
+ * @param dataStructure Owns the arrays.
+ * @param arrays Names and identifies the arrays to compare, in error-reporting order.
+ * @param errorCode Error code to return if the counts differ.
+ * @return Empty valid result if all counts match; otherwise, one error with the name, path and count of every array.
+ * A path that does not identify an IArray object also returns an error with this code.
+ *
+ * This check compares counts only. It does not read array values or require matching tuple shapes or a common parent.
+ * Zero or one array is valid. Include an optional array, such as a mask, only when its option is on.
+ */
+SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructure, const std::vector<NamedArrayPath>& arrays, int32 errorCode);
+
+/**
+ * @brief Checks that the arrays of one multiple-array selection have the same tuple count.
+ * @param dataStructure Owns the arrays.
+ * @param parameterName Parameter display name used for every array in the error.
+ * @param arrayPaths Identifies the arrays to compare, in error-reporting order.
+ * @param errorCode Error code to return if the counts differ.
+ * @return Empty valid result if all counts match; otherwise, one error with the name, path and count of every array.
+ * A path that does not identify an IArray object also returns an error with this code.
+ */
+SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_view parameterName, const std::vector<DataPath>& arrayPaths, int32 errorCode);
+
+/**
  * @brief Tests whether a path's parent identifies the specified Attribute Matrix.
  * @param dataStructure Resolves path identifiers.
  * @param arrayPath Candidate child path.
@@ -617,15 +663,6 @@ SIMPLNX_EXPORT Result<> ResizeAndReplaceDataArray(DataStructure& dataStructure, 
  * @pre dataArrayPaths identify IDataArray objects.
  */
 SIMPLNX_EXPORT bool CheckArraysAreSameType(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths);
-
-/**
- * @brief Checks whether arrays have the same tuple count.
- * @param dataStructure Data structure that owns the arrays.
- * @param dataArrayPaths Array paths to compare.
- * @return True when all arrays have the same tuple count.
- * @pre dataArrayPaths identify IArray objects.
- */
-SIMPLNX_EXPORT bool CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths);
 
 /**
  * @brief Validates feature identifiers against a source array.

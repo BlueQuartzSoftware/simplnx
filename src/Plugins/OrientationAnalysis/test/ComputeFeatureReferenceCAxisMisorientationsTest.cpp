@@ -553,7 +553,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
 
   // Build a minimal synthetic DataStructure where the three cell-level arrays that are
   // validated together (FeatureIds, CellPhases, Quats) do NOT all share the same tuple
-  // count. This drives the validateNumberOfTuples() guard in preflightImpl that emits
+  // count. This drives the ValidateSameTupleCount() guard in preflightImpl that emits
   // error -9800.
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
@@ -753,7 +753,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
     if(testCase >= 3)
     {
       CHECK(errorRef.code == -9800);
-      CHECK(errorRef.message.find(fmt::format("DataPath: {}    | Tuple Count: 4", inputPaths[static_cast<usize>(testCase - 3)].toString())) != std::string::npos);
+      CHECK(errorRef.message.find(fmt::format("'{}' has 4 tuples", inputPaths[static_cast<usize>(testCase - 3)].toString())) != std::string::npos);
     }
     else
     {

@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
@@ -113,21 +114,19 @@ IFilter::PreflightResult ComputeIPFColorsFilter::preflightImpl(const DataStructu
   auto pCrystalStructuresArrayPathValue = filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key);
   auto pCellIPFColorsArrayNameValue = pCellEulerAnglesArrayPathValue.replaceName(filterArgs.value<std::string>(k_CellIPFColorsArrayName_Key));
 
-  std::vector<DataPath> dataPaths;
+  std::vector<NamedArrayPath> dataPaths;
 
-  dataPaths.push_back(pCellEulerAnglesArrayPathValue);
-  dataPaths.push_back(pCellPhasesArrayPathValue);
+  dataPaths.emplace_back("Euler Angles", pCellEulerAnglesArrayPathValue);
+  dataPaths.emplace_back("Phases", pCellPhasesArrayPathValue);
 
   if(pUseMaskValue)
   {
-    dataPaths.push_back(pMaskArrayPathValue);
+    dataPaths.emplace_back("Mask Array", pMaskArrayPathValue);
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Get the number of tuples

@@ -313,7 +313,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Preflight Error - Cell ar
 
   // Build a minimal synthetic DataStructure where the three cell-level arrays that
   // are validated together (Quats, FeatureIds, CellPhases) do NOT all share the same
-  // tuple count. This drives the validateNumberOfTuples() guard in preflightImpl that
+  // tuple count. This drives the ValidateSameTupleCount() guard in preflightImpl that
   // emits error -6400.
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");

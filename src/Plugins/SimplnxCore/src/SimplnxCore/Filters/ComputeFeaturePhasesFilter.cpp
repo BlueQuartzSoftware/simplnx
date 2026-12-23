@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -96,11 +97,9 @@ IFilter::PreflightResult ComputeFeaturePhasesFilter::preflightImpl(const DataStr
     resultOutputActions.value().appendAction(std::move(createFeaturePhasesAction));
   }
 
-  const auto* cellPhasesArrayPtr = dataStructure.getDataAs<IDataArray>(pCellPhasesArrayPathValue);
-  const auto* featureIdsArrayPtr = dataStructure.getDataAs<IDataArray>(pFeatureIdsArrayPathValue);
-  if(featureIdsArrayPtr->getNumberOfTuples() != cellPhasesArrayPtr->getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Cell Feature Ids", pFeatureIdsArrayPathValue}, {"Cell Phases", pCellPhasesArrayPathValue}}, -61860); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-61860, "Size mismatch between cell feature indices and cell phases arrays.");
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   return {.output_actions = std::move(resultOutputActions)};

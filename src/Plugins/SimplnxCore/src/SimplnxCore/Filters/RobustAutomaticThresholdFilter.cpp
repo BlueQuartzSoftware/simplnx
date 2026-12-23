@@ -8,6 +8,7 @@
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -80,20 +81,18 @@ IFilter::PreflightResult RobustAutomaticThresholdFilter::preflightImpl(const Dat
 
   const DataPath createdMaskPath = inputArrayPath.replaceName(createdMaskName);
 
-  std::vector<DataPath> dataPaths;
+  std::vector<NamedArrayPath> dataPaths;
 
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
-  dataPaths.push_back(inputArrayPath);
-  dataPaths.push_back(gradientArrayPath);
+  dataPaths.emplace_back("Input Array", inputArrayPath);
+  dataPaths.emplace_back("Gradient Magnitude Data", gradientArrayPath);
 
   ShapeType tupleDims = {inputArray.getTupleShape()};
   usize numComponents = inputArray.getNumberOfComponents();
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, k_InconsistentTupleCount); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(k_InconsistentTupleCount,
-                                                             fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   auto action = std::make_unique<CreateArrayAction>(DataType::boolean, tupleDims, std::vector<usize>{numComponents}, createdMaskPath);

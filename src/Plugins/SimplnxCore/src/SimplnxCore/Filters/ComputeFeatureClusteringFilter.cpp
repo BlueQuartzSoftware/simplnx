@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <random>
@@ -145,17 +146,15 @@ IFilter::PreflightResult ComputeFeatureClusteringFilter::preflightImpl(const Dat
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  std::vector<DataPath> featureDataArrays = {pFeaturePhasesArrayPathValue, pCentroidsArrayPathValue};
+  std::vector<NamedArrayPath> featureDataArrays = {{"Phases", pFeaturePhasesArrayPathValue}, {"Centroids", pCentroidsArrayPathValue}};
   if(pRemoveBiasedFeaturesValue)
   {
-    featureDataArrays.push_back(filterArgs.value<DataPath>(k_BiasedFeaturesArrayPath_Key));
+    featureDataArrays.emplace_back("Biased Features", filterArgs.value<DataPath>(k_BiasedFeaturesArrayPath_Key));
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(featureDataArrays);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, featureDataArrays, -9750); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-9750, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   const auto& cellEnsembleAM = dataStructure.getDataRefAs<AttributeMatrix>(pCellEnsembleAttributeMatrixNameValue);

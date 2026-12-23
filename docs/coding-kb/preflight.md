@@ -86,8 +86,10 @@ value-dependent checks in the algorithm.
   any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node geometries compare
   `getNumberOfTuples()` with `getNumberOfFaces()`, `getNumberOfEdges()` or `getNumberOfVertices()`. Take the cell
   count from the geometry, never from `getCellData()->getNumberOfTuples()`.
-- **Sibling inputs** read with the same index have the same tuple count (`CheckArraysHaveSameTupleCount()`). Include an
-  optional input (a mask) only when its option is on.
+- **Sibling inputs** read with the same index have the same tuple count. `ValidateSameTupleCount()` is the only way to
+  compare the tuple counts of arrays: pass each array with its parameter display name, or one multiple-array selection
+  with its one name, and return its error unchanged. Do not compare `getNumberOfTuples()` of two arrays by hand and do
+  not write a filter-local helper for it. Include an optional input (a mask) only when its option is on.
 - **Scans stacked into one Image Geometry:** in preflight, read only the headers and compare each scan's columns and
   rows separately with the first scan's; equal point counts do not imply equal dimensions. Recheck each loaded scan
   against the destination geometry before copying, because the file can change after preflight.
@@ -105,16 +107,18 @@ Every message names both paths and both counts.
 **Example of the broken rule:** `AddBadData` and two other filters did not check an input against the geometry's cell
 count (PR #1840). `ErodeDilateBadData` and two other filters found the arrays to change through an unchecked
 `featureIds.getParent()` and compared paths as strings (PR #1829). Two multi-scan readers sized a volume from the
-first scan only, then copied that many points from smaller later scans (issue #1882).
+first scan only, then copied that many points from smaller later scans (issue #1882). Sibling counts were compared
+through two helpers, one filter-local helper and hand-written comparisons in 55 filters, each with its own message;
+eight filters had no check at all (PR #2157).
 
 **Why:** an array with the wrong tuple count is read past its end or at unrelated tuples, and an unrelated parent
 selects the wrong arrays to change.
 
 **What to look for:** a geometry-indexed input checked only against its siblings, or not at all; a multi-scan reader
 that checks only the first header or the product of columns and rows; `featureIdsPath.getParent()` used to find the
-arrays to change; `==` between selected `DataPath`s to decide membership.
+arrays to change; `==` between selected `DataPath`s to decide membership; `getNumberOfTuples() !=` between two arrays.
 
-**Pattern to use:** `ValidateCellTupleCount()`, `CheckArraysHaveSameTupleCount()` and the membership helpers in
+**Pattern to use:** `ValidateCellTupleCount()`, `ValidateSameTupleCount()` and the membership helpers in
 `simplnx/Utilities/DataArrayUtilities.hpp`, as `RemoveFlaggedFeaturesFilter` uses them.
 
 ```text

@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -111,12 +112,10 @@ IFilter::PreflightResult ComputeFeatureFaceMisorientationFilter::preflightImpl(c
   std::vector<PreflightValue> preflightUpdatedValues;
 
   // make sure all the cell data has same number of tuples (i.e. they should all be coming from the same Image Geometry)
-  std::vector<DataPath> imageArrayPaths = {pAvgQuatsArrayPathValue, pFeaturePhasesArrayPathValue};
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(imageArrayPaths);
-  if(!tupleValidityCheck)
+  std::vector<NamedArrayPath> imageArrayPaths = {{"Average Quaternions", pAvgQuatsArrayPathValue}, {"Phases", pFeaturePhasesArrayPathValue}};
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, imageArrayPaths, -98410); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-98410, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   const auto& faceLabels = dataStructure.getDataRefAs<IDataArray>(pSurfaceMeshFaceLabelsArrayPathValue);
