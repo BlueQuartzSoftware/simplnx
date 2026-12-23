@@ -162,7 +162,7 @@ public:
    * @return 3, including for planar meshes and single-slice images.
    * @see getUnitDimensionality() for the dimension of an element.
    */
-  static uint32 getSpatialDimensionality();
+  static uint32 GetSpatialDimensionality();
 
   /**
    * @brief Converts a set of geometry types to a set of their string representations.

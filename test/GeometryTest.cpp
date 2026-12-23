@@ -69,7 +69,7 @@ void CheckGeometryDimensions(uint32 unitDimension)
     REQUIRE(geometryPtr != nullptr);
     CHECK(geometryPtr->getUnitDimensionality() == unitDimension);
   };
-  CHECK(GeometryT::getSpatialDimensionality() == 3);
+  CHECK(GeometryT::GetSpatialDimensionality() == 3);
 
   DataStructure dataStructure;
   checkDimensions(GeometryT::Create(dataStructure, "Created"));
