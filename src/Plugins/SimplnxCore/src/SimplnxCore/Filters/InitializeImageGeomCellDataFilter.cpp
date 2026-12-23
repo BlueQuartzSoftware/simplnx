@@ -2,6 +2,7 @@
 
 #include "SimplnxCore/Filters/Algorithms/InitializeImageGeomCellData.hpp"
 
+#include "simplnx/Common/NumericBounds.hpp"
 #include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
@@ -18,6 +19,8 @@
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <fmt/core.h>
+
+#include <limits>
 
 using namespace nx::core;
 
@@ -50,11 +53,21 @@ struct CheckInitializationFunctor
   template <class T>
   std::optional<Error> operator()(const std::string& arrayName, InitializeImageGeomCellDataFilter::InitType initType, float64 initValue, const std::pair<float64, float64>& initRange)
   {
+    const auto exceedsMaximum = [](float64 value) {
+      // Keep the inclusive limit for exactly representable maxima, including fractional inputs.
+      if constexpr(std::numeric_limits<T>::digits > std::numeric_limits<float64>::digits)
+      {
+        return ExceedsMaxOf<T>(value);
+      }
+      return value > static_cast<float64>(std::numeric_limits<T>::max());
+    };
+
     if(initType == InitializeImageGeomCellDataFilter::InitType::Manual)
     {
-      if(initValue < static_cast<double>(std::numeric_limits<T>().lowest()) || initValue > static_cast<double>(std::numeric_limits<T>().max()))
+      if(ExceedsLowestOf<T>(initValue) || exceedsMaximum(initValue))
       {
-        return Error{-4000, fmt::format("{}: The initialization value could not be converted. The valid range is {} to {}", arrayName, std::numeric_limits<T>::min(), std::numeric_limits<T>::max())};
+        return Error{-4000, fmt::format("Initialization value {} for array '{}' is out of range. Choose a value from {} to {}.", initValue, arrayName, std::numeric_limits<T>::lowest(),
+                                        std::numeric_limits<T>::max())};
       }
     }
     else if(initType == InitializeImageGeomCellDataFilter::InitType::RandomWithRange)
@@ -65,9 +78,10 @@ struct CheckInitializationFunctor
       {
         return Error{.code = -5550, .message = fmt::format("{}: Invalid initialization range.  Minimum value is larger than maximum value.", arrayName)};
       }
-      if(min < static_cast<double>(std::numeric_limits<T>().lowest()) || max > static_cast<double>(std::numeric_limits<T>().max()))
+      if(ExceedsLowestOf<T>(min) || exceedsMaximum(max))
       {
-        return Error{-4001, fmt::format("{}: The initialization range can only be from {} to {}", arrayName, std::numeric_limits<T>::min(), std::numeric_limits<T>::max())};
+        return Error{-4001, fmt::format("Initialization range [{}, {}] for array '{}' is out of range. Choose bounds from {} to {}.", min, max, arrayName, std::numeric_limits<T>::lowest(),
+                                        std::numeric_limits<T>::max())};
       }
       if(min == max)
       {

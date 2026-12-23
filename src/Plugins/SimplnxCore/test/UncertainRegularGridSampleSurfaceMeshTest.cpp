@@ -1,6 +1,7 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include <catch2/catch.hpp>
 
+#include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
@@ -16,6 +17,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <random>
 
 using namespace nx::core;
@@ -272,9 +274,10 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Ray exits l
 
 namespace
 {
-void CreateSamplingTetrahedron(DataStructure& ds)
+template <typename T = int32>
+void CreateSamplingTetrahedron(DataStructure& ds, usize firstFace = 0)
 {
-  auto result = CreateTriangleGeometryActionType(DataPath({"Mesh"}), 4, 4, "Vertex Data", "Face Data", "Vertices", "Faces").apply(ds, IDataAction::Mode::Execute);
+  auto result = CreateTriangleGeometryActionType(DataPath({"Mesh"}), firstFace + 4, 4, "Vertex Data", "Face Data", "Vertices", "Faces").apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE_NOTHROW(ds.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})));
   auto& geom = ds.getDataRefAs<TriangleGeom>(DataPath({"Mesh"}));
@@ -282,19 +285,37 @@ void CreateSamplingTetrahedron(DataStructure& ds)
   const std::array<uint64, 12> faces = {0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3};
   auto write = geom.getVerticesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coords));
   SIMPLNX_RESULT_REQUIRE_VALID(write);
-  auto faceWrite = geom.getFacesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint64>(faces));
+  geom.getFacesRef().fill(0);
+  auto faceWrite = geom.getFacesRef().getDataStoreRef().copyFromBuffer(3 * firstFace, nonstd::span<const uint64>(faces));
   SIMPLNX_RESULT_REQUIRE_VALID(faceWrite);
-  auto labels = CreateArrayAction(DataType::int32, {4}, {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
+  auto labels = CreateArrayAction(GetDataType<T>(), {firstFace + 4}, {2}, DataPath({"Mesh", "Face Data", "Labels"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(labels);
-  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"})));
-  auto& array = ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"}));
-  for(usize i = 0; i < 4; ++i)
+  REQUIRE_NOTHROW(ds.getDataRefAs<DataArray<T>>(DataPath({"Mesh", "Face Data", "Labels"})));
+  auto& array = ds.getDataRefAs<DataArray<T>>(DataPath({"Mesh", "Face Data", "Labels"}));
+  array.fill(0);
+  for(usize i = firstFace; i < firstFace + 4; ++i)
   {
     array[2 * i] = 1;
-    array[2 * i + 1] = 0;
   }
 }
 } // namespace
+
+TEMPLATE_TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Face indices exceed label width", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]", int8, uint8)
+{
+  // Only the last four faces bound feature 1. Its interior has x + y + z < 4 in the positive octant.
+  DataStructure ds;
+  CreateSamplingTetrahedron<TestType>(ds, static_cast<usize>(std::numeric_limits<TestType>::max()) + 1);
+  auto args = CreateSamplingFixtureArguments("Cells", {2, 1, 1});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{0, 0, 0});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{3, 1, 1});
+  auto result = UncertainRegularGridSampleSurfaceMeshFilter{}.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& ids = unit_test::GetRequiredData<Int32ArrayType>(ds, DataPath({"SampleGrid", "Cells", "IdsChosen"}));
+  CHECK(ids[0] == 1);
+  CHECK(ids[1] == 0);
+}
 
 TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling boundary controls", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter][SpatialSamplingControls]")
 {
@@ -312,6 +333,16 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling bo
   args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_UseSeed_Key, true);
   args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SeedValue_Key, uint64{5489});
   args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{0, 0, 0});
+  SECTION("Feature label exceeds the selected output type")
+  {
+    auto* labelsPtr = ds.getDataAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"}));
+    REQUIRE(labelsPtr != nullptr);
+    (*labelsPtr)[0] = 128;
+    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_OutputType_Key, static_cast<uint64>(to_underlying(DataType::int8)));
+    auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    CHECK(result.result.errors().front().code == -158630);
+  }
   SECTION("Signed uncertainty")
   {
     args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{-0.1F, 0, 0});

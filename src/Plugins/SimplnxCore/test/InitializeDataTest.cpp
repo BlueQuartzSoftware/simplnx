@@ -1,6 +1,8 @@
+#include "SimplnxCore/Filters/Algorithms/InitializeData.hpp"
 #include "SimplnxCore/Filters/InitializeDataFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
@@ -9,6 +11,7 @@
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
+#include <limits>
 #include <memory>
 #include <optional>
 
@@ -908,4 +911,32 @@ TEST_CASE("SimplnxCore::InitializeDataFilter: Random Range Start Greater Than En
     REQUIRE(preflightResult.output_actions.errors().size() == 1);
     REQUIRE(preflightResult.output_actions.errors()[0].code == -11615);
   }
+}
+
+// Fails on the earlier code only when the standard library checks its assertions. A Release build computed the same values.
+TEST_CASE("SimplnxCore::InitializeDataFilter: Full UInt64 random range", "[SimplnxCore][InitializeDataFilter]")
+{
+  DataStructure ds;
+  auto* valuesPtr = UInt64ArrayType::CreateWithStore<DataStore<uint64>>(ds, "Values", {128}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  InitializeDataFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(InitializeDataFilter::k_ArrayPath_Key, DataPath({"Values"}));
+  args.insertOrAssign(InitializeDataFilter::k_InitType_Key, to_underlying(InitializeType::Random));
+  args.insertOrAssign(InitializeDataFilter::k_UseSeed_Key, true);
+  args.insertOrAssign(InitializeDataFilter::k_SeedValue_Key, uint64{5489});
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  // A fixed seed should sample both halves of the unsigned domain.
+  usize upperHalf = 0;
+  for(usize i = 0; i < valuesPtr->getSize(); i++)
+  {
+    if((*valuesPtr)[i] > std::numeric_limits<int64>::max())
+    {
+      ++upperHalf;
+    }
+  }
+  CHECK(upperHalf > 0);
+  CHECK(upperHalf < valuesPtr->getSize());
 }
