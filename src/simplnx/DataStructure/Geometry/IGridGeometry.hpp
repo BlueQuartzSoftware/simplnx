@@ -216,6 +216,12 @@ public:
    */
   Result<> validate() const override;
 
+  /**
+   * @brief Returns the topological dimension of a cell. A grid uses cells even for a single slice.
+   * @return 3
+   */
+  uint32 getUnitDimensionality() const override;
+
 protected:
   /**
    * @brief Constructs an IGridGeometry with the specified name.

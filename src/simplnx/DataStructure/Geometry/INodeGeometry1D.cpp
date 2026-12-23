@@ -335,6 +335,11 @@ void INodeGeometry1D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::I
   }
 }
 
+uint32 INodeGeometry1D::getUnitDimensionality() const
+{
+  return 1;
+}
+
 Result<> INodeGeometry1D::validate() const
 {
   // Validate the next lower dimension geometry

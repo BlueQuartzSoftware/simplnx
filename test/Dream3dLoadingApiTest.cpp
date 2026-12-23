@@ -9,6 +9,8 @@
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/EmptyListStore.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
+#include "simplnx/DataStructure/Geometry/IGeometry.hpp"
+#include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
@@ -642,10 +644,6 @@ hdf5::H5GroupIO CreateLegacyGeometryGroup(hdf5::H5GroupIO& containers, const std
   REQUIRE(geometry.isValid());
   auto writeStringAttributeResult9 = geometry.writeStringAttribute("GeometryTypeName", geometryType);
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult9);
-  auto assertionResult = geometry.writeScalarAttribute<int32>("SpatialDimensionality", 3);
-  SIMPLNX_RESULT_REQUIRE_VALID(assertionResult);
-  auto assertionResult2 = geometry.writeScalarAttribute<int32>("UnitDimensionality", 3);
-  SIMPLNX_RESULT_REQUIRE_VALID(assertionResult2);
   return geometry;
 }
 
@@ -675,6 +673,11 @@ fs::path CreateLegacyGeometryFile(const std::string& fileName)
   }
   {
     auto geometry = CreateLegacyGeometryGroup(containers, "LegacyQuad", "QuadrilateralGeometry");
+    // Deliberately swap the two dimensions. Other geometries omit both attributes (#2078).
+    const auto spatial = geometry.writeScalarAttribute<int32>("SpatialDimensionality", 2);
+    SIMPLNX_RESULT_REQUIRE_VALID(spatial);
+    const auto unit = geometry.writeScalarAttribute<int32>("UnitDimensionality", 3);
+    SIMPLNX_RESULT_REQUIRE_VALID(unit);
     WriteLegacyArray(geometry, "SharedVertexList", {4}, {3}, vertices);
     WriteLegacyArray<uint64>(geometry, "SharedQuadList", {1}, {4}, {0, 1, 2, 3});
   }
@@ -1155,7 +1158,7 @@ TEST_CASE("StorageFormatPlan: memory materialization consumes the recorded plan"
   CHECK(values.getDataStoreRef().getValue(2) == 33);
 }
 
-TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connectivity and bounds", "[StorageFormatPlan][T17][T29]")
+TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connectivity and bounds", "[simplnx][StorageFormatPlan][T17][T29]")
 {
   ScopedTempFile fileGuard{CreateLegacyGeometryFile("Dream3dLoadingApiTest_LegacyGeometries.dream3d")};
   const std::vector<DataPath> arrayPaths = {DataPath({"LegacyVertex", "SharedVertexList"}),
@@ -1175,6 +1178,9 @@ TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connect
 
   auto metadataResult = dream3d::LoadDataStructureMetadata(fileGuard.path);
   SIMPLNX_RESULT_REQUIRE_VALID(metadataResult);
+  const auto* quadMetadataPtr = metadataResult.value().getDataAs<IGeometry>(DataPath({"LegacyQuad"}));
+  REQUIRE(quadMetadataPtr != nullptr);
+  CHECK(quadMetadataPtr->getUnitDimensionality() == 2);
   for(const auto& path : arrayPaths)
   {
     INFO(path.toString());
@@ -1185,6 +1191,9 @@ TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connect
 
   auto loadedResult = dream3d::LoadDataStructure(fileGuard.path);
   SIMPLNX_RESULT_REQUIRE_VALID(loadedResult);
+  const auto* quadLoadedPtr = loadedResult.value().getDataAs<IGeometry>(DataPath({"LegacyQuad"}));
+  REQUIRE(quadLoadedPtr != nullptr);
+  CHECK(quadLoadedPtr->getUnitDimensionality() == 2);
   for(const auto& path : arrayPaths)
   {
     INFO(path.toString());
@@ -1201,6 +1210,9 @@ TEST_CASE("StorageFormatPlan: legacy geometry metadata plans and reloads connect
   const auto* loadedEdgesPtr = loadedResult.value().getDataAs<UInt64ArrayType>(DataPath({"LegacyEdge", "SharedEdgeList"}));
   REQUIRE(loadedEdgesPtr != nullptr);
   CHECK(loadedEdgesPtr->getDataStoreRef().getValue(3) == 3);
+  const auto* gridPtr = loadedResult.value().getDataAs<RectGridGeom>(DataPath({"LegacyRect"}));
+  REQUIRE(gridPtr != nullptr);
+  CHECK(gridPtr->getDimensions() == SizeVec3Type(2, 2, 2));
   const auto* xBoundsPtr = loadedResult.value().getDataAs<Float32ArrayType>(DataPath({"LegacyRect", "xBounds"}));
   REQUIRE(xBoundsPtr != nullptr);
   CHECK(xBoundsPtr->getDataStoreRef().getValue(2) == 2.0F);
@@ -1283,8 +1295,9 @@ TEST_CASE("StorageFormatPlan: selected import planning failure leaves destinatio
   CHECK(destination.getNextId() == originalNextId);
 }
 
-TEST_CASE("StorageFormatPlan: selected geometry import preserves partial selection", "[StorageFormatPlan][T26]")
+TEST_CASE("StorageFormatPlan: selected geometry import preserves partial selection", "[simplnx][StorageFormatPlan][T26]")
 {
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
   ScopedTempFile fileGuard{CreateLegacyGeometryFile("Dream3dLoadingApiTest_PartialLegacyGeometry.dream3d")};
   const DataPath geometryPath({"LegacyEdge"});
   const DataPath verticesPath({"LegacyEdge", "SharedVertexList"});
@@ -1292,12 +1305,23 @@ TEST_CASE("StorageFormatPlan: selected geometry import preserves partial selecti
 
   DataStructure destination;
   ImportH5ObjectPathsAction action(fileGuard.path, {geometryPath, verticesPath});
-  auto actionApplyResult = action.apply(destination, IDataAction::Mode::Preflight);
+  auto actionApplyResult = action.apply(destination, mode);
   SIMPLNX_RESULT_REQUIRE_VALID(actionApplyResult);
-  REQUIRE(destination.containsData(geometryPath));
-  REQUIRE(destination.containsData(verticesPath));
+  const auto* edgePtr = destination.getDataAs<IGeometry>(geometryPath);
+  REQUIRE(edgePtr != nullptr);
+  CHECK(edgePtr->getUnitDimensionality() == 1);
   REQUIRE_FALSE(destination.containsData(edgesPath));
-  REQUIRE(destination.getDataAs<IDataArray>(verticesPath)->getStoreType() == IDataStore::StoreType::Empty);
+  const auto* verticesPtr = destination.getDataAs<Float32ArrayType>(verticesPath);
+  REQUIRE(verticesPtr != nullptr);
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    CHECK(verticesPtr->getStoreType() == IDataStore::StoreType::Empty);
+  }
+  else
+  {
+    REQUIRE(verticesPtr->getSize() == 12);
+    CHECK((*verticesPtr)[11] == 11.0F);
+  }
 }
 
 TEST_CASE("Dream3dLoadingApi: LoadDataStructure with invalid path returns error")

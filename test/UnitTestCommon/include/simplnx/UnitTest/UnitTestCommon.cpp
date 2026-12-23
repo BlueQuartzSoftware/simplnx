@@ -713,7 +713,6 @@ void CompareImageGeometry(const DataStructure& dataStructure, const DataPath& ex
 bool CompareIGeometry(const IGeometry* geom1, const IGeometry* geom2)
 {
   REQUIRE(geom1->getGeomType() == geom2->getGeomType());
-  REQUIRE(geom1->getSpatialDimensionality() == geom2->getSpatialDimensionality());
   REQUIRE(geom1->getUnitDimensionality() == geom2->getUnitDimensionality());
   REQUIRE(geom1->getNumberOfCells() == geom2->getNumberOfCells());
   REQUIRE(geom1->findAllChildrenOfType<IArray>().size() == geom2->findAllChildrenOfType<IArray>().size());
@@ -814,7 +813,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         const auto* geomBPtr = dynamic_cast<const ImageGeom*>(parentBPtr);
         CompareImageGeometry(geomAPtr, geomBPtr, unit_test::k_Epsilon);
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }
@@ -837,7 +835,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         CompareDataArrays<float32>(geomAPtr->getYBoundsRef(), geomBPtr->getYBoundsRef());
         CompareDataArrays<float32>(geomAPtr->getZBoundsRef(), geomBPtr->getZBoundsRef());
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }
@@ -856,7 +853,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomBPtr->getPolyhedra() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getPolyhedraRef(), geomBPtr->getPolyhedraRef());
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }
@@ -874,7 +870,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomBPtr->getFaces() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getFacesRef(), geomBPtr->getFacesRef());
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }
@@ -890,7 +885,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomBPtr->getEdges() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getEdgesRef(), geomBPtr->getEdgesRef());
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }
@@ -903,7 +897,6 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomBPtr->getVertices() != nullptr);
         CompareDataArrays<float32>(geomAPtr->getVerticesRef(), geomBPtr->getVerticesRef());
         REQUIRE(geomAPtr->getUnitDimensionality() == geomBPtr->getUnitDimensionality());
-        REQUIRE(geomAPtr->getSpatialDimensionality() == geomBPtr->getSpatialDimensionality());
         REQUIRE(geomAPtr->getUnits() == geomBPtr->getUnits());
         break;
       }

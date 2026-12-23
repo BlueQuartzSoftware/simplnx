@@ -112,6 +112,11 @@ void IGridGeometry::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdT
   }
 }
 
+uint32 IGridGeometry::getUnitDimensionality() const
+{
+  return 3;
+}
+
 Result<> IGridGeometry::validate() const
 {
   // Validate the next lower dimension geometry

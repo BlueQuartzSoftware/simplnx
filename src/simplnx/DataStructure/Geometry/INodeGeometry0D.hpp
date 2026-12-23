@@ -189,6 +189,12 @@ public:
    */
   Result<> validate() const override;
 
+  /**
+   * @brief Returns the topological dimension of a vertex.
+   * @return 0
+   */
+  uint32 getUnitDimensionality() const override;
+
 protected:
   /**
    * @brief Constructs an INodeGeometry0D with the specified name.

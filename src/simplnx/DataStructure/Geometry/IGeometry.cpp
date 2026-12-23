@@ -54,24 +54,9 @@ void IGeometry::deleteElementSizes()
   m_ElementSizesId.reset();
 }
 
-uint32 IGeometry::getUnitDimensionality() const
+uint32 IGeometry::GetSpatialDimensionality()
 {
-  return m_UnitDimensionality;
-}
-
-void IGeometry::setUnitDimensionality(uint32 value)
-{
-  m_UnitDimensionality = value;
-}
-
-uint32 IGeometry::getSpatialDimensionality() const
-{
-  return m_SpacialDimensionality;
-}
-
-void IGeometry::setSpatialDimensionality(uint32 value)
-{
-  m_SpacialDimensionality = value;
+  return 3;
 }
 
 std::set<std::string> IGeometry::StringListFromGeometryType(const std::set<IGeometry::Type>& geomTypes)

@@ -9,13 +9,11 @@ using namespace nx::core;
 EdgeGeom::EdgeGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry1D(dataStructure, std::move(name))
 {
-  setUnitDimensionality(1);
 }
 
 EdgeGeom::EdgeGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry1D(dataStructure, std::move(name), importId)
 {
-  setUnitDimensionality(1);
 }
 
 DataObject::Type EdgeGeom::getDataObjectType() const
