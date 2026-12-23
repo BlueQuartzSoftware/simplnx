@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/SIMPLNXVersion.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
@@ -127,6 +128,14 @@ Result<> WriteINLFile::operator()()
   const bool useDirectCellData = useDirectFeatureIds && useDirectEulerAngles && useDirectCellPhases;
   const bool usesOutOfCoreStore = AnyOutOfCore({&featureIds, &eulerAngles, &cellPhases});
   RecordAlgorithmPathExecution(useDirectCellData ? AlgorithmPath::InCore : AlgorithmPath::OutOfCore, usesOutOfCoreStore);
+
+  // Nonnegative Cell Phases index the Crystal Structures. Check them before anything is written.
+  // A cancelled check returns a valid result, and the loops below report the cancellation.
+  if(Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->crystal_structures_array_path, cellPhases, true, m_MessageHandler, &m_ShouldCancel);
+     validateResult.invalid())
+  {
+    return validateResult;
+  }
 
   // Cache ensemble arrays in full. Memory scales with the phase count.
   std::vector<uint32> crystalStructuresCache(crystalStructures.getSize());

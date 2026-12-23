@@ -338,3 +338,66 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeaturesFilter: Preflight Stale Arrays
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::RequireMinimumSizeFeaturesFilter: Feature Id range", "[SimplnxCore][RequireMinimumSizeFeaturesFilter]")
+{
+  // Four cells in a row and a Feature Attribute Matrix with three tuples, so the valid Feature Ids are 0, 1 and 2.
+  const DataPath geomPath({"Geometry"});
+  const DataPath featureIdsPath = geomPath.createChildPath("Cell Data").createChildPath("FeatureIds");
+  const DataPath numCellsPath = geomPath.createChildPath("Feature Data").createChildPath("NumCells");
+
+  DataStructure dataStructure;
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
+  imageGeomPtr->setDimensions({4, 1, 1});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  imageGeomPtr->setCellData(*cellDataPtr);
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, cellDataPtr->getId());
+  auto* numCellsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumCells", {3}, {1}, featureDataPtr->getId());
+  (*numCellsPtr)[1] = 2;
+  (*numCellsPtr)[2] = 1;
+
+  RequireMinimumSizeFeaturesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_ImageGeomPath_Key, std::make_any<DataPath>(geomPath));
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeatureIdsPath_Key, std::make_any<DataPath>(featureIdsPath));
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeatureNumCellsPath_Key, std::make_any<DataPath>(numCellsPath));
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_MinAllowedFeaturesSize_Key, std::make_any<int64>(2));
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_ApplySinglePhase_Key, std::make_any<bool>(false));
+
+  // The negative Feature Id is an unassigned cell. The filter skips it and does not reject it.
+  std::array<int32, 4> featureIds = {1, 1, -1, 2};
+  int32 expectedCode = 0;
+  SECTION("Every nonnegative Feature Id is a Feature tuple")
+  {
+  }
+  SECTION("A Feature Id equal to the Feature tuple count")
+  {
+    featureIds[3] = 3;
+    expectedCode = -5351;
+  }
+  for(usize i = 0; i < featureIds.size(); i++)
+  {
+    (*featureIdsPtr)[i] = featureIds[i];
+  }
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  if(expectedCode != 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors().front().code == expectedCode);
+    // The check runs before any cell is renumbered.
+    const auto& unchangedIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
+    CHECK(std::equal(featureIds.begin(), featureIds.end(), unchangedIds.begin()));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // Feature 2 has one cell and is removed. Its cell and the unassigned cell take the only remaining Feature, 1.
+  const auto& resultIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
+  const std::array<int32, 4> expectedIds = {1, 1, 1, 1};
+  CHECK(std::equal(expectedIds.begin(), expectedIds.end(), resultIds.begin()));
+  CHECK(dataStructure.getDataRefAs<Int32ArrayType>(numCellsPath).getNumberOfTuples() == 2);
+}

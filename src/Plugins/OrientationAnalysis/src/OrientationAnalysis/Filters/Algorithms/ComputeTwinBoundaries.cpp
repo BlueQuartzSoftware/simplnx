@@ -3,6 +3,7 @@
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/MaskCompareUtilities.hpp"
 #include "simplnx/Utilities/Math/GeometryMath.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
@@ -387,6 +388,18 @@ Result<> ComputeTwinBoundaries::operator()()
   if(!allPhasesCubic)
   {
     result.warnings().push_back({-93211, "Finding the twin boundaries requires Cubic-Low m-3 or Cubic-High m-3m type crystal structures. Calculations for non Cubic phases will be skipped."});
+  }
+
+  // Nonnegative Face Labels index the Feature-level arrays, which preflight requires to have equal tuple counts.
+  Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(
+      m_DataStructure, m_InputValues->feature_phases_array_path, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_array_path), true, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return MergeResults(std::move(result), std::move(validateResult));
+  }
+  if(m_ShouldCancel)
+  {
+    return result;
   }
 
   // Feature buffers support random face-to-feature lookup.

@@ -21,6 +21,11 @@ namespace fs = std::filesystem;
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_FeatureTupleCountMismatch = -7239;
+} // namespace
+
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -59,11 +64,10 @@ Parameters ComputeGBCDMetricBasedFilter::parameters() const
   Parameters params;
 
   std::vector<std::string> choices;
-  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
-  for(auto kResolutionChoicePtr : ComputeGBCDMetricBased::k_ResolutionChoices)
+  for(const auto& resolutionChoice : ComputeGBCDMetricBased::k_ResolutionChoices)
   {
-    std::string misorResStr = string_utilities::Number(static_cast<int>(kResolutionChoicePtr[0])) + " degrees for Misorientations; ";
-    std::string planeResStr = string_utilities::Number(static_cast<int>(kResolutionChoicePtr[1])) + " degrees for Plane Inclinations";
+    std::string misorResStr = string_utilities::Number(static_cast<int>(resolutionChoice[0])) + " degrees for Misorientations; ";
+    std::string planeResStr = string_utilities::Number(static_cast<int>(resolutionChoice[1])) + " degrees for Plane Inclinations";
     choices.push_back(misorResStr + planeResStr);
   }
 
@@ -133,6 +137,13 @@ IFilter::UniquePointerType ComputeGBCDMetricBasedFilter::clone() const
 IFilter::PreflightResult ComputeGBCDMetricBasedFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                      const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
+  // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
+  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
+     !tupleCountResult)
+  {
+    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+  }
+
   auto pPhaseOfInterestValue = filterArgs.value<int32>(k_PhaseOfInterest_Key);
   auto pMisorientationRotationValue = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_MisorientationRotation_Key);
   auto pNumSamplePtsValue = filterArgs.value<int32>(k_NumSamplPts_Key);

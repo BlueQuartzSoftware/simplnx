@@ -14,6 +14,11 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_FeatureTupleCountMismatch = -93216;
+} // namespace
+
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -110,6 +115,13 @@ IFilter::UniquePointerType ComputeTwinBoundariesFilter::clone() const
 IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                     const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
+  // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
+  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
+     !tupleCountResult)
+  {
+    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+  }
+
   auto pFindCoherence = filterArgs.value<BoolParameter::ValueType>(k_FindCoherence_Key);
   auto pBoundariesArrayTypeChoice = filterArgs.value<ChoicesParameter::ValueType>(k_BoundariesArrayType_Key);
   auto pFaceLabelsArrayPath = filterArgs.value<ArraySelectionParameter::ValueType>(k_FaceLabelsArrayPath_Key);

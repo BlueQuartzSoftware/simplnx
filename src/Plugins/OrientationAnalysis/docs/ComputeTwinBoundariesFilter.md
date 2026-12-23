@@ -31,7 +31,7 @@ Only boundaries between **Features** of the same phase are evaluated.
 
 This filter operates on a grain-boundary surface mesh and requires the following upstream steps:
 
-- **Face Labels** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md).
+- **Face Labels** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md). Every nonnegative Face Label, including a label on a skipped face, must be a valid tuple index into the Feature arrays, or the filter stops with error `-5351`.
 - **Face Normals** (only when *Find Coherence* is enabled) -- produced by [Compute Triangle Normals](../SimplnxCore/TriangleNormalFilter.md).
 - **Average Quaternions** -- produced by [Compute Average Orientations](ComputeAvgOrientationsFilter.md).
 - **Feature Phases** -- produced by [Compute Feature Phases](../SimplnxCore/ComputeFeaturePhasesFilter.md).

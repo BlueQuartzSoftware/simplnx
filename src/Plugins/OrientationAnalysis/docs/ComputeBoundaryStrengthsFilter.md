@@ -53,7 +53,7 @@ Three fracture initiation parameter values are computed per **Face**, as defined
 
 This filter operates on a grain-boundary surface mesh and requires the following upstream steps:
 
-- **Triangle Geometry** and **Face Labels** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md).
+- **Triangle Geometry** and **Face Labels** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md). Every nonnegative Face Label, including a label on a skipped face, must be a valid tuple index into the Feature arrays, or the filter stops with error `-5351`.
 - **Average Quaternions** -- the per-feature average orientation produced by [Compute Average Orientations](ComputeAvgOrientationsFilter.md).
 - **Feature Phases** -- produced by [Compute Feature Phases](../SimplnxCore/ComputeFeaturePhasesFilter.md).
 - **Crystal Structures** -- ensemble-level array read from EBSD data or created by [Create Ensemble Info](CreateEnsembleInfoFilter.md).

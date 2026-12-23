@@ -364,6 +364,26 @@ TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: Phase and Laue I
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
+  SECTION("Face Label equal to the Feature tuple count returns an error")
+  {
+    // The Feature-level arrays have three tuples, so the valid Face Labels are 0, 1 and 2.
+    (*faceLabelsArrayPtr)[1] = 3;
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == -5351);
+  }
+
+  SECTION("Feature-level arrays with different tuple counts fail preflight")
+  {
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {2}, {4}) != nullptr);
+    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortAvgQuats"})));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -94745);
+  }
+
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

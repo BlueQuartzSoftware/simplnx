@@ -9,6 +9,7 @@
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/BoundedRecordPageCache.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/InMemoryTemporaryRecordStore.hpp"
 #include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
@@ -184,6 +185,9 @@ static_assert(std::is_trivially_copyable_v<M3CCandidateNodeRecord>);
 // A SiteId indexes the padded Feature Id grid. The 64-bit type prevents overflow
 // when a large grid derives seven candidate-node IDs from each site.
 using SiteIdType = int64;
+constexpr int32 k_FeatureIdUpperBound = -5351;
+constexpr int32 k_FeatureTransferOutOfRange = -62073;
+
 // This sentinel marks candidate slots that are not real mesh nodes.
 constexpr uint32 k_UnusedNodeId = std::numeric_limits<uint32>::max();
 
@@ -3242,11 +3246,39 @@ Result<> M3CSurfaceMeshing::operator()()
   const bool useOutOfCorePath = !ForceInCoreAlgorithm() && (usesOutOfCoreStore || ForceOocAlgorithm());
   RecordAlgorithmPathExecution(useOutOfCorePath ? AlgorithmPath::OutOfCore : AlgorithmPath::InCore, usesOutOfCoreStore);
 
-  const auto& featureIdsStore = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getDataStoreRef();
+  const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
+  const auto& featureIdsStore = featureIds.getDataStoreRef();
   Result<> sentinelCheck = meshing_utilities::ValidateFeatureIdsAgainstSentinels(featureIdsStore, m_InputValues->feature_ids_array_path, true, m_ShouldCancel, m_MessageHandler);
   if(sentinelCheck.invalid())
   {
     return sentinelCheck;
+  }
+
+  // The face transfer reads each selected feature DataArray at a cell's Feature Id. Check the ids against the
+  // shortest selected array before either algorithm path changes the mesh.
+  const auto& featureArrayPaths = m_InputValues->selected_feature_data_array_paths;
+  if(!featureArrayPaths.empty())
+  {
+    const auto shortestIter = std::ranges::min_element(featureArrayPaths, [this](const DataPath& lhs, const DataPath& rhs) {
+      return m_DataStructure.getDataRefAs<IArray>(lhs).getNumberOfTuples() < m_DataStructure.getDataRefAs<IArray>(rhs).getNumberOfTuples();
+    });
+    Result<> featureRangeCheck = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, *shortestIter, featureIds, false, m_MessageHandler, &m_ShouldCancel);
+    if(featureRangeCheck.invalid())
+    {
+      for(auto& error : featureRangeCheck.errors())
+      {
+        if(error.code == k_FeatureIdUpperBound)
+        {
+          error.code = k_FeatureTransferOutOfRange;
+          error.message += ". The number of tuples must be greater than the largest Feature Id.";
+        }
+      }
+      return featureRangeCheck;
+    }
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
   }
 
   if(useOutOfCorePath)

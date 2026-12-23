@@ -148,6 +148,29 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
     REQUIRE(executeResult.result.errors()[0].code == -94742);
   }
 
+  SECTION("NeighborList entry outside the Feature tuples returns an error")
+  {
+    const int32 invalidNeighbor = GENERATE(-1, 0);
+    // The second value is replaced by the Feature tuple count, the first index past the Feature-level arrays.
+    const int32 neighbor = invalidNeighbor < 0 ? invalidNeighbor : static_cast<int32>(featurePhasesArrayRef.getNumberOfTuples());
+    CAPTURE(neighbor);
+    neighborList.setList(static_cast<int32>(featureIdx), std::vector<int32>{neighborFeatureIdx, neighbor});
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == (neighbor < 0 ? -5356 : -5357));
+  }
+
+  SECTION("Feature-level arrays with different tuple counts fail preflight")
+  {
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {featurePhasesArrayRef.getNumberOfTuples() - 1}, {4}) != nullptr);
+    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortAvgQuats"})));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -94746);
+  }
+
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

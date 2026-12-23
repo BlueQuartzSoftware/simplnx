@@ -185,6 +185,8 @@ Methods in Engineering*, 58(2):189–207, 2003.
 
 **Cell Feature Ids** and **Cell Attribute Arrays to Transfer** must each have one tuple per cell of the selected geometry. They can be in any Attribute Matrix.
 
+Each selected feature DataArray must have more tuples than the largest Feature Id in Cell Feature Ids, or execution returns error `-62073`.
+
 ## Algorithm
 
 M3C counts the triangles in each cube before it creates the mesh. The candidate node IDs

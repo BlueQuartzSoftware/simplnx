@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
 #include "simplnx/Utilities/IntersectionUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
@@ -481,6 +482,18 @@ Result<> ComputeShapesTriangleGeom::operator()()
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
   const auto& faceLabels = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_array_path).getDataStoreRef();
   const auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path).getDataStoreRef();
+
+  // Nonnegative Face Labels index the Feature-level outputs, which have one tuple per Feature Attribute Matrix tuple.
+  Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(
+      m_DataStructure, m_InputValues->feature_attribute_matrix_path, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_array_path), true, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
 
   // Face labels must use contiguous positive feature IDs.
   {

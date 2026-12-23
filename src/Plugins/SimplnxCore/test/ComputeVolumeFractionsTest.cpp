@@ -111,3 +111,68 @@ TEST_CASE("SimplnxCore::ComputeVolumeFractionsFilter: SIMPL Backwards Compatibil
   CHECK(args.value<DataPath>(ComputeVolumeFractionsFilter::k_CellEnsembleAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
   CHECK(args.value<std::string>(ComputeVolumeFractionsFilter::k_VolFractionsArrayName_Key) == "TestArray");
 }
+
+TEST_CASE("SimplnxCore::ComputeVolumeFractionsFilter: Cell Phase range", "[SimplnxCore][ComputeVolumeFractionsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Four cells and an Ensemble Attribute Matrix with three tuples, so the valid Cell Phases are 0, 1 and 2.
+  const DataPath geomPath({"Geometry"});
+  const DataPath cellPhasesPath = geomPath.createChildPath("Cell Data").createChildPath("Phases");
+  const DataPath ensemblePath = geomPath.createChildPath("Ensemble Data");
+
+  DataStructure dataStructure;
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
+  imageGeomPtr->setDimensions({4, 1, 1});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  imageGeomPtr->setCellData(*cellDataPtr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
+  auto* cellPhasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1, 1, 4}, {1}, cellDataPtr->getId());
+
+  ComputeVolumeFractionsFilter filter;
+  Arguments args;
+  args.insertOrAssign(ComputeVolumeFractionsFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(cellPhasesPath));
+  args.insertOrAssign(ComputeVolumeFractionsFilter::k_CellEnsembleAttributeMatrixPath_Key, std::make_any<DataPath>(ensemblePath));
+  args.insertOrAssign(ComputeVolumeFractionsFilter::k_VolFractionsArrayName_Key, std::make_any<std::string>(k_VolumeFractions));
+
+  std::array<int32, 4> cellPhases = {1, 1, 2, 1};
+  int32 expectedCode = 0;
+  SECTION("Every Cell Phase is an Ensemble tuple")
+  {
+  }
+  SECTION("A Cell Phase equal to the Ensemble tuple count")
+  {
+    cellPhases[3] = 3;
+    expectedCode = -5351;
+  }
+  SECTION("A negative Cell Phase")
+  {
+    cellPhases[0] = -1;
+    expectedCode = -5355;
+  }
+  for(usize i = 0; i < cellPhases.size(); i++)
+  {
+    (*cellPhasesPtr)[i] = cellPhases[i];
+  }
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  if(expectedCode != 0)
+  {
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors().front().code == expectedCode);
+    return;
+  }
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // Three of the four cells have phase 1 and one has phase 2.
+  const auto& volumeFractions = dataStructure.getDataRefAs<Float32ArrayType>(ensemblePath.createChildPath(k_VolumeFractions));
+  REQUIRE(volumeFractions.getNumberOfTuples() == 3);
+  CHECK(volumeFractions[0] == 0.0F);
+  CHECK(volumeFractions[1] == 0.75F);
+  CHECK(volumeFractions[2] == 0.25F);
+}

@@ -397,3 +397,24 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Face Feature Centroid
   REQUIRE(std::any_of(preflightResult.output_actions.errors().begin(), preflightResult.output_actions.errors().end(), [](const Error& error) { return error.code == -208; }));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Face Label range", "[OrientationAnalysis][ComputeShapesTriangleGeom]")
+{
+  DataStructure data = MeshData(Frustum(), PointType::Zero());
+  const DataPath labelsPath({"Triangles", "Face Data", "Face Labels"});
+  REQUIRE_NOTHROW(data.getDataRefAs<Int32ArrayType>(labelsPath));
+  // The Feature Attribute Matrix has two tuples, so the valid Face Labels are 0 and 1.
+  data.getDataRefAs<Int32ArrayType>(labelsPath)[1] = 2;
+
+  ComputeShapesTriangleGeomFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(DataPath({"Triangles"})));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_FaceLabelsArrayPath_Key, std::make_any<DataPath>(labelsPath));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Feature Data"})));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_CentroidsArrayPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Feature Data", "Centroids"})));
+  const auto preflight = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors()[0].code == -5351);
+}

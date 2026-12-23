@@ -2,6 +2,7 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/EbsdLibVersion.h>
@@ -43,6 +44,17 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
   const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
 
   auto& neighborList = m_DataStructure.getDataRefAs<Int32NeighborListType>(m_InputValues->neighbor_list_array_path);
+
+  // NeighborList entries index the Feature-level arrays, which preflight requires to have equal tuple counts.
+  Result<> validateResult = ValidateNeighborListToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_phases_array_path, neighborList, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
 
   std::vector<std::vector<float32>> f1Lists(totalFeatures);
   std::vector<std::vector<float32>> f1sPtLists(totalFeatures);

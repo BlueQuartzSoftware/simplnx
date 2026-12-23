@@ -136,3 +136,71 @@ TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: SIMPL Backwards C
   CHECK(args.value<DataPath>(ComputeBoundaryElementFractionsFilter::k_BoundaryCellsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
   CHECK(args.value<std::string>(ComputeBoundaryElementFractionsFilter::k_BoundaryCellFractionsArrayName_Key) == "TestArray");
 }
+
+TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Feature Id range", "[SimplnxCore][ComputeBoundaryElementFractionsFilter]")
+{
+  // Four cells and a Feature Attribute Matrix with three tuples, so the valid Feature Ids are 0, 1 and 2.
+  const DataPath geomPath({"Geometry"});
+  const DataPath cellDataPath = geomPath.createChildPath("Cell Data");
+  const DataPath featureDataPath = geomPath.createChildPath("Feature Data");
+  const DataPath featureIdsPath = cellDataPath.createChildPath("FeatureIds");
+  const DataPath boundaryCellsPath = cellDataPath.createChildPath("BoundaryCells");
+
+  DataStructure dataStructure;
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
+  imageGeomPtr->setDimensions({4, 1, 1});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  imageGeomPtr->setCellData(*cellDataPtr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, cellDataPtr->getId());
+  auto* boundaryCellsPtr = unit_test::CreateTestDataArray<int8>(dataStructure, "BoundaryCells", {1, 1, 4}, {1}, cellDataPtr->getId());
+  const std::array<int8, 4> boundaryCells = {1, 0, 1, 1};
+  for(usize i = 0; i < boundaryCells.size(); i++)
+  {
+    (*boundaryCellsPtr)[i] = boundaryCells[i];
+  }
+
+  ComputeBoundaryElementFractionsFilter filter;
+  Arguments args;
+  args.insertOrAssign(ComputeBoundaryElementFractionsFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
+  args.insertOrAssign(ComputeBoundaryElementFractionsFilter::k_BoundaryCellsArrayPath_Key, std::make_any<DataPath>(boundaryCellsPath));
+  args.insertOrAssign(ComputeBoundaryElementFractionsFilter::k_FeatureDataAMPath_Key, std::make_any<DataPath>(featureDataPath));
+  args.insertOrAssign(ComputeBoundaryElementFractionsFilter::k_BoundaryCellFractionsArrayName_Key, std::make_any<std::string>(k_BCFName));
+
+  std::array<int32, 4> featureIds = {1, 1, 2, 2};
+  int32 expectedCode = 0;
+  SECTION("Every Feature Id is a Feature tuple")
+  {
+  }
+  SECTION("A Feature Id equal to the Feature tuple count")
+  {
+    featureIds[3] = 3;
+    expectedCode = -5351;
+  }
+  SECTION("A negative Feature Id")
+  {
+    featureIds[1] = -1;
+    expectedCode = -5355;
+  }
+  for(usize i = 0; i < featureIds.size(); i++)
+  {
+    (*featureIdsPtr)[i] = featureIds[i];
+  }
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  if(expectedCode != 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors().front().code == expectedCode);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // Feature 1 owns cells 0 and 1, and one is a boundary cell. Feature 2 owns cells 2 and 3, and both are boundary cells.
+  const auto& fractions = dataStructure.getDataRefAs<Float32ArrayType>(featureDataPath.createChildPath(k_BCFName));
+  REQUIRE(fractions.getNumberOfTuples() == 3);
+  CHECK(fractions[1] == 0.5F);
+  CHECK(fractions[2] == 1.0F);
+}

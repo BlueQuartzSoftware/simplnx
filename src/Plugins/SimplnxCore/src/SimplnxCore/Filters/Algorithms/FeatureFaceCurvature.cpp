@@ -22,6 +22,7 @@ using SharedFeatureFacesTType = std::map<int32_t, FaceIdsTType>;
 namespace
 {
 constexpr int32 k_InvalidTangentFrame = -58401;
+constexpr int32 k_NegativeFeatureFaceId = -86300;
 
 // Finalize explicitly after the producer or after all workers join. Removal can throw.
 void CleanupCreatedIncidence(DataStructure& dataStructure, TriangleGeom& geometry, const DataPath& geometryPath, const std::optional<DataObject::IdType>& entryId, bool childExisted)
@@ -100,6 +101,23 @@ Result<> FeatureFaceCurvature::operator()()
   // Just to double-check we have everything.
   auto numTriangles = static_cast<int64>(triangleGeomPtr->getNumberOfFaces());
 
+  // Feature Face Ids index the per-face-group sizes below, so a negative value has no entry. Check before any data changes.
+  int32 maxFaceId = 0;
+  for(int64 t = 0; t < numTriangles; ++t)
+  {
+    if(t % 10'000 == 0 && m_ShouldCancel)
+    {
+      return {};
+    }
+    const int32 featureFaceId = surfaceMeshFeatureFaceIds[t];
+    if(featureFaceId < 0)
+    {
+      return MakeErrorResult(k_NegativeFeatureFaceId, fmt::format("Feature Face Ids array '{}' has the negative value {} at triangle {}. Every Feature Face Id must be zero or greater.",
+                                                                  m_InputValues->surface_mesh_feature_face_ids_path.toString(), featureFaceId, t));
+    }
+    maxFaceId = std::max(featureFaceId, maxFaceId);
+  }
+
   // FindNRingNeighbors requires vertex incidence before its workers start.
   const auto entryIncidenceId = triangleGeomPtr->getElementContainingVertId();
   const bool incidenceChildExisted = m_DataStructure.getData(m_InputValues->triangle_geom_path.createChildPath(TriangleGeom::k_EltsContainingVert)) != nullptr;
@@ -110,13 +128,8 @@ Result<> FeatureFaceCurvature::operator()()
     return incidenceResult;
   }
 
-  int32_t maxFaceId = 0;
-  for(int64_t t = 0; t < numTriangles; ++t)
-  {
-    maxFaceId = std::max<int>(surfaceMeshFeatureFaceIds[t], maxFaceId);
-  }
-
-  std::vector<int32_t> faceSizes(maxFaceId + 1, 0);
+  // Count in usize: adding 1 to the largest int32 identifier must not overflow.
+  std::vector<int32_t> faceSizes(static_cast<usize>(maxFaceId) + 1, 0);
   // Loop through all the Triangles and assign each one to a unique Feature Face Id.
   for(int64_t t = 0; t < numTriangles; ++t)
   {

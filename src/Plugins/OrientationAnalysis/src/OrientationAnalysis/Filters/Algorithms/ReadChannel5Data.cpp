@@ -17,6 +17,7 @@ using namespace nx::core;
 namespace
 {
 constexpr usize k_ChunkTuples = 65536;
+constexpr int32 k_CellPhaseOutOfRange = -66502;
 
 /**
  * @brief Copies one parsed Channel 5 array through bounded store writes.
@@ -158,6 +159,28 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
 
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->data_container_name);
   const usize totalCells = imageGeom.getNumberOfCells();
+
+  // A cell Phase is an index into the Ensemble arrays, here and in later filters. Check each one before any cell data is written.
+  const DataPath cellEnsembleAttributeMatrixPath = m_InputValues->data_container_name.createChildPath(m_InputValues->cell_ensemble_attribute_matrix_name);
+  const usize ensembleTupleCount = m_DataStructure.getDataRefAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::CrystalStructures)).getNumberOfTuples();
+  const auto* rawPhasePtr = static_cast<const uint8*>(reader->getPointerByName(ebsdlib::Ctf::Phase));
+  if(rawPhasePtr != nullptr)
+  {
+    for(usize i = 0; i < totalCells; i++)
+    {
+      if(i % k_ChunkTuples == 0 && m_ShouldCancel)
+      {
+        return {};
+      }
+      if(rawPhasePtr[i] >= ensembleTupleCount)
+      {
+        return MakeErrorResult(k_CellPhaseOutOfRange,
+                               fmt::format("Scan point {} of file '{}' carries phase value {}, which is outside the valid range [0, {}] established by the file's phase definitions.", i,
+                                           m_InputValues->input_file.string(), rawPhasePtr[i], ensembleTupleCount - 1));
+      }
+    }
+  }
+
   const std::vector<ebsdlib::CrcDataParser> fieldParsers = reader->createFieldParsers(m_InputValues->input_file.string());
 
   for(const auto& parser : fieldParsers)
@@ -208,12 +231,10 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
     }
   }
 
-  const auto* rawPhasePtr = static_cast<const uint8*>(reader->getPointerByName(ebsdlib::Ctf::Phase));
   const auto* rawPhi2Ptr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::phi2));
   std::vector<uint32> crystalStructures;
   if(m_InputValues->edax_hexagonal_alignment)
   {
-    const DataPath cellEnsembleAttributeMatrixPath = m_InputValues->data_container_name.createChildPath(m_InputValues->cell_ensemble_attribute_matrix_name);
     const auto& crystalStructuresRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::CrystalStructures));
     crystalStructures.resize(crystalStructuresRef.getSize());
     if(Result<> ioResult = crystalStructuresRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size())); ioResult.invalid())
@@ -223,7 +244,7 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
   }
 
   const auto alignedPhi2 = [this, &crystalStructures](uint8 phase, float32 phi2) -> float32 {
-    if(m_InputValues->edax_hexagonal_alignment && phase < crystalStructures.size() && ebsd_reader_utilities::IsHexagonalCrystalStructure(crystalStructures[phase]))
+    if(m_InputValues->edax_hexagonal_alignment && ebsd_reader_utilities::IsHexagonalCrystalStructure(crystalStructures[phase]))
     {
       // Channel 5 Euler angles are already in radians; retain the unwrapped result.
       return static_cast<float32>(static_cast<float64>(phi2) + ebsd_reader_utilities::k_HexagonalAlignmentRadiansD);

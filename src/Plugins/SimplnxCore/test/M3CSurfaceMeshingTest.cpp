@@ -1633,3 +1633,77 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[S
     unit_test::RequireCellTupleCountError(result.output_actions, -90201, expectedPath, expectedTuples, "'Image' has 12 cells");
   }
 }
+
+TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Feature Ids index the selected feature arrays", "[SimplnxCore][M3CSurfaceMeshingFilter]")
+{
+  const auto scenario = GENERATE_COPY(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Features 1 and 2 fill the two halves of a 4 x 4 x 4 volume. The selected feature array has three tuples,
+  // so the valid Feature Ids are 0, 1 and 2.
+  const bool outOfRange = GENERATE(false, true);
+  CAPTURE(outOfRange);
+  const auto labeler = [outOfRange](usize x, usize y, usize z) -> int32 {
+    if(outOfRange && x == 3 && y == 3 && z == 3)
+    {
+      return 3;
+    }
+    return x < 2 ? 1 : 2;
+  };
+  DataStructure dataStructure = BuildToyVolume(SizeVec3Type{4, 4, 4}, FloatVec3Type{1.0F, 1.0F, 1.0F}, FloatVec3Type{0.0F, 0.0F, 0.0F}, labeler);
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, dataStructure.getId(k_SharpEdgesImageGeomPath));
+  REQUIRE(featureDataPtr != nullptr);
+  auto* featureValuesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "FeatureValues", {3}, {1}, featureDataPtr->getId());
+  REQUIRE(featureValuesPtr != nullptr);
+  const std::array<float32, 3> featureValues = {0.0F, 1.25F, 2.5F};
+  for(usize i = 0; i < featureValues.size(); i++)
+  {
+    (*featureValuesPtr)[i] = featureValues[i];
+  }
+  const DataPath featureValuesPath = k_SharpEdgesImageGeomPath.createChildPath("Feature Data").createChildPath("FeatureValues");
+
+  M3CSurfaceMeshingFilter filter;
+  Arguments args;
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_RepairTriangleWinding_Key, std::make_any<bool>(true));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_GridGeometryDataPath_Key, std::make_any<DataPath>(k_SharpEdgesImageGeomPath));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(k_SharpEdgesFeatureIdsPath));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_SelectedFeatureDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({featureValuesPath}));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_CreatedTriangleGeometryPath_Key, std::make_any<DataPath>(k_SharpEdgesTriGeomPath));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_VertexDataGroupName_Key, std::make_any<std::string>(k_VertexDataGroupName));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_NodeTypesArrayName_Key, std::make_any<std::string>(k_NodeTypeArrayName));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_FaceDataGroupName_Key, std::make_any<std::string>(k_FaceDataGroupName));
+  args.insertOrAssign(M3CSurfaceMeshingFilter::k_FaceLabelsArrayName_Key, std::make_any<std::string>(k_FaceLabelsWithSpaces));
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  if(outOfRange)
+  {
+    // Both algorithm paths report the Feature Id before they build the mesh.
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors().front().code == -62073);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // Each face carries the feature value of the Feature on each of its two sides.
+  const auto& faceLabels = dataStructure.getDataRefAs<Int32ArrayType>(k_SharpEdgesFaceLabelsPath);
+  const auto& faceValues = dataStructure.getDataRefAs<Float32ArrayType>(k_SharpEdgesTriGeomPath.createChildPath(k_FaceDataGroupName).createChildPath("FeatureValues"));
+  REQUIRE(faceValues.getNumberOfTuples() == faceLabels.getNumberOfTuples());
+  REQUIRE(faceValues.getNumberOfComponents() == 2);
+  usize interiorFaces = 0;
+  for(usize face = 0; face < faceLabels.getNumberOfTuples(); face++)
+  {
+    const int32 label0 = faceLabels[2 * face];
+    const int32 label1 = faceLabels[2 * face + 1];
+    if(label0 > 0 && label1 > 0)
+    {
+      interiorFaces++;
+      CHECK(faceValues[2 * face] == featureValues[static_cast<usize>(label0)]);
+      CHECK(faceValues[2 * face + 1] == featureValues[static_cast<usize>(label1)]);
+    }
+  }
+  // The interface between the two Features must produce faces, or the loop above checked nothing.
+  CHECK(interiorFaces > 0);
+}
