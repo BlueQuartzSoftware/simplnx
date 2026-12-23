@@ -38,6 +38,7 @@ public:
     return prepare ? prepare(path) : Result<>{};
   }
 
+  // NOLINTNEXTLINE(bugprone-exception-escape) A failed allocation in this test recorder ends the test.
   void onReplacementEnd(bool renamed) noexcept override
   {
     events.emplace_back(renamed ? "installed" : "failed");

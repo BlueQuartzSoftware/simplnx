@@ -178,6 +178,7 @@ Result<FileIdentity> FileIdentity::FromPath(const fs::path& path)
 #ifdef __APPLE__
   const int handle = open(path.c_str(), O_EVTONLY | O_CLOEXEC);
 #else
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) POSIX open() is variadic; no mode is passed.
   const int handle = open(path.c_str(), O_PATH | O_CLOEXEC);
 #endif
   if(handle == -1)
