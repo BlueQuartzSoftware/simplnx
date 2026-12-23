@@ -159,7 +159,7 @@ std::vector<std::string> H5ObjectIO::getAttributeNames() const
   std::vector<std::string> names(numAttrib);
   for(usize i = 0; i < numAttrib; i++)
   {
-    names[i] = getAttributeNameByIndex(i);
+    names[i] = getAttributeNameByIndex(static_cast<int64>(i));
   }
   return names;
 }

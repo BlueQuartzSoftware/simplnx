@@ -602,7 +602,8 @@ private:
     for(usize tupleIndex = 0; tupleIndex < tupleCount; tupleIndex++)
     {
       const usize componentOffset = tupleIndex * numComponents;
-      const auto value = (inputBuffer[componentOffset] * colorWeights.getX()) + (inputBuffer[componentOffset + 1] * colorWeights.getY()) + (inputBuffer[componentOffset + 2] * colorWeights.getZ());
+      const auto value = (static_cast<float32>(inputBuffer[componentOffset]) * colorWeights.getX()) + (static_cast<float32>(inputBuffer[componentOffset + 1]) * colorWeights.getY()) +
+                         (static_cast<float32>(inputBuffer[componentOffset + 2]) * colorWeights.getZ());
       outputBuffer[tupleIndex] = ConvertWeightedGray(value);
     }
   }
