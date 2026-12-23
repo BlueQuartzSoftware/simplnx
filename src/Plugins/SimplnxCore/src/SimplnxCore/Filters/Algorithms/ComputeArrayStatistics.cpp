@@ -2141,6 +2141,82 @@ bool IsSelected(const MaskT* mask, usize index)
 }
 
 /**
+ * @struct StandardizeTerms
+ * @brief Float64 terms that Standardize applies to every selected value.
+ * @tparam T Input value type.
+ *
+ * Standardize writes `float32((Diff(value, shift) - shifted_mean) / deviation)`. Both whole-array engines fill these
+ * terms, so every input type uses one formula. Subtracting the minimum first keeps the difference of large, nearly
+ * equal values exact before it converts to Float64.
+ */
+template <typename T>
+struct StandardizeTerms
+{
+  T shift{};                  ///< c: the minimum of the selected values.
+  float64 shifted_mean = 0.0; ///< The mean minus c.
+  float64 deviation = 0.0;    ///< The Float64 population standard deviation.
+};
+
+/**
+ * @brief Returns value minus shift, computed exactly where possible and converted once to Float64.
+ * @tparam T Input value type.
+ * @param value A selected value.
+ * @param shift The minimum of the selected values.
+ * @return The difference. For integers of any width, value >= shift puts it in [0, 2^64), so the unsigned
+ * subtraction is exact. Floating-point values subtract in Float64.
+ */
+template <typename T>
+float64 Diff(T value, T shift)
+{
+  if constexpr(std::is_integral_v<T>)
+  {
+    return static_cast<float64>(static_cast<uint64>(value) - static_cast<uint64>(shift));
+  }
+  else
+  {
+    return static_cast<float64>(value) - static_cast<float64>(shift);
+  }
+}
+
+/**
+ * @brief Finishes the variance and the Standardize terms in the order that keeps exact and nonfinite cases right.
+ * @tparam T Input value type.
+ * @param count Selected values n.
+ * @param constant True when the minimum equals the maximum and the Float64 mean is finite.
+ * @param firstGuess m, the first guess of the mean minus the shift.
+ * @param sum Sum of e = Diff(value, shift) - m over the selected values.
+ * @param sumOfSquares Sum of e * e over the selected values.
+ * @param terms Holds the shift; receives the shifted mean and the deviation.
+ *
+ * 1. A constant selection has variance 0 and shifted mean 0, so every standardized value is 0 / 0 = NaN.
+ * 2. A sum of squares of +inf (values more than about 1e154 apart) gives variance +inf, where inf - inf would give NaN.
+ * 3. Otherwise the corrected two-pass variance (sumOfSquares - sum * sum / n) / n, with a negative rounding result set
+ *    to 0 by a comparison, so that a NaN passes through.
+ */
+template <typename T>
+void FinishDeviation(uint64 count, bool constant, float64 firstGuess, float64 sum, float64 sumOfSquares, StandardizeTerms<T>& terms)
+{
+  const auto n = static_cast<float64>(count);
+  if(constant)
+  {
+    terms.shifted_mean = 0.0;
+    terms.deviation = 0.0;
+    return;
+  }
+  terms.shifted_mean = firstGuess + sum / n;
+  float64 variance = std::numeric_limits<float64>::infinity();
+  if(sumOfSquares != std::numeric_limits<float64>::infinity())
+  {
+    variance = (sumOfSquares - sum * sum / n) / n;
+    if(variance < 0.0)
+    {
+      variance = 0.0;
+    }
+  }
+  terms.deviation = std::sqrt(variance);
+}
+
+/**
  * @struct WholeArrayStatistics
  * @brief Results of one ungrouped bounded scan.
  * @tparam T Input and extrema value type.
@@ -2152,11 +2228,12 @@ struct WholeArrayStatistics
   T minimum = {};                    // Minimum; T{} for an empty selection.
   T maximum = {};                    // Maximum; T{} for an empty selection.
   float32 summation = 0.0F;          // Float32 cast of the exact or Float64 sum.
-  float32 mean = 0.0F;               // Summation divided by the Float32 length; Boolean input divides the exact count in Float64.
+  float32 mean = 0.0F;               // Float32 cast of the Float64 mean: the sum divided by the length in Float64.
   float32 median = 0.0F;             // Median; computed only when requested.
-  float32 standard_deviation = 0.0F; // Population deviation; computed only when requested.
+  float32 standard_deviation = 0.0F; // Float32 cast of the deviation; computed only when requested.
   int32 unique_count = 0;            // Unique values; computed only when requested.
   std::vector<T> modes;              // Histogram mode ties in ascending order.
+  StandardizeTerms<T> standardize;   // Float64 terms of Standardize; filled with the deviation.
 };
 
 /**
@@ -2272,15 +2349,18 @@ void CountBlockValues(const T* values, const MaskT* mask, usize count, uint64* h
  * @param findMode Retain the values tied for the largest count.
  * @return Statistics derived in ascending value order.
  *
- * Counts are exact. Summation and mean are stored as Float32. Each squared deviation is weighted
- * by its count, which can round differently from adding one term per tuple.
+ * Counts are exact, and so is the sum. The mean divides the sum by the count in Float64. The deviation uses the
+ * Float64 mean without a correction term: these values and their mean are exact enough in Float64. Each squared
+ * difference is weighted by its count, which can round differently from adding one term per tuple.
  */
 template <typename T>
 WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram, bool findStdDeviation, bool findMode)
 {
   using GlobalSumType = std::conditional_t<std::is_signed_v<T>, int64, uint64>;
   WholeArrayStatistics<T> statistics;
-  // Unsigned accumulation wraps in a defined way; the cast back gives the signed sum.
+  // Unsigned accumulation wraps in a defined way; the cast back gives the signed sum. One word is enough here:
+  // 8- and 16-bit input needs more than 2^48 tuples to pass 64 bits, and an ExactIntegerSum would need a two-word
+  // multiply in place of value * count.
   uint64 sumBits = 0;
   uint64 maximumCount = 0;
   std::optional<usize> firstBin;
@@ -2309,15 +2389,8 @@ WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram,
   statistics.minimum = HistogramValue<T>(*firstBin);
   statistics.maximum = HistogramValue<T>(lastBin);
   statistics.summation = static_cast<float32>(static_cast<GlobalSumType>(sumBits));
-  if constexpr(std::is_same_v<T, bool>)
-  {
-    // Divide the exact true count in Float64, as the grouped engine does, so the mean is rounded once.
-    statistics.mean = static_cast<float32>(static_cast<float64>(sumBits) / static_cast<float64>(statistics.length));
-  }
-  else
-  {
-    statistics.mean = statistics.summation / static_cast<float32>(statistics.length);
-  }
+  const float64 mean64 = static_cast<float64>(static_cast<GlobalSumType>(sumBits)) / static_cast<float64>(statistics.length);
+  statistics.mean = static_cast<float32>(mean64);
 
   if(findMode)
   {
@@ -2353,14 +2426,22 @@ WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram,
     }
     if(findStdDeviation)
     {
-      const float64 difference = static_cast<float64>(value - statistics.mean);
+      const float64 difference = static_cast<float64>(value) - mean64;
       sumOfDifferences += static_cast<float64>(count) * (difference * difference);
     }
   }
   statistics.median = statistics_calculations::MedianFromMiddleValues(medianLower, medianUpper);
   if(findStdDeviation)
   {
-    statistics.standard_deviation = static_cast<float32>(std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length)));
+    StandardizeTerms<T>& terms = statistics.standardize;
+    terms.shift = statistics.minimum;
+    // A constant selection has deviation 0 and standardizes to NaN.
+    if(statistics.minimum != statistics.maximum)
+    {
+      terms.shifted_mean = mean64 - static_cast<float64>(statistics.minimum);
+      terms.deviation = std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length));
+    }
+    statistics.standard_deviation = static_cast<float32>(terms.deviation);
   }
   return statistics;
 }
@@ -2445,13 +2526,110 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
 }
 
 /**
+ * @struct ExactIntegerSum
+ * @brief Exact sum of integer values in two 64-bit words, high * 2^64 + low.
+ *
+ * The signed high word holds sums of up to 2^63 values of any 64-bit integer type, more than a store can hold, so
+ * the sum never wraps and does not depend on the order of addition. The arithmetic uses standard 64-bit integers
+ * only, without a compiler extension such as a 128-bit integer type.
+ */
+struct ExactIntegerSum
+{
+  uint64 low = 0; ///< Low word of the two's complement sum.
+  int64 high = 0; ///< High word of the two's complement sum; negative for a negative sum.
+
+  /**
+   * @brief Adds one value.
+   * @tparam T Integer or Boolean type. A negative value of a signed type is sign-extended into the high word.
+   * @param value Value to add.
+   */
+  template <typename T>
+  void add(T value)
+  {
+    const auto bits = static_cast<uint64>(value);
+    low += bits;
+    high += static_cast<int64>(low < bits); // Carry out of the low word.
+    if constexpr(std::is_signed_v<T>)
+    {
+      high -= static_cast<int64>(value < 0);
+    }
+  }
+
+  /**
+   * @brief Adds another exact sum.
+   * @param other Sum to add.
+   */
+  void merge(const ExactIntegerSum& other)
+  {
+    low += other.low;
+    high += other.high + static_cast<int64>(low < other.low);
+  }
+
+  /**
+   * @brief Subtracts count * value exactly.
+   * @tparam T Integer type of the value.
+   * @param count Factor, at most the number of values in a store.
+   * @param value Value to multiply.
+   *
+   * The 64 x 64-bit product of count and |value| is formed in two words from four 32-bit partial products, then
+   * subtracted, or added for a negative value, with carry.
+   */
+  template <typename T>
+  void subtractProduct(uint64 count, T value)
+  {
+    bool negative = false;
+    if constexpr(std::is_signed_v<T>)
+    {
+      negative = value < 0;
+    }
+    const uint64 magnitude = negative ? uint64{0} - static_cast<uint64>(value) : static_cast<uint64>(value);
+    constexpr uint64 k_LowHalf = 0xFFFFFFFFULL;
+    const uint64 lowLow = (count & k_LowHalf) * (magnitude & k_LowHalf);
+    const uint64 lowHigh = (count & k_LowHalf) * (magnitude >> 32);
+    const uint64 highLow = (count >> 32) * (magnitude & k_LowHalf);
+    const uint64 highHigh = (count >> 32) * (magnitude >> 32);
+    const uint64 middle = (lowLow >> 32) + (lowHigh & k_LowHalf) + (highLow & k_LowHalf);
+    const uint64 productLow = (middle << 32) | (lowLow & k_LowHalf);
+    // count is below 2^63, so the product is below 2^127 and its high word fits int64.
+    const uint64 productHigh = highHigh + (lowHigh >> 32) + (highLow >> 32) + (middle >> 32);
+    if(negative)
+    {
+      merge({.low = productLow, .high = static_cast<int64>(productHigh)});
+      return;
+    }
+    const bool borrow = low < productLow;
+    low -= productLow;
+    high -= static_cast<int64>(productHigh);
+    high -= static_cast<int64>(borrow);
+  }
+
+  /**
+   * @brief Converts the sum to Float64 in sign and magnitude form.
+   * @return The magnitude converted as high * 2^64 + low with the sign applied, so a sum of -1 gives -1.0.
+   */
+  float64 toFloat64() const
+  {
+    constexpr float64 k_TwoTo64 = 18446744073709551616.0;
+    if(high >= 0)
+    {
+      return static_cast<float64>(static_cast<uint64>(high)) * k_TwoTo64 + static_cast<float64>(low);
+    }
+    // Two's complement negation of the two words.
+    const uint64 magnitudeLow = uint64{0} - low;
+    const uint64 magnitudeHigh = ~static_cast<uint64>(high) + static_cast<uint64>(low == 0);
+    return -(static_cast<float64>(magnitudeHigh) * k_TwoTo64 + static_cast<float64>(magnitudeLow));
+  }
+};
+
+/**
  * @brief Accumulator type of block sums.
  * @tparam T Input value type.
  *
- * Integer inputs sum in UInt64, so wraparound is defined in any order. Floating-point inputs sum in Float64.
+ * Integer inputs sum exactly in an ExactIntegerSum, so the sum does not depend on the order of addition.
+ * Floating-point inputs sum in Float64.
  */
 template <typename T>
-using MomentSumType = std::conditional_t<std::is_integral_v<T>, uint64, float64>;
+using MomentSumType = std::conditional_t<std::is_integral_v<T>, ExactIntegerSum, float64>;
 
 /**
  * @struct BlockMoments
@@ -2467,7 +2645,7 @@ struct BlockMoments
   uint64 count = 0;                             // Selected values.
   T minimum = std::numeric_limits<T>::max();    // Minimum or sentinel.
   T maximum = std::numeric_limits<T>::lowest(); // Maximum or sentinel.
-  MomentSumType<T> sum = 0;                     // Sum; NaN propagates.
+  MomentSumType<T> sum = {};                    // Sum; NaN propagates.
 };
 
 /**
@@ -2499,7 +2677,14 @@ BlockMoments<T> ReduceBlockMoments(const T* values, const MaskT* mask, usize cou
     {
       moments.maximum = value;
     }
-    moments.sum += static_cast<MomentSumType<T>>(value);
+    if constexpr(std::is_integral_v<T>)
+    {
+      moments.sum.add(value);
+    }
+    else
+    {
+      moments.sum += static_cast<float64>(value);
+    }
   }
   return moments;
 }
@@ -2528,34 +2713,40 @@ void MergeBlockMoments(BlockMoments<T>& total, const BlockMoments<T>& block)
   {
     total.maximum = block.maximum;
   }
-  total.sum += block.sum;
+  if constexpr(std::is_integral_v<T>)
+  {
+    total.sum.merge(block.sum);
+  }
+  else
+  {
+    total.sum += block.sum;
+  }
 }
 
 /**
  * @struct BlockDeviation
- * @brief Selected-value count and Float64 sum of squared differences from the mean of one block.
+ * @brief Selected-value count and the Float64 sums of e and e * e of one block, with e = Diff(value, c) - m.
  */
 struct BlockDeviation
 {
   uint64 count = 0;             // Selected values.
-  float64 sum_of_squares = 0.0; // Sum of Float64(value - mean) squared.
+  float64 sum = 0.0;            // Sum of e, the correction term of the two-pass variance.
+  float64 sum_of_squares = 0.0; // Sum of e squared.
 };
 
 /**
- * @brief Sums the squared differences of the selected values of one block from the mean.
+ * @brief Sums the differences of the selected values of one block from the first guess of the mean, and their squares.
  * @tparam T Input value type.
  * @tparam MaskT Mask value type.
  * @param values Block values.
  * @param mask Block mask, or nullptr when every tuple is selected.
  * @param count Tuples in the block.
- * @param mean Whole-array Float32 mean.
+ * @param shift c, the minimum of the selected values.
+ * @param firstGuess m, the first guess of the mean minus c.
  * @return Block partial.
- *
- * The difference uses the element-order expression. The subtraction is in the promoted type of T and Float32,
- * and only its result converts to Float64.
  */
 template <typename T, typename MaskT>
-BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize count, float32 mean)
+BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize count, T shift, float64 firstGuess)
 {
   BlockDeviation deviation;
   for(usize index = 0; index < count; ++index)
@@ -2564,7 +2755,8 @@ BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize co
     {
       continue;
     }
-    const float64 difference = static_cast<float64>(values[index] - mean);
+    const float64 difference = Diff(values[index], shift) - firstGuess;
+    deviation.sum += difference;
     deviation.sum_of_squares += difference * difference;
     ++deviation.count;
   }
@@ -2583,13 +2775,16 @@ BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize co
  * @return Moments or a memory or transfer error. Discard the result on cancellation.
  *
  * Workers reduce fixed blocks. The caller merges them in block order, independent of page size
- * and thread count. Integer sums use unsigned arithmetic. Floating-point sums use Float64.
+ * and thread count. Integer sums are exact. Floating-point sums use Float64.
+ *
+ * The deviation is a corrected two-pass sum around the minimum c: each selected value adds e = Diff(value, c) - m
+ * and e * e, where m is the first guess of the mean minus c. For integer input m comes from the exact sum minus
+ * n * c, rounded once. FinishDeviation() turns the sums into the deviation and the Standardize terms.
  */
 template <typename T, typename MaskT>
 Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
                                                         const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
 {
-  using GlobalSumType = std::conditional_t<std::is_integral_v<T>, std::conditional_t<std::is_signed_v<T>, int64, uint64>, float64>;
   const usize tupleCount = inputStore.getNumberOfTuples();
   if(tupleCount == 0 || shouldCancel)
   {
@@ -2664,20 +2859,44 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
   }
   statistics.minimum = total.minimum;
   statistics.maximum = total.maximum;
-  statistics.summation = static_cast<float32>(static_cast<GlobalSumType>(total.sum));
-  statistics.mean = statistics.summation / static_cast<float32>(statistics.length);
+  const auto length = static_cast<float64>(statistics.length);
+  float64 sum64 = 0.0;
+  if constexpr(std::is_integral_v<T>)
+  {
+    sum64 = total.sum.toFloat64();
+  }
+  else
+  {
+    sum64 = total.sum;
+  }
+  const float64 mean64 = sum64 / length;
+  statistics.summation = static_cast<float32>(sum64);
+  statistics.mean = static_cast<float32>(mean64);
 
   if(inputValues.find_std_deviation)
   {
+    const T shift = statistics.minimum;
+    float64 firstGuess = 0.0;
+    if constexpr(std::is_integral_v<T>)
+    {
+      ExactIntegerSum shifted = total.sum;
+      shifted.subtractProduct(statistics.length, shift);
+      firstGuess = shifted.toFloat64() / length;
+    }
+    else
+    {
+      firstGuess = mean64 - static_cast<float64>(shift);
+    }
     float64 sumOfDifferences = 0.0;
+    float64 sumOfSquares = 0.0;
     std::vector<BlockDeviation> slots(maximumBlocks);
-    const float32 mean = statistics.mean;
     Result<> passResult = scanPages(
-        ScanPageKind::Deviation, slots, [mean](const T* values, const MaskT* mask, usize count) { return ReduceBlockDeviation(values, mask, count, mean); },
-        [&sumOfDifferences](const BlockDeviation& block) {
+        ScanPageKind::Deviation, slots, [shift, firstGuess](const T* values, const MaskT* mask, usize count) { return ReduceBlockDeviation(values, mask, count, shift, firstGuess); },
+        [&sumOfDifferences, &sumOfSquares](const BlockDeviation& block) {
           if(block.count != 0)
           {
-            sumOfDifferences += block.sum_of_squares;
+            sumOfDifferences += block.sum;
+            sumOfSquares += block.sum_of_squares;
           }
         });
     if(passResult.invalid())
@@ -2688,7 +2907,10 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
     {
       return ConvertResultTo(std::move(diagnostics), std::move(statistics));
     }
-    statistics.standard_deviation = static_cast<float32>(std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length)));
+    statistics.standardize.shift = shift;
+    const bool constant = statistics.minimum == statistics.maximum && std::isfinite(mean64);
+    FinishDeviation(statistics.length, constant, firstGuess, sumOfDifferences, sumOfSquares, statistics.standardize);
+    statistics.standard_deviation = static_cast<float32>(statistics.standardize.deviation);
   }
   return ConvertResultTo(std::move(diagnostics), std::move(statistics));
 }
@@ -2700,19 +2922,18 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
  * @param inputStore Input values.
  * @param maskStore Optional mask; unselected tuples keep their current standardized value.
  * @param standardizedStore Standardized output with the input tuple count.
- * @param mean Whole-array mean.
- * @param standardDeviation Whole-array deviation.
+ * @param terms Float64 shift, shifted mean and deviation from either engine.
  * @param inputValues Supplies array paths for diagnostics.
  * @param shouldCancel Checked between pieces and before each block.
  * @param throttle Reports completed pages on the calling thread.
  * @return First bulk-read or bulk-write error.
  *
- * Pieces follow the output chunk grid when available.
- * Without a mask every tuple of a piece is written, so the current values are not read.
+ * Each selected value becomes `float32((Diff(value, c) - shifted_mean) / deviation)`. Pieces follow the output chunk
+ * grid when available. Without a mask every tuple of a piece is written, so the current values are not read.
  */
 template <typename T, typename MaskT>
-Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, AbstractDataStore<float32>& standardizedStore, float32 mean,
-                               float32 standardDeviation, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
+Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, AbstractDataStore<float32>& standardizedStore, const StandardizeTerms<T>& terms,
+                               const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
 {
   const usize tupleCount = inputStore.getNumberOfTuples();
   if(tupleCount == 0 || shouldCancel)
@@ -2768,7 +2989,7 @@ Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const Abs
       {
         if(IsSelected(maskPtr, index))
         {
-          standardized[index] = (static_cast<float32>(PageValue(valuesPtr, index)) - mean) / standardDeviation;
+          standardized[index] = static_cast<float32>((Diff(PageValue(valuesPtr, index), terms.shift) - terms.shifted_mean) / terms.deviation);
         }
       }
     });
@@ -3238,8 +3459,8 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
   {
     return writeResult;
   }
-  return MergeResults(std::move(writeResult), StandardizeWholeArray<T, MaskT>(inputStore, maskStore, standardizedArray->getDataStoreRef(), statistics.mean, statistics.standard_deviation, inputValues,
-                                                                              shouldCancel, throttle));
+  return MergeResults(std::move(writeResult),
+                      StandardizeWholeArray<T, MaskT>(inputStore, maskStore, standardizedArray->getDataStoreRef(), statistics.standardize, inputValues, shouldCancel, throttle));
 }
 
 /**
