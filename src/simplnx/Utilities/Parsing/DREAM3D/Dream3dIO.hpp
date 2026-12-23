@@ -234,6 +234,11 @@ SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataS
  * AtomicFile's (-15780 to -15785). Errors from writing or closing the HDF5 file (a close error is -20620 or -20623)
  * or the XDMF file (-6062 to -6064), and a cancel (-1), leave the existing files unchanged. -78500 means the new
  * .dream3d file was saved and its .xdmf file could not replace the existing one.
+ *
+ * When the save replaces an existing file, the registered I/O managers are told before the replacement and, after
+ * the installed file is verified, get the path of each object written (see IDataIOManager::onReattach()). Their
+ * warnings, and the AtomicFile warnings about a replacement that could not be verified, come back with a valid
+ * result.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
                                   const nx::core::hdf5::DataStructureWriter::WriteOptions& options, const std::atomic_bool* shouldCancel = nullptr);

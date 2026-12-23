@@ -393,6 +393,11 @@ std::string DataStructureWriter::getPathForObjectSibling(DataObject::IdType obje
   return objectPath;
 }
 
+const WrittenObjectPaths& DataStructureWriter::getWrittenObjectPaths() const noexcept
+{
+  return m_IdMap;
+}
+
 void DataStructureWriter::clearIdMap()
 {
   m_IdMap.clear();
