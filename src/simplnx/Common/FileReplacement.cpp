@@ -171,8 +171,10 @@ FileReplacementSteps PlatformFileReplacementSteps(FileReplacementDurability dura
 #endif
 }
 
+namespace
+{
 template <class Operation>
-static FileReplacementOutcome RetryReplacement(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps, Operation operation)
+FileReplacementOutcome RetryReplacement(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps, Operation operation)
 {
   FileReplacementOutcome outcome;
   std::chrono::milliseconds nextWait = k_FileReplacementFirstWaitMs;
@@ -195,6 +197,7 @@ static FileReplacementOutcome RetryReplacement(const fs::path& replacement, cons
     nextWait = (std::min)(nextWait * 2, k_FileReplacementLongestWaitMs);
   }
 }
+} // namespace
 
 FileReplacementOutcome FlushReplacementFile(const fs::path& replacement, const fs::path& destination, FileReplacementSteps& steps)
 {

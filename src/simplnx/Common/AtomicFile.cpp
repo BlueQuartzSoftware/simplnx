@@ -36,10 +36,25 @@ namespace fs = std::filesystem;
 namespace
 {
 // Serializes replacements so that an observer sees one begin/end pair at a time.
-std::mutex ReplacementMutex;
-// Guards only the registration. A commit callback can register an observer without waiting for ReplacementMutex.
-std::mutex ObserverMutex;
-std::weak_ptr<IFileReplacementObserver> ReplacementObserver;
+std::mutex& ReplacementMutex()
+{
+  static std::mutex mutex;
+  return mutex;
+}
+
+// Guards only the registration. A commit callback can register an observer without waiting for ReplacementMutex().
+std::mutex& ObserverMutex()
+{
+  static std::mutex mutex;
+  return mutex;
+}
+
+std::weak_ptr<IFileReplacementObserver>& ReplacementObserver()
+{
+  static std::weak_ptr<IFileReplacementObserver> observer;
+  return observer;
+}
+
 constexpr int32 k_TargetInspectionFailed = -93810;
 constexpr int32 k_InUse = -93811;
 constexpr int32 k_FinalOpenFailed = -93812;
@@ -241,8 +256,8 @@ fs::path AtomicFile::tempFilePath() const
 
 void AtomicFile::SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer)
 {
-  const std::lock_guard lock(ObserverMutex);
-  ReplacementObserver = std::move(observer);
+  const std::lock_guard lock(ObserverMutex());
+  ReplacementObserver() = std::move(observer);
 }
 
 Result<> AtomicFile::commit()
@@ -283,10 +298,10 @@ Result<> AtomicFile::commit(const CommitCallbackType& callback)
 
   // The strong reference keeps the observer alive until its end hook runs.
   const auto observer = [] {
-    const std::lock_guard observerLock(ObserverMutex);
-    return ReplacementObserver.lock();
+    const std::lock_guard observerLock(ObserverMutex());
+    return ReplacementObserver().lock();
   }();
-  const std::lock_guard lock(ReplacementMutex);
+  const std::lock_guard lock(ReplacementMutex());
   std::optional<FileIdentity> target;
   const bool exists = observer && fs::exists(m_FilePath, existsError);
   if(existsError)

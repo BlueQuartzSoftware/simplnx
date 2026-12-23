@@ -9,6 +9,7 @@
 #include <hdf5.h>
 
 #include <cstring>
+#include <iterator>
 #include <system_error>
 
 #ifdef _WIN32
@@ -110,7 +111,7 @@ Result<FileIdentity> FileIdentity::FromHandle(NativeHandleType handle)
   identity.birth = FileTime(info.st_birthtimespec);
   if(fstatfs(handle, &volumeInfo) == 0 && (volumeInfo.f_flags & MNT_LOCAL) != 0)
   {
-    const std::string_view type(volumeInfo.f_fstypename);
+    const std::string_view type(std::data(volumeInfo.f_fstypename));
     identity.stable_ids = type == "apfs" || type == "hfs" || type == "zfs";
   }
 #else
@@ -176,8 +177,10 @@ Result<FileIdentity> FileIdentity::FromPath(const fs::path& path)
 #else
   // A directory can permit replacement of a file whose contents are not readable.
 #ifdef __APPLE__
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) POSIX open() is variadic; no mode is passed.
   const int handle = open(path.c_str(), O_EVTONLY | O_CLOEXEC);
 #else
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) POSIX open() is variadic; no mode is passed.
   const int handle = open(path.c_str(), O_PATH | O_CLOEXEC);
 #endif
   if(handle == -1)

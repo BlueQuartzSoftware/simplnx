@@ -16,6 +16,11 @@ struct FileIdentity;
 /** @brief Coordinates access to an existing destination during an atomic rename. */
 struct SIMPLNX_EXPORT IFileReplacementObserver
 {
+  IFileReplacementObserver() = default;
+  IFileReplacementObserver(const IFileReplacementObserver&) = delete;
+  IFileReplacementObserver& operator=(const IFileReplacementObserver&) = delete;
+  IFileReplacementObserver(IFileReplacementObserver&&) = delete;
+  IFileReplacementObserver& operator=(IFileReplacementObserver&&) = delete;
   virtual ~IFileReplacementObserver() noexcept = default;
 
   /** @brief Holds readers of the destination until endReplacement(). An error stops the rename. */
