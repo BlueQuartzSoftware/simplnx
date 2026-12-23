@@ -87,9 +87,10 @@ public:
   /**
    * @brief Creates a deep copy of this VertexGeom at the specified path.
    * @param copyPath The path where the deep copy should be created
+   * @param mode How to copy array values in this object and its descendants.
    * @return std::shared_ptr<DataObject> Shared pointer to the deep copy
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Points have no space, so this function stores `0`s in a new

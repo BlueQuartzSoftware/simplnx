@@ -3,6 +3,8 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/DataStructure/EmptyListStore.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
@@ -287,6 +289,11 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent v
   args.insert(CopyDataObjectFilter::k_NewPathSuffix_Key, std::make_any<std::string>("_COPY"));
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview(dataStructure);
+  auto applyResult = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
+  CHECK(preview.getDataRefAs<StringArray>(DataPath({"Original_COPY"})).isPlaceholder());
+
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Original_COPY"}));
@@ -301,4 +308,43 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent v
   REQUIRE((*originalPtr)[1] == "y");
   REQUIRE((*copyPtr)[1] == "b");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::CopyDataObjectFilter: preflight plans the storage that execution uses for disk-backed arrays", "[SimplnxCore][CopyDataObjectFilter][.OocStoreContract]")
+{
+  auto& collection = data_store_utilities::GetIOCollection();
+  DataStructure dataStructure;
+  const ShapeType tuples{2, 3};
+  auto numbers = collection.createDataStoreWithType<int32>("HDF5-OOC", tuples, {2});
+  auto lists = collection.createListStoreWithType<int32>("HDF5-OOC", tuples);
+  REQUIRE(numbers != nullptr);
+  REQUIRE(lists != nullptr);
+  REQUIRE(numbers->getStoreType() == IDataStore::StoreType::OutOfCore);
+  REQUIRE(lists->isOutOfCore());
+  numbers->setValue(0, 17);
+  lists->setList(0, std::vector<int32>{2, 5});
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Numbers", numbers) != nullptr);
+  REQUIRE(Int32NeighborListType::Create(dataStructure, "Lists", lists) != nullptr);
+
+  CopyDataObjectFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>(MultiPathSelectionParameter::ValueType{DataPath({"Numbers"}), DataPath({"Lists"})}));
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview(dataStructure);
+  auto result = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+
+  const auto& plannedNumbers = preview.getDataRefAs<Int32ArrayType>(DataPath({"Numbers_COPY"}));
+  const auto& plannedLists = preview.getDataRefAs<Int32NeighborListType>(DataPath({"Lists_COPY"}));
+  CHECK(plannedNumbers.getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(plannedLists.getIListStoreAs<EmptyListStore<int32>>() != nullptr);
+  CHECK(plannedLists.getStore()->isOutOfCore());
+
+  // The destination policy, not the source store, selects the format of a numeric copy.
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  const auto& copiedNumbers = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Numbers_COPY"}));
+  CHECK(plannedNumbers.getDataFormat() == copiedNumbers.getDataFormat());
+  CHECK(copiedNumbers[0] == 17);
 }

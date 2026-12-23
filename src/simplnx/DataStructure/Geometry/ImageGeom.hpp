@@ -122,9 +122,10 @@ public:
   /**
    * @brief Creates a deep copy of this ImageGeom object at the specified path.
    * @param copyPath The DataPath where the deep copy will be placed
+   * @param mode How to copy array values in this object and its descendants.
    * @return Shared pointer to the deep copy DataObject
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Gets the spacing (resolution) of the image geometry in X, Y, and Z dimensions.

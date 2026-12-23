@@ -218,8 +218,9 @@ metadata and short previews, never with an array's element data.
   geometry actions create an `EmptyDataStore`, `CreateNeighborListAction` creates an `EmptyListStore`, and
   `CreateStringArrayAction` creates an `EmptyStringStore`. Do not create an array with real storage in
   `preflightImpl()` or in a helper it calls.
-- `CopyDataObjectAction` and the geometry actions' copy paths copy their source's store, usually a placeholder in
-  pipeline preflight. `CopyArrayInstanceAction` creates a placeholder with its source's shape and type.
+- Use `IDataCreationAction::CopyDataObject` to copy objects in an action. It selects
+  `DataObject::CopyMode::MetadataOnly` in preflight, including for descendants and arrays referenced by a
+  geometry outside its subtree (issue #2065). `CopyArrayInstanceAction` also creates a placeholder.
 - Compute output shapes from tuple, element and file-derived counts.
 - Metadata may grow with phases, columns, files, tiles, output objects (even one per input tuple, as in
   `SplitDataArrayByTupleFilter`) and the coordinates along one axis (`RegularizeZSpacingFilter` reads the Z + 1 slice

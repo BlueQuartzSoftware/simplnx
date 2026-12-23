@@ -89,7 +89,7 @@ public:
   /**
    * @brief Creates the geometry and sets its length unit in both preflight and execution.
    * @param dataStructure Destination data structure.
-   * @param mode Controls storage allocation for new arrays during preflight or execution.
+   * @param mode Preflight creates placeholders for new and copied arrays. Execute materializes their values.
    * @return Success, or an error if the action cannot create the geometry or attach its arrays or attribute matrices.
    * @throws std::runtime_error If a newly allocated coordinate or connectivity array cannot be retrieved at its path.
    */
@@ -151,10 +151,10 @@ public:
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
     {
-      std::shared_ptr<DataObject> vertexCopy = verticesPtr->deepCopy(getCreatedPath().createChildPath(m_SharedVerticesName));
+      std::shared_ptr<DataObject> vertexCopy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVerticesName), mode);
       const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(vertexCopy);
 
-      std::shared_ptr<DataObject> edgesCopy = edgesPtr->deepCopy(getCreatedPath().createChildPath(m_SharedEdgesName));
+      std::shared_ptr<DataObject> edgesCopy = CopyDataObject(*edgesPtr, getCreatedPath().createChildPath(m_SharedEdgesName), mode);
       const auto edgesArray = std::dynamic_pointer_cast<DataArray<MeshIndexType>>(edgesCopy);
 
       geometry1dPtr->setEdgeList(*edgesArray);

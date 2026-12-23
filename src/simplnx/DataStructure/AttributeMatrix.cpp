@@ -58,14 +58,14 @@ AttributeMatrix* AttributeMatrix::Import(DataStructure& dataStructure, std::stri
   return data.get();
 }
 
-std::shared_ptr<DataObject> AttributeMatrix::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> AttributeMatrix::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // Insertion assigns the identifier for the copy.
   auto copy = std::shared_ptr<AttributeMatrix>(new AttributeMatrix(dataStruct, copyPath.getTargetName(), m_TupleShape));
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
     return copy;
   }
   return nullptr;

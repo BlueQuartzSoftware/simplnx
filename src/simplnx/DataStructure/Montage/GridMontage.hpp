@@ -93,11 +93,12 @@ public:
   DataObject* shallowCopy() override;
 
   /**
-   * @brief Returns a deep copy of the current DataObject but does not add it
-   * to the DataStructure. It is up to the caller to delete the returned value.
-   * @return DataObject*
+   * @brief GridMontage does not support deep copies.
+   * @param copyPath Destination path.
+   * @param mode Requested array copy mode.
+   * @throws std::runtime_error Always.
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Returns the number of rows in the montage.

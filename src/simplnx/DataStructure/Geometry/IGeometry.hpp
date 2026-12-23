@@ -263,9 +263,10 @@ protected:
    *
    * @param copyPath Path of the geometry copy being populated
    * @param child Child of this geometry to reproduce; nullptr when the geometry does not have one
+   * @param mode How to copy a child owned outside the geometry.
    * @return Identifier of the child beneath copyPath, or std::nullopt when child is nullptr
    */
-  std::optional<IdType> deepCopyOwnedChild(const DataPath& copyPath, DataObject* child);
+  std::optional<IdType> deepCopyOwnedChild(const DataPath& copyPath, DataObject* child, CopyMode mode);
 
   /**
    * @brief Returns the identifier of an optional child array that the data map copy already produced.

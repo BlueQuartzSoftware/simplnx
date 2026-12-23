@@ -89,9 +89,10 @@ public:
   /**
    * @brief Creates a deep copy of this RectGridGeom at the specified path.
    * @param copyPath The path where the deep copy should be created
+   * @param mode How to copy array values in this object and its descendants.
    * @return std::shared_ptr<DataObject> Shared pointer to the deep copy
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Sets the coordinate bounds arrays for X, Y, and Z axes.

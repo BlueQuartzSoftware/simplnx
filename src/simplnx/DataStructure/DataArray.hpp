@@ -291,18 +291,18 @@ public:
   }
 
   /**
-   * @brief Creates and inserts an independent array copy under destination storage policy.
+   * @brief Inserts an independent array copy or a metadata placeholder.
    * @param copyPath Destination path for policy resolution and insertion.
+   * @param mode CopyMode::MetadataOnly preserves the source shape and growth initializer without allocating values.
+   * Both modes select storage from the destination path and logical byte count.
    * @return Inserted copy, or nullptr if the destination exists, ordinary copying fails, or insertion fails.
    * @throws std::bad_alloc If allocation fails.
    *
-   * The current DataStructure resolver selects the store format from checked logical bytes and copyPath.
    * Unknown formats use memory in-core and fail in OOC builds. Empty stores remain metadata placeholders.
    * The numeric transfer buffer uses at most 1 MiB. Backend adapters can also allocate one complete tuple.
-   * @warning An in-memory destination requires the complete copied array in RAM.
-   * Direct store callers must resolve a destination format. This array operation resolves the policy automatically.
+   * @warning A full copy of a populated array into memory requires space for all its values.
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override
   {
     DataStructure& dataStruct = getDataStructureRef();
     if(dataStruct.containsData(copyPath))
@@ -316,10 +316,23 @@ public:
       auto formatResult = ResolveNumericStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
       if(formatResult.invalid())
       {
-        throw std::runtime_error(formatResult.errors().front().message);
+        return nullptr;
       }
-      const std::shared_ptr<IDataStore> sharedStore = getDataStore()->deepCopy(formatResult.value());
-      dataStore = std::dynamic_pointer_cast<StoreType>(sharedStore);
+      if(mode == CopyMode::MetadataOnly)
+      {
+        auto placeholder = EmptyDataStore<T>::Create(getTupleShape(), getComponentShape(), formatResult.value());
+        if(placeholder.invalid())
+        {
+          return nullptr;
+        }
+        dataStore = std::move(placeholder.value());
+        dataStore->setInitValue(getDataStoreRef().getInitValue());
+      }
+      else
+      {
+        const std::shared_ptr<IDataStore> sharedStore = getDataStore()->deepCopy(formatResult.value());
+        dataStore = std::dynamic_pointer_cast<StoreType>(sharedStore);
+      }
     } catch(const std::bad_alloc&)
     {
       throw;

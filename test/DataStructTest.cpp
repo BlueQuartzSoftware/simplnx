@@ -1435,7 +1435,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcImageGeoPath({constants::k_ImageGeometry});
     const DataPath destImageGeoPath({constants::k_ImageGeometry.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcImageGeoPath);
-    std::shared_ptr<DataObject> imageGeoCopy = dataPtr->deepCopy(destImageGeoPath);
+    std::shared_ptr<DataObject> imageGeoCopy = dataPtr->deepCopy(destImageGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcImageGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destImageGeoPath));
@@ -1486,7 +1486,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcRectGeoPath({k_RectGridGeo});
     const DataPath destRectGeoPath({k_RectGridGeo.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcRectGeoPath);
-    std::shared_ptr<DataObject> rectGeoCopy = dataPtr->deepCopy(destRectGeoPath);
+    std::shared_ptr<DataObject> rectGeoCopy = dataPtr->deepCopy(destRectGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcRectGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcRectGeoPath));
     const auto allDestRectGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destRectGeoPath));
@@ -1523,7 +1523,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({constants::k_VertexGeometry});
     const DataPath destGeoPath({constants::k_VertexGeometry.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1557,7 +1557,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({k_EdgeGeo});
     const DataPath destGeoPath({k_EdgeGeo.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1622,7 +1622,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({constants::k_TriangleGeometryName});
     const DataPath destGeoPath({constants::k_TriangleGeometryName.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1685,7 +1685,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({k_QuadGeo});
     const DataPath destGeoPath({k_QuadGeo.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1748,7 +1748,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({k_TetGeo});
     const DataPath destGeoPath({k_TetGeo.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1821,7 +1821,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     const DataPath srcGeoPath({k_HexGeo});
     const DataPath destGeoPath({k_HexGeo.str() + "_COPY"});
     auto* dataPtr = dataStruct.getData(srcGeoPath);
-    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
+    std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath, DataObject::CopyMode::Full);
 
     auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
     const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
@@ -1899,14 +1899,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataGroupPtr = dataStruct.getData(srcGroupPath);
     auto* nlArrayPtr = dataStruct.getData(srcArrayPath);
 
-    std::shared_ptr<DataObject> copyToChildGeo = imageGeoPtr->deepCopy(srcGroupPath);
+    std::shared_ptr<DataObject> copyToChildGeo = imageGeoPtr->deepCopy(srcGroupPath, DataObject::CopyMode::Full);
     REQUIRE(copyToChildGeo == nullptr);
     REQUIRE(badCopyDataStruct.getDataAs<VertexGeom>(srcGroupPath) == nullptr);
 
-    std::shared_ptr<DataObject> copyGroupToSelfGeo = dataGroupPtr->deepCopy(srcGroupPath);
+    std::shared_ptr<DataObject> copyGroupToSelfGeo = dataGroupPtr->deepCopy(srcGroupPath, DataObject::CopyMode::Full);
     REQUIRE(copyGroupToSelfGeo == nullptr);
 
-    std::shared_ptr<DataObject> copyArrayToSelfGeo = nlArrayPtr->deepCopy(srcArrayPath);
+    std::shared_ptr<DataObject> copyArrayToSelfGeo = nlArrayPtr->deepCopy(srcArrayPath, DataObject::CopyMode::Full);
     REQUIRE(copyArrayToSelfGeo == nullptr);
   }
 }
@@ -3240,8 +3240,16 @@ TEST_CASE("CopyDataObjectExcludingAction: excludes every link and restores the s
   const Result<> applyResult = copyPtr->apply(dataStructure, mode);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
 
-  // Copy: unrelated data copied, no link to the excluded object at any depth.
-  CHECK(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Misc", "Keep"}))[0] == 123);
+  const auto& kept = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Misc", "Keep"}));
+  CHECK(kept.getTupleShape() == ShapeType{1});
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    CHECK(kept.getStoreType() == IDataStore::StoreType::Empty);
+  }
+  else
+  {
+    CHECK(kept[0] == 123);
+  }
   CHECK(dataStructure.getData(DataPath({"Copy", "Misc", "Sub"})) != nullptr);
   CHECK(dataStructure.getData(DataPath({"Copy", "Misc", "Feature"})) == nullptr);
   CHECK(dataStructure.getData(DataPath({"Copy", "Misc", "Sub", "Feature"})) == nullptr);
@@ -3377,7 +3385,7 @@ TEST_CASE("StringArray deepCopy preserves independent values", "[simplnx][DataSt
   DataStructure dataStructure;
   auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
   REQUIRE(originalPtr != nullptr);
-  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full);
   REQUIRE(copiedObject != nullptr);
   auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
   REQUIRE(copyPtr != nullptr);
@@ -3399,7 +3407,7 @@ TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simp
   REQUIRE(originalPtr != nullptr);
   originalPtr->setStore(std::make_shared<EmptyStringStore>(ShapeType{2}));
   REQUIRE(originalPtr->isPlaceholder());
-  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full);
   REQUIRE(copiedObject != nullptr);
   auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
   REQUIRE(copyPtr != nullptr);
@@ -3471,7 +3479,7 @@ TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][Dat
   REQUIRE(originalPtr != nullptr);
   originalPtr->setStore(nullptr);
   REQUIRE(originalPtr->isPlaceholder());
-  REQUIRE(originalPtr->deepCopy(DataPath({"Copy"})) == nullptr);
+  REQUIRE(originalPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full) == nullptr);
   REQUIRE_FALSE(dataStructure.containsData(DataPath({"Copy"})));
 }
 

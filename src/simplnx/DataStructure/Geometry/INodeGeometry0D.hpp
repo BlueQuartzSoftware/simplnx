@@ -222,8 +222,9 @@ protected:
    *
    * @param copy Geometry copy to populate
    * @param copyPath Path of the geometry copy
+   * @param mode How to copy arrays owned outside the geometry.
    */
-  void copyMembersInto(INodeGeometry0D& copy, const DataPath& copyPath);
+  void copyMembersInto(INodeGeometry0D& copy, const DataPath& copyPath, CopyMode mode);
 
 private:
   std::optional<IdType> m_VertexDataArrayId;

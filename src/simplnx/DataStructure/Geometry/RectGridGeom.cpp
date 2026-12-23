@@ -72,7 +72,7 @@ DataObject* RectGridGeom::shallowCopy()
   return new RectGridGeom(*this);
 }
 
-std::shared_ptr<DataObject> RectGridGeom::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> RectGridGeom::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // The non-import constructor generates an identifier for the copied geometry.
@@ -80,13 +80,13 @@ std::shared_ptr<DataObject> RectGridGeom::deepCopy(const DataPath& copyPath)
   copy->setDimensions(m_Dimensions);
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
 
-    IGridGeometry::copyMembersInto(*copy, copyPath);
+    IGridGeometry::copyMembersInto(*copy, copyPath, mode);
 
-    copy->m_XBoundsId = deepCopyOwnedChild(copyPath, getXBounds());
-    copy->m_YBoundsId = deepCopyOwnedChild(copyPath, getYBounds());
-    copy->m_ZBoundsId = deepCopyOwnedChild(copyPath, getZBounds());
+    copy->m_XBoundsId = deepCopyOwnedChild(copyPath, getXBounds(), mode);
+    copy->m_YBoundsId = deepCopyOwnedChild(copyPath, getYBounds(), mode);
+    copy->m_ZBoundsId = deepCopyOwnedChild(copyPath, getZBounds(), mode);
     return copy;
   }
   return nullptr;

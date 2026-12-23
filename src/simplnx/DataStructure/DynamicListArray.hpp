@@ -83,19 +83,15 @@ public:
    */
   ~DynamicListArray() override
   {
-    // This makes sure we deallocate any lists that have been created
-    for(usize i = 0; i < this->m_Size; i++)
+    if(m_Array == nullptr)
     {
-      if(this->m_Array[i].cells != nullptr)
-      {
-        delete[] this->m_Array[i].cells;
-      }
+      return;
     }
-    // Now delete all the "ElementList" structures
-    if(this->m_Array != nullptr)
+    for(usize i = 0; i < m_Size; i++)
     {
-      delete[] this->m_Array;
+      delete[] m_Array[i].cells;
     }
+    delete[] m_Array;
   }
 
   /**
@@ -106,14 +102,8 @@ public:
    */
   DynamicListArray(const DynamicListArray& other)
   : DataObject(other)
-  , m_Size(other.m_Size)
   {
-    allocate(other.m_Size);
-
-    for(usize i = 0; i < other.m_Size; i++)
-    {
-      setElementList(i, other.m_Array[i]);
-    }
+    copyListsFrom(other, CopyMode::Full);
   }
 
   /**
@@ -159,35 +149,20 @@ public:
   }
 
   /**
-   * @brief Creates a copy of the object. The caller is responsible for
-   * deleting the returned value.
+   * @brief Inserts an independent copy of the lists or a placeholder with the same size.
    * @param copyPath The path where the deep copy should be placed
+   * @param mode CopyMode::MetadataOnly preserves the list count without allocating links.
    * @return std::shared_ptr<DataObject> Shared pointer to the deep copied DynamicListArray, or nullptr if copy failed
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override
   {
     auto& dataStruct = getDataStructureRef();
     if(dataStruct.containsData(copyPath))
     {
       return nullptr;
     }
-    // Don't construct with identifier since it will get created when inserting into data structure
-    std::shared_ptr<DynamicListArray<T, K>> copy = std::shared_ptr<DynamicListArray<T, K>>(new DynamicListArray<T, K>(dataStruct, copyPath.getTargetName()));
-    std::vector<T> linkCounts(m_Size, 0);
-
-    // Figure out how many entries, and for each entry, how many cells
-    for(usize pointId = 0; pointId < m_Size; pointId++)
-    {
-      linkCounts[pointId] = this->m_Array[pointId].num_cells;
-    }
-    // Allocate all that in the copy
-    copy->allocateLists(linkCounts);
-    // Copy the data from the original to the new
-    for(usize ptId = 0; ptId < m_Size; ptId++)
-    {
-      ElementList& elementList = getElementList(ptId);
-      copy->setElementList(ptId, elementList);
-    }
+    auto copy = std::shared_ptr<DynamicListArray>(new DynamicListArray(dataStruct, copyPath.getTargetName()));
+    copy->copyListsFrom(*this, mode);
     if(dataStruct.insert(copy, copyPath.getParent()))
     {
       return copy;
@@ -209,20 +184,25 @@ public:
    * @param pointId The point identifier
    * @param pos The position in the element list
    * @param cellId The cell identifier to insert
+   * @throws std::runtime_error If the array is a placeholder.
    */
   void insertCellReference(usize pointId, usize pos, usize cellId)
   {
-    this->m_Array[pointId].cells[pos] = cellId;
+    getElementList(pointId).cells[pos] = cellId;
   }
 
   /**
-   * @brief Get a link structure given a point identifier.
-   * @param pointId
-   * @return ElementList&
+   * @brief Returns the element list for a point.
+   * @param pointId Index of the point.
+   * @throws std::runtime_error If the array is a placeholder.
    */
   ElementList& getElementList(usize pointId) const
   {
-    return this->m_Array[pointId];
+    if(m_Array == nullptr)
+    {
+      throw std::runtime_error("Cannot access values of the placeholder list array '" + getName() + "'.");
+    }
+    return m_Array[pointId];
   }
 
   /**
@@ -230,11 +210,11 @@ public:
    * @param pointId The point identifier
    * @param numCells The number of cells in the element list
    * @param data Pointer to the cell data to copy
-   * @return bool True if the element list was set successfully, false otherwise
+   * @return False for a placeholder or an out-of-range point index.
    */
   bool setElementList(usize pointId, T numCells, K* data)
   {
-    if(pointId >= m_Size)
+    if(m_Array == nullptr || pointId >= m_Size)
     {
       return false;
     }
@@ -255,47 +235,31 @@ public:
    * @brief Sets the element list for a given point from an ElementList structure.
    * @param pointId The point identifier
    * @param list Reference to the ElementList containing cell data
-   * @return bool True if the element list was set successfully, false otherwise
+   * @return False for a placeholder or an out-of-range point index.
    */
   bool setElementList(usize pointId, ElementList& list)
   {
-    T nCells = list.num_cells;
-    K* dataPtr = list.cells;
-    if(pointId >= m_Size)
-    {
-      return false;
-    }
-    if(m_Array[pointId].cells != nullptr && m_Array[pointId].num_cells > 0)
-    {
-      delete[] this->m_Array[pointId].cells;
-      m_Array[pointId].cells = nullptr;
-      m_Array[pointId].num_cells = 0;
-    }
-    m_Array[pointId].num_cells = nCells;
-    // If numCells is huge then there could be problems with this
-    this->m_Array[pointId].cells = new K[nCells];
-    std::memcpy(m_Array[pointId].cells, dataPtr, sizeof(K) * nCells);
-    return true;
+    return setElementList(pointId, list.num_cells, list.cells);
   }
 
   /**
-   * @brief Get the number of cells using the point specified by pointId.
-   * @param pointId
-   * @return T
+   * @brief Returns the number of cells that use a point.
+   * @param pointId Index of the point.
+   * @throws std::runtime_error If the array is a placeholder.
    */
   T getNumberOfElements(usize pointId) const
   {
-    return this->m_Array[pointId].num_cells;
+    return getElementList(pointId).num_cells;
   }
 
   /**
-   * @brief Return a list of cell ids using the point.
-   * @param pointId
-   * @return K*
+   * @brief Returns a pointer to the cell identifiers for a point.
+   * @param pointId Index of the point.
+   * @throws std::runtime_error If the array is a placeholder.
    */
   K* getElementListPointer(usize pointId) const
   {
-    return this->m_Array[pointId].cells;
+    return getElementList(pointId).cells;
   }
 
   /**
@@ -399,7 +363,25 @@ protected:
   }
 
 private:
-  ElementList* m_Array = nullptr; // pointer to data
+  void copyListsFrom(const DynamicListArray& source, CopyMode mode)
+  {
+    if(mode == CopyMode::MetadataOnly || source.m_Array == nullptr)
+    {
+      m_Size = source.m_Size;
+      return;
+    }
+    allocate(source.m_Size);
+    for(usize i = 0; i < m_Size; i++)
+    {
+      if(source.m_Array[i].num_cells != 0)
+      {
+        setElementList(i, source.m_Array[i]);
+      }
+    }
+  }
+
+  // A placeholder retains the list count with no element storage.
+  ElementList* m_Array = nullptr;
   usize m_Size = 0;
 };
 

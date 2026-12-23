@@ -43,7 +43,7 @@ public:
    * The action checks requested counts and supplied bounds before creating the geometry in either mode.
    * If these checks fail, the data structure is unchanged. A later creation or store error can leave a partial result.
    * @param dataStructure Destination data structure.
-   * @param mode Preflight or execute action mode.
+   * @param mode Preflight creates placeholders for new and copied arrays. Execute materializes their values.
    * @return Success or a bounds error. Error -5914 indicates a requested count below two in Create mode.
    * RectGridGeom::ValidateBounds() can return -4006, -4048, -4008, -4007, or a store read error.
    * Other errors include path, allocation, copy, store write, and reparenting errors.

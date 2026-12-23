@@ -33,6 +33,13 @@ class DataStructure;
 class SIMPLNX_EXPORT DataObject
 {
 public:
+  /** @brief Selects whether a recursive copy includes array values. */
+  enum class CopyMode : uint8
+  {
+    Full,        ///< Copy available values under the destination storage policy. Placeholder sources remain placeholders.
+    MetadataOnly ///< Preserve array types and shapes and plan numeric destination storage without reading values.
+  };
+
   using EnumType = uint32;
   enum class Type : EnumType
   {
@@ -160,11 +167,13 @@ public:
   virtual ~DataObject() noexcept;
 
   /**
-   * @brief Returns a deep copy of the DataObject.
-   * @param copyPath The DataPath where the deep copy will be placed
-   * @return Shared pointer to the deep copy of the DataObject
+   * @brief Inserts an independent copy of this object into its data structure.
+   * @param copyPath Destination path for the copy.
+   * @param mode Use CopyMode::Full to copy available array values or CopyMode::MetadataOnly
+   * to create placeholders. Groups and geometries pass the mode to every object they copy.
+   * @return The inserted object, or nullptr if the copy could not be inserted.
    */
-  virtual std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) = 0;
+  virtual std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) = 0;
 
   /**
    * @brief Returns a shallow copy of the DataObject.

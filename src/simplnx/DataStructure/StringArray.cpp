@@ -1,5 +1,6 @@
 #include "StringArray.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 
@@ -121,7 +122,7 @@ DataObject* StringArray::shallowCopy()
   return new StringArray(*this);
 }
 
-std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   if(dataStruct.containsData(copyPath))
@@ -136,7 +137,7 @@ std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath)
   std::shared_ptr<StoreType> copiedStore;
   try
   {
-    copiedStore = m_Strings->deepCopy("");
+    copiedStore = mode == CopyMode::MetadataOnly ? std::make_unique<EmptyStringStore>(getTupleShape()) : m_Strings->deepCopy("");
   } catch(const std::bad_alloc&)
   {
     throw;

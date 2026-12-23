@@ -312,11 +312,11 @@ void INodeGeometry1D::setElementCentroidsId(const std::optional<IdType>& centroi
   m_CellCentroidsDataArrayId = centroidsId;
 }
 
-void INodeGeometry1D::copyMembersInto(INodeGeometry1D& copy, const DataPath& copyPath)
+void INodeGeometry1D::copyMembersInto(INodeGeometry1D& copy, const DataPath& copyPath, CopyMode mode)
 {
-  INodeGeometry0D::copyMembersInto(copy, copyPath);
+  INodeGeometry0D::copyMembersInto(copy, copyPath, mode);
 
-  copy.m_EdgeAttributeMatrixId = deepCopyOwnedChild(copyPath, getEdgeAttributeMatrix());
+  copy.m_EdgeAttributeMatrixId = deepCopyOwnedChild(copyPath, getEdgeAttributeMatrix(), mode);
 }
 
 void INodeGeometry1D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdType, DataObject::IdType>& updatedIdsMap)
