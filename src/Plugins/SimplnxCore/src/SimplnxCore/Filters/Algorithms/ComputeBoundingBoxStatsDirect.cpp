@@ -1,6 +1,7 @@
 #include "ComputeBoundingBoxStatsDirect.hpp"
 
 #include "ComputeBoundingBoxStats.hpp"
+#include "ComputeBoundingBoxStatsCommon.hpp"
 
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -29,6 +30,8 @@ using namespace nx::core;
 
 namespace
 {
+using namespace nx::core::bounding_box_stats;
+
 constexpr usize k_MinXIndex = 0;
 constexpr usize k_MinYIndex = 1;
 constexpr usize k_MinZIndex = 2;
@@ -155,36 +158,6 @@ public:
 
 private:
   const AbstractDataStore<T>& m_InputStore;
-};
-
-/**
- * @struct StatsCache
- * @brief Stores statistics that one input pass can collect.
- * @tparam T Input value type.
- *
- * Mode storage exists only when mode is requested. Standard deviation uses a
- * second pass, so this cache does not reserve storage for either result.
- */
-template <typename T>
-struct StatsCache
-{
-  using value_type = T;
-  T min_value = std::numeric_limits<T>::quiet_NaN();
-  T max_value = std::numeric_limits<T>::quiet_NaN();
-  usize count = 0;
-  T summation_value = static_cast<T>(0);
-};
-
-/**
- * @struct CompleteStatsCache
- * @brief Extends the base cache with frequency-derived statistics.
- * @tparam T Input value type.
- */
-template <typename T>
-struct CompleteStatsCache : StatsCache<T>
-{
-  float32 median_value = std::numeric_limits<float32>::quiet_NaN();
-  usize unique_val_count = 0;
 };
 
 /**
@@ -556,12 +529,13 @@ template <typename T, class InputAccessorT>
 class ComputeBaseStatsImpl
 {
 public:
-  ComputeBaseStatsImpl(const ImageGeom& geom, InputAccessorT inputValues, nonstd::span<const float32> unifiedBounds, std::vector<StatsCache<T>>& statsVector, const std::atomic_bool& shouldCancel,
-                       const ScanProgressType& reportProgress, const BoundsProgressType& reportCompleted)
+  ComputeBaseStatsImpl(const ImageGeom& geom, InputAccessorT inputValues, nonstd::span<const float32> unifiedBounds, std::vector<StatsCache<T>>& statsVector, bool collectSum,
+                       const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress, const BoundsProgressType& reportCompleted)
   : m_Geom(geom)
   , m_InputValues(inputValues)
   , m_UnifiedBounds(unifiedBounds)
   , m_StatsVector(statsVector)
+  , m_CollectSum(collectSum)
   , m_ShouldCancel(shouldCancel)
   , m_ReportProgress(reportProgress)
   , m_ReportCompleted(reportCompleted)
@@ -585,33 +559,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      T minValue = std::numeric_limits<T>::max();
-      T maxValue = std::numeric_limits<T>::lowest();
-      T summationValue = static_cast<T>(0);
-
-      if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           minValue = std::min(minValue, value);
-           maxValue = std::max(maxValue, value);
-           summationValue += value;
-         }))
+      BoxAccumulator<T> accumulator;
+      if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) { accumulator.add(value, m_CollectSum); }))
       {
         return;
       }
 
-      if(count == 0)
-      {
-        minValue = std::numeric_limits<T>::quiet_NaN();
-        maxValue = std::numeric_limits<T>::quiet_NaN();
-      }
-
-      // Publish one complete cache entry after the bound traversal.
-      m_StatsVector[targetBoundsIndex].count = count;
-      m_StatsVector[targetBoundsIndex].min_value = minValue;
-      m_StatsVector[targetBoundsIndex].max_value = maxValue;
-      m_StatsVector[targetBoundsIndex].summation_value = summationValue;
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
       if(m_ShouldCancel)
       {
         return;
@@ -631,6 +585,7 @@ private:
   InputAccessorT m_InputValues;
   nonstd::span<const float32> m_UnifiedBounds;
   std::vector<StatsCache<T>>& m_StatsVector;
+  bool m_CollectSum = false;
   const std::atomic_bool& m_ShouldCancel;
   const ScanProgressType& m_ReportProgress;
   const BoundsProgressType& m_ReportCompleted;
@@ -641,7 +596,7 @@ private:
  * @brief Computes base, frequency, and mode statistics for each bounding box.
  * @tparam T Input value type. Boolean input is not supported.
  * @tparam InputAccessorT Input accessor type.
- * @tparam CollectBaseStatsV Enables extrema and sum collection.
+ * @tparam CollectBaseStatsV Collects extrema when true. The sum is collected only if collectSum is also true.
  * @pre Cache and mode vectors have one entry for each bounds tuple.
  *
  * Parallel workers write disjoint cache and mode-vector entries. A box with
@@ -653,12 +608,14 @@ class ComputeAllStatsImpl
 {
 public:
   ComputeAllStatsImpl(const ImageGeom& geom, InputAccessorT inputValues, nonstd::span<const float32> unifiedBounds, std::vector<CompleteStatsCache<T>>& statsVector,
-                      std::vector<std::shared_ptr<std::vector<T>>>& modes, const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress, const BoundsProgressType& reportCompleted)
+                      std::vector<std::shared_ptr<std::vector<T>>>& modes, bool collectSum, const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress,
+                      const BoundsProgressType& reportCompleted)
   : m_Geom(geom)
   , m_InputValues(inputValues)
   , m_UnifiedBounds(unifiedBounds)
   , m_StatsVector(statsVector)
   , m_Modes(modes)
+  , m_CollectSum(collectSum)
   , m_ShouldCancel(shouldCancel)
   , m_ReportProgress(reportProgress)
   , m_ReportCompleted(reportCompleted)
@@ -682,23 +639,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      [[maybe_unused]] T minValue = std::numeric_limits<T>::max();
-      [[maybe_unused]] T maxValue = std::numeric_limits<T>::lowest();
-      [[maybe_unused]] T summationValue = static_cast<T>(0);
+      BoxAccumulator<T, CollectBaseStatsV> accumulator;
 
       FixedFrequencyTable<T> frequencies;
       bool frequencyOverflow = false;
 
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           if constexpr(CollectBaseStatsV)
-           {
-             minValue = std::min(minValue, value);
-             maxValue = std::max(maxValue, value);
-             summationValue += value;
-           }
+           accumulator.add(value, m_CollectSum);
 
            if(!frequencyOverflow && !frequencies.add(value))
            {
@@ -709,22 +656,8 @@ public:
         return;
       }
 
-      if constexpr(CollectBaseStatsV)
-      {
-        if(count == 0)
-        {
-          minValue = std::numeric_limits<T>::quiet_NaN();
-          maxValue = std::numeric_limits<T>::quiet_NaN();
-        }
-
-        m_StatsVector[targetBoundsIndex].min_value = minValue;
-        m_StatsVector[targetBoundsIndex].max_value = maxValue;
-        m_StatsVector[targetBoundsIndex].summation_value = summationValue;
-      }
-
-      m_StatsVector[targetBoundsIndex].count = count;
-
-      if(count == 0)
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
+      if(m_StatsVector[targetBoundsIndex].count == 0)
       {
         m_ReportCompleted();
         continue;
@@ -758,6 +691,7 @@ private:
   nonstd::span<const float32> m_UnifiedBounds;
   std::vector<CompleteStatsCache<T>>& m_StatsVector;
   std::vector<std::shared_ptr<std::vector<T>>>& m_Modes;
+  bool m_CollectSum = false;
   const std::atomic_bool& m_ShouldCancel;
   const ScanProgressType& m_ReportProgress;
   const BoundsProgressType& m_ReportCompleted;
@@ -768,19 +702,20 @@ private:
  * @brief Computes base and frequency statistics without mode output.
  * @tparam T Input value type. Boolean input is not supported.
  * @tparam InputAccessorT Input accessor type.
- * @tparam CollectBaseStatsV Enables extrema and sum collection.
+ * @tparam CollectBaseStatsV Collects extrema when true. The sum is collected only if collectSum is also true.
  * @pre The cache vector has one entry for each bounds tuple.
  */
 template <typename T, class InputAccessorT, bool CollectBaseStatsV>
 class ComputeBasicAndFrequencyStatsImpl
 {
 public:
-  ComputeBasicAndFrequencyStatsImpl(const ImageGeom& geom, InputAccessorT inputValues, nonstd::span<const float32> unifiedBounds, std::vector<CompleteStatsCache<T>>& statsVector,
+  ComputeBasicAndFrequencyStatsImpl(const ImageGeom& geom, InputAccessorT inputValues, nonstd::span<const float32> unifiedBounds, std::vector<CompleteStatsCache<T>>& statsVector, bool collectSum,
                                     const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress, const BoundsProgressType& reportCompleted)
   : m_Geom(geom)
   , m_InputValues(inputValues)
   , m_UnifiedBounds(unifiedBounds)
   , m_StatsVector(statsVector)
+  , m_CollectSum(collectSum)
   , m_ShouldCancel(shouldCancel)
   , m_ReportProgress(reportProgress)
   , m_ReportCompleted(reportCompleted)
@@ -804,23 +739,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      [[maybe_unused]] T minValue = std::numeric_limits<T>::max();
-      [[maybe_unused]] T maxValue = std::numeric_limits<T>::lowest();
-      [[maybe_unused]] T summationValue = static_cast<T>(0);
+      BoxAccumulator<T, CollectBaseStatsV> accumulator;
 
       FixedFrequencyTable<T> frequencies;
       bool frequencyOverflow = false;
 
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           if constexpr(CollectBaseStatsV)
-           {
-             minValue = std::min(minValue, value);
-             maxValue = std::max(maxValue, value);
-             summationValue += value;
-           }
+           accumulator.add(value, m_CollectSum);
            if(!frequencyOverflow && !frequencies.add(value))
            {
              frequencyOverflow = true;
@@ -830,22 +755,8 @@ public:
         return;
       }
 
-      if constexpr(CollectBaseStatsV)
-      {
-        if(count == 0)
-        {
-          minValue = std::numeric_limits<T>::quiet_NaN();
-          maxValue = std::numeric_limits<T>::quiet_NaN();
-        }
-
-        m_StatsVector[targetBoundsIndex].min_value = minValue;
-        m_StatsVector[targetBoundsIndex].max_value = maxValue;
-        m_StatsVector[targetBoundsIndex].summation_value = summationValue;
-      }
-
-      m_StatsVector[targetBoundsIndex].count = count;
-
-      if(count == 0)
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
+      if(m_StatsVector[targetBoundsIndex].count == 0)
       {
         m_ReportCompleted();
         continue;
@@ -878,6 +789,7 @@ private:
   InputAccessorT m_InputValues;
   nonstd::span<const float32> m_UnifiedBounds;
   std::vector<CompleteStatsCache<T>>& m_StatsVector;
+  bool m_CollectSum = false;
   const std::atomic_bool& m_ShouldCancel;
   const ScanProgressType& m_ReportProgress;
   const BoundsProgressType& m_ReportCompleted;
@@ -936,20 +848,24 @@ public:
         continue;
       }
 
-      std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
+      const auto& stats = m_StatsVector[targetBoundsIndex];
+      const float64 mean = stats.mean();
+      if(stats.canSkipDeviationPass(mean))
+      {
+        m_StdDevValues[targetBoundsIndex] = 0.0F;
+        m_ReportCompleted();
+        continue;
+      }
 
-      // Accumulate locally and publish one value after the traversal.
-      float64 sumOfDiffs = 0.0f;
-      float32 meanValue = 0.0f;
-      meanValue = m_StatsVector[targetBoundsIndex].summation_value / static_cast<float32>(m_StatsVector[targetBoundsIndex].count);
-
+      const auto voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
+      PopulationDeviation<T> deviation(mean);
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Standard Deviation",
-                          [&](T value) { sumOfDiffs += static_cast<float64>((value - meanValue) * (value - meanValue)); }))
+                          [&](T value) { deviation.add(static_cast<float64>(value)); }))
       {
         return;
       }
 
-      m_StdDevValues[targetBoundsIndex] = static_cast<float32>(std::sqrt(sumOfDiffs / static_cast<float64>(m_StatsVector[targetBoundsIndex].count)));
+      m_StdDevValues[targetBoundsIndex] = deviation.result(stats.count);
       if(m_ShouldCancel)
       {
         return;
@@ -1123,13 +1039,11 @@ Result<> FillStatsArrays(const std::vector<StatsCacheT>& statsVector, DataStruct
       }
       if(summationArrayPtr != nullptr)
       {
-        summationArrayPtr->setValue(i, statsVector[i].summation_value);
+        summationArrayPtr->setValue(i, image_processing::NarrowFloatingImageValue<float32>(statsVector[i].summation_value));
       }
       if(meanArrayPtr != nullptr)
       {
-        float32 meanValue = 0.0f;
-        meanValue = statsVector[i].summation_value / static_cast<float32>(statsVector[i].count);
-        meanArrayPtr->setValue(i, meanValue);
+        meanArrayPtr->setValue(i, image_processing::NarrowFloatingImageValue<float32>(statsVector[i].mean()));
       }
       if constexpr(std::is_same_v<StatsCacheT, CompleteStatsCache<typename StatsCacheT::value_type>>)
       {
@@ -1199,7 +1113,8 @@ Result<> ComputeBoundsStats(DataStructure& dataStructure, const ComputeBoundingB
   dataAlg.setRange(0, numBounds);
   dataAlg.setParallelizationEnabled(parallelize);
 
-  const bool collectBaseStats = inputValues->calculate_min || inputValues->calculate_max || inputValues->calculate_summation || inputValues->calculate_mean || inputValues->calculate_std_dev;
+  const bool collectSum = inputValues->calculate_summation || inputValues->calculate_mean || inputValues->calculate_std_dev;
+  const bool collectBaseStats = inputValues->calculate_min || inputValues->calculate_max || collectSum;
 
   if constexpr(UseModeV)
   {
@@ -1212,11 +1127,11 @@ Result<> ComputeBoundsStats(DataStructure& dataStructure, const ComputeBoundingB
 
     if(collectBaseStats)
     {
-      dataAlg.execute(ComputeAllStatsImpl<T, InputAccessorT, true>(imageGeom, inputAccessor, unifiedBounds, statsVector, modes, shouldCancel, reportProgress, reportCompleted));
+      dataAlg.execute(ComputeAllStatsImpl<T, InputAccessorT, true>(imageGeom, inputAccessor, unifiedBounds, statsVector, modes, collectSum, shouldCancel, reportProgress, reportCompleted));
     }
     else
     {
-      dataAlg.execute(ComputeAllStatsImpl<T, InputAccessorT, false>(imageGeom, inputAccessor, unifiedBounds, statsVector, modes, shouldCancel, reportProgress, reportCompleted));
+      dataAlg.execute(ComputeAllStatsImpl<T, InputAccessorT, false>(imageGeom, inputAccessor, unifiedBounds, statsVector, modes, collectSum, shouldCancel, reportProgress, reportCompleted));
     }
 
     if(shouldCancel)
@@ -1251,11 +1166,11 @@ Result<> ComputeBoundsStats(DataStructure& dataStructure, const ComputeBoundingB
     std::vector<CompleteStatsCache<T>> statsVector(numBounds);
     if(collectBaseStats)
     {
-      dataAlg.execute(ComputeBasicAndFrequencyStatsImpl<T, InputAccessorT, true>(imageGeom, inputAccessor, unifiedBounds, statsVector, shouldCancel, reportProgress, reportCompleted));
+      dataAlg.execute(ComputeBasicAndFrequencyStatsImpl<T, InputAccessorT, true>(imageGeom, inputAccessor, unifiedBounds, statsVector, collectSum, shouldCancel, reportProgress, reportCompleted));
     }
     else
     {
-      dataAlg.execute(ComputeBasicAndFrequencyStatsImpl<T, InputAccessorT, false>(imageGeom, inputAccessor, unifiedBounds, statsVector, shouldCancel, reportProgress, reportCompleted));
+      dataAlg.execute(ComputeBasicAndFrequencyStatsImpl<T, InputAccessorT, false>(imageGeom, inputAccessor, unifiedBounds, statsVector, collectSum, shouldCancel, reportProgress, reportCompleted));
     }
 
     if(shouldCancel)
@@ -1277,7 +1192,7 @@ Result<> ComputeBoundsStats(DataStructure& dataStructure, const ComputeBoundingB
   else
   {
     std::vector<StatsCache<T>> statsVector(numBounds);
-    dataAlg.execute(ComputeBaseStatsImpl<T, InputAccessorT>(imageGeom, inputAccessor, unifiedBounds, statsVector, shouldCancel, reportProgress, reportCompleted));
+    dataAlg.execute(ComputeBaseStatsImpl<T, InputAccessorT>(imageGeom, inputAccessor, unifiedBounds, statsVector, collectSum, shouldCancel, reportProgress, reportCompleted));
 
     if(shouldCancel)
     {
