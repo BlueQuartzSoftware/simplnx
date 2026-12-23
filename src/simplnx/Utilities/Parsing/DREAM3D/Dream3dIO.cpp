@@ -562,7 +562,7 @@ void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_
 
     // A product of two or six has exactly one even factor. Split that component axis.
     auto count = dimensions;
-    auto split = std::find_if(count.begin() + tupleRank, count.end(), [](usize extent) { return extent % 2 == 0; });
+    auto split = std::find_if(count.begin() + static_cast<std::ptrdiff_t>(tupleRank), count.end(), [](usize extent) { return extent % 2 == 0; });
     *split /= 2;
     const usize componentAxis = std::distance(count.begin(), split);
     ShapeType start(dimensions.size(), 0);
