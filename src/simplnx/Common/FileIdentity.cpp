@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/StaleFileError.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <fmt/std.h>
@@ -135,13 +136,13 @@ Result<FileIdentity> FileIdentity::FromHandle(NativeHandleType handle)
 Result<FileIdentity> FileIdentity::FromHdf5(hid_t fileId)
 {
   const std::lock_guard lock(hdf5::support::ApiLock());
-  const hid_t properties = H5Fget_access_plist(fileId);
-  if(properties < 0)
+  // Declared after the lock, so the property list closes while the lock is held.
+  const hdf5::PropertyListIdHandle properties(H5Fget_access_plist(fileId));
+  if(!properties.isValid())
   {
     return MakeErrorResult<FileIdentity>(k_AccessPropertiesFailed, "Could not read the open HDF5 file's access properties.");
   }
-  const auto close = MakeScopeGuard([properties]() noexcept { H5Pclose(properties); });
-  if(H5Pget_driver(properties) != H5FD_SEC2)
+  if(H5Pget_driver(properties.get()) != H5FD_SEC2)
   {
     return MakeErrorResult<FileIdentity>(k_DriverUnsupported, "Only the HDF5 sec2 driver supports this file identity check.");
   }
