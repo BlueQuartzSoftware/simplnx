@@ -7,13 +7,12 @@
 
 namespace nx::core
 {
-/** @brief The first path written for an object and the companion dataset of a NeighborList. */
-struct WrittenObjectPath
-{
-  std::string path;
-  std::string counts_path; ///< Empty for objects without a counts dataset.
-};
-
-/** @brief Maps source object IDs to paths in a completed file. Hard links share one entry. */
-using WrittenObjectPaths = std::map<DataObject::IdType, WrittenObjectPath>;
+/**
+ * @brief Maps source object IDs to the HDF5 path where each object was first written in a completed file.
+ *
+ * Only importable objects are listed. An object written at a second path is a hard link to its first one. A
+ * NeighborList's counts dataset is not listed: its list dataset names it in the "Linked NumNeighbors Dataset"
+ * attribute.
+ */
+using WrittenObjectPaths = std::map<DataObject::IdType, std::string>;
 } // namespace nx::core

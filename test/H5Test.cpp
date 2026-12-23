@@ -1,3 +1,4 @@
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/Core/Application.hpp"
@@ -16,6 +17,7 @@
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/DataStructure/IO/Generic/IOConstants.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
@@ -2558,3 +2560,111 @@ TEST_CASE("DataStructureWriter: standalone writes of one structure keep their ha
   CHECK(second.openDataset("B").readAsVector<int32>() == std::vector<int32>{22});
   CHECK(LinksNameSameObject(file.getId(), "/First/B", "/Second/B"));
 }
+
+TEST_CASE("DREAM3D::WriteFile passes every written path to the registered managers", "[simplnx][DataStructureWriter][DataIOCollection]")
+{
+  class PathRecorder : public IDataIOManager
+  {
+  public:
+    std::string formatName() const override
+    {
+      return "PathRecorder";
+    }
+
+    WarningCollectionType onReattach(const DataStructure& data, const WrittenObjectPaths& paths, const fs::path& file, const FileIdentity& target, const FileIdentity& installed) override
+    {
+      if(!active)
+      {
+        return {};
+      }
+      source = &data;
+      written = paths;
+      destination = file;
+      old_size = target.size;
+      new_size = installed.size;
+      constexpr int32 k_TestWarning = -93822;
+      return {{.code = k_TestWarning, .message = "Could not update 'Values'."}};
+    }
+
+    bool active = true;
+    const DataStructure* source = nullptr;
+    WrittenObjectPaths written;
+    fs::path destination;
+    uint64 old_size = 0;
+    uint64 new_size = 0;
+  };
+
+  // The collection keeps its managers for the life of the application, so the recorder stops answering at the end.
+  const auto recorder = std::make_shared<PathRecorder>();
+  const auto deactivate = MakeScopeGuard([&recorder]() noexcept { recorder->active = false; });
+  auto& collection = Application::GetOrCreateInstance()->getIOCollection();
+  const auto registered = collection.addIOManager(recorder);
+  SIMPLNX_RESULT_REQUIRE_VALID(registered);
+  const auto path = GetDataDir() / "Reattach.dream3d";
+  fs::create_directories(path.parent_path());
+  std::ofstream(path) << "old";
+  DataStructure data;
+  auto* group = DataGroup::Create(data, "Sample");
+  REQUIRE(group != nullptr);
+  auto* values = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {2}, {1}, group->getId());
+  REQUIRE(values != nullptr);
+  auto* list = NeighborList<int32>::Create(data, "Links", ShapeType{2}, group->getId());
+  REQUIRE(list != nullptr);
+  list->setNumNeighborsArrayName("Lengths");
+  list->setLists({{5, 7}, {9}});
+  // A DREAM3D 6 file holds a list's counts as an ordinary array beside it, and one dataset then serves both.
+  auto* sharedList = NeighborList<int32>::Create(data, "Pairs", ShapeType{2}, group->getId());
+  REQUIRE(sharedList != nullptr);
+  sharedList->setNumNeighborsArrayName("PairCounts");
+  sharedList->setLists({{1}, {2, 3}});
+  const auto& sharedCounts = CreateConnectivityFixtureArray<int32>(data, DataPath({"Sample", "PairCounts"}), 2, 1, {1, 2});
+
+  const auto result = dream3d::WriteFile(path, data);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(result.warnings().size() == 1);
+  CHECK(result.warnings().front().code == -93822);
+  CHECK(recorder->source == &data);
+  CHECK(recorder->destination == fs::absolute(path));
+  CHECK(recorder->old_size == 3);
+  CHECK(recorder->new_size == fs::file_size(path));
+  // Counts datasets are not listed. A manager finds them through the list's "Linked NumNeighbors Dataset" attribute.
+  REQUIRE(recorder->written.size() == 5);
+  CHECK(recorder->written.at(group->getId()) == "/DataStructure/Sample");
+  CHECK(recorder->written.at(values->getId()) == "/DataStructure/Sample/Values");
+  CHECK(recorder->written.at(list->getId()) == "/DataStructure/Sample/Links");
+  CHECK(recorder->written.at(sharedList->getId()) == "/DataStructure/Sample/Pairs");
+  CHECK(recorder->written.at(sharedCounts.getId()) == "/DataStructure/Sample/PairCounts");
+  const auto saved = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(saved.isValid());
+  const auto sample = saved.openGroup("DataStructure").openGroup("Sample");
+  const auto linksCounts = sample.openDataset("Links").readStringAttribute("Linked NumNeighbors Dataset");
+  SIMPLNX_RESULT_REQUIRE_VALID(linksCounts);
+  CHECK(linksCounts.value() == "Lengths");
+  CHECK(sample.openDataset("Lengths").readAsVector<int32>() == std::vector<int32>{2, 1});
+  const auto pairsCounts = sample.openDataset("Pairs").readStringAttribute("Linked NumNeighbors Dataset");
+  SIMPLNX_RESULT_REQUIRE_VALID(pairsCounts);
+  CHECK(pairsCounts.value() == "PairCounts");
+}
+
+#ifndef _WIN32
+TEST_CASE("DREAM3D::WriteFile keeps an open HDF5 reader on the old file", "[simplnx][HDF5][DataStructureWriter]")
+{
+  const auto path = GetDataDir() / "OpenReader.dream3d";
+  fs::create_directories(path.parent_path());
+  DataStructure data;
+  auto* array = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {1}, {1});
+  REQUIRE(array != nullptr);
+  array->getDataStoreRef()[0] = 17;
+  const auto initial = dream3d::WriteFile(path, data);
+  SIMPLNX_RESULT_REQUIRE_VALID(initial);
+  const auto old = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(old.isValid());
+  array->getDataStoreRef()[0] = 42;
+  const auto saved = dream3d::WriteFile(path, data);
+  SIMPLNX_RESULT_REQUIRE_VALID(saved);
+  const auto current = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(current.isValid());
+  CHECK(old.openGroup("DataStructure").openDataset("Values").readAsVector<int32>() == std::vector<int32>{17});
+  CHECK(current.openGroup("DataStructure").openDataset("Values").readAsVector<int32>() == std::vector<int32>{42});
+}
+#endif

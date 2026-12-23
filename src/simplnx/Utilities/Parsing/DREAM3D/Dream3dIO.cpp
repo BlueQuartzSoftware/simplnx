@@ -5,6 +5,7 @@
 
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/AtomicFile.hpp"
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/FileReplacement.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Core/Application.hpp"
@@ -2899,14 +2900,32 @@ Result<> WritePipeline(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pip
   return pipelineDatasetWriter.writeString(pipelineString);
 }
 
-Result<> WriteDataStructure(nx::core::hdf5::H5FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
-{
-  return hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter, options);
-}
-
 Result<> WriteFileVersion(nx::core::hdf5::H5FileIO& fileWriter)
 {
   return fileWriter.writeStringAttribute(k_FileVersionTag, dream3d::k_CurrentFileVersion.str());
+}
+
+/**
+ * @brief Writes the file version, the pipeline and the DataStructure group with the caller's writer.
+ *
+ * The caller keeps the writer, so it can read the written object paths after the file is closed.
+ */
+Result<> WriteContents(hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, hdf5::DataStructureWriter& writer)
+{
+  auto result = WriteFileVersion(fileWriter);
+  if(result.invalid())
+  {
+    return result;
+  }
+
+  result = WritePipeline(fileWriter, pipeline);
+  if(result.invalid())
+  {
+    return result;
+  }
+  // The group closes when this function returns, before the caller closes the file.
+  auto group = fileWriter.createGroup(k_DataStructureGroupTag);
+  return writer.writeDataStructure(dataStructure, group);
 }
 } // namespace
 
@@ -2922,18 +2941,9 @@ Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline
 
 Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
 {
-  auto result = WriteFileVersion(fileWriter);
-  if(result.invalid())
-  {
-    return result;
-  }
-
-  result = WritePipeline(fileWriter, pipeline);
-  if(result.invalid())
-  {
-    return result;
-  }
-  return WriteDataStructure(fileWriter, dataStructure, options);
+  hdf5::DataStructureWriter writer;
+  writer.setWriteOptions(options);
+  return WriteContents(fileWriter, pipeline, dataStructure, writer);
 }
 
 namespace
@@ -2945,9 +2955,10 @@ constexpr int32 k_XdmfReplacementError = -78500;
  * @brief Creates an HDF5 file at path, writes the DREAM3D content into it and closes it.
  *
  * HDF5 truncates an existing file at path when it creates the new one. A caller that must keep the existing file
- * until the write succeeds passes a staged path.
+ * until the write succeeds passes a staged path. The file is closed when this returns; writer keeps the written
+ * object paths.
  */
-Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, const hdf5::DataStructureWriter::WriteOptions& options)
+Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, hdf5::DataStructureWriter& writer)
 {
   auto fileWriter = hdf5::H5FileIO::WriteFile(path);
   if(!fileWriter.isValid())
@@ -2955,7 +2966,7 @@ Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& data
     return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path '{}'", path));
   }
 
-  auto result = dream3d::WriteFile(fileWriter, pipeline, dataStructure, options);
+  auto result = WriteContents(fileWriter, pipeline, dataStructure, writer);
   return MergeResults(std::move(result), fileWriter.close());
 }
 } // namespace
@@ -2977,7 +2988,9 @@ Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructu
   AtomicFile atomicFile = std::move(atomicFileResult.value());
   const fs::path stagedPath = atomicFile.tempFilePath();
 
-  auto result = WriteDream3dFileInPlace(stagedPath, dataStructure, pipeline, options);
+  hdf5::DataStructureWriter writer;
+  writer.setWriteOptions(options);
+  auto result = WriteDream3dFileInPlace(stagedPath, dataStructure, pipeline, writer);
   if(result.invalid())
   {
     return result;
@@ -2999,10 +3012,21 @@ Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructu
     return MakeErrorResult(k_WriteCancelledError, "Filter cancelled");
   }
 
-  auto commitResult = atomicFile.commit();
-  if(commitResult.invalid())
+  // After a verified replacement of an existing file, the registered managers update the arrays that read it. Their
+  // warnings come back with a valid result.
+  const auto app = Application::Instance();
+  auto commitResult = atomicFile.commit([&](const fs::path& destination, const FileIdentity* target, const FileIdentity& installed) {
+    Result<> reattached;
+    if(target != nullptr && app != nullptr)
+    {
+      reattached.warnings() = app->getIOCollection().reattach(dataStructure, writer.getWrittenObjectPaths(), destination, *target, installed);
+    }
+    return reattached;
+  });
+  result = MergeResults(std::move(result), std::move(commitResult));
+  if(result.invalid())
   {
-    return MergeResults(std::move(result), std::move(commitResult));
+    return result;
   }
 
   if(writeXdmf)
@@ -3049,7 +3073,8 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
 
   // Full recovery delegates OOC placeholder metadata to registered recovery writers.
   // Without one, the writer serializes in-core arrays normally. The caller stages the recovery file.
-  return WriteDream3dFileInPlace(path, dataStructure, pipeline, {});
+  hdf5::DataStructureWriter writer;
+  return WriteDream3dFileInPlace(path, dataStructure, pipeline, writer);
 }
 
 Result<std::optional<fs::path>> dream3d::ReadUserDataFilePathAttribute(const fs::path& recoveryFilePath)
