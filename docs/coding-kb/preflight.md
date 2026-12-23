@@ -84,8 +84,8 @@ value-dependent checks in the algorithm.
 
 - **An element array that the filter only reads** has one tuple per geometry element (cell, face, edge or vertex), in
   any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node geometries compare
-  `getNumberOfTuples()` with `getNumberOfFaces()`, `getNumberOfEdges()` or `getNumberOfVertices()`. Take the cell
-  count from the geometry, never from `getCellData()->getNumberOfTuples()`.
+  the selected array's tuple count with the corresponding list's tuple count. Defer only comparisons with an
+  execution-dependent count. Take the cell count from the geometry, never from `getCellData()->getNumberOfTuples()`.
 - **Sibling inputs** read with the same index have the same tuple count. `ValidateSameTupleCount()` is the only way to
   compare the tuple counts of arrays: pass each array with its parameter display name, or one multiple-array selection
   with its one name, and return its error unchanged. Do not compare `getNumberOfTuples()` of two arrays by hand and do
@@ -333,6 +333,9 @@ Rectilinear Grid Geometry dimensions are `{X,Y,Z}`, but their Cell Attribute Mat
 
 **Examples of the broken rule:**
 
+- Compute Triangle Areas, Normals, Centroids and Minimum Dihedral Angle rebuilt a one-dimensional shape from
+  the face count (#1867). This flattened multidimensional outputs and required a concrete count during preflight.
+  Use the destination face matrix’s `getShape()` after geometry selection validates the lists and known counts.
 - `UncertainRegularGridSampleSurfaceMeshFilter::preflightImpl()` passed `{X,Y,Z}` to the label-array action although
   `CreateImageGeometryAction` created its cell matrix with `{Z,Y,X}` (#1800).
 - `WritePoleFigure` created later phases' intensity arrays with `{N,N,1}` in execute, while preflight created the

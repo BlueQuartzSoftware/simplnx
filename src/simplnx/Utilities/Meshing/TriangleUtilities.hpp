@@ -24,6 +24,16 @@ inline constexpr uint64 k_BackgroundBackedWallsOnly = 1;
 namespace nx::core::meshing_utilities
 {
 /**
+ * @brief Resolves the loop bound for an algorithm writing one result per face.
+ * @param geometry Selected mesh with a face Attribute Matrix.
+ * @return The face count, or an error identifying an unresolved input or destination.
+ *
+ * Selection has checked the required lists and all known counts. Execution also
+ * needs the vertex list and destination to have resolved before accessing values.
+ */
+[[nodiscard]] SIMPLNX_EXPORT Result<usize> ResolveFaceOutputCount(const INodeGeometry2D& geometry);
+
+/**
  * @brief Warning emitted when the 'Bounding Box Skin' option's 'Background-Backed Walls Only' mode
  * (BoundingBoxSkinMode::k_BackgroundBackedWallsOnly) removes every face of the mesh -- i.e. the input is
  * entirely background (Feature Id 0), so there is no internal interface and no Feature to cap any box

@@ -3,6 +3,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
 using namespace nx::core;
@@ -82,6 +83,11 @@ Result<> TriangleCentroid::operator()()
 {
 
   const TriangleGeom* triangleGeomPtr = m_DataStructure.getDataAs<TriangleGeom>(m_InputValues->triangle_geometry_data_path);
+  auto faceCountResult = meshing_utilities::ResolveFaceOutputCount(*triangleGeomPtr);
+  if(faceCountResult.invalid())
+  {
+    return ConvertResult(std::move(faceCountResult));
+  }
   const AttributeMatrix& faceAttributeMatrix = triangleGeomPtr->getFaceAttributeMatrixRef();
 
   const DataPath pCentroidsPath = m_InputValues->triangle_geometry_data_path.createChildPath(faceAttributeMatrix.getName()).createChildPath(m_InputValues->centroids_array_name);
@@ -89,7 +95,7 @@ Result<> TriangleCentroid::operator()()
 
   // Parallel algorithm to calculate the centroids
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0ULL, static_cast<size_t>(triangleGeomPtr->getNumberOfFaces()));
+  dataAlg.setRange(0ULL, faceCountResult.value());
   dataAlg.execute(CalculateCentroidsImpl(triangleGeomPtr, centroidsStore, m_ShouldCancel));
 
   return {};
