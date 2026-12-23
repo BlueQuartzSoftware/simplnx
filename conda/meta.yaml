@@ -58,7 +58,7 @@ requirements:
     - boost_mp11
     - eigen
     - fmt =11
-    - hdf5 >=1.14.2    
+    - hdf5 ==1.14.6
     - nlohmann_json
     - pybind11 =2.13.6
     - reproc-cpp
@@ -75,7 +75,7 @@ requirements:
     - python
     - numpy
     - fmt =11
-    - hdf5 >=1.14.2
+    - hdf5 ==1.14.6
     - reproc-cpp
     - tbb
     - zlib
