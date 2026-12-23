@@ -6,8 +6,8 @@
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
-#include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ChunkAlignedTransfer.hpp"
+#include "simplnx/Utilities/WorkingMemoryPlan.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -1140,7 +1140,7 @@ public:
     usize bufferElements = std::min(totalElements, k_PageElements);
     usize alignedCapacity = 0;
     Result<> result;
-    CacheMemoryBudgetManager::WorkingMemoryReservation reservation;
+    WorkingMemoryPlan plan;
     if(totalElements > k_PageElements && getStoreType() == IDataStore::StoreType::OutOfCore)
     {
       result = PrepareStoreForWrite(*this);
@@ -1156,17 +1156,17 @@ public:
 #else
         constexpr usize target = k_AlignedCopyTargetBytes;
 #endif
-        const usize requestedTuples = std::min(totalSrcTuples, target / sizeof(T) / numComponents);
+        const usize tupleBytes = numComponents * sizeof(T);
+        const usize requestedTuples = std::min(totalSrcTuples, target / tupleBytes);
         if(unitTuples != 0 && requestedTuples >= unitTuples)
         {
-          reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(requestedTuples * numComponents * sizeof(T));
-          const usize grantedTuples = reservation.sizeBytes() / sizeof(T) / numComponents;
-          if(grantedTuples >= unitTuples)
+          plan = PlanWorkingMemory({.stores = {this}, .preferred_bytes = requestedTuples * tupleBytes, .minimum_bytes = unitTuples * tupleBytes});
+          if(plan.mode == WorkingMemoryMode::Reserved)
           {
-            alignedCapacity = grantedTuples;
+            alignedCapacity = plan.reservation.sizeBytes() / tupleBytes;
             bufferElements = alignedCapacity * numComponents;
+            plan.reservation.shrinkTo(alignedCapacity * tupleBytes);
           }
-          reservation.shrinkTo(alignedCapacity * numComponents * sizeof(T));
         }
       }
     }

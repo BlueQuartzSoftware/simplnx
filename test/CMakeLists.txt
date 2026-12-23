@@ -86,6 +86,7 @@ set(SIMPLNX_TEST_SRCS
   IOFormat.cpp
   IParallelAlgorithmTest.cpp
   CacheMemoryBudgetManagerTest.cpp
+  WorkingMemoryPlanTest.cpp
   MemorySafetyTest.cpp
   MessageHandlerTest.cpp
   MontageTest.cpp
