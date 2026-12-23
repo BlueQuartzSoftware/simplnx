@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <cmath>
@@ -158,12 +159,10 @@ IFilter::PreflightResult SliceTriangleGeometryFilter::preflightImpl(const DataSt
 
   if(pHaveRegionIdsValue)
   {
-    const auto& regionIds = dataStructure.getDataRefAs<Int32ArrayType>(pRegionIdArrayPathValue);
-    const auto regionIdsCount = regionIds.getNumberOfTuples();
-    if(regionIdsCount.has_value() && regionIdsCount->value != triGeom.getNumberOfFaces())
+    auto regionResult = ValidateMeshTupleCount(dataStructure, pCADDataContainerNameValue, triGeom.getFacesRef(), triGeom.getFaceAttributeMatrix(), pRegionIdArrayPathValue, -62104);
+    if(regionResult.invalid())
     {
-      return MakePreflightErrorResult(-62104, fmt::format("Region Ids '{}' has {} tuples but the Triangle Geometry '{}' has {} faces. Select a face (triangle) array.",
-                                                          pRegionIdArrayPathValue.toString(), regionIdsCount->value, pCADDataContainerNameValue.toString(), triGeom.getNumberOfFaces()));
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(regionResult))};
     }
 
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pRegionIdArrayPathValue.getTargetName());

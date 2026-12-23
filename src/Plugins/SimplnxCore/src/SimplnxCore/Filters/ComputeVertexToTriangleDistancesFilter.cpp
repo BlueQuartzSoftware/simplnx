@@ -12,9 +12,8 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
-
-#include <array>
 
 using namespace nx::core;
 
@@ -110,17 +109,10 @@ IFilter::PreflightResult ComputeVertexToTriangleDistancesFilter::preflightImpl(c
 
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryDataPath);
   const auto& faces = triangleGeom.getFacesRef();
-  const auto& normals = dataStructure.getDataRefAs<Float64ArrayType>(pTriangleNormalsArrayDataPath);
-  const auto* faceDataPtr = triangleGeom.getFaceAttributeMatrix();
-  // A pending face list cannot hide a known disagreement with the face matrix.
-  const auto faceCount = faces.getNumberOfTuples();
-  const auto matrixCount = faceDataPtr != nullptr ? faceDataPtr->getNumberOfTuples() : std::nullopt;
-  const auto normalCount = normals.getNumberOfTuples();
-  if(CompareTupleCounts(std::array{faceCount, matrixCount, normalCount}) == ShapeComparison::Different)
+  auto normalsResult = ValidateMeshTupleCount(dataStructure, pTriangleGeometryDataPath, faces, triangleGeom.getFaceAttributeMatrix(), pTriangleNormalsArrayDataPath, k_NormalCountMismatch);
+  if(normalsResult.invalid())
   {
-    return MakePreflightErrorResult(k_NormalCountMismatch, fmt::format("Triangle Normals '{}' has {} tuples. Target Triangle Geometry '{}' requires {}. Select one normal per triangle.",
-                                                                       pTriangleNormalsArrayDataPath.toString(), FormatTupleCount(normalCount), pTriangleGeometryDataPath.toString(),
-                                                                       FormatTupleCount(faceCount.has_value() ? faceCount : matrixCount)));
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(normalsResult))};
   }
 
   Result<OutputActions> resultOutputActions;

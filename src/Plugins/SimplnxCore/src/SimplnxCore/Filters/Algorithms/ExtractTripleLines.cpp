@@ -322,7 +322,22 @@ Result<> ExtractTripleLines::operator()()
   }
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
   auto& tripleLineGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->triple_line_geometry_path);
-  const auto& faceLabelsRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_path).getDataStoreRef();
+  const auto& faceLabels = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_path);
+  const std::array requiredIds = {triangleGeom.getVerticesRef().getId(), triangleGeom.getFacesRef().getId(), faceLabels.getId()};
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  if(m_InputValues->source_node_types != nullptr)
+  {
+    auto nodes = ResolveTupleCount(m_InputValues->source_node_types->getNumberOfTuples(), "Node Types");
+    if(nodes.invalid())
+    {
+      return ConvertResult(std::move(nodes));
+    }
+  }
+  const auto& faceLabelsRef = faceLabels.getDataStoreRef();
   auto& numFeaturesRef = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->num_features_path).getDataStoreRef();
   const usize numVertices = triangleGeom.getNumberOfVertices();
   if(numVertices > k_MaxVertexCount)

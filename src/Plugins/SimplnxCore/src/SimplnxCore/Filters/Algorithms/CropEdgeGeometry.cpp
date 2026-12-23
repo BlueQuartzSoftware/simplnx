@@ -306,6 +306,26 @@ Result<> CropEdgeGeometry::operator()()
   }
   const usize numEdges = numEdgesResult.value();
 
+  // Every vertex and edge attribute is indexed when copying the retained elements.
+  std::vector<DataObject::IdType> requiredIds;
+  for(const auto* matrixPtr : {&srcVertexAttrMatrix, &srcEdgesAttrMatrix})
+  {
+    requiredIds.push_back(matrixPtr->getId());
+    for(const auto& [id, child] : *matrixPtr)
+    {
+      requiredIds.push_back(id);
+    }
+  }
+  if(m_InputValues->clear_feature_attribute_matrix && m_InputValues->renumber_features)
+  {
+    requiredIds.push_back(m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_attribute_matrix_path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   auto behavior = static_cast<BoundaryIntersectionBehavior>(m_InputValues->boundary_intersection_behavior);
 
   std::vector<usize> edgeSources;

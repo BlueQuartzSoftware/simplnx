@@ -62,12 +62,14 @@ The preflight value **Cleared Feature Data** lists the full paths of the arrays 
 
 Warning **-4041** lists the source paths of Attribute Matrices that this filter copies unchanged. The list excludes the registered Vertex and Edge Attribute Matrices and any Feature Attribute Matrix that the filter clears. Recompute Feature values in the listed matrices for the output geometry. Ensemble arrays retain their stored values. Recompute any Ensemble statistics that depend on the geometry's cells or elements.
 
+The filter copies vertex and edge data. Assign both a Vertex Attribute Matrix and an Edge Attribute Matrix to the input geometry before cropping. Either matrix can contain no arrays. A missing Vertex Attribute Matrix gives error **-67415**. A missing Edge Attribute Matrix gives error **-67416**.
+
 When Clear is on, the selected Feature Attribute Matrix must be a direct child of *Selected Edge Geometry*. It must not be the geometry's Edge or Vertex Attribute Matrix.
 
 - **-67411**: The Feature Attribute Matrix is not a direct child of the selected geometry. Select an Attribute Matrix that is a direct child of the geometry, or turn off 'Clear Feature Attribute Matrix'.
 - **-67412**: The selected matrix is the geometry's Edge or Vertex Attribute Matrix. Select the matrix that holds feature data, or turn Clear off.
 - **-67413**: With Renumber on, Edge Feature Ids must be in the selected geometry's Edge Attribute Matrix. Select the array from that matrix.
-- **-67414**: With Renumber on, Edge Feature Ids must have one tuple per edge. Select an array with the same tuple count as the edge count.
+- **-67414**: With Renumber on, Edge Feature Ids must have one tuple per edge. If the edge count depends on execution, preflight still checks the array against the known row count of the Edge Attribute Matrix. The filter checks the final counts before cropping.
 
 ## Examples
 In the following examples, an edge geometry with bounds (-1, 1), (-1, 1), (0, 1) is being used:

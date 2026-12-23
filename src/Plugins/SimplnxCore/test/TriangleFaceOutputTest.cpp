@@ -1,6 +1,8 @@
 #include "SimplnxCore/Filters/ComputeTriangleAreasFilter.hpp"
 #include "SimplnxCore/Filters/ComputeVertexToTriangleDistancesFilter.hpp"
+#include "SimplnxCore/Filters/ExtractTripleLinesFilter.hpp"
 #include "SimplnxCore/Filters/LabelTriangleGeometryFilter.hpp"
+#include "SimplnxCore/Filters/SliceTriangleGeometryFilter.hpp"
 #include "SimplnxCore/Filters/TriangleCentroidFilter.hpp"
 #include "SimplnxCore/Filters/TriangleDihedralAngleFilter.hpp"
 #include "SimplnxCore/Filters/TriangleNormalFilter.hpp"
@@ -13,6 +15,7 @@
 #include <catch2/catch.hpp>
 
 #include <array>
+#include <type_traits>
 
 using namespace nx::core;
 
@@ -500,5 +503,179 @@ TEST_CASE("SimplnxCore::Mesh consumers recheck a deferred face count before crea
     REQUIRE(result.result.errors().size() == 1);
     CHECK(result.result.errors().front().code == -34511);
     CHECK_FALSE(data.containsData(output));
+  }
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::Mesh comparisons: face data can precede the final connectivity", "[SimplnxCore][ExtractTripleLinesFilter][SliceTriangleGeometryFilter]", ExtractTripleLinesFilter,
+                   SliceTriangleGeometryFilter)
+{
+  DataStructure data;
+  TestType filter;
+  auto args = filter.getDefaultArguments();
+  const DataPath selected({"Selected"});
+  const DataPath output({"Output"});
+  constexpr bool k_Extract = std::is_same_v<TestType, ExtractTripleLinesFilter>;
+  constexpr int32 k_Mismatch = k_Extract ? -57402 : -62104;
+  if constexpr(k_Extract)
+  {
+    args.insertOrAssign(TestType::k_TriangleGeometryPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_FaceLabelsArrayPath_Key, selected);
+    args.insertOrAssign(TestType::k_CopyNodeTypes_Key, false);
+    args.insertOrAssign(TestType::k_CreatedTripleLineGeometryPath_Key, output);
+  }
+  else
+  {
+    args.insertOrAssign(TestType::k_TriangleGeometryDataPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_HaveRegionIds_Key, true);
+    args.insertOrAssign(TestType::k_RegionIdArrayPath_Key, selected);
+    args.insertOrAssign(TestType::k_OutputEdgeGeometryPath_Key, output);
+  }
+
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto faces = pending;
+  auto rows = TupleShapeType({1, 2});
+  bool attachMatrix = false;
+  bool mismatch = false;
+  SECTION("Pending list defers comparison until execution")
+  {
+  }
+  SECTION("Pending array defers comparison until execution")
+  {
+    faces = TupleShapeType({2});
+    rows = pending;
+  }
+  SECTION("A known face matrix and mismatched array must still fail")
+  {
+    attachMatrix = true;
+    mismatch = true;
+  }
+  SECTION("Known zero is a real constraint")
+  {
+    faces = TupleShapeType({0});
+    mismatch = true;
+  }
+  SECTION("Equal counts with different dimensions are compatible")
+  {
+    faces = TupleShapeType({2});
+  }
+  auto* meshPtr = CreateMesh(data, TupleShapeType({4}), faces);
+  if(attachMatrix)
+  {
+    auto* tablePtr = AttributeMatrix::Create(data, "Face Data", TupleShapeType({3}), meshPtr->getId());
+    REQUIRE(tablePtr != nullptr);
+    meshPtr->setFaceAttributeMatrix(*tablePtr);
+  }
+  const auto created = CreateArrayAction(DataType::int32, rows, {k_Extract ? 2ULL : 1ULL}, selected).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto preview = filter.preflight(data, args);
+  if(mismatch)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(preview.output_actions);
+    REQUIRE(preview.output_actions.errors().size() == 1);
+    CHECK(preview.output_actions.errors().front().code == k_Mismatch);
+    if constexpr(!k_Extract)
+    {
+      args.insertOrAssign(TestType::k_HaveRegionIds_Key, false);
+      const auto disabled = filter.preflight(data, args);
+      SIMPLNX_RESULT_REQUIRE_VALID(disabled.output_actions);
+    }
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  if(!faces.getNumberOfTuples().has_value() || !rows.getNumberOfTuples().has_value())
+  {
+    DataStructure unresolved = data;
+    const auto blocked = filter.execute(unresolved, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+    REQUIRE(blocked.result.errors().size() == 1);
+    CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+    CHECK(unresolved.getDataRefAs<TriangleGeom>(k_Mesh).getEdges() == nullptr);
+  }
+  if(!faces.getNumberOfTuples().has_value())
+  {
+    const auto resized = meshPtr->resizeFaceList(1);
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  }
+  else if(!rows.getNumberOfTuples().has_value())
+  {
+    auto* arrayPtr = data.getDataAs<Int32ArrayType>(selected);
+    REQUIRE(arrayPtr != nullptr);
+    const auto resized = arrayPtr->resizeTuples({1});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  }
+  else
+  {
+    return;
+  }
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == k_Mismatch);
+  CHECK_FALSE(data.containsData(output));
+}
+
+TEST_CASE("SimplnxCore::Mesh comparisons: optional Node Types use the vertex domain", "[SimplnxCore][ExtractTripleLinesFilter]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto* meshPtr = CreateMesh(data, pending, pending);
+  const DataPath labels({"Labels"});
+  const DataPath nodes({"Nodes"});
+  const auto labelsResult = CreateArrayAction(DataType::int32, pending, {2}, labels).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
+  const auto nodesResult = CreateArrayAction(DataType::int8, TupleShapeType({3}), {1}, nodes).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(nodesResult);
+  ExtractTripleLinesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ExtractTripleLinesFilter::k_TriangleGeometryPath_Key, k_Mesh);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_FaceLabelsArrayPath_Key, labels);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_NodeTypesArrayPath_Key, nodes);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_CopyNodeTypes_Key, true);
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  auto* tablePtr = AttributeMatrix::Create(data, "Vertex Data", TupleShapeType({4}), meshPtr->getId());
+  REQUIRE(tablePtr != nullptr);
+  meshPtr->setVertexAttributeMatrix(*tablePtr);
+  const auto mismatch = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(mismatch.output_actions);
+  REQUIRE(mismatch.output_actions.errors().size() == 1);
+  CHECK(mismatch.output_actions.errors().front().code == -57403);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_CopyNodeTypes_Key, false);
+  const auto disabled = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(disabled.output_actions);
+}
+
+TEST_CASE("SimplnxCore::Mesh comparisons: only enabled Node Types must resolve", "[SimplnxCore][ExtractTripleLinesFilter]")
+{
+  DataStructure data;
+  CreateMesh(data, TupleShapeType({0}), TupleShapeType({0}));
+  const DataPath labels({"Labels"});
+  const DataPath nodes({"Nodes"});
+  const auto labelsResult = CreateArrayAction(DataType::int32, TupleShapeType({0}), {2}, labels).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
+  const auto nodesResult = CreateArrayAction(DataType::int8, TupleShapeType::ExecutionDependent(), {1}, nodes).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(nodesResult);
+  ExtractTripleLinesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ExtractTripleLinesFilter::k_TriangleGeometryPath_Key, k_Mesh);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_FaceLabelsArrayPath_Key, labels);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_NodeTypesArrayPath_Key, nodes);
+  const bool copy = GENERATE(true, false);
+  args.insertOrAssign(ExtractTripleLinesFilter::k_CopyNodeTypes_Key, copy);
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  const auto executed = filter.execute(data, args);
+  if(copy)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(executed.result);
+    REQUIRE(executed.result.errors().size() == 1);
+    CHECK(executed.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   }
 }

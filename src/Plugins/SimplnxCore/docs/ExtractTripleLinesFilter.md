@@ -91,6 +91,11 @@ which edges are triple lines.
 - **Node Types** (only when *Copy Node Types* is on) -- produced by the same surface meshing filters.
   It must have one tuple for each vertex of the **Triangle Geometry**.
 
+Preflight compares the available counts for each input. For example, if the number of triangles
+depends on execution, the **Face Attribute Matrix** can still give the required number of **Face Labels**
+tuples. The filter checks the final counts before it reads the mesh. A mismatch gives error **-57402**
+for **Face Labels** or **-57403** for **Node Types** when *Copy Node Types* is on.
+
 ### Created Outputs
 
 The new **Edge Geometry** contains:

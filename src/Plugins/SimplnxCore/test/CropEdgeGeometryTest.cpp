@@ -12,7 +12,9 @@
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include <algorithm>
@@ -1296,4 +1298,68 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Reject another geometry element 
   CHECK(result.output_actions.errors()[0].message.find("OtherGeometry") != std::string::npos);
   CHECK(otherPtr->getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
+}
+
+TEST_CASE("SimplnxCore::Mesh comparisons: crop retains known edge constraints", "[SimplnxCore][CropEdgeGeometryFilter]")
+{
+  auto data = CreateFeatureCropFixture();
+  auto* meshPtr = data.getDataAs<EdgeGeom>(DataPath({"Edge"}));
+  REQUIRE(meshPtr != nullptr);
+  const DataPath path({"Edge", "Pending Edges"});
+  const auto action = CreateArrayAction(DataType::uint64, TupleShapeType::ExecutionDependent(), {2}, path);
+  const auto created = action.apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  meshPtr->setEdgeListId(data.getId(path));
+  CropEdgeGeometryFilter filter;
+  const auto enabled = MakeFeatureCropArgs(true, true);
+  const auto preview = filter.preflight(data, enabled);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  auto* idsPtr = data.getDataAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"}));
+  REQUIRE(idsPtr != nullptr);
+  const auto resized = idsPtr->resizeTuples({3});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto mismatch = filter.preflight(data, enabled);
+  SIMPLNX_RESULT_REQUIRE_INVALID(mismatch.output_actions);
+  REQUIRE(mismatch.output_actions.errors().size() == 1);
+  CHECK(mismatch.output_actions.errors().front().code == -67414);
+  const auto disabled = filter.preflight(data, MakeFeatureCropArgs(true, false));
+  SIMPLNX_RESULT_REQUIRE_VALID(disabled.output_actions);
+}
+
+TEST_CASE("SimplnxCore::Mesh comparisons: crop needs both attribute matrices", "[SimplnxCore][CropEdgeGeometryFilter]")
+{
+  auto data = CreateFeatureCropFixture();
+  auto* meshPtr = data.getDataAs<EdgeGeom>(DataPath({"Edge"}));
+  REQUIRE(meshPtr != nullptr);
+  const bool vertex = GENERATE(true, false);
+  if(vertex)
+  {
+    meshPtr->setVertexDataId({});
+  }
+  else
+  {
+    meshPtr->setEdgeDataId({});
+  }
+  const auto preview = CropEdgeGeometryFilter{}.preflight(data, MakeFeatureCropArgs(false, false));
+  SIMPLNX_RESULT_REQUIRE_INVALID(preview.output_actions);
+  REQUIRE(preview.output_actions.errors().size() == 1);
+  CHECK(preview.output_actions.errors().front().code == (vertex ? -67415 : -67416));
+}
+
+TEST_CASE("SimplnxCore::Mesh comparisons: crop resolves copied attributes before indexing", "[SimplnxCore][CropEdgeGeometryFilter]")
+{
+  auto data = CreateFeatureCropFixture();
+  auto* idsPtr = data.getDataAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"}));
+  REQUIRE(idsPtr != nullptr);
+  const auto pending = idsPtr->setDataStore(std::make_shared<unit_test::PendingDataStore<int32>>());
+  SIMPLNX_RESULT_REQUIRE_VALID(pending);
+  CropEdgeGeometryFilter filter;
+  const auto args = MakeFeatureCropArgs(true, GENERATE(true, false));
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(result.result.errors().front().message.find("FeatureIds") != std::string::npos);
 }

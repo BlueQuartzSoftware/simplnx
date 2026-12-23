@@ -12,7 +12,7 @@ Edges from neighboring triangles in a slice share their vertices, so each slice 
 
 Both the *Slice Spacing* and the *User Defined Range* values are specified in the same physical units as the input **Triangle Geometry** coordinates (for example, microns if the mesh is in microns). The computed slice area and perimeter are likewise reported in those physical units (squared, for area). *Slice Spacing* must be finite and greater than zero. A Triangle Geometry with no triangles passes preflight. If it still has no triangles at execution, the filter succeeds with warning -62105 and produces an empty Edge Geometry with zero slices.
 
-Additionally, if the input **Triangle Geometry** is labeled with an identifier array (such as different regions or features), the user may select this array and the resulting edges will inherit these identifiers. The *Region Ids* array must have one value per triangle.
+Turn on *Have Region Ids* to copy each triangle's region identifier to the edges that the slice creates from that triangle. Select one *Region Ids* value per triangle. If the triangle count depends on execution, preflight still checks the array against the row count of the **Face Attribute Matrix** when that count is available. The filter checks the final counts before slicing. A mismatch gives error **-62104**.
 
 ## Example Output
 

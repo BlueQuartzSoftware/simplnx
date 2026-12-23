@@ -5,6 +5,8 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Utilities/GeometryUtilities.hpp"
 
+#include <vector>
+
 using namespace nx::core;
 
 // -----------------------------------------------------------------------------
@@ -29,17 +31,26 @@ const std::atomic_bool& SliceTriangleGeometry::getCancel()
 Result<> SliceTriangleGeometry::operator()()
 {
   auto& triangle = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->cad_data_container_name);
+  std::vector<DataObject::IdType> requiredIds = {triangle.getVerticesRef().getId(), triangle.getFacesRef().getId()};
+  AbstractDataStore<int32>* triRegionIdPtr = nullptr;
+  if(m_InputValues->have_region_ids)
+  {
+    auto& regionIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->region_id_array_path);
+    requiredIds.push_back(regionIds.getId());
+    triRegionIdPtr = regionIds.getDataStore();
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   Result<> edgesResult = triangle.findEdges(true);
   if(edgesResult.invalid())
   {
     return edgesResult;
   }
 
-  AbstractDataStore<int32>* triRegionIdPtr = nullptr;
-  if(m_InputValues->have_region_ids)
-  {
-    triRegionIdPtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->region_id_array_path)->getDataStore();
-  }
   float zStart = m_InputValues->zstart;
   float zEnd = m_InputValues->zend;
 
