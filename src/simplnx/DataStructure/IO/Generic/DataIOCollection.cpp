@@ -1,7 +1,11 @@
 #include "DataIOCollection.hpp"
 
+#include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
+
 #include <algorithm>
 #include <cassert>
+#include <exception>
 #include <utility>
 #include <vector>
 
@@ -73,11 +77,21 @@ void DataIOCollection::endReplacement(bool renamed) noexcept
 WarningCollectionType DataIOCollection::reattach(const DataStructure& data, const WrittenObjectPathsType& paths, const std::filesystem::path& file, const FileIdentity& target,
                                                  const FileIdentity& finalIdentity)
 {
+  // The file is already replaced, so one manager's exception must not stop the others or the rest of the save.
+  constexpr int32 k_ReattachFailed = -93815;
   WarningCollectionType warnings;
   for(const auto& manager : m_HeldManagers)
   {
-    auto issues = manager->onReattach(data, paths, file, target, finalIdentity);
-    warnings.insert(warnings.end(), std::make_move_iterator(issues.begin()), std::make_move_iterator(issues.end()));
+    try
+    {
+      auto issues = manager->onReattach(data, paths, file, target, finalIdentity);
+      warnings.insert(warnings.end(), std::make_move_iterator(issues.begin()), std::make_move_iterator(issues.end()));
+    } catch(const std::exception& exception)
+    {
+      warnings.push_back(
+          {.code = k_ReattachFailed,
+           .message = fmt::format("The '{}' arrays that read '{}' could not be updated: {}. Run the pipeline again before you use them.", manager->formatName(), file, exception.what())});
+    }
   }
   return warnings;
 }

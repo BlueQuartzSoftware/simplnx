@@ -62,6 +62,7 @@
 #include <mutex>
 #include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -2644,6 +2645,82 @@ TEST_CASE("DREAM3D::WriteFile passes every written path to the registered manage
   const auto pairsCounts = sample.openDataset("Pairs").readStringAttribute("Linked NumNeighbors Dataset");
   SIMPLNX_RESULT_REQUIRE_VALID(pairsCounts);
   CHECK(pairsCounts.value() == "PairCounts");
+}
+
+TEST_CASE("DREAM3D::WriteFile reports a manager's reattach exception as a warning", "[simplnx][DataStructureWriter][DataIOCollection]")
+{
+  // The collection calls managers in name order, so the throwing manager runs first.
+  class ThrowingManager : public IDataIOManager
+  {
+  public:
+    std::string formatName() const override
+    {
+      return "ReattachTestA";
+    }
+
+    WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPathsType& /*paths*/, const fs::path& /*file*/, const FileIdentity& /*target*/,
+                                     const FileIdentity& /*finalIdentity*/) override
+    {
+      if(active)
+      {
+        throw std::runtime_error("injected failure");
+      }
+      return {};
+    }
+
+    bool active = true;
+  };
+
+  class CallCounter : public IDataIOManager
+  {
+  public:
+    std::string formatName() const override
+    {
+      return "ReattachTestB";
+    }
+
+    WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPathsType& /*paths*/, const fs::path& /*file*/, const FileIdentity& /*target*/,
+                                     const FileIdentity& /*finalIdentity*/) override
+    {
+      ++calls;
+      return {};
+    }
+
+    int32 calls = 0;
+  };
+
+  const auto throwing = std::make_shared<ThrowingManager>();
+  const auto counter = std::make_shared<CallCounter>();
+  const auto deactivate = MakeScopeGuard([&throwing]() noexcept { throwing->active = false; });
+  auto& collection = Application::GetOrCreateInstance()->getIOCollection();
+  const auto throwingAdded = collection.addIOManager(throwing);
+  SIMPLNX_RESULT_REQUIRE_VALID(throwingAdded);
+  const auto counterAdded = collection.addIOManager(counter);
+  SIMPLNX_RESULT_REQUIRE_VALID(counterAdded);
+  const auto directory = GetDataDir() / "ReattachException";
+  const auto cleanup = MakeScopeGuard([&directory]() noexcept {
+    std::error_code error;
+    fs::remove_all(directory, error);
+  });
+  fs::create_directories(directory);
+  const auto path = directory / "output.dream3d";
+  const auto sidecar = directory / "output.xdmf";
+  std::ofstream(path) << "old";
+  std::ofstream(sidecar) << "old";
+  DataStructure data;
+  auto* arrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {1}, {1});
+  REQUIRE(arrayPtr != nullptr);
+
+  const auto result = dream3d::WriteFile(path, data, {}, true);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(result.warnings().size() == 1);
+  CHECK(result.warnings().front().code == -93815);
+  CHECK_THAT(result.warnings().front().message, Catch::Matchers::Contains("injected failure"));
+  CHECK(counter->calls == 1);
+  CHECK(hdf5::H5FileIO::ReadFile(path).isValid());
+  std::string sidecarText;
+  std::ifstream(sidecar) >> sidecarText;
+  CHECK(sidecarText != "old");
 }
 
 #ifndef _WIN32

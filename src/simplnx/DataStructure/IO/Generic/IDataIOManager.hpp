@@ -208,6 +208,9 @@ public:
    * @brief Prepare readers of the identified file for replacement. An error stops the save.
    * Keep any locks until onReplacementEnd(), which also runs if this method fails.
    * The path is absolute. On volumes without stable IDs, match readers by canonical path.
+   *
+   * This runs on the thread that commits the save. A manager that must keep the file, for example a recovery file
+   * that its own readers still read, refuses by returning an error; the save then leaves the file unchanged.
    * @pre No replacement hook may start another atomic commit.
    */
   virtual Result<> onReplacementBegin(const std::filesystem::path& /*path*/, const FileIdentity& /*target*/)
@@ -215,7 +218,13 @@ public:
     return {};
   }
 
-  /** @brief Release readers after a replacement attempt. The flag reports whether the rename succeeded. */
+  /**
+   * @brief Release readers after a replacement attempt. The flag reports whether the rename succeeded.
+   *
+   * After a failed rename the old file is unchanged, but this method cannot report an error. A reader that was closed
+   * in onReplacementBegin() reopens the file when it next reads, compares the identity of the file it opened with the
+   * target, and reports a stale-file error on a mismatch.
+   */
   virtual void onReplacementEnd(bool /*renamed*/) noexcept
   {
   }
@@ -229,6 +238,14 @@ public:
    * replace it in between. Compare the identity of the handle you open for reading with finalIdentity, using
    * FileIdentity::FromHdf5() and FileIdentity::sameFileAndContents(), before you read any layout or dataset from it.
    * On a mismatch, leave the readers detached and report a warning.
+   *
+   * paths lists the importable objects of a normal DREAM3D save. Find a NeighborList's counts dataset through the
+   * list dataset's "Linked NumNeighbors Dataset" attribute, as the importer does: a DREAM3D 6 file or a copied list
+   * can share one counts dataset with another object. Compare those counts with the counts the reader holds, and on
+   * a mismatch leave the reader detached and report a warning. Recovery files are never reattached, because their
+   * out-of-core datasets are placeholders.
+   *
+   * An exception from this method is reported as warning -93815, and the save goes on.
    */
   virtual WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPathsType& /*paths*/, const std::filesystem::path& /*file*/, const FileIdentity& /*target*/,
                                            const FileIdentity& /*finalIdentity*/)
