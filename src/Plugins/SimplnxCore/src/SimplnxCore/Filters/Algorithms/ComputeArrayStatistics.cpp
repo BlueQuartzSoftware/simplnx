@@ -3077,16 +3077,9 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
       {
         return result;
       }
-      if(selected.size() % 2 == 0)
-      {
-        // The lower partition is unsorted. Its largest value is the other middle element.
-        const T lower = *std::max_element(selected.begin(), middle, less);
-        statistics.median = static_cast<float32>((static_cast<float64>(lower) + static_cast<float64>(*middle)) * 0.5);
-      }
-      else
-      {
-        statistics.median = static_cast<float32>(*middle);
-      }
+      // For an even count the lower partition is unsorted. Its largest value is the other middle element.
+      const T lower = selected.size() % 2 == 0 ? *std::max_element(selected.begin(), middle, less) : *middle;
+      statistics.median = statistics_calculations::MedianFromMiddleValues(lower, *middle);
       return result;
     }
     std::sort(selected.begin(), selected.end(), less);

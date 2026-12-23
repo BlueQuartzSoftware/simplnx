@@ -2726,6 +2726,23 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines on gen
   }
 }
 
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: resident median selection averages the 64-bit extremes", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  Application::GetOrCreateInstance();
+  const auto scenarios = unit_test::SelectAlgorithmTestScenariosForInMemoryStores();
+  if(std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore) == scenarios.cend())
+  {
+    SUCCEED("The resident selection is omitted by the OutOfCoreOnly selection.");
+    return;
+  }
+  // Median alone selects the middle values without sorting; the other order statistics take the sorted path.
+  unit_test::AlgorithmTestScope scope(unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore);
+  const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+  const auto actual =
+      RunWholeArrayCase<int64>(execute, {std::numeric_limits<int64>::min(), std::numeric_limits<int64>::max()}, WholeArrayMask::None, true, false, BoolBytes::Canonical, {true, false, false});
+  REQUIRE(actual.median == -0.5F);
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines count non-canonical Boolean bytes once", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
   Application::GetOrCreateInstance();
