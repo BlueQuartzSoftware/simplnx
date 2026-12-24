@@ -1262,7 +1262,7 @@ TEST_CASE("Copy DataStore", "DataArray")
   usize size = dataStore.getSize();
   for(usize i = 0; i < size; i++)
   {
-    dataStore[i] = i;
+    dataStore[i] = static_cast<int32>(i);
   }
 
   DataStore<int32> dataStore2(tupleShape, componentShape, 5);

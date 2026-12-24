@@ -144,11 +144,11 @@ public:
                                float32& totalFeatureCheckVolume, const AbstractDataStore<float>& parentVolumesRef, std::vector<float32>& checkedFeatureVolumes,
                                AbstractDataStore<int>& outCheckedFeaturesRef)
   {
-    const usize numNeighbors = neighborList.getListSize(currentFeatureId);
+    const usize numNeighbors = neighborList.getListSize(static_cast<int32>(currentFeatureId));
     for(int32 neighborIdx = 0; neighborIdx < numNeighbors; neighborIdx++)
     {
       bool ok = false;
-      int32 neighborId = neighborList.getValue(currentFeatureId, neighborIdx, ok);
+      int32 neighborId = neighborList.getValue(static_cast<int32>(currentFeatureId), neighborIdx, ok);
       if(!ok) // If trying to retrieve the value fails for some reason. This should never happen.
       {
         return;

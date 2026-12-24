@@ -128,7 +128,7 @@ DynamicTableParameter::ValueType ConvertRotationMatrixToTable(const Eigen::Matri
   {
     for(usize col = 0; col < 3; col++)
     {
-      table[row][col] = matrix(row, col);
+      table[row][col] = matrix(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(col));
     }
   }
   table[3][3] = 1.0;

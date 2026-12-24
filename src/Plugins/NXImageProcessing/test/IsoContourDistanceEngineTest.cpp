@@ -675,9 +675,9 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: radial sign + finiteness
     {
       for(usize x = 0; x < k_D; ++x)
       {
-        const float64 dxc = x - c;
-        const float64 dyc = y - c;
-        const float64 dzc = z - c;
+        const float64 dxc = static_cast<float64>(x) - c;
+        const float64 dyc = static_cast<float64>(y) - c;
+        const float64 dzc = static_cast<float64>(z) - c;
         field[FlatIndex(x, y, z, k_D, k_D)] = static_cast<float32>(std::sqrt(dxc * dxc + dyc * dyc + dzc * dzc));
       }
     }

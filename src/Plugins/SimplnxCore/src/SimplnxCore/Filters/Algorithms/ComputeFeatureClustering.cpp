@@ -42,7 +42,7 @@ std::vector<float32> GenerateRandomDistribution(float32 minDistance, float32 max
 
   const usize totalPoints = xPoints * yPoints * zPoints;
 
-  const float32 stepSize = (maxDistance - minDistance) / numBins;
+  const float32 stepSize = (maxDistance - minDistance) / static_cast<float32>(numBins);
   const float32 maxBoxDistance = sqrtf((boxDims[0] * boxDims[0]) + (boxDims[1] * boxDims[1]) + (boxDims[2] * boxDims[2]));
   const auto currentNumBins = static_cast<usize>(ceil((maxBoxDistance - minDistance) / stepSize));
 
@@ -55,15 +55,15 @@ std::vector<float32> GenerateRandomDistribution(float32 minDistance, float32 max
 
   for(usize i = 0; i < k_LargeNumber; i++)
   {
-    const auto featureOwnerIdx = static_cast<usize>(distribution(generator) * totalPoints);
+    const auto featureOwnerIdx = static_cast<usize>(distribution(generator) * static_cast<float64>(totalPoints));
 
     const usize column = featureOwnerIdx % xPoints;
     const usize row = (featureOwnerIdx / xPoints) % yPoints;
     const usize plane = featureOwnerIdx / (xPoints * yPoints);
 
-    const auto xc = static_cast<float32>(column * boxRes[0]);
-    const auto yc = static_cast<float32>(row * boxRes[1]);
-    const auto zc = static_cast<float32>(plane * boxRes[2]);
+    const auto xc = static_cast<float32>(static_cast<float32>(column) * boxRes[0]);
+    const auto yc = static_cast<float32>(static_cast<float32>(row) * boxRes[1]);
+    const auto zc = static_cast<float32>(static_cast<float32>(plane) * boxRes[2]);
 
     randomCentroids[3 * i] = xc;
     randomCentroids[3 * i + 1] = yc;
@@ -203,9 +203,9 @@ Result<> ComputeFeatureClustering::operator()()
   SizeVec3Type dims = imageGeometry.getDimensions();
   FloatVec3Type spacing = imageGeometry.getSpacing();
 
-  const float32 sizeX = dims[0] * spacing[0];
-  const float32 sizeY = dims[1] * spacing[1];
-  const float32 sizeZ = dims[2] * spacing[2];
+  const float32 sizeX = static_cast<float32>(dims[0]) * spacing[0];
+  const float32 sizeY = static_cast<float32>(dims[1]) * spacing[1];
+  const float32 sizeZ = static_cast<float32>(dims[2]) * spacing[2];
 
   // The random reference uses the physical ImageGeom extent and spacing.
   const std::array<float32, 3> boxDims = {sizeX, sizeY, sizeZ};
@@ -270,7 +270,7 @@ Result<> ComputeFeatureClustering::operator()()
     }
   }
 
-  const float32 stepSize = (max - min) / m_InputValues->number_of_bins;
+  const float32 stepSize = (max - min) / static_cast<float32>(m_InputValues->number_of_bins);
 
   minMaxDistancesStore[(static_cast<usize>(m_InputValues->phase_number) * 2)] = max;
   minMaxDistancesStore[(m_InputValues->phase_number * 2) + 1] = min;
@@ -293,7 +293,7 @@ Result<> ComputeFeatureClustering::operator()()
         for(usize j = 0; j < clusters[i].size(); j++)
         {
           ensemble = featurePhasesCache[i];
-          bin = (clusters[i][j] - min) / stepSize;
+          bin = static_cast<int32>((clusters[i][j] - min) / stepSize);
           if(bin >= m_InputValues->number_of_bins)
           {
             bin = m_InputValues->number_of_bins - 1;
@@ -316,7 +316,7 @@ Result<> ComputeFeatureClustering::operator()()
         for(usize j = 0; j < clusters[i].size(); j++)
         {
           ensemble = featurePhasesCache[i];
-          bin = (clusters[i][j] - min) / stepSize;
+          bin = static_cast<int32>((clusters[i][j] - min) / stepSize);
           if(bin >= m_InputValues->number_of_bins)
           {
             bin = m_InputValues->number_of_bins - 1;
@@ -327,14 +327,10 @@ Result<> ComputeFeatureClustering::operator()()
     }
   }
 
-  const float32 maxBoxDistance = sqrtf((sizeX * sizeX) + (sizeY * sizeY) + (sizeZ * sizeZ));
-  const int32 currentNumBins = ceilf((maxBoxDistance - min) / (stepSize));
-
-  randomRDF.resize(currentNumBins + 1);
   randomRDF = GenerateRandomDistribution(min, max, m_InputValues->number_of_bins, boxDims, boxRes, m_InputValues->seed_value);
 
   // Scale the random reference to the selected phase pair count.
-  const float32 normFactor = totalPptFeatures * (totalPptFeatures - 1);
+  const float32 normFactor = static_cast<float32>(totalPptFeatures * (totalPptFeatures - 1));
   std::ranges::transform(randomRDF, randomRDF.begin(), [normFactor](float32 value) { return value * normFactor; });
 
   for(usize i = 0; i < m_InputValues->number_of_bins; i++)

@@ -851,26 +851,26 @@ Result<> HierarchicalSmooth::operator()()
   MeshnodeType vertices(3, numVertices);
   for(IGeometry::MeshIndexType i = 0; i < numVertices; i++)
   {
-    vertices(0, i) = static_cast<double>(verticesRef[3 * i + 0]);
-    vertices(1, i) = static_cast<double>(verticesRef[3 * i + 1]);
-    vertices(2, i) = static_cast<double>(verticesRef[3 * i + 2]);
+    vertices(0, static_cast<Eigen::Index>(i)) = static_cast<double>(verticesRef[3 * i + 0]);
+    vertices(1, static_cast<Eigen::Index>(i)) = static_cast<double>(verticesRef[3 * i + 1]);
+    vertices(2, static_cast<Eigen::Index>(i)) = static_cast<double>(verticesRef[3 * i + 2]);
   }
 
   // trimesh is N x 3 (each row is a triangle with 3 vertex indices)
   TrimeshType faces(numFaces, 3);
   for(IGeometry::MeshIndexType i = 0; i < numFaces; i++)
   {
-    faces(i, 0) = static_cast<int>(facesRef[3 * i + 0]);
-    faces(i, 1) = static_cast<int>(facesRef[3 * i + 1]);
-    faces(i, 2) = static_cast<int>(facesRef[3 * i + 2]);
+    faces(static_cast<Eigen::Index>(i), 0) = static_cast<int>(facesRef[3 * i + 0]);
+    faces(static_cast<Eigen::Index>(i), 1) = static_cast<int>(facesRef[3 * i + 1]);
+    faces(static_cast<Eigen::Index>(i), 2) = static_cast<int>(facesRef[3 * i + 2]);
   }
 
   // facelabel is N x 2
   FacelabelType fLabels(numFaces, 2);
   for(IGeometry::MeshIndexType i = 0; i < numFaces; i++)
   {
-    fLabels(i, 0) = static_cast<int>(faceLabelsRef[2 * i + 0]);
-    fLabels(i, 1) = static_cast<int>(faceLabelsRef[2 * i + 1]);
+    fLabels(static_cast<Eigen::Index>(i), 0) = static_cast<int>(faceLabelsRef[2 * i + 0]);
+    fLabels(static_cast<Eigen::Index>(i), 1) = static_cast<int>(faceLabelsRef[2 * i + 1]);
   }
 
   // nodetype is N x 1
@@ -878,7 +878,7 @@ Result<> HierarchicalSmooth::operator()()
   for(IGeometry::MeshIndexType i = 0; i < numVertices; i++)
   {
     // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
-    nType(i) = static_cast<int>(nodeTypeRef[i]);
+    nType(static_cast<Eigen::Index>(i)) = static_cast<int>(nodeTypeRef[i]);
   }
 
   // Initialize solver and run (move Eigen matrices to avoid copies)
@@ -900,9 +900,9 @@ Result<> HierarchicalSmooth::operator()()
   m_MessageHandler.sendInfoMessage("Writing smoothed vertices back to geometry...");
   for(IGeometry::MeshIndexType i = 0; i < numVertices; i++)
   {
-    verticesRef[3 * i + 0] = static_cast<float32>(vs.node_smooth(0, i));
-    verticesRef[3 * i + 1] = static_cast<float32>(vs.node_smooth(1, i));
-    verticesRef[3 * i + 2] = static_cast<float32>(vs.node_smooth(2, i));
+    verticesRef[3 * i + 0] = static_cast<float32>(vs.node_smooth(0, static_cast<Eigen::Index>(i)));
+    verticesRef[3 * i + 1] = static_cast<float32>(vs.node_smooth(1, static_cast<Eigen::Index>(i)));
+    verticesRef[3 * i + 2] = static_cast<float32>(vs.node_smooth(2, static_cast<Eigen::Index>(i)));
   }
 
   return {};

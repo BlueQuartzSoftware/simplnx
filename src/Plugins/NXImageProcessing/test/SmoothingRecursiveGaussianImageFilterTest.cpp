@@ -101,16 +101,17 @@ template <class T>
 std::vector<T> MakeRadial(usize dx, usize dy, usize dz)
 {
   std::vector<T> f(dx * dy * dz);
-  const double cx = (dx - 1) / 2.0;
-  const double cy = (dy - 1) / 2.0;
-  const double cz = (dz - 1) / 2.0;
+  const double cx = static_cast<float64>(dx - 1) / 2.0;
+  const double cy = static_cast<float64>(dy - 1) / 2.0;
+  const double cz = static_cast<float64>(dz - 1) / 2.0;
   for(usize z = 0; z < dz; ++z)
   {
     for(usize y = 0; y < dy; ++y)
     {
       for(usize x = 0; x < dx; ++x)
       {
-        const double r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz);
+        const double r2 = (static_cast<float64>(x) - cx) * (static_cast<float64>(x) - cx) + (static_cast<float64>(y) - cy) * (static_cast<float64>(y) - cy) +
+                          (static_cast<float64>(z) - cz) * (static_cast<float64>(z) - cz);
         f[rt::FlatIndex(x, y, z, dx, dy)] = static_cast<T>(100.0 * std::exp(-r2 / 8.0));
       }
     }

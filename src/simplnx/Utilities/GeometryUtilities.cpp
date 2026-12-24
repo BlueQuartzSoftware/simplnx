@@ -45,7 +45,7 @@ void geometry_utilities::FindUniqueIdsImpl::convert(size_t start, size_t end) co
           size_t node2 = m_NodesInBin[i][k];
           if(m_VertexStore[node1 * 3] == m_VertexStore[node2 * 3] && m_VertexStore[node1 * 3 + 1] == m_VertexStore[node2 * 3 + 1] && m_VertexStore[node1 * 3 + 2] == m_VertexStore[node2 * 3 + 2])
           {
-            m_UniqueIds[node2] = node1;
+            m_UniqueIds[node2] = static_cast<int64>(node1);
           }
         }
       }

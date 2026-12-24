@@ -157,8 +157,8 @@ Result<> IterativeClosestPoint::operator()()
       dynTargetPtr[3 * j + 2] = targetStore[3 * identifier + 2];
     }
 
-    Eigen::Map<PointCloudType> moving(movingCopyPtr, 3, numMovingVerts);
-    Eigen::Map<PointCloudType> target(dynTargetPtr, 3, numMovingVerts);
+    Eigen::Map<PointCloudType> moving(movingCopyPtr, 3, static_cast<Eigen::Index>(numMovingVerts));
+    Eigen::Map<PointCloudType> target(dynTargetPtr, 3, static_cast<Eigen::Index>(numMovingVerts));
 
     UmeyamaTransformType transform = Eigen::umeyama(moving, target, false);
 

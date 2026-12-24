@@ -286,7 +286,7 @@ Result<> FillBadDataCCL::phaseOneCCL(Int32AbstractDataStoreType& featureIdsStore
 
     // Clear current slice in rolling label buffer for this z
     const usize curOff = (z % 2) * sliceSize;
-    std::fill(labelBuffer.begin() + curOff, labelBuffer.begin() + curOff + sliceSize, 0);
+    std::fill(labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff), labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff) + static_cast<std::ptrdiff_t>(sliceSize), 0);
     const usize prevOff = ((z + 1) % 2) * sliceSize;
 
     for(usize y = 0; y < static_cast<usize>(dims[1]); y++)

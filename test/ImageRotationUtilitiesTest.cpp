@@ -280,8 +280,8 @@ TEST_CASE("ImageRotationUtilities: Ordinary angle compatibility", "[simplnx][Ima
 {
   const auto matrix = image_rotation_utilities::GenerateRotationTransformationMatrix({1, 1, 1, 36000});
   const float32 radians = 36000.0f * constants::k_PiOver180F;
-  const float32 cosine = cos(radians);
-  const float32 sine = sin(radians);
+  const float32 cosine = static_cast<float32>(cos(radians));
+  const float32 sine = static_cast<float32>(sin(radians));
   const float32 unit = FloatVec3Type{1, 1, 1}.normalize()[0];
   image_rotation_utilities::Matrix4fRType previous = image_rotation_utilities::Matrix4fRType::Identity();
   for(usize row = 0; row < 3; ++row)
@@ -293,7 +293,7 @@ TEST_CASE("ImageRotationUtilities: Ordinary angle compatibility", "[simplnx][Ima
       {
         rotationTerm = (row + 1) % 3 == col ? -unit * sine : unit * sine;
       }
-      previous(row, col) = unit * unit * (1 - cosine) + rotationTerm;
+      previous(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(col)) = unit * unit * (1 - cosine) + rotationTerm;
     }
   }
   CHECK((matrix - previous).cwiseAbs().maxCoeff() < 2e-6f);

@@ -128,7 +128,7 @@ void PopulateAveragesDisabledFixture(FixtureData& td)
   {
     (*td.feature_phases)[featureIdx] = featurePhases[featureIdx];
     SetAvgQuat(td, featureIdx, QuatFromPhi1Deg(phi1Degrees[featureIdx]));
-    td.neighbor_list->setList(featureIdx, std::vector<int32>{});
+    td.neighbor_list->setList(static_cast<int32>(featureIdx), std::vector<int32>{});
   }
   (*td.crystal_structures)[1] = ebsdlib::CrystalStructure::Cubic_High;
   (*td.crystal_structures)[2] = ebsdlib::CrystalStructure::Hexagonal_High;

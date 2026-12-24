@@ -1289,7 +1289,7 @@ TEST_CASE("DataStoreTest")
   {
     for(usize i = 0; i < store.getSize(); i++)
     {
-      store[i] = i + 1;
+      store[i] = static_cast<int32>(i + 1);
     }
     int32 x = 1;
     for(usize i = 0; i < store.getSize(); i++)
@@ -1342,7 +1342,7 @@ TEST_CASE("DataArrayTest")
     {
       for(usize i = 0; i < dataArrPtr->getSize(); i++)
       {
-        (*dataArrPtr)[i] = i + 1;
+        (*dataArrPtr)[i] = static_cast<int32>(i + 1);
       }
       int32 x = 1;
       for(usize i = 0; i < dataArrPtr->getSize(); i++)

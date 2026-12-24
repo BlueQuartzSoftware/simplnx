@@ -568,7 +568,7 @@ private:
                 q2[3] = neighborSlice.quats[q2Idx + 3];
 
                 ebsdlib::AxisAngleDType axisAngle = orientationOps[laueClass]->calculateMisorientation(q1, q2);
-                totalMisorientation += (axisAngle[3] * nx::core::constants::k_180OverPiF);
+                totalMisorientation = static_cast<float32>(totalMisorientation + (axisAngle[3] * nx::core::constants::k_180OverPiF));
                 numVoxel++;
               }
 
@@ -884,7 +884,7 @@ Result<> ExecuteBlockCache(DataStructure& dataStructure, const ComputeKernelAvgM
                   q2[3] = neighborBlock.quats[q2Idx + 3];
 
                   ebsdlib::AxisAngleDType axisAngle = orientationOps[laueClass]->calculateMisorientation(q1, q2);
-                  totalMisorientation += (axisAngle[3] * nx::core::constants::k_180OverPiF);
+                  totalMisorientation = static_cast<float32>(totalMisorientation + (axisAngle[3] * nx::core::constants::k_180OverPiF));
                   numVoxel++;
                 }
               }

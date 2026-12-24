@@ -111,7 +111,7 @@ struct IdentifySampleFunctor
             }
             if(static_cast<int64>(currentVList.size()) >= biggestBlock)
             {
-              biggestBlock = currentVList.size();
+              biggestBlock = static_cast<int64>(currentVList.size());
               sample.assign(totalPoints, false);
               for(int64 j = 0; j < biggestBlock; j++)
               {

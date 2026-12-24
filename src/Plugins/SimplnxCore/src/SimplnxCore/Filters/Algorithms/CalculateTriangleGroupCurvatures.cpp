@@ -62,7 +62,7 @@ std::shared_ptr<Float64DataStoreType> ExtractPatchData(int64_t triId, FindNRingN
 
   for(auto iter = triPatch.begin(); iter != triPatch.end();)
   {
-    int64_t t = *iter;
+    int64_t t = static_cast<int64_t>(*iter);
 
     if(std::isnan(data[t * 3]) || std::isnan(data[t * 3 + 1]) || std::isnan(data[t * 3 + 2]))
     {
@@ -92,8 +92,9 @@ std::shared_ptr<Float64DataStoreType> ExtractPatchData(int64_t triId, FindNRingN
   ++i;
   triPatch.erase(triId);
 
-  for(int64_t t : triPatch)
+  for(const auto faceId : triPatch)
   {
+    const int64_t t = static_cast<int64_t>(faceId);
     extractedData->setComponent(i, 0, data[t * 3]);
     extractedData->setComponent(i, 1, data[t * 3 + 1]);
     extractedData->setComponent(i, 2, data[t * 3 + 2]);
@@ -304,18 +305,18 @@ void CalculateTriangleGroupCurvatures::operator()() const
         const float64 y = tangentV.dot(offset);
         const float64 z = normal.dot(offset);
 
-        a(m) = 0.5 * x * x;            // 1/2 x^2
-        a(m + rows) = x * y;           // x*y
-        a(m + rows * 2) = 0.5 * y * y; // 1/2 y^2
+        a(static_cast<Eigen::Index>(m)) = 0.5 * x * x;            // 1/2 x^2
+        a(static_cast<Eigen::Index>(m + rows)) = x * y;           // x*y
+        a(static_cast<Eigen::Index>(m + rows * 2)) = 0.5 * y * y; // 1/2 y^2
         if(m_UseNormalsForCurveFitting)
         {
-          a(m + rows * 3) = x * x * x;
-          a(m + rows * 4) = x * x * y;
-          a(m + rows * 5) = x * y * y;
-          a(m + rows * 6) = y * y * y;
+          a(static_cast<Eigen::Index>(m + rows * 3)) = x * x * x;
+          a(static_cast<Eigen::Index>(m + rows * 4)) = x * x * y;
+          a(static_cast<Eigen::Index>(m + rows * 5)) = x * y * y;
+          a(static_cast<Eigen::Index>(m + rows * 6)) = y * y * y;
         }
-        b[m] = z; // The Z Values
-        if(m != 0 && !a.row(m).isZero(0.0))
+        b[static_cast<Eigen::Index>(m)] = z; // The Z Values
+        if(m != 0 && !a.row(static_cast<Eigen::Index>(m)).isZero(0.0))
         {
           ++usableRows;
         }

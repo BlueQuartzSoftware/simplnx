@@ -49,10 +49,10 @@ void ComputeMisorientation(const ebsdlib::QuatD& q1, const ebsdlib::QuatD& q2, f
   const ebsdlib::AxisAngleDType axisAngle = orientationOps[currentLaueIndex]->calculateMisorientation(q1, q2);
 
   const usize outputOffset = tupleIdx * k_OutputComponents;
-  outputMisorientations[outputOffset] = axisAngle[0];
-  outputMisorientations[outputOffset + 1] = axisAngle[1];
-  outputMisorientations[outputOffset + 2] = axisAngle[2];
-  outputMisorientations[outputOffset + 3] = axisAngle[3] * nx::core::constants::k_180OverPiD;
+  outputMisorientations[outputOffset] = static_cast<float32>(axisAngle[0]);
+  outputMisorientations[outputOffset + 1] = static_cast<float32>(axisAngle[1]);
+  outputMisorientations[outputOffset + 2] = static_cast<float32>(axisAngle[2]);
+  outputMisorientations[outputOffset + 3] = static_cast<float32>(axisAngle[3] * nx::core::constants::k_180OverPiD);
 }
 
 /**

@@ -558,7 +558,7 @@ void CheckPackedBinaryMorphologyBlock(const SizeVec3Type& boundDims, usize stage
   constexpr uint8 k_Background = 0;
   const usize planeValues = boundDims[0] * boundDims[1];
   const std::vector<uint8> input = MakeBinaryPattern<uint8>(boundDims[0], boundDims[1], boundDims[2]);
-  const std::vector<uint8> stagedInput(input.cbegin() + stagedZLo * planeValues, input.cbegin() + (stagedZLo + stagedDepth) * planeValues);
+  const std::vector<uint8> stagedInput(input.cbegin() + static_cast<std::ptrdiff_t>(stagedZLo * planeValues), input.cbegin() + static_cast<std::ptrdiff_t>((stagedZLo + stagedDepth) * planeValues));
   std::vector<uint8> actual(outputDims[0] * outputDims[1] * outputDims[2], 255);
   std::atomic_bool shouldCancel{false};
 
@@ -2162,8 +2162,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: flat-fold blocks map staged slab
     const usize planeValues = boundDims[0] * boundDims[1];
     const std::vector<uint8> grayscaleVolume = MakePattern<uint8>(boundDims[0], boundDims[1], boundDims[2]);
     const std::vector<uint8> binaryVolume = MakeBinaryPattern<uint8>(boundDims[0], boundDims[1], boundDims[2]);
-    const std::vector<uint8> grayscaleSlab(grayscaleVolume.cbegin() + k_StagedZLo * planeValues, grayscaleVolume.cbegin() + (k_StagedZLo + k_StagedDepth) * planeValues);
-    const std::vector<uint8> binarySlab(binaryVolume.cbegin() + k_StagedZLo * planeValues, binaryVolume.cbegin() + (k_StagedZLo + k_StagedDepth) * planeValues);
+    const std::vector<uint8> grayscaleSlab(grayscaleVolume.cbegin() + static_cast<std::ptrdiff_t>(k_StagedZLo * planeValues),
+                                           grayscaleVolume.cbegin() + static_cast<std::ptrdiff_t>((k_StagedZLo + k_StagedDepth) * planeValues));
+    const std::vector<uint8> binarySlab(binaryVolume.cbegin() + static_cast<std::ptrdiff_t>(k_StagedZLo * planeValues),
+                                        binaryVolume.cbegin() + static_cast<std::ptrdiff_t>((k_StagedZLo + k_StagedDepth) * planeValues));
     const usize outputValues = outputDims[0] * outputDims[1] * outputDims[2];
 
     std::vector<uint8> grayscaleDilate(outputValues, 255);
@@ -2198,8 +2200,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: flat-fold blocks map staged slab
     const usize planeValues = boundDims[0] * boundDims[1];
     const std::vector<uint8> grayscaleVolume = MakePattern<uint8>(boundDims[0], boundDims[1], boundDims[2]);
     const std::vector<uint8> binaryVolume = MakeBinaryPattern<uint8>(boundDims[0], boundDims[1], boundDims[2]);
-    const std::vector<uint8> grayscaleRing(grayscaleVolume.cbegin() + k_StagedZLo * planeValues, grayscaleVolume.cbegin() + (k_StagedZLo + k_StagedDepth) * planeValues);
-    const std::vector<uint8> binaryRing(binaryVolume.cbegin() + k_StagedZLo * planeValues, binaryVolume.cbegin() + (k_StagedZLo + k_StagedDepth) * planeValues);
+    const std::vector<uint8> grayscaleRing(grayscaleVolume.cbegin() + static_cast<std::ptrdiff_t>(k_StagedZLo * planeValues),
+                                           grayscaleVolume.cbegin() + static_cast<std::ptrdiff_t>((k_StagedZLo + k_StagedDepth) * planeValues));
+    const std::vector<uint8> binaryRing(binaryVolume.cbegin() + static_cast<std::ptrdiff_t>(k_StagedZLo * planeValues),
+                                        binaryVolume.cbegin() + static_cast<std::ptrdiff_t>((k_StagedZLo + k_StagedDepth) * planeValues));
     const usize outputValues = outputDims[0] * outputDims[1] * outputDims[2];
 
     std::vector<uint8> grayscaleDilate(outputValues, 255);

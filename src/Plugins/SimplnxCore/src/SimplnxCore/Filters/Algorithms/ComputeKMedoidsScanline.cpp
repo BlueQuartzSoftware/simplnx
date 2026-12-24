@@ -44,7 +44,7 @@ public:
   {
     if(!m_UseMask)
     {
-      std::fill(values.begin(), values.begin() + count, uint8{1});
+      std::fill(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(count), uint8{1});
       return {};
     }
     if(m_Array->getDataType() == DataType::boolean)
@@ -210,7 +210,7 @@ private:
       {
         return maskResult;
       }
-      hasEligible = hasEligible || std::any_of(maskBuffer.cbegin(), maskBuffer.cbegin() + count, [](uint8 value) { return value != 0; });
+      hasEligible = hasEligible || std::any_of(maskBuffer.cbegin(), maskBuffer.cbegin() + static_cast<std::ptrdiff_t>(count), [](uint8 value) { return value != 0; });
     }
     if(!hasEligible)
     {
@@ -349,7 +349,7 @@ private:
       {
         return result;
       }
-      std::fill(candidateCosts.begin(), candidateCosts.begin() + candidateCount, 0.0);
+      std::fill(candidateCosts.begin(), candidateCosts.begin() + static_cast<std::ptrdiff_t>(candidateCount), 0.0);
       for(usize innerOffset = 0; innerOffset < tuples; innerOffset += k_TileTuples)
       {
         if(m_Filter->getCancel())

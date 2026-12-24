@@ -413,7 +413,8 @@ Result<> CAxisSegmentFeatures::prepareForSlice(int64 iz, int64 /*dimX*/, int64 /
   }
   else
   {
-    std::fill(m_MaskBuffer.begin() + slotOffset, m_MaskBuffer.begin() + slotOffset + sliceSize, static_cast<uint8>(1));
+    std::fill(m_MaskBuffer.begin() + static_cast<std::ptrdiff_t>(slotOffset), m_MaskBuffer.begin() + static_cast<std::ptrdiff_t>(slotOffset) + static_cast<std::ptrdiff_t>(sliceSize),
+              static_cast<uint8>(1));
   }
   m_BufferedSliceZ[static_cast<usize>(slot)] = iz;
   m_BufferUseSequence[static_cast<usize>(slot)] = m_NextBufferUseSequence++;

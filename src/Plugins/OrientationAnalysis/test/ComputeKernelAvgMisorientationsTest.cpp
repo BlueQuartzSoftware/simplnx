@@ -1011,7 +1011,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Bounded C
     const auto q = analytical_fixtures::QuatFromPhi1Deg(phi1Deg[z]);
     for(usize tuple = 0; tuple < k_SliceTuples; tuple++)
     {
-      std::ranges::copy(q, quats.begin() + tuple * 4);
+      std::ranges::copy(q, quats.begin() + static_cast<std::ptrdiff_t>(tuple * 4));
     }
 
     const usize tupleOffset = z * k_SliceTuples;

@@ -93,7 +93,7 @@ IFilter::PreflightResult CreateEnsembleInfoFilter::preflightImpl(const DataStruc
   OutputActions outputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  int numPhases = pEnsembleValue.size();
+  int numPhases = static_cast<int>(pEnsembleValue.size());
   ShapeType tDims(1, numPhases + 1);
   auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(pCellEnsembleAttributeMatrixNameValue, tDims);
   outputActions.appendAction(std::move(createAttributeMatrixAction));

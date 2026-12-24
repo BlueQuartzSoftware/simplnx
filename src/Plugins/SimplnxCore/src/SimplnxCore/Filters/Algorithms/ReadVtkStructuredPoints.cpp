@@ -361,7 +361,7 @@ Result<> ReadDataChunk(DataStructure& dataStructure, std::istream& in, bool bina
  */
 Result<> ReadLine(std::istream& in, char* result, usize length)
 {
-  in.getline(result, length);
+  in.getline(result, static_cast<std::streamsize>(length));
   if(in.fail())
   {
     if(in.eof())
@@ -386,7 +386,7 @@ Result<> ReadLine(std::istream& in, char* result, usize length)
  */
 Result<> ReadString(std::istream& in, char* result, usize length)
 {
-  in.width(length);
+  in.width(static_cast<std::streamsize>(length));
   std::string temp;
   in >> temp;
   std::ranges::copy(temp, result);
@@ -423,7 +423,7 @@ char* LowerCase(char* str, const usize len)
 
   for(i = 0, sPtr = str; *sPtr != '\0' && i < len; sPtr++, i++)
   {
-    *sPtr = tolower(*sPtr);
+    *sPtr = static_cast<char>(tolower(*sPtr));
   }
   return str;
 }

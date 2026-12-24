@@ -139,8 +139,8 @@ ImageBoundsResult ComputeImageBounds(const ImageGeom& imageGeom, const int32* fe
       const bool isIncreasing = spacing[component] >= 0.0f;
       const usize minIndex = isIncreasing ? featureBounds.min_indices[component] : featureBounds.max_indices[component];
       const usize maxIndex = isIncreasing ? featureBounds.max_indices[component] : featureBounds.min_indices[component];
-      result.bounds[activeIndex + component] = minIndex * spacing[component] + origin[component];
-      result.bounds[activeIndex + 3 + component] = maxIndex * spacing[component] + origin[component] + spacing[component];
+      result.bounds[activeIndex + component] = static_cast<float32>(minIndex) * spacing[component] + origin[component];
+      result.bounds[activeIndex + 3 + component] = static_cast<float32>(maxIndex) * spacing[component] + origin[component] + spacing[component];
     }
   }
   return result;
@@ -186,13 +186,13 @@ std::vector<float32> ComputeBounds(const GeomT& geom, const Int32AbstractDataSto
             continue;
           }
 
-          const float32 xValMin = k * spacing[0] + origin[0];
-          const float32 yValMin = j * spacing[1] + origin[1];
-          const float32 zValMin = i * spacing[2] + origin[2];
+          const float32 xValMin = static_cast<float32>(k) * spacing[0] + origin[0];
+          const float32 yValMin = static_cast<float32>(j) * spacing[1] + origin[1];
+          const float32 zValMin = static_cast<float32>(i) * spacing[2] + origin[2];
 
-          const float32 xValMax = k * spacing[0] + origin[0] + spacing[0];
-          const float32 yValMax = j * spacing[1] + origin[1] + spacing[1];
-          const float32 zValMax = i * spacing[2] + origin[2] + spacing[2];
+          const float32 xValMax = static_cast<float32>(k) * spacing[0] + origin[0] + spacing[0];
+          const float32 yValMax = static_cast<float32>(j) * spacing[1] + origin[1] + spacing[1];
+          const float32 zValMax = static_cast<float32>(i) * spacing[2] + origin[2] + spacing[2];
 
           const usize activeIndex = static_cast<usize>(currentFeatureId) * 6;
           bounds[activeIndex + 0] = std::isnan(bounds[activeIndex + 0]) ? xValMin : std::min(bounds[activeIndex + 0], xValMin);

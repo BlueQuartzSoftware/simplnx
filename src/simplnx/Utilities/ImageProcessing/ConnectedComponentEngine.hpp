@@ -1278,7 +1278,7 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
         }
         if(provisional != nullptr)
         {
-          std::fill_n(provisionalBlock.begin() + rowOffset + static_cast<usize>(run.start), static_cast<usize>(run.length), run.label);
+          std::fill_n(provisionalBlock.begin() + static_cast<std::ptrdiff_t>(rowOffset) + static_cast<std::ptrdiff_t>(static_cast<usize>(run.start)), static_cast<usize>(run.length), run.label);
         }
       }
       previousLine.swap(currentLine);

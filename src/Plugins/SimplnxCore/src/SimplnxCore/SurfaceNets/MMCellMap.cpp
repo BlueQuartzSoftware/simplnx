@@ -212,7 +212,7 @@ int32_t MMCellMap::label(const int32 cellIndex[3]) const
     return MMSurfaceNet::ReservedLabel::Padding;
   }
 
-  int32_t label = 0x8BABABAB;
+  int32_t label = static_cast<int32_t>(0x8BABABAB);
   if(cellIndex[0] - 1 >= 0 && cellIndex[0] - 1 < m_ArraySize[0] - 1 && cellIndex[1] - 1 >= 0 && cellIndex[1] - 1 < m_ArraySize[1] - 1 && cellIndex[2] - 1 >= 0 && cellIndex[2] - 1 < m_ArraySize[2] - 1)
   {
     size_t nxArrayIdx = ToNxFlatIndex(cellIndex, m_NxDims.data());
@@ -756,9 +756,9 @@ void MMCellMap::getVertexPosition(int i, int j, int k, float position[3]) const
 {
   const Cell* pCellPtr = getCell(i, j, k);
 
-  position[0] = m_VoxelSize[0] * (i + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3));
-  position[1] = m_VoxelSize[1] * (j + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 1));
-  position[2] = m_VoxelSize[2] * (k + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 2));
+  position[0] = m_VoxelSize[0] * (static_cast<float32>(i) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3));
+  position[1] = m_VoxelSize[1] * (static_cast<float32>(j) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 1));
+  position[2] = m_VoxelSize[2] * (static_cast<float32>(k) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 2));
 }
 
 usize MMCellMap::vertexFaceNeighborVertexIndex(size_t vertexIndex, MMCellFlag::Face face) const

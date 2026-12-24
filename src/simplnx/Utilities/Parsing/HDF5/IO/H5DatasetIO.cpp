@@ -149,7 +149,7 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
   hdf5::PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
   if(!dcpl.isValid())
   {
-    return MakeErrorResult<hdf5::PropertyListIdHandle>(dcpl.get(), "H5Pcreate(H5P_DATASET_CREATE) failed");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(static_cast<int32>(dcpl.get()), "H5Pcreate(H5P_DATASET_CREATE) failed");
   }
   if(H5Pset_chunk(dcpl.get(), static_cast<int>(chunkDims.size()), chunkDims.data()) < 0)
   {
@@ -856,7 +856,7 @@ Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std
         }
         else
         {
-          const DataspaceIdHandle memSpace{H5Screate_simple(memDims.size(), memDims.data(), nullptr)};
+          const DataspaceIdHandle memSpace{H5Screate_simple(static_cast<int>(memDims.size()), memDims.data(), nullptr)};
           if(!memSpace.isValid())
           {
             errorCode = -1007;
@@ -989,7 +989,7 @@ Result<> H5DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> valu
     const DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
     if(!space.isValid())
     {
-      return MakeErrorResult(space.get(), fmt::format("Error opening dataspace for dataset '{}' in file '{}'", namePath, filePath.string()));
+      return MakeErrorResult(static_cast<int32>(space.get()), fmt::format("Error opening dataspace for dataset '{}' in file '{}'", namePath, filePath.string()));
     }
     auto dcpl = BuildChunkedDeflateDcplLocked(dims, sizeof(T), m_CompressionLevel);
     if(dcpl.invalid())
@@ -1000,7 +1000,7 @@ Result<> H5DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> valu
     datasetId = createOrOpenDatasetLocked(dataType, space.get(), dcpl.value().isValid() ? dcpl.value().get() : H5P_DEFAULT);
     if(datasetId < 0)
     {
-      return MakeErrorResult(datasetId, fmt::format("Error creating dataset '{}' in file '{}'", namePath, filePath.string()));
+      return MakeErrorResult(static_cast<int32>(datasetId), fmt::format("Error creating dataset '{}' in file '{}'", namePath, filePath.string()));
     }
   }
 
@@ -1316,7 +1316,7 @@ nx::core::Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset(const DimsType
   // dataInfo is declared before the lock, so the lock is released before its destructor takes it.
   ChunkedDataInfo dataInfo;
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  dataInfo.dataspace_id = DataspaceIdHandle{H5Screate_simple(h5Dims.size(), h5DimsVec.data(), nullptr)};
+  dataInfo.dataspace_id = DataspaceIdHandle{H5Screate_simple(static_cast<int>(h5Dims.size()), h5DimsVec.data(), nullptr)};
   if(!dataInfo.dataspace_id.isValid())
   {
     return MakeErrorResult<ChunkedDataInfo>(-120, "Failed to open HDF5 Dataspace");
@@ -1420,14 +1420,14 @@ nx::core::Result<> H5DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, cons
       }
       else
       {
-        returnError = MakeErrorResult(h5Id, "Error Creating Dataset Chunk");
+        returnError = MakeErrorResult(static_cast<int32>(h5Id), "Error Creating Dataset Chunk");
       }
     }
     /* Close the dataspace after reading all required chunks. */
   }
   else
   {
-    returnError = MakeErrorResult(dataspaceId, "Error Opening Dataspace");
+    returnError = MakeErrorResult(static_cast<int32>(dataspaceId), "Error Opening Dataspace");
   }
   return returnError;
 }
@@ -1510,12 +1510,12 @@ Result<> H5DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsTyp
     }
     else
     {
-      returnError = MakeErrorResult(h5Id, "Error Creating Dataset Chunk");
+      returnError = MakeErrorResult(static_cast<int32>(h5Id), "Error Creating Dataset Chunk");
     }
   }
   else
   {
-    returnError = MakeErrorResult(dataspaceId, "Error Opening Dataspace");
+    returnError = MakeErrorResult(static_cast<int32>(dataspaceId), "Error Opening Dataspace");
   }
   return returnError;
 }
