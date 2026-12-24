@@ -28,11 +28,9 @@ Classes 1 and 4 require no external provenance block — the oracle lives in the
 
 The DREAM3D 6.5.171 comparison used a shared input minted with the `legacy_dream3d` h5py writer (a legacy v7/SIMPL `.dream3d` readable by both PipelineRunner and nxrunner):
 
-- **Generator:** `vv/comparisons/RotateSampleRefFrameFilter/make_input.py` — 4×3×2 Image Geometry, origin (0,0,0), spacing (1,1,1), Int32 `Data = 1..24` (ZYX).
-- **Pipelines:** `gen_simpl_pipeline.py` (legacy `.json`) and `gen_nx_pipeline.py` (NX `.d3dpipeline`), 4 cases each (90@Z, 180@Z, 90@X, 180@Y).
-- **Result:** bit-identical on all four fixtures — `vv/comparisons/RotateSampleRefFrameFilter/results.md`.
-
-These A/B artifacts are working files, not a test-consumed archive; they are kept in the source tree for reproducibility only.
+- The input was a 4×3×2 Image Geometry with origin (0,0,0) and spacing (1,1,1). The Int32 array `Data` contained values 1 through 24 in ZYX order.
+- The legacy and NX pipelines each rotated the input by 90° and 180° about Z, 90° about X and 180° about Y.
+- All four comparisons produced bit-identical dimensions and voxel values.
 
 ## Second-engineer oracle review
 

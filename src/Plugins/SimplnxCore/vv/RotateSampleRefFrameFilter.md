@@ -139,7 +139,7 @@ Evidence: the mutation build and CTest logs were kept with the local review note
 
 ## Deviations from DREAM3D 6.5.171
 
-Comparison run on four principal-90 fixtures (90@Z, 180@Z, 90@X, 180@Y) — see `vv/comparisons/RotateSampleRefFrameFilter/results.md`. These four isotropic fixtures have bit-identical dims and voxel values. They do not cover anisotropic three-cycle rotations. The documented deviations are:
+The comparison used four isotropic fixtures with rotations of 90° and 180° about Z, 90° about X and 180° about Y. All four produced bit-identical dimensions and voxel values. They do not cover anisotropic three-cycle rotations. The documented deviations are:
 
 - `RotateSampleRefFrameFilter-D1` — legacy silently runs arbitrary (non-principal-90) rotations as a lossy resample; SIMPLNX rejects them in preflight (`-6850`). Root cause: algorithmic choice (intentional; not a bug). See `vv/deviations/RotateSampleRefFrameFilter.md`.
 - `RotateSampleRefFrameFilter-D2` — corrected spacing and dimensions for anisotropic three-cycle rotations (KI-008 / L28). Independent analytical tests cover both algorithms on in-memory stores. No new legacy binary comparison was run. See `vv/deviations/RotateSampleRefFrameFilter.md`.

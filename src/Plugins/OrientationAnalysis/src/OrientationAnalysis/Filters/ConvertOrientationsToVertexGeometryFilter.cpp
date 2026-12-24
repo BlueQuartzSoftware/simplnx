@@ -41,7 +41,7 @@ Uuid ConvertOrientationsToVertexGeometryFilter::uuid() const
 //------------------------------------------------------------------------------
 std::string ConvertOrientationsToVertexGeometryFilter::humanName() const
 {
-  return "Convert Orientations To Rodrigues Geometry";
+  return "Convert Orientations To Stereographic Geometry";
 }
 
 //------------------------------------------------------------------------------
@@ -66,7 +66,7 @@ Parameters ConvertOrientationsToVertexGeometryFilter::parameters() const
                                                           ArraySelectionParameter::AllowedComponentShapesType{{3}, {4}, {9}}));
 
   params.insert(std::make_unique<MultiArraySelectionParameter>(k_CopyVertexPaths_Key, "Copy Vertex Arrays",
-                                                               "Paths to vertex-related DataArrays that should be copied to the output rodrigues vertex geometry", std::vector<DataPath>{},
+                                                               "Paths to vertex-related DataArrays that should be copied to the output stereographic vertex geometry", std::vector<DataPath>{},
                                                                MultiArraySelectionParameter::AllowedArrayTypesType{IArray::ArrayType::DataArray}, GetAllDataTypes()));
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ConvertToFundamentalZone_Key, "Convert To Fundamental Zone", "Convert the orientations to the fundamental zone.", false));
@@ -166,10 +166,9 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
                                                                     sourceDataPath.toString(), numTuples, inputOrientationsArray.getNumberOfTuples(), vertexAttrMatrixPath.toString()))};
     }
 
-    // We are using the CreateArrayAction here instead of the CopyArrayAction because the
-    // CopyArrayAction will have the destination DataArray have the same tuple shape
-    // as the source array, but in this case we don't want that. So we use the CreateArrayAction
-    // instead and manually update the tuple shape later one.
+    // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
+    // Copying the source array directly would preserve its tuple shape.
+    // Execute copies the values and then updates the destination tuple shape.
     auto action = std::make_unique<CreateArrayAction>(type, ShapeType{numTuples}, components, destinationDataPath);
     resultOutputActions.value().appendAction(std::move(action));
   }

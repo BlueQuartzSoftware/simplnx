@@ -876,11 +876,10 @@ TEST_CASE("Node geometry getBoundingBox handles negative coordinates")
 }
 
 // -----------------------------------------------------------------------------
-// RectGridGeom::setBounds validation
-// Covers: valid inputs (positive, negative, zero-straddling, minimum size,
-// null-pointer clear), size rejection (-4006) on each axis, monotonicity
-// rejection (-4007) on each axis, and atomicity (geometry is not modified
-// when any axis fails validation).
+// RectGridGeom::setBounds validation.
+// Covers positive, negative, zero-straddling and minimum-size inputs, plus clearing with a null pointer.
+// Checks size errors (-4006) and monotonicity errors (-4007) on each axis.
+// The geometry must stay unchanged when validation fails on any axis.
 // -----------------------------------------------------------------------------
 namespace
 {

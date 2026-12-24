@@ -597,9 +597,9 @@ struct SurfaceNetsTransferData
 
 /**
  * @class AbstractTupleTransfer
- * @brief Defines cell-to-face and feature-to-face tuple transfer operations.
+ * @brief Defines tuple transfers from cells or features to faces and from triangles to sampled vertices.
  *
- * Each destination face stores side zero components followed by side one
+ * Each two-sided destination face stores side zero components followed by side one
  * components. Direct methods use unchecked per-value store access and cannot
  * report storage failures. Exterior sides remain unchanged in direct output.
  *
@@ -707,8 +707,11 @@ private:
 
 /**
  * @class TransferTuple
- * @brief Transfers typed cell tuples to two-sided face tuples.
+ * @brief Transfers cell tuples to two-sided faces or triangle tuples to sampled vertices.
  * @tparam T Specifies source and destination value type.
+ *
+ * PointSampleTriangleGeometryFilter copies one triangle tuple to each sampled vertex.
+ * The source and destination have the same number of components for this operation.
  *
  * Direct methods use unchecked per-value access. Batch methods validate source
  * indexes, destination runs, and component shapes before checked bulk I/O.
@@ -727,10 +730,10 @@ public:
   using DataStoreType = AbstractDataStore<T>;
 
   /**
-   * @brief Initializes a cell-to-face transfer.
+   * @brief Initializes a cell-to-face or triangle-to-vertex transfer.
    * @param dataStructure Contains source and destination arrays.
-   * @param selectedDataPath Identifies the cell source.
-   * @param createdArrayPath Identifies the two-sided face destination.
+   * @param selectedDataPath Identifies the cell or triangle source.
+   * @param createdArrayPath Identifies the two-sided face or sampled vertex destination.
    * @pre Source and destination have type T and outlive this transfer.
    * @pre Destination components equal two times source components for face transfers.
    */
@@ -1020,10 +1023,10 @@ private:
 };
 
 /**
- * @brief Appends a typed cell-to-face transfer for a runtime DataType.
+ * @brief Appends a typed cell-to-face or triangle-to-vertex transfer for a runtime DataType.
  * @param dataStructure Contains source and destination arrays.
- * @param selectedDataPath Identifies the cell source.
- * @param createdDataPath Identifies the face destination.
+ * @param selectedDataPath Identifies the cell or triangle source.
+ * @param createdDataPath Identifies the face or sampled vertex destination.
  * @param tupleTransferFunctions Receives the new transfer.
  * @pre Paths identify compatible DataArrays.
  */

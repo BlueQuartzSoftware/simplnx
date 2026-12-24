@@ -1,4 +1,4 @@
-# Convert Orientations To Rodrigues Geometry
+# Convert Orientations To Stereographic Geometry
 
 ## Group (Subgroup)
 
@@ -10,7 +10,7 @@ For each orientation a point inside the stereographic sphere of radius=1 is gene
 
 The vertex coordinates are dimensionless orientation-space values, so the geometry length unit is set to "Unspecified".
 
-This is an image of the conversion of a data set of rotation point group 432 into Rodrigues space.
+The image shows orientations from rotation point group 432 plotted in stereographic coordinates.
 
 ![](Images/Convert_Orientations_To_Vertex_Geometry_2.png)
 
