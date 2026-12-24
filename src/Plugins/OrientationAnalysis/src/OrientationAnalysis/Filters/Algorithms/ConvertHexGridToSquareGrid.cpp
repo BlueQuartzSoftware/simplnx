@@ -11,7 +11,9 @@
 
 #include <EbsdLib/IO/TSL/AngConstants.h>
 #include <EbsdLib/IO/TSL/AngReader.h>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "simplnx/Utilities/ProgressEstimator.hpp"
 
@@ -150,14 +152,9 @@ public:
         }
       }
 
-      // Reusable variables for the loop
-      int32 hexGridIndex = 0;
-      int32 hexGridIndex1 = 0;
-      int32 hexGridIndex2 = 0;
-      float32 xHex1 = NAN;
-      float32 xHex2 = NAN;
-
-      // Now loop on every cell in the replacement square grid
+      // Rows of the same parity have identical X coordinates. Only the nearest row
+      // of each parity can win, including at the right edge of a short final row.
+      const usize columnsPerPair = static_cast<usize>(hexNumColsOdd) + static_cast<usize>(hexNumColsEven);
       for(int32 j = 0; j < m_SqrNumRows; j++)
       {
         if(m_ShouldCancel)
@@ -165,57 +162,41 @@ public:
           m_Valid = false;
           return {};
         }
+        const float64 ySqr = static_cast<float64>(j) * m_SqrYStep;
+        const int32 lastRow = static_cast<int32>(std::min(ySqr / hexYStep + 1.0, static_cast<float64>(hexNumRows - 1)));
+        const int32 firstRow = std::max(0, lastRow - 1);
         for(int32 i = 0; i < m_SqrNumCols; i++)
         {
-          // Calculate the center point of the current Square grid cell
-          float32 xSqr = static_cast<float32>(i) * m_SqrXStep;
-          float32 ySqr = static_cast<float32>(j) * m_SqrYStep;
-
-          // Calculate hex grid rows that will be used to for the conversion for this square grid point
-          int32 hexRowIndex1 = static_cast<int32>(ySqr / hexYStep);
-          float32 yHex1 = static_cast<float32>(hexRowIndex1) * hexYStep;
-
-          int32 hexRowIndex2 = hexRowIndex1 + 1;
-          float32 yHex2 = static_cast<float32>(hexRowIndex2) * hexYStep;
-
-          // If we are on an even row
-          if(hexRowIndex1 % 2 == 0)
+          const float64 xSqr = static_cast<float64>(i) * m_SqrXStep;
+          const float64 columnPosition = xSqr / hexXStep;
+          float64 bestDistanceSquared = std::numeric_limits<float64>::infinity();
+          usize hexGridIndex = 0;
+          for(int32 row = firstRow; row <= lastRow; ++row)
           {
-            int32 hexGridColIndex1 = static_cast<int32>(xSqr / (hexXStep));                                                  // Compute the hex column index that the square grid coord falls into
-            xHex1 = static_cast<float32>(hexGridColIndex1) * hexXStep;                                                       // Compute the X Hex Grid coordinate
-            hexGridIndex1 = ((hexRowIndex1 / 2) * hexNumColsEven) + ((hexRowIndex1 / 2) * hexNumColsOdd) + hexGridColIndex1; // Compute the index into hex grid data
-
-            int32 hexGridColIndex2 = static_cast<int32>((xSqr - (hexXStep / 2.0)) / (hexXStep));
-            xHex2 = static_cast<float32>(static_cast<float32>(hexGridColIndex2) * hexXStep + (hexXStep / 2.0));
-            hexGridIndex2 = ((hexRowIndex1 / 2) * hexNumColsEven) + (((hexRowIndex1 / 2) + 1) * hexNumColsOdd) + hexGridColIndex2;
-          }
-          else // If we are on an odd row
-          {
-            int32 hexGridColIndex1 = static_cast<int32>((xSqr - (hexXStep / 2.0)) / (hexXStep));
-            xHex1 = static_cast<float32>(static_cast<float32>(hexGridColIndex1) * hexXStep + (hexXStep / 2.0));
-            hexGridIndex1 = ((hexRowIndex1 / 2) * hexNumColsEven) + (((hexRowIndex1 / 2) + 1) * hexNumColsOdd) + hexGridColIndex1;
-
-            int32 hexGridColIndex2 = static_cast<int32>(xSqr / hexXStep);
-            xHex2 = static_cast<float32>(hexGridColIndex2) * hexXStep;
-            hexGridIndex2 = (((hexRowIndex1 / 2) + 1) * hexNumColsEven) + (((hexRowIndex1 / 2) + 1) * hexNumColsOdd) + hexGridColIndex2;
-          }
-
-          // Compute the distance from the square grid coordinate to the hex grid coordinate.
-          float32 dist1 = ((xSqr - xHex1) * (xSqr - xHex1)) + ((ySqr - yHex1) * (ySqr - yHex1));
-          float32 dist2 = ((xSqr - xHex2) * (xSqr - xHex2)) + ((ySqr - yHex2) * (ySqr - yHex2));
-          // Select the closest hex grid point.
-          if(dist1 <= dist2 || hexRowIndex1 == (hexNumRows - 1))
-          {
-            hexGridIndex = hexGridIndex1;
-          }
-          else
-          {
-            hexGridIndex = hexGridIndex2;
+            // ANG numbers rows from one, so zero-based row 0 uses NCOLS_ODD.
+            const bool shifted = row % 2 != 0;
+            const int32 columns = shifted ? hexNumColsEven : hexNumColsOdd;
+            if(columns <= 0)
+            {
+              continue;
+            }
+            const float64 offset = shifted ? 0.5 : 0.0;
+            // Round to the closest column, keeping the left point on an exact tie.
+            const float64 column = std::clamp(std::ceil(columnPosition - offset - 0.5), 0.0, static_cast<float64>(columns - 1));
+            const float64 dx = xSqr - (column + offset) * hexXStep;
+            const float64 dy = ySqr - static_cast<float64>(row) * hexYStep;
+            const float64 distanceSquared = dx * dx + dy * dy;
+            if(distanceSquared < bestDistanceSquared)
+            {
+              bestDistanceSquared = distanceSquared;
+              const usize rowStart = static_cast<usize>(row / 2) * columnsPerPair + (shifted ? static_cast<usize>(hexNumColsOdd) : 0);
+              hexGridIndex = rowStart + static_cast<usize>(column);
+            }
           }
 
           // Write to the output file
-          outFile << "  " << phi1Ptr[hexGridIndex] << "	" << phiPtr[hexGridIndex] << "	" << phi2Ptr[hexGridIndex] << "	" << xSqr << "	" << ySqr << "	" << iqPtr[hexGridIndex] << "	"
-                  << ciPtr[hexGridIndex] << "	" << phasePtr[hexGridIndex] << "	" << semSigPtr[hexGridIndex] << "	" << fitPtr[hexGridIndex] << "  "
+          outFile << "  " << phi1Ptr[hexGridIndex] << "	" << phiPtr[hexGridIndex] << "	" << phi2Ptr[hexGridIndex] << "	" << static_cast<float32>(xSqr) << "	" << static_cast<float32>(ySqr) << "	"
+                  << iqPtr[hexGridIndex] << "	" << ciPtr[hexGridIndex] << "	" << phasePtr[hexGridIndex] << "	" << semSigPtr[hexGridIndex] << "	" << fitPtr[hexGridIndex] << "  "
                   << "\n";
         }
       }

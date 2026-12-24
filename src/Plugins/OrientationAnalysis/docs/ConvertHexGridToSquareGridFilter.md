@@ -1,18 +1,18 @@
 # Convert EDAX Hex Grid to Square Grid (.ang)
 
-File extensions are case-insensitive; conversion preserves short header comments, refreshes suggested spacing when the input timestamp changes, and rejects output paths that resolve to an input file.
-
 ## Group (Subgroup)
 
 Processing (Conversion)
 
 ## Description
 
-This **Filter** will convert TSL .ang files on hexagonal grids to TSL .ang files on square grids by means of interpolation between points. Note that the resulting square grid .ang files may have more or less rows of data and that some data may be interpolated based on its neighbor data.  By default, the spacing of the square grid will be the spacing between columns in the hexagonal grid.
+This filter converts EDAX/TSL `.ang` files from a hexagonal grid to a square grid. For each output point, it copies the orientation, phase and other measurements from the nearest input point. A point that coincides with an input point keeps that point's measurements.
 
-This **Filter** is useful since most DREAM3D-NX routines for analyzing Ebsd data require a square grid.  After using this **Filter** to bulk convert the EDAX/TSL .ang files to square grids, it is suggested to use the {ref}`Import Orientation File(s) to H5Ebsd <OrientationAnalysis/EbsdToH5EbsdFilter:Description>` **Filter** to convert the square grid .ang files to the H5Ebsd format. The user can then use the {ref}`Read H5Ebsd File <OrientationAnalysis/ReadH5EbsdFilter:Description>` **Filter** to import the H5Ebsd file into DREAM3D-NX for analysis.
+Preflight shows the input X and Y steps under **Suggested Spacing**. It refreshes these values when the file timestamp changes. Set **Spacing** in the same length units as the input file. The first output point is at *(0, 0)*. The filter uses the input header's X and Y steps and the half-step shift of alternate rows to locate the source points. The filter stores **Spacing** and the input steps as 32-bit floating-point numbers. When an output point lies halfway between two input points in a row, the rounding of those numbers decides which of the two points it uses. Finer spacing can repeat a measurement across several output points. Coarser spacing can skip measurements.
 
-The use of this **Filter** is similar to the use of the {ref}`Import Orientation File(s) to H5Ebsd <OrientationAnalysis/EbsdToH5EbsdFilter:Description>`  **Filter**.  Please consult that **Filter's** documentation for a detailed description of the various user interface elements.  Note that unlike the {ref}`Import Orientation File(s) to H5Ebsd <OrientationAnalysis/EbsdToH5EbsdFilter:Description>` **Filter**, this **Filter** does not require either the *Stacking Order* or the *Reference Frame* to be modified.
+Select an **Input File** for a single scan. Enable **Convert Multiple Files** to use a **Generated File List** instead. The `.ang` extension can use any letter case. The filter preserves short header comments. Choose an **Output Directory** and **Output Prefix** that keep each output path separate from its input.
+
+Conversion does not require a stacking order or a reference frame change. To combine the converted files, use [Import Orientation File(s) to H5EBSD](EbsdToH5EbsdFilter.md). Then use [Read H5EBSD File](ReadH5EbsdFilter.md) to load the data for analysis.
 
 ![Images/ConvertHexGridToSquareGridFilter_1.png](Images/ConvertHexGridToSquareGridFilter_1.png)
 
