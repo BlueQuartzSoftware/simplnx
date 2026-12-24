@@ -27,6 +27,7 @@
 #include <zlib.h>
 
 #ifdef SIMPLNX_ENABLE_MULTICORE
+#include <tbb/task_arena.h>
 #include <tbb/task_group.h>
 #endif
 
@@ -1424,35 +1425,38 @@ bool ParallelChunkCodec::deflateSpanIntoChunks(nonstd::span<const std::byte> sou
 
     prepareBatch(0, std::min(maxBatchChunks, chunkCount), *currentPtr);
 
-    tbb::task_group group;
-    for(usize batchStart = 0; batchStart < chunkCount; batchStart += maxBatchChunks)
-    {
-      const usize batchChunkCount = std::min(maxBatchChunks, chunkCount - batchStart);
-      const usize nextStart = batchStart + maxBatchChunks;
-
-      // Stop issuing new preparation once a failure is known. A task already
-      // running when a failure appears finishes on its own; group.wait() below
-      // still joins it before this function touches its buffer again.
-      if(nextStart < chunkCount && !failed.load(std::memory_order_relaxed))
+    // A caller can hold a reader lock. Do not run unrelated work that may need another reader lock while waiting.
+    return tbb::this_task_arena::isolate([&] {
+      tbb::task_group group;
+      for(usize batchStart = 0; batchStart < chunkCount; batchStart += maxBatchChunks)
       {
-        const usize nextCount = std::min(maxBatchChunks, chunkCount - nextStart);
-        group.run([&prepareBatch, nextStart, nextCount, nextPtr]() { prepareBatch(nextStart, nextCount, *nextPtr); });
+        const usize batchChunkCount = std::min(maxBatchChunks, chunkCount - batchStart);
+        const usize nextStart = batchStart + maxBatchChunks;
+
+        // Stop issuing new preparation once a failure is known. A task already
+        // running when a failure appears finishes on its own; group.wait() below
+        // still joins it before this function touches its buffer again.
+        if(nextStart < chunkCount && !failed.load(std::memory_order_relaxed))
+        {
+          const usize nextCount = std::min(maxBatchChunks, chunkCount - nextStart);
+          group.run([&prepareBatch, nextStart, nextCount, nextPtr]() { prepareBatch(nextStart, nextCount, *nextPtr); });
+        }
+
+        const bool committed = !failed.load(std::memory_order_relaxed) && commitBatch(batchStart, batchChunkCount, *currentPtr);
+
+        // Drain the sibling prepare task before swapping buffers or returning.
+        group.wait();
+
+        if(!committed)
+        {
+          return false;
+        }
+
+        std::swap(currentPtr, nextPtr);
       }
 
-      const bool committed = !failed.load(std::memory_order_relaxed) && commitBatch(batchStart, batchChunkCount, *currentPtr);
-
-      // Drain the sibling prepare task before swapping buffers or returning.
-      group.wait();
-
-      if(!committed)
-      {
-        return false;
-      }
-
-      std::swap(currentPtr, nextPtr);
-    }
-
-    return true;
+      return true;
+    });
   }
 #endif
 

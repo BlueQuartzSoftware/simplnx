@@ -1,5 +1,6 @@
 #include "DataObject.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 
 #include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
@@ -345,6 +346,9 @@ Result<> DataObject::flushChecked() const
   {
     flush();
     return {};
+  } catch(const StaleFileError& error)
+  {
+    return MakeErrorResult(error.code(), error.what());
   } catch(const std::bad_alloc& error)
   {
     return MakeErrorResult(-272, fmt::format("Cannot flush object '{}': memory allocation failed: {}", getName(), error.what()));

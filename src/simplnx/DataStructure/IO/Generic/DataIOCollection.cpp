@@ -1,7 +1,11 @@
 #include "DataIOCollection.hpp"
 
+#include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
+
 #include <algorithm>
 #include <cassert>
+#include <exception>
 #include <utility>
 #include <vector>
 
@@ -45,6 +49,52 @@ DataIOCollection::DataIOCollection()
   }
 }
 DataIOCollection::~DataIOCollection() noexcept = default;
+
+Result<> DataIOCollection::beginReplacement(const std::filesystem::path& path, const FileIdentity& target)
+{
+  Result<> result;
+  for(const auto& [name, manager] : m_ManagerMap)
+  {
+    m_HeldManagers.push_back(manager);
+    result = MergeResults(std::move(result), manager->onReplacementBegin(path, target));
+    if(result.invalid())
+    {
+      break;
+    }
+  }
+  return result;
+}
+
+void DataIOCollection::endReplacement(bool renamed) noexcept
+{
+  while(!m_HeldManagers.empty())
+  {
+    m_HeldManagers.back()->onReplacementEnd(renamed);
+    m_HeldManagers.pop_back();
+  }
+}
+
+WarningCollectionType DataIOCollection::reattach(const DataStructure& data, const WrittenObjectPathsType& paths, const std::filesystem::path& file, const FileIdentity& target,
+                                                 const FileIdentity& finalIdentity)
+{
+  // The file is already replaced, so one manager's exception must not stop the others or the rest of the save.
+  constexpr int32 k_ReattachFailed = -93815;
+  WarningCollectionType warnings;
+  for(const auto& manager : m_HeldManagers)
+  {
+    try
+    {
+      auto issues = manager->onReattach(data, paths, file, target, finalIdentity);
+      warnings.insert(warnings.end(), std::make_move_iterator(issues.begin()), std::make_move_iterator(issues.end()));
+    } catch(const std::exception& exception)
+    {
+      warnings.push_back(
+          {.code = k_ReattachFailed,
+           .message = fmt::format("The '{}' arrays that read '{}' could not be updated: {}. Run the pipeline again before you use them.", manager->formatName(), file, exception.what())});
+    }
+  }
+  return warnings;
+}
 
 Result<> DataIOCollection::addIOManager(const std::shared_ptr<IDataIOManager>& manager)
 {

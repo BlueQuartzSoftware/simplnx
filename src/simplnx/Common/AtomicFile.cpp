@@ -1,7 +1,9 @@
 #include "AtomicFile.hpp"
 
-#include "simplnx/Common/FileReplacement.hpp"
+#include "simplnx/Common/FileIdentity.hpp"
+#include "simplnx/Common/FileReplacementDetails.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Utilities/FileUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
@@ -12,6 +14,8 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 #include <system_error>
@@ -31,6 +35,31 @@ namespace fs = std::filesystem;
 
 namespace
 {
+// Serializes replacements so that an observer sees one begin/end pair at a time.
+std::mutex& ReplacementMutex()
+{
+  static std::mutex mutex;
+  return mutex;
+}
+
+// Guards only the registration. A commit callback can register an observer without waiting for ReplacementMutex().
+std::mutex& ObserverMutex()
+{
+  static std::mutex mutex;
+  return mutex;
+}
+
+std::weak_ptr<IFileReplacementObserver>& ReplacementObserver()
+{
+  static std::weak_ptr<IFileReplacementObserver> observer;
+  return observer;
+}
+
+constexpr int32 k_TargetInspectionFailed = -93810;
+constexpr int32 k_InUse = -93811;
+constexpr int32 k_FinalOpenFailed = -93812;
+constexpr int32 k_FinalMismatch = -93813;
+constexpr int32 k_FlushFailed = -93814;
 constexpr int32 k_AbsolutePathError = -15780;
 constexpr int32 k_MissingTemporaryFile = -15781;
 constexpr int32 k_ReplacementError = -15782;
@@ -225,7 +254,18 @@ fs::path AtomicFile::tempFilePath() const
   return m_TempFilePath;
 }
 
+void AtomicFile::SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer)
+{
+  const std::lock_guard lock(ObserverMutex());
+  ReplacementObserver() = std::move(observer);
+}
+
 Result<> AtomicFile::commit()
+{
+  return commit({});
+}
+
+Result<> AtomicFile::commit(const CommitCallbackType& callback)
 {
   std::error_code existsError;
   const bool tempFileExists = fs::exists(m_TempFilePath, existsError);
@@ -238,13 +278,93 @@ Result<> AtomicFile::commit()
     return MakeErrorResult(k_MissingTemporaryFile, fmt::format("Temporary output file '{}' does not exist. Write the output before calling commit().", m_TempFilePath));
   }
 
-  const auto outcome = InstallReplacementFile(m_TempFilePath, m_FilePath, FileReplacementDurability::WriteThrough);
-  if(outcome.error)
+  auto steps = detail::PlatformFileReplacementSteps(FileReplacementDurability::WriteThrough);
+  const auto flush = detail::FlushReplacementFile(m_TempFilePath, m_FilePath, steps);
+  if(flush.error)
   {
-    return MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath));
+    return MakeErrorResult(k_FlushFailed, DescribeFileReplacementFailure(flush, m_FilePath));
+  }
+  // Only a callback needs the installed file verified, so only then is the staged file identified.
+  std::optional<FileIdentity> staged;
+  if(callback)
+  {
+    auto stagedIdentity = FileIdentity::FromPath(m_TempFilePath);
+    if(stagedIdentity.invalid())
+    {
+      return ConvertResult(std::move(stagedIdentity));
+    }
+    staged = stagedIdentity.value();
   }
 
-  return {};
+  // The strong reference keeps the observer alive until its end hook runs.
+  const auto observer = [] {
+    const std::lock_guard observerLock(ObserverMutex());
+    return ReplacementObserver().lock();
+  }();
+  const std::lock_guard lock(ReplacementMutex());
+  std::optional<FileIdentity> target;
+  const bool exists = observer && fs::exists(m_FilePath, existsError);
+  if(existsError)
+  {
+    return MakeErrorResult(k_TargetInspectionFailed, fmt::format("Could not inspect output file '{}'. {}", m_FilePath, existsError.message()));
+  }
+  if(exists)
+  {
+    auto previous = FileIdentity::FromPath(m_FilePath);
+    if(previous.invalid())
+    {
+      return ConvertResult(std::move(previous));
+    }
+    target = previous.value();
+  }
+
+  bool renamed = false;
+  const auto release = MakeScopeGuard([&]() noexcept {
+    if(observer && target)
+    {
+      observer->endReplacement(renamed);
+    }
+  });
+  Result<> result;
+  if(observer && target)
+  {
+    result = observer->beginReplacement(m_FilePath, *target);
+    if(result.invalid())
+    {
+      removeTempFile();
+      return MergeResults(MakeErrorResult(k_InUse, fmt::format("This program is using file '{}'. The file has not changed. Try saving again.", m_FilePath)), std::move(result));
+    }
+  }
+
+  const auto outcome = detail::InstallReplacementFile(m_TempFilePath, m_FilePath, steps);
+  if(outcome.error)
+  {
+    return MergeResults(std::move(result), MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath)));
+  }
+  renamed = true;
+  if(!callback || !staged)
+  {
+    return result;
+  }
+
+  const auto installed = FileIdentity::FromPath(m_FilePath);
+  if(installed.invalid())
+  {
+    return MergeResults(std::move(result),
+                        MakeWarningVoidResult(k_FinalOpenFailed, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
+  }
+  // A rename keeps the size and modification time but can change the creation time, even on
+  // volumes without stable file IDs. So the check compares IDs only where both are stable and leaves out the creation time.
+  const auto& before = *staged;
+  const auto& after = installed.value();
+  const bool sameIds = !before.stable_ids || !after.stable_ids || before.samePhysicalFile(after);
+  if(!sameIds || before.size != after.size || before.modified != after.modified)
+  {
+    return MergeResults(std::move(result),
+                        MakeWarningVoidResult(k_FinalMismatch, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
+  }
+  result = MergeResults(std::move(result), callback(m_FilePath, target ? &*target : nullptr, after));
+  return result;
 }
 
 void AtomicFile::removeTempFile() const noexcept

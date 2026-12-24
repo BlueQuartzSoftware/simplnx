@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/IO/Generic/WrittenObjectPaths.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
@@ -44,8 +45,6 @@ class H5ObjectIO;
  */
 class SIMPLNX_EXPORT DataStructureWriter
 {
-  using DataMapType = std::map<DataObject::IdType, std::string>;
-
 public:
   DataStructureWriter();
 
@@ -192,6 +191,13 @@ public:
   Result<> writeDataStructure(const DataStructure& dataStructure, H5ContainerIO& parentGroup);
 
   /**
+   * @brief Returns the path of each importable object that this writer wrote.
+   * @return Object ID to its first written HDF5 path. The reference is valid until this writer writes again or is
+   * destroyed.
+   */
+  [[nodiscard]] const WrittenObjectPathsType& getWrittenObjectPaths() const noexcept;
+
+  /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.
    * @param objectId Object identifier in the DataStructure being written.
    * @return True for a cache identified by the last writeDataStructure() call.
@@ -233,7 +239,7 @@ protected:
 
 private:
   WriteOptions m_WriteOptions;
-  DataMapType m_IdMap;
+  WrittenObjectPathsType m_IdMap;
   std::set<DataObject::IdType> m_OmittedConnectivityIds;
   std::shared_ptr<DataIOManager> m_IOManager;
 };

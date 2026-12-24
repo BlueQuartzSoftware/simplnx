@@ -9,6 +9,7 @@
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 #include <tbb/partitioner.h>
+#include <tbb/task_arena.h>
 #endif
 
 #include <algorithm>
@@ -46,16 +47,19 @@ void ParallelForChunkPositions(usize chunkCount, const Body& body)
 #ifdef SIMPLNX_ENABLE_MULTICORE
   if(chunkCount > 1)
   {
-    tbb::auto_partitioner partitioner;
-    tbb::parallel_for(
-        tbb::blocked_range<usize>(0, chunkCount, 1),
-        [&body](const tbb::blocked_range<usize>& range) {
-          for(usize localIndex = range.begin(); localIndex < range.end(); ++localIndex)
-          {
-            body(localIndex);
-          }
-        },
-        partitioner);
+    // A caller can hold a reader lock. Do not run unrelated work that may need another reader lock while waiting.
+    tbb::this_task_arena::isolate([&] {
+      tbb::auto_partitioner partitioner;
+      tbb::parallel_for(
+          tbb::blocked_range<usize>(0, chunkCount, 1),
+          [&body](const tbb::blocked_range<usize>& range) {
+            for(usize localIndex = range.begin(); localIndex < range.end(); ++localIndex)
+            {
+              body(localIndex);
+            }
+          },
+          partitioner);
+    });
     return;
   }
 #endif

@@ -1,5 +1,6 @@
 #include "Pipeline.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Filter/FilterHandle.hpp"
@@ -383,6 +384,9 @@ bool Pipeline::executeFrom(index_type index, DataStructure& dataStructure, const
   try
   {
     setDataStructure(dataStructure);
+  } catch(const StaleFileError& error)
+  {
+    snapshotErrors.push_back({.code = error.code(), .message = error.what()});
   } catch(const std::bad_alloc&)
   {
     snapshotErrors.push_back({.code = -272, .message = fmt::format("Pipeline '{}' final completion snapshot failed because memory allocation failed.", getName())});

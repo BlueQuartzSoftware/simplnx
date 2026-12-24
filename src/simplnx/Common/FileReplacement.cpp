@@ -171,25 +171,17 @@ FileReplacementSteps PlatformFileReplacementSteps(FileReplacementDurability dura
 #endif
 }
 
-FileReplacementOutcome InstallReplacementFile(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps)
+namespace
 {
-  assert(steps.rename && steps.is_transient && steps.wait);
+template <class Operation>
+FileReplacementOutcome RetryReplacement(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps, Operation operation)
+{
   FileReplacementOutcome outcome;
-  bool flushed = !steps.flush;
   std::chrono::milliseconds nextWait = k_FileReplacementFirstWaitMs;
   while(true)
   {
     ++outcome.attempts;
-    if(!flushed)
-    {
-      outcome.error = steps.flush(replacement);
-      flushed = !outcome.error;
-    }
-    if(flushed)
-    {
-      outcome.rename_attempted = true;
-      outcome.error = steps.rename(replacement, destination);
-    }
+    operation(outcome);
     if(!outcome.error || !steps.is_transient(outcome.error, replacement, destination))
     {
       return outcome;
@@ -204,6 +196,39 @@ FileReplacementOutcome InstallReplacementFile(const fs::path& replacement, const
     outcome.waited += wait;
     nextWait = (std::min)(nextWait * 2, k_FileReplacementLongestWaitMs);
   }
+}
+} // namespace
+
+FileReplacementOutcome FlushReplacementFile(const fs::path& replacement, const fs::path& destination, FileReplacementSteps& steps)
+{
+  if(!steps.flush)
+  {
+    return {};
+  }
+  const auto result = RetryReplacement(replacement, destination, steps, [&](FileReplacementOutcome& outcome) { outcome.error = steps.flush(replacement); });
+  if(!result.error)
+  {
+    steps.flush = {};
+  }
+  return result;
+}
+
+FileReplacementOutcome InstallReplacementFile(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps)
+{
+  assert(steps.rename && steps.is_transient && steps.wait);
+  bool flushed = !steps.flush;
+  return RetryReplacement(replacement, destination, steps, [&](FileReplacementOutcome& outcome) {
+    if(!flushed)
+    {
+      outcome.error = steps.flush(replacement);
+      flushed = !outcome.error;
+    }
+    if(flushed)
+    {
+      outcome.rename_attempted = true;
+      outcome.error = steps.rename(replacement, destination);
+    }
+  });
 }
 } // namespace nx::core::detail
 
