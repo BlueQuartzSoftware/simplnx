@@ -93,6 +93,36 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Odd image samples c
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
+TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Output Image Dimension must be at least 1", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")
+{
+  const int32 imageDimension = GENERATE(-1, 0, 1);
+  CAPTURE(imageDimension);
+  DataStructure ds;
+  const DataPath gbcdPath({"GBCD"});
+  REQUIRE(unit_test::CreateTestDataArray<float64>(ds, gbcdPath.getTargetName(), {2}, {2, 2, 2, 2, 2, 2}) != nullptr);
+  const DataPath crystalPath({"Crystal Structures"});
+  REQUIRE(unit_test::CreateTestDataArray<uint32>(ds, crystalPath.getTargetName(), {2}, {1}) != nullptr);
+
+  const ComputeGBCDPoleFigureFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_OutputImageDimension_Key, imageDimension);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_GBCDArrayPath_Key, gbcdPath);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_CrystalStructuresArrayPath_Key, crystalPath);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_ImageGeometryName_Key, DataPath({"Projection"}));
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_CellAttributeMatrixName_Key, std::string("Cells"));
+  const auto result = filter.preflight(ds, args);
+  if(imageDimension < 1)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == k_NumberBelowLowerBound);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+}
+
 TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")
 {
   unit_test::LoadPlugins();

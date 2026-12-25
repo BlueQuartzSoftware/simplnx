@@ -35,7 +35,6 @@ constexpr nx::core::StringLiteralType k_ErrorMode = "Error at First Instance";
 const nx::core::ChoicesParameter::ChoicesType k_OutOfBoundsHandlingChoices = {k_SilentMode, k_WarningMode, k_ErrorMode};
 const nx::core::ChoicesParameter::ValueType k_SilentModeIndex = 0;
 
-constexpr int64 k_BadGridDimensions = -2601;
 constexpr int64 k_InvalidVertexGeometry = -2602;
 constexpr int64 k_IncompatibleMaskVoxelArrays = -2603;
 constexpr int64 k_MaskCompareInvalid = -2605;
@@ -242,7 +241,9 @@ Parameters MapPointCloudToRegularGridFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Sampling Grid Selection"});
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_SamplingGridType_Key, "Sampling Grid Type", "Specifies how data is saved or accessed", 0,
                                                                     std::vector<std::string>{"Manual", "Use Existing Image Geometry"}));
-  params.insert(std::make_unique<VectorInt32ParameterType>(k_GridDimensions_Key, "Grid Dimensions", "Target grid size", std::vector<int32>{0, 0, 0}, std::vector<std::string>{"X", "Y", "Z"}));
+  params.insert(std::make_unique<VectorInt32ParameterType>(k_GridDimensions_Key, "Grid Dimensions",
+                                                           "Enter target grid counts for X, Y and Z. Each must be at least 1. The filter adjusts the final cell counts to fit the selected points.",
+                                                           std::vector<int32>{10, 10, 10}, std::vector<std::string>{"X", "Y", "Z"}, VectorInt32ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<DataGroupCreationParameter>(k_CreatedImageGeometryPath_Key, "Created Image Geometry", "Path to create the Image Geometry", DataPath()));
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedImageGeometryPath_Key, "Existing Image Geometry", "Path to the existing Image Geometry", DataPath{},
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
@@ -308,13 +309,6 @@ IFilter::PreflightResult MapPointCloudToRegularGridFilter::preflightImpl(const D
     auto newImageGeomPath = filterArgs.value<DataPath>(k_CreatedImageGeometryPath_Key);
     auto cellDataName = filterArgs.value<DataObjectNameParameter::ValueType>(k_CellDataName_Key);
     auto gridDimensions = filterArgs.value<std::vector<int32>>(k_GridDimensions_Key);
-
-    if(gridDimensions[0] <= 0 || gridDimensions[1] <= 0 || gridDimensions[2] <= 0)
-    {
-      return MakePreflightErrorResult(k_BadGridDimensions, fmt::format("All grid dimensions must be positive.\n "
-                                                                       "Current grid dimensions:\n x = {}\n y = {}\n z = {}\n",
-                                                                       gridDimensions[0], gridDimensions[1], gridDimensions[2]));
-    }
 
     CreateImageGeometryAction::DimensionType dims = {static_cast<usize>(gridDimensions[0]), static_cast<usize>(gridDimensions[1]), static_cast<usize>(gridDimensions[2])};
     CreateImageGeometryAction::OriginType origin = {0, 0, 0};
