@@ -7,6 +7,7 @@
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <random>
 
 using namespace nx::core;
@@ -268,6 +269,34 @@ Result<> ComputeFeatureClustering::operator()()
         min = std::min(value, min);
       }
     }
+  }
+
+  // Each distance is binned by its offset from min in steps of (max - min) / number_of_bins. Without two distinct
+  // pair distances that step is zero or does not exist, so the RDF of the phase is undefined and every bin is NaN.
+  if(!(max > min))
+  {
+    constexpr float32 k_Undefined = std::numeric_limits<float32>::quiet_NaN();
+    if(totalPptFeatures < 2)
+    {
+      // No feature pair means no distance, so the phase has no minimum or maximum distance either.
+      min = k_Undefined;
+      max = k_Undefined;
+    }
+    minMaxDistancesStore[static_cast<usize>(m_InputValues->phase_number) * 2] = max;
+    minMaxDistancesStore[(static_cast<usize>(m_InputValues->phase_number) * 2) + 1] = min;
+
+    const auto numberOfBins = static_cast<usize>(m_InputValues->number_of_bins);
+    for(usize i = 0; i < numberOfBins; i++)
+    {
+      rdfCache[RdfCacheIndex(numberOfBins, static_cast<usize>(m_InputValues->phase_number), i)] = k_Undefined;
+    }
+    ioResult = rdfStore.copyFromBuffer(0, nonstd::span<const float32>(rdfCache.data(), rdfSize));
+    if(ioResult.invalid())
+    {
+      return ioResult;
+    }
+    clusteringList.setLists(clusters);
+    return {};
   }
 
   const float32 stepSize = (max - min) / m_InputValues->number_of_bins;

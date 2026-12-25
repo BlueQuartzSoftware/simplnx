@@ -1,12 +1,15 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include <array>
 #include <catch2/catch.hpp>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -70,6 +73,35 @@ Arguments CreateBinCountClusteringFixture(DataStructure& dataStructure, int32 nu
   args.insertOrAssign(ComputeFeatureClusteringFilter::k_CellEnsembleAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"BinCountGeometry", "Ensembles"})));
   args.insertOrAssign(ComputeFeatureClusteringFilter::k_BiasedFeaturesArrayPath_Key, std::make_any<DataPath>(featuresPath.createChildPath("Biased")));
   return args;
+}
+
+/**
+ * @brief Executes the filter on a phase whose pair distances cannot be binned and checks the undefined RDF.
+ *
+ * Requires a valid result, a NaN in every RDF bin of phase 1, and untouched RDF bins and distances for phase 0.
+ */
+void CheckUndefinedRdf(DataStructure& dataStructure, const Arguments& args, usize numberOfBins)
+{
+  const auto result = ComputeFeatureClusteringFilter{}.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const DataPath ensembles({"BinCountGeometry", "Ensembles"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDF")));
+  const auto& rdf = dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDF"));
+  REQUIRE(rdf.getNumberOfTuples() == 2);
+  REQUIRE(rdf.getNumberOfComponents() == numberOfBins);
+  for(usize bin = 0; bin < numberOfBins; bin++)
+  {
+    CHECK(rdf[bin] == 0.0F);
+    CHECK(std::isnan(rdf[numberOfBins + bin]));
+  }
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDFMaxMinDistances")));
+  const auto& maxMin = dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDFMaxMinDistances"));
+  REQUIRE(maxMin.getNumberOfTuples() == 2);
+  REQUIRE(maxMin.getNumberOfComponents() == 2);
+  CHECK(maxMin[0] == 0.0F);
+  CHECK(maxMin[1] == 0.0F);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
 
@@ -288,6 +320,58 @@ TEST_CASE("SimplnxCore::ComputeFeatureClustering: invalid bins execute leaves da
   CHECK(std::vector<float32>(centroids.begin(), centroids.end()) == originalCentroids);
   CHECK(std::vector<bool>(biased.begin(), biased.end()) == originalBiased);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureClustering: phase has no feature pairs", "[SimplnxCore][ComputeFeatureClustering]")
+{
+  DataStructure dataStructure;
+  const Arguments args = CreateBinCountClusteringFixture(dataStructure, 4);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"})));
+  auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"}));
+  // Phase 1 keeps zero features or one feature, so it has no pair distance.
+  phases[1] = GENERATE(0, 1);
+  phases[2] = 0;
+  phases[3] = 0;
+  CheckUndefinedRdf(dataStructure, args, 4);
+
+  const auto& maxMin = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"BinCountGeometry", "Ensembles", "RDFMaxMinDistances"}));
+  CHECK(std::isnan(maxMin[2]));
+  CHECK(std::isnan(maxMin[3]));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<float32>>(DataPath({"BinCountGeometry", "Features", "ClusteringList"})));
+  const auto& clustering = dataStructure.getDataRefAs<NeighborList<float32>>(DataPath({"BinCountGeometry", "Features", "ClusteringList"}));
+  REQUIRE(clustering.getNumberOfLists() == 4);
+  for(int32 feature = 0; feature < 4; feature++)
+  {
+    CHECK(clustering.getListSize(feature) == 0);
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureClustering: phase has one distinct pair distance", "[SimplnxCore][ComputeFeatureClustering]")
+{
+  DataStructure dataStructure;
+  Arguments args = CreateBinCountClusteringFixture(dataStructure, 4);
+  args.insertOrAssign(ComputeFeatureClusteringFilter::k_RemoveBiasedFeatures_Key, std::make_any<bool>(GENERATE(false, true)));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"})));
+  auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"BinCountGeometry", "Features", "Phases"}));
+  // Phase 1 keeps features 1 and 2. Their centroids are (0, 0, 0) and (1, 0, 0), so the only pair distance is 1.
+  phases[3] = 0;
+  CheckUndefinedRdf(dataStructure, args, 4);
+
+  const auto& maxMin = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"BinCountGeometry", "Ensembles", "RDFMaxMinDistances"}));
+  CHECK(maxMin[2] == 1.0F);
+  CHECK(maxMin[3] == 1.0F);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<float32>>(DataPath({"BinCountGeometry", "Features", "ClusteringList"})));
+  const auto& clustering = dataStructure.getDataRefAs<NeighborList<float32>>(DataPath({"BinCountGeometry", "Features", "ClusteringList"}));
+  REQUIRE(clustering.getNumberOfLists() == 4);
+  CHECK(clustering.getListSize(0) == 0);
+  CHECK(clustering.getListSize(3) == 0);
+  for(const int32 feature : {1, 2})
+  {
+    REQUIRE(clustering.getListSize(feature) == 1);
+    bool ok = false;
+    CHECK(clustering.getValue(feature, 0, ok) == 1.0F);
+    CHECK(ok);
+  }
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureClustering: RDF cache indices", "[SimplnxCore][ComputeFeatureClustering]")
