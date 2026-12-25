@@ -10,7 +10,10 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+
+#include <array>
 
 using namespace nx::core;
 
@@ -33,6 +36,8 @@ Result<DataPath> FindParentGeometry(const DataPath& path, const DataStructure& d
   return FindParentGeometry(parentPath, dataStructure);
 }
 
+constexpr int32 k_LabelCountMismatch = -25744;
+constexpr int32 k_NormalsMatrixMismatch = -25745;
 constexpr StringLiteralType k_TempName = "__INTERNAL_!_TEMP_!_PATH__";
 } // namespace
 
@@ -113,22 +118,60 @@ IFilter::PreflightResult VerifyTriangleWindingFilter::preflightImpl(const DataSt
     return MakePreflightErrorResult(-25741, fmt::format("Error trying to locate parent TriangleGeometry on path {}", pLabelsPath.toString()));
   }
 
+  // Labels select the mesh indirectly, so GeometrySelectionParameter has not validated its lists.
+  const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(targetGeomResult.value());
+  auto meshResult = geometry.validate();
+  if(meshResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(meshResult))};
+  }
+  const auto& faces = geometry.getFacesRef();
+  const auto* faceDataPtr = geometry.getFaceAttributeMatrix();
+  auto labelsResult = ValidateMeshTupleCount(dataStructure, targetGeomResult.value(), faces, faceDataPtr, pLabelsPath, k_LabelCountMismatch);
+  if(labelsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(labelsResult))};
+  }
+
   if(filterArgs.value<BoolParameter::ValueType>(k_RepairNormals_Key))
   {
-    nx::core::Result<OutputActions> resultOutputActions;
-
-    auto pNormalsArrayPath = filterArgs.value<ArraySelectionParameter::ValueType>(k_TriangleNormalsPath_Key);
-
-    const auto* triangleGeomPtr = dataStructure.getDataAs<INodeGeometry2D>(targetGeomResult.value());
-
-    // The normals parameter guarantees a float64 DataArray with three components. Replace it when its tuple count does not match the faces.
+    Result<OutputActions> resultOutputActions;
+    const auto pNormalsArrayPath = filterArgs.value<ArraySelectionParameter::ValueType>(k_TriangleNormalsPath_Key);
     const auto& existingNormals = dataStructure.getDataRefAs<Float64ArrayType>(pNormalsArrayPath);
-    const auto existingNormalsCount = existingNormals.getNumberOfTuples();
-    if(existingNormalsCount.has_value() && existingNormalsCount->value != triangleGeomPtr->getNumberOfFaces())
+    const auto faceCount = faces.getNumberOfTuples();
+    const auto associatedCount = faceDataPtr != nullptr ? faceDataPtr->getNumberOfTuples() : std::nullopt;
+    bool hasMatrix = false;
+    for(const auto parentId : existingNormals.getParentIds())
+    {
+      const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(parentId);
+      if(matrixPtr == nullptr)
+      {
+        continue;
+      }
+      hasMatrix = true;
+      const auto matrixCount = matrixPtr->getNumberOfTuples();
+      if(CompareTupleCounts(std::array{faceCount, associatedCount, matrixCount}) == ShapeComparison::Different)
+      {
+        return MakePreflightErrorResult(k_NormalsMatrixMismatch, fmt::format("Normals '{}' belong to matrix '{}' with {} rows. Geometry '{}' requires {}. Select a matrix with one row per face.",
+                                                                             pNormalsArrayPath.toString(), matrixPtr->getName(), FormatTupleCount(matrixCount), targetGeomResult.value().toString(),
+                                                                             FormatTupleCount(faceCount.has_value() ? faceCount : associatedCount)));
+      }
+    }
+
+    // Never rename the selected array on an undecidable comparison. A matrix owns its children's shapes.
+    const auto comparison = CompareTupleCounts(std::array{faceCount, existingNormals.getNumberOfTuples()});
+    const bool pendingInput = !geometry.getVerticesRef().getNumberOfTuples().has_value() || !dataStructure.getDataRefAs<Int32ArrayType>(pLabelsPath).getNumberOfTuples().has_value();
+    if(comparison == ShapeComparison::Undetermined || (comparison == ShapeComparison::Different && pendingInput))
+    {
+      if(!hasMatrix)
+      {
+        resultOutputActions.value().appendExecutionDependentPath(pNormalsArrayPath);
+      }
+    }
+    else if(comparison == ShapeComparison::Different)
     {
       resultOutputActions.value().appendAction(std::make_unique<RenameDataAction>(pNormalsArrayPath, ::k_TempName));
-      resultOutputActions.value().appendAction(
-          std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({triangleGeomPtr->getNumberOfFaces()}), std::vector<usize>{3}, pNormalsArrayPath));
+      resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float64, faces.getTupleShape(), ShapeType{3}, pNormalsArrayPath));
       resultOutputActions.value().appendDeferredAction(std::make_unique<DeleteDataAction>(pNormalsArrayPath.getParent().createChildPath(::k_TempName)));
     }
 
