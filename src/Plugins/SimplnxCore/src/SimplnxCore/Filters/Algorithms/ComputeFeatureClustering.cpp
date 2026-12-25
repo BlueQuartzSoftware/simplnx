@@ -7,15 +7,13 @@
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <random>
 
 using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_NoPairDistances = -54097;
-constexpr int32 k_EqualPairDistances = -54098;
-
 /**
  * @brief Creates a normalized random-reference distance distribution.
  * @param minDistance Identifies the first RDF distance.
@@ -273,15 +271,32 @@ Result<> ComputeFeatureClustering::operator()()
     }
   }
 
-  // Each distance is binned by its offset from min in steps of (max - min) / number_of_bins.
-  // That needs at least one pair distance and two distinct distances.
-  if(std::ranges::all_of(clusters, [](const auto& distances) { return distances.empty(); }))
+  // Each distance is binned by its offset from min in steps of (max - min) / number_of_bins. Without two distinct
+  // pair distances that step is zero or does not exist, so the RDF of the phase is undefined and every bin is NaN.
+  if(!(max > min))
   {
-    return MakeErrorResult(k_NoPairDistances, fmt::format("Phase {} must contain at least two features to compute pairwise centroid distances.", m_InputValues->phase_number));
-  }
-  if(max <= min)
-  {
-    return MakeErrorResult(k_EqualPairDistances, fmt::format("Phase {} must have at least two distinct pairwise centroid distances to compute the RDF.", m_InputValues->phase_number));
+    constexpr float32 k_Undefined = std::numeric_limits<float32>::quiet_NaN();
+    if(totalPptFeatures < 2)
+    {
+      // No feature pair means no distance, so the phase has no minimum or maximum distance either.
+      min = k_Undefined;
+      max = k_Undefined;
+    }
+    minMaxDistancesStore[static_cast<usize>(m_InputValues->phase_number) * 2] = max;
+    minMaxDistancesStore[(static_cast<usize>(m_InputValues->phase_number) * 2) + 1] = min;
+
+    const auto numberOfBins = static_cast<usize>(m_InputValues->number_of_bins);
+    for(usize i = 0; i < numberOfBins; i++)
+    {
+      rdfCache[RdfCacheIndex(numberOfBins, static_cast<usize>(m_InputValues->phase_number), i)] = k_Undefined;
+    }
+    ioResult = rdfStore.copyFromBuffer(0, nonstd::span<const float32>(rdfCache.data(), rdfSize));
+    if(ioResult.invalid())
+    {
+      return ioResult;
+    }
+    clusteringList.setLists(clusters);
+    return {};
   }
 
   const float32 stepSize = (max - min) / m_InputValues->number_of_bins;
