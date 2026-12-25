@@ -19,9 +19,15 @@ The *File Grouping Type* parameter provides the following choices:
 - **Single File [2]**: The entire Triangle Geometry is saved as a single STL file.
 - **Part Index [3]**: The user must supply a single-component Int32 array at the triangle level that indicates which part each triangle belongs to.
 
-The Face Labels, Face Phases and Part Number arrays must have one tuple per triangle; otherwise preflight fails. Each array is checked when required by the selected File Grouping Type.
+Each array required by the selected grouping must have one tuple per triangle. If an earlier filter determines the triangle count during execution, preflight still checks any known row count in the **Face Attribute Matrix**. A mismatch gives error **-27888**. For *Phases and Features*, preflight also rejects different known counts for *Face Labels* and *Face Phases* (**-27889**). *Single File* uses neither array.
 
-This filter supports overflow capabilities for all of the "File Grouping Type"(s) (including single file). This means if you have over the maximum number of triangles for a single STL file (2,147,483,647), the remaining triangles will be written to "overflow files" which will follow the following syntax `{filename}_overflow_{count}`. *Warnings will be emitted during preflight if it is known or a possibility this will occur.* Due to the nature of STL files containing all the vertices relative to the triangles in the file, **duplicate vertices will be written between the files**. For single file overflow, the files will be written in parallel with the number of additional tasks being equivalent to `({number of triangles in Geometry} / 2,147,483,647) + 1`. For multiple files, the existing tasks handling the grouping write out are also responsible for creating/writing any overflow files.
+The filter checks the final counts before writing. If the vertex list, triangle list or a required array still has an undetermined count, execution stops with error **-79012** before opening an output file.
+
+### Overflow files
+
+The writer limits each file to 2,147,483,647 triangles. When the triangle count is known and exceeds that limit, preflight warns that *Single File* will produce overflow files (**-27871**). For the other grouping modes, preflight warns that a group may exceed the limit (**-27875**). Only groups that exceed the limit need overflow files.
+
+The writer appends `_overflow_1`, `_overflow_2` and so on before the file extension. Each STL file stores the vertex coordinates for its triangles. Vertices shared across files appear in each file.
 
 ## Required Input Sources
 

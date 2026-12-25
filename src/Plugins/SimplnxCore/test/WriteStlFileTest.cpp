@@ -7,6 +7,7 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
@@ -20,6 +21,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <set>
 #include <type_traits>
 namespace fs = std::filesystem;
@@ -669,4 +671,173 @@ TEST_CASE("SimplnxCore::WriteStlFile: worker results retain the first error and 
   CHECK(result.warnings()[0].code == 1);
   CHECK(result.warnings()[1].code == 2);
   CHECK(result.warnings()[2].code == 3);
+}
+
+TEST_CASE("SimplnxCore::WriteStlFileFilter: a pending face list can precede any grouping", "[SimplnxCore][WriteStlFileFilter]")
+{
+  const auto grouping = GENERATE(GroupingType::Features, GroupingType::FeaturesAndPhases, GroupingType::SingleFile, GroupingType::PartNumber);
+  CAPTURE(to_underlying(grouping));
+  DataStructure data;
+  CreatePhasesAndFeaturesFixture(data);
+  auto* meshPtr = data.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
+  REQUIRE(meshPtr != nullptr);
+  const DataPath pending({"TriGeom", "Pending Faces"});
+  const auto created = CreateArrayAction(DataType::uint64, TupleShapeType::ExecutionDependent(), {3}, pending).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  meshPtr->setFaceListId(data.getId(pending));
+  const DataPath parts({"Parts"});
+  const auto partResult = CreateArrayAction(DataType::int32, TupleShapeType({1, 3}), {1}, parts).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(partResult);
+
+  const auto directory = FreshPhasesAndFeaturesDirectory("write_stl_pending_faces");
+  auto args = PhasesAndFeaturesArguments(directory);
+  args.insertOrAssign(WriteStlFileFilter::k_GroupingType_Key, to_underlying(grouping));
+  args.insertOrAssign(WriteStlFileFilter::k_OutputStlFile_Key, directory / "mesh.stl");
+  args.insertOrAssign(WriteStlFileFilter::k_PartNumberPath_Key, parts);
+  WriteStlFileFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  CHECK(preview.output_actions.warnings().empty());
+  const auto blocked = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+  REQUIRE(blocked.result.errors().size() == 1);
+  CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(fs::is_empty(directory));
+
+  meshPtr->setFaceListId(data.getId(DataPath({"TriGeom", "Faces"})));
+  const auto written = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(written.result);
+  CHECK_FALSE(fs::is_empty(directory));
+}
+
+TEST_CASE("SimplnxCore::WriteStlFileFilter: pending connectivity cannot hide conflicting counts", "[SimplnxCore][WriteStlFileFilter]")
+{
+  DataStructure data;
+  CreatePhasesAndFeaturesFixture(data);
+  auto* meshPtr = data.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
+  REQUIRE(meshPtr != nullptr);
+  const DataPath faces({"TriGeom", "Pending Faces"});
+  const auto created = CreateArrayAction(DataType::uint64, TupleShapeType::ExecutionDependent(), {3}, faces).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  meshPtr->setFaceListId(data.getId(faces));
+
+  const auto directory = FreshPhasesAndFeaturesDirectory("write_stl_conflicting_counts");
+  auto args = PhasesAndFeaturesArguments(directory);
+  const DataPath phases({"Empty Phases"});
+  const auto empty = CreateArrayAction(DataType::int32, TupleShapeType({0}), {2}, phases).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(empty);
+  args.insertOrAssign(WriteStlFileFilter::k_FeaturePhasesPath_Key, phases);
+
+  WriteStlFileFilter filter;
+  const auto matrixMismatch = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(matrixMismatch.output_actions);
+  REQUIRE(matrixMismatch.output_actions.errors().size() == 1);
+  CHECK(matrixMismatch.output_actions.errors().front().code == -27888);
+
+  meshPtr->setFaceDataId({});
+  const auto siblingMismatch = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(siblingMismatch.output_actions);
+  REQUIRE(siblingMismatch.output_actions.errors().size() == 1);
+  CHECK(siblingMismatch.output_actions.errors().front().code == -27889);
+  CHECK(siblingMismatch.output_actions.errors().front().message.find("FaceLabels") != std::string::npos);
+  CHECK(siblingMismatch.output_actions.errors().front().message.find("Empty Phases") != std::string::npos);
+
+  args.insertOrAssign(WriteStlFileFilter::k_GroupingType_Key, to_underlying(GroupingType::Features));
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  const auto resized = meshPtr->resizeFaceList(2);
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto execution = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+  REQUIRE(execution.result.errors().size() == 1);
+  CHECK(execution.result.errors().front().code == -27888);
+  CHECK(fs::is_empty(directory));
+}
+
+TEST_CASE("SimplnxCore::WriteStlFileFilter: resolve only inputs used by the writer", "[SimplnxCore][WriteStlFileFilter]")
+{
+  DataStructure data;
+  CreatePhasesAndFeaturesFixture(data);
+  const auto directory = FreshPhasesAndFeaturesDirectory("write_stl_pending_inputs");
+  auto args = PhasesAndFeaturesArguments(directory);
+  const DataPath pending({"Pending Input"});
+  const auto grouping = GENERATE(GroupingType::SingleFile, GroupingType::Features, GroupingType::FeaturesAndPhases, GroupingType::PartNumber);
+  CAPTURE(to_underlying(grouping));
+  const bool vertices = grouping == GroupingType::SingleFile;
+  const usize groupingComponents = grouping == GroupingType::PartNumber ? 1 : 2;
+  const usize components = vertices ? 3 : groupingComponents;
+  const auto created = CreateArrayAction(vertices ? DataType::float32 : DataType::int32, TupleShapeType::ExecutionDependent(), {components}, pending).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  args.insertOrAssign(WriteStlFileFilter::k_OutputStlFile_Key, directory / "mesh.stl");
+  args.insertOrAssign(WriteStlFileFilter::k_GroupingType_Key, to_underlying(grouping));
+  auto* meshPtr = data.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
+  REQUIRE(meshPtr != nullptr);
+  if(vertices)
+  {
+    meshPtr->setVertexListId(data.getId(pending));
+  }
+  else if(grouping == GroupingType::Features)
+  {
+    args.insertOrAssign(WriteStlFileFilter::k_FeatureIdsPath_Key, pending);
+  }
+  else if(grouping == GroupingType::FeaturesAndPhases)
+  {
+    args.insertOrAssign(WriteStlFileFilter::k_FeaturePhasesPath_Key, pending);
+  }
+  else
+  {
+    args.insertOrAssign(WriteStlFileFilter::k_PartNumberPath_Key, pending);
+  }
+
+  WriteStlFileFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  const auto blocked = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+  REQUIRE(blocked.result.errors().size() == 1);
+  CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(blocked.result.errors().front().message.find("Pending Input") != std::string::npos);
+  CHECK(fs::is_empty(directory));
+
+  meshPtr->setVertexListId(data.getId(DataPath({"TriGeom", "Vertices"})));
+  args.insertOrAssign(WriteStlFileFilter::k_GroupingType_Key, to_underlying(GroupingType::SingleFile));
+  const auto written = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(written.result);
+  CHECK(ReadBinaryStl(directory / "mesh.stl").triangle_count == 3);
+}
+
+TEST_CASE("SimplnxCore::WriteStlFileFilter: overflow warnings start above the writer limit", "[SimplnxCore][WriteStlFileFilter]")
+{
+  const bool single = GENERATE(true, false);
+  const bool exceedsLimit = GENERATE(true, false);
+  const usize count = static_cast<usize>(std::numeric_limits<int32>::max()) + (exceedsLimit ? 1 : 0);
+  DataStructure data;
+  CreatePhasesAndFeaturesFixture(data);
+  auto* meshPtr = data.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
+  REQUIRE(meshPtr != nullptr);
+  meshPtr->setFaceDataId({});
+  const DataPath faces({"TriGeom", "Many Faces"});
+  const DataPath labels({"Many Labels"});
+  const auto faceResult = CreateArrayAction(DataType::uint64, TupleShapeType({count}), {3}, faces).apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(faceResult);
+  meshPtr->setFaceListId(data.getId(faces));
+  const auto labelsResult = CreateArrayAction(DataType::int32, TupleShapeType({count}), {2}, labels).apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
+  const auto directory = FreshPhasesAndFeaturesDirectory("write_stl_warning_threshold");
+  auto args = PhasesAndFeaturesArguments(directory);
+  args.insertOrAssign(WriteStlFileFilter::k_GroupingType_Key, to_underlying(single ? GroupingType::SingleFile : GroupingType::Features));
+  args.insertOrAssign(WriteStlFileFilter::k_OutputStlFile_Key, directory / "mesh.stl");
+  args.insertOrAssign(WriteStlFileFilter::k_FeatureIdsPath_Key, labels);
+  const auto result = WriteStlFileFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  if(exceedsLimit)
+  {
+    REQUIRE(result.output_actions.warnings().size() == 1);
+    CHECK(result.output_actions.warnings().front().code == (single ? -27871 : -27875));
+    CHECK(result.output_actions.warnings().front().message.find(std::to_string(count)) != std::string::npos);
+  }
+  else
+  {
+    CHECK(result.output_actions.warnings().empty());
+  }
 }
