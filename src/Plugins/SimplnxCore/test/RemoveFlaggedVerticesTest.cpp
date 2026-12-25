@@ -207,6 +207,14 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  {
+    DataStructure preview = dataStructure;
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* outputPtr = preview.getDataAs<VertexGeom>(reducedVertexPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  }
   std::vector<DataPath> expectedArrayPaths;
   for([[maybe_unused]] const auto& [id, child] : dataStructure.getDataRefAs<AttributeMatrix>(vertexAMPath))
   {
@@ -985,4 +993,20 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Reject another geometry ele
   CHECK(result.output_actions.errors()[0].message.find("OtherGeometry") != std::string::npos);
   CHECK(otherPtr->getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
+}
+
+TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: require one mask and copied tuple per vertex", "[SimplnxCore][RemoveFlaggedVerticesFilter]")
+{
+  auto data = CreateFeatureRemovalFixture();
+  const bool mask = GENERATE(true, false);
+  const DataPath path({"Vertex", "Vertex Data", mask ? "Mask" : "FeatureIds"});
+  auto* arrayPtr = data.getDataAs<IDataArray>(path);
+  REQUIRE(arrayPtr != nullptr);
+  const auto resized = arrayPtr->resizeTuples({7});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto result = RemoveFlaggedVerticesFilter{}.preflight(data, MakeFeatureRemovalArgs(false, false));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == (mask ? -67425 : -67426));
+  CHECK(result.output_actions.errors().front().message.find(path.toString()) != std::string::npos);
 }

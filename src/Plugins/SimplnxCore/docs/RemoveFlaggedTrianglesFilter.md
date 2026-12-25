@@ -8,9 +8,11 @@ Surface Meshing (Cleanup)
 
 This **Filter** removes triangles from a **Triangle Geometry** based on a per-triangle mask. A **Triangle Geometry** is a node-based surface mesh made of triangular faces, where each face connects three vertices. A **mask** is a boolean value stored for every triangle (face) that flags it as either *true* or *false*. Every triangle flagged *true* is removed; the remaining triangles are written into a new, smaller **Triangle Geometry**.
 
+Preflight leaves both the retained triangle count and the number of vertices used by those triangles undetermined. Execution sizes each list, its Attribute Matrix and any copied arrays together. Each selected face array needs one tuple per input triangle. Each selected vertex array needs one tuple per input vertex.
+
 Because the number of removed triangles is not known until the filter runs, the result must be written to a newly created **Triangle Geometry** rather than modifying the input in place. The new geometry will *NOT* contain copies of any **Feature Attribute Matrix** or **Ensemble Attribute Matrix** from the original geometry.
 
-The mask is applied to the triangles themselves, so it must come from an array in the **Face Data Attribute Matrix** (one value per triangle face).
+Select one mask value per input triangle.
 
 ## Data Handling
 
@@ -29,8 +31,6 @@ The *Triangle Data Handling* parameter controls which triangle (face) data array
 
 - *Copy Selected Triangle Data [0]*: Copies only the triangle arrays selected by the user into the new geometry.
 - *Copy All Triangle Data [1]*: Copies all arrays from the triangle attribute matrix into the new geometry.
-
-*Note:* Because the number of removed triangles cannot be known before run time, the new **Triangle Geometry** and all associated triangle data to be copied are initialized to size 0 and then grown to the final size during execution.
 
 ## Example Output
 

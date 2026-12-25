@@ -53,6 +53,15 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Test Algorithm", "[Simplnx
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    {
+      DataStructure preview = dataStructure;
+      const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+      SIMPLNX_RESULT_REQUIRE_VALID(applied);
+      const auto* outputPtr = preview.getDataAs<TriangleGeom>(k_ReducedGeomPath);
+      REQUIRE(outputPtr != nullptr);
+      CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+      CHECK_FALSE(outputPtr->getFacesRef().getNumberOfTuples().has_value());
+    }
 
     // Execute the filter and check the result
     auto executeResult = filter.execute(dataStructure, args);

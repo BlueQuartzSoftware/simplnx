@@ -91,6 +91,27 @@ Result<> RemoveFlaggedTriangles::operator()()
 {
   // Remove Triangles from reduced according to removeTrianglesIndex
   const auto& originalTriangle = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry);
+  const auto elementArrays = m_InputValues->triangle_data_handling == detail::k_CopyAllTriangleArraysIdx ?
+                                 GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->triangle_attribute_matrix_path).value_or(std::vector<DataPath>{}) :
+                                 m_InputValues->selected_triangle_data;
+  const auto vertexArrays = m_InputValues->vertex_data_handling == detail::k_CopyAllVertexArraysIdx ?
+                                GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->vertex_attribute_matrix_path).value_or(std::vector<DataPath>{}) :
+                                m_InputValues->selected_vertex_data;
+  std::vector<DataObject::IdType> requiredIds = {originalTriangle.getVerticesRef().getId(), originalTriangle.getFacesRef().getId(),
+                                                 m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->mask_array_path).getId()};
+  for(const auto* pathsPtr : {&elementArrays, &vertexArrays})
+  {
+    for(const auto& path : *pathsPtr)
+    {
+      requiredIds.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+    }
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   try
   {
@@ -197,39 +218,8 @@ Result<> RemoveFlaggedTriangles::operator()()
   dataAlg.setRange(0, size);
   dataAlg.execute(PopulateReducedGeometryTrianglesImpl(originalTriangle, reducedTriangleGeom, newTrianglesIndexList, vertexListIndices));
 
-  /** This section will copy any user defined Triangle Data Arrays from the old to the reduced Triangle geometry **/
-  if(m_InputValues->triangle_data_handling == detail::k_CopySelectedTriangleArraysIdx)
-  {
-    transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getFaceAttributeMatrixRef(), m_InputValues->selected_triangle_data, newTrianglesIndexList, m_ShouldCancel,
-                                                        m_MessageHandler);
-  }
-  else if(m_InputValues->triangle_data_handling == detail::k_CopyAllTriangleArraysIdx)
-  {
-    std::vector<DataPath> ignorePaths;
-    auto getChildrenResult = GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->triangle_attribute_matrix_path, ignorePaths);
-    if(getChildrenResult.has_value())
-    {
-      transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getFaceAttributeMatrixRef(), getChildrenResult.value(), newTrianglesIndexList, m_ShouldCancel,
-                                                          m_MessageHandler);
-    }
-  }
-
-  /** This section will copy any user defined Vertex Data Arrays from the old to the reduced Vertex geometry **/
-  if(m_InputValues->vertex_data_handling == detail::k_CopySelectedVertexArraysIdx)
-  {
-    transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getVertexAttributeMatrixRef(), m_InputValues->selected_vertex_data, vertexListIndices, m_ShouldCancel,
-                                                        m_MessageHandler);
-  }
-  else if(m_InputValues->vertex_data_handling == detail::k_CopyAllVertexArraysIdx)
-  {
-    std::vector<DataPath> ignorePaths;
-    auto getChildrenResult = GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->vertex_attribute_matrix_path, ignorePaths);
-    if(getChildrenResult.has_value())
-    {
-      transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getVertexAttributeMatrixRef(), getChildrenResult.value(), vertexListIndices, m_ShouldCancel,
-                                                          m_MessageHandler);
-    }
-  }
+  transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getFaceAttributeMatrixRef(), elementArrays, newTrianglesIndexList, m_ShouldCancel, m_MessageHandler);
+  transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedTriangleGeom.getVertexAttributeMatrixRef(), vertexArrays, vertexListIndices, m_ShouldCancel, m_MessageHandler);
 
   return {};
 }

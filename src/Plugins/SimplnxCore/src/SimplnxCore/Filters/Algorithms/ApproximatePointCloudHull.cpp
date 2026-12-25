@@ -60,8 +60,13 @@ Result<> ApproximatePointCloudHull::operator()()
     return result;
   }
 
-  usize numVerts = sourcePtr->getNumberOfVertices();
-  auto& vertex = sourcePtr->getVertices()->getDataStoreRef();
+  auto count = ResolveTupleCount(vertsPtr->getNumberOfTuples(), vertsPtr->getName());
+  if(count.invalid())
+  {
+    return ConvertResult(std::move(count));
+  }
+  const usize numVerts = count.value();
+  auto& vertex = vertsPtr->getDataStoreRef();
 
   std::vector<float32> meshMaxExtents;
   std::vector<float32> meshMinExtents;

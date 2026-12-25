@@ -1,7 +1,12 @@
+#include "SimplnxCore/Filters/ApproximatePointCloudHullFilter.hpp"
 #include "SimplnxCore/Filters/ComputeTriangleAreasFilter.hpp"
 #include "SimplnxCore/Filters/ComputeVertexToTriangleDistancesFilter.hpp"
+#include "SimplnxCore/Filters/ExtractInternalSurfacesFromTriangleGeometryFilter.hpp"
 #include "SimplnxCore/Filters/ExtractTripleLinesFilter.hpp"
 #include "SimplnxCore/Filters/LabelTriangleGeometryFilter.hpp"
+#include "SimplnxCore/Filters/RemoveFlaggedEdgesFilter.hpp"
+#include "SimplnxCore/Filters/RemoveFlaggedTrianglesFilter.hpp"
+#include "SimplnxCore/Filters/RemoveFlaggedVerticesFilter.hpp"
 #include "SimplnxCore/Filters/SliceTriangleGeometryFilter.hpp"
 #include "SimplnxCore/Filters/TriangleCentroidFilter.hpp"
 #include "SimplnxCore/Filters/TriangleDihedralAngleFilter.hpp"
@@ -10,6 +15,10 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
+#include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -678,4 +687,157 @@ TEST_CASE("SimplnxCore::Mesh comparisons: only enabled Node Types must resolve",
   {
     SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   }
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::Mesh actions propagate pending lists through mesh producers", "[SimplnxCore][MeshProducer]", ApproximatePointCloudHullFilter, RemoveFlaggedVerticesFilter,
+                   RemoveFlaggedEdgesFilter, RemoveFlaggedTrianglesFilter, ExtractInternalSurfacesFromTriangleGeometryFilter)
+{
+  DataStructure data;
+  TestType filter;
+  auto args = filter.getDefaultArguments();
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const DataPath output({"Reduced"});
+  const DataPath mask({"Mask"});
+  const DataPath nodeTypes({"Node Types"});
+  const auto vertexData = k_Mesh.createChildPath("Vertex Data");
+  const auto elementData = k_Mesh.createChildPath("Element Data");
+  const auto values = vertexData.createChildPath("Values");
+  const auto selected = elementData.createChildPath("Selected");
+  constexpr bool k_Hull = std::is_same_v<TestType, ApproximatePointCloudHullFilter>;
+  constexpr bool k_Vertices = std::is_same_v<TestType, RemoveFlaggedVerticesFilter>;
+  constexpr bool k_Edges = std::is_same_v<TestType, RemoveFlaggedEdgesFilter>;
+  constexpr bool k_Triangles = std::is_same_v<TestType, RemoveFlaggedTrianglesFilter>;
+  if constexpr(k_Hull || k_Vertices)
+  {
+    const auto created = CreateVertexGeometryAction(k_Mesh, pending, "Vertex Data", "Vertices").apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+  }
+  else
+  {
+    using ActionType = std::conditional_t<k_Edges, CreateEdgeGeometryActionType, CreateTriangleGeometryActionType>;
+    const auto created = ActionType(k_Mesh, pending, pending, "Vertex Data", "Element Data", "Vertices", "Elements").apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    const auto array = CreateArrayAction(DataType::int32, pending, {2, 2}, selected).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(array);
+  }
+  const auto attribute = CreateArrayAction(DataType::float32, pending, {1, 3}, values).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(attribute);
+  if constexpr(k_Hull)
+  {
+    args.insertOrAssign(TestType::k_VertexGeomPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_HullVertexGeomPath_Key, output);
+  }
+  else if constexpr(k_Vertices || k_Edges || k_Triangles)
+  {
+    const auto made = CreateArrayAction(DataType::uint8, pending, {1}, mask).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(made);
+    if constexpr(k_Vertices)
+    {
+      args.insertOrAssign(TestType::k_SelectedVertexGeometryPath_Key, k_Mesh);
+      args.insertOrAssign(TestType::k_InputMaskPath_Key, mask);
+      args.insertOrAssign(TestType::k_CreatedVertexGeometryPath_Key, output);
+      args.insertOrAssign(TestType::k_ClearFeatureAttributeMatrix_Key, false);
+    }
+    else
+    {
+      args.insertOrAssign(TestType::k_MaskArrayPath_Key, mask);
+      args.insertOrAssign(TestType::k_VertexDataSelectedArrays_Key, std::vector<DataPath>{values});
+      if constexpr(k_Edges)
+      {
+        args.insertOrAssign(TestType::k_InputEdgeGeometryPath_Key, k_Mesh);
+        args.insertOrAssign(TestType::k_OutputEdgeGeometryPath_Key, output);
+        args.insertOrAssign(TestType::k_EdgeDataSelectedArrays_Key, std::vector<DataPath>{selected});
+      }
+      else
+      {
+        args.insertOrAssign(TestType::k_SelectedTriangleGeometryPath_Key, k_Mesh);
+        args.insertOrAssign(TestType::k_CreatedTriangleGeometryPath_Key, output);
+        args.insertOrAssign(TestType::k_TriangleDataSelectedArrays_Key, std::vector<DataPath>{selected});
+      }
+    }
+  }
+  else
+  {
+    const auto made = CreateArrayAction(DataType::int8, pending, {1}, nodeTypes).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(made);
+    args.insertOrAssign(TestType::k_SelectedTriangleGeometryPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_CreatedTriangleGeometryPath_Key, output);
+    args.insertOrAssign(TestType::k_NodeTypesPath_Key, nodeTypes);
+    args.insertOrAssign(TestType::k_TriangleAttributeMatrixName_Key, std::string("Element Data"));
+    args.insertOrAssign(TestType::k_CopyVertexPaths_Key, std::vector<DataPath>{values});
+    args.insertOrAssign(TestType::k_CopyTrianglePaths_Key, std::vector<DataPath>{selected});
+  }
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* meshPtr = snapshot.getDataAs<INodeGeometry0D>(output);
+  REQUIRE(meshPtr != nullptr);
+  CHECK_FALSE(meshPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(meshPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  if constexpr(!k_Hull)
+  {
+    const auto* copiedPtr = snapshot.getDataAs<IDataArray>(output.createChildPath("Vertex Data").createChildPath("Values"));
+    REQUIRE(copiedPtr != nullptr);
+    CHECK_FALSE(copiedPtr->getNumberOfTuples().has_value());
+    CHECK(copiedPtr->getComponentShape() == ShapeType{1, 3});
+  }
+  if constexpr(!k_Hull && !k_Vertices)
+  {
+    const auto* matrixPtr = snapshot.getDataAs<AttributeMatrix>(output.createChildPath("Element Data"));
+    REQUIRE(matrixPtr != nullptr);
+    CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+    const auto* copiedPtr = snapshot.getDataAs<IDataArray>(output.createChildPath("Element Data").createChildPath("Selected"));
+    REQUIRE(copiedPtr != nullptr);
+    CHECK_FALSE(copiedPtr->getNumberOfTuples().has_value());
+    CHECK(copiedPtr->getComponentShape() == ShapeType{2, 2});
+  }
+  const auto blocked = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+  REQUIRE_FALSE(blocked.result.errors().empty());
+  CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::Mesh actions compare masks with copied elements before reduction", "[SimplnxCore][MeshProducer]", RemoveFlaggedEdgesFilter, RemoveFlaggedTrianglesFilter)
+{
+  constexpr bool k_Edges = std::is_same_v<TestType, RemoveFlaggedEdgesFilter>;
+  using ActionType = std::conditional_t<k_Edges, CreateEdgeGeometryActionType, CreateTriangleGeometryActionType>;
+  const bool pending = GENERATE(true, false);
+  const bool copyAll = GENERATE(true, false);
+  DataStructure data;
+  const auto elements = pending ? TupleShapeType::ExecutionDependent() : TupleShapeType({2});
+  const auto mesh = ActionType(k_Mesh, elements, TupleShapeType({3}), "Vertex Data", "Element Data", "Vertices", "Elements").apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(mesh);
+  const DataPath mask({"Mask"});
+  const auto maskArray = CreateArrayAction(DataType::uint8, TupleShapeType({1}), {1}, mask).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(maskArray);
+  const DataPath other({"Other"});
+  REQUIRE(AttributeMatrix::Create(data, "Other", TupleShapeType({2})) != nullptr);
+  const auto values = other.createChildPath("Values");
+  const auto array = CreateArrayAction(DataType::int32, TupleShapeType({2}), {1}, values).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(array);
+  const TestType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(TestType::k_MaskArrayPath_Key, mask);
+  const auto selection = static_cast<ChoicesParameter::ValueType>(copyAll);
+  if constexpr(k_Edges)
+  {
+    args.insertOrAssign(TestType::k_InputEdgeGeometryPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_EdgeDataHandling_Key, selection);
+    args.insertOrAssign(TestType::k_EdgeDataSelectedAttributeMatrix_Key, other);
+    args.insertOrAssign(TestType::k_EdgeDataSelectedArrays_Key, std::vector<DataPath>{values});
+  }
+  else
+  {
+    args.insertOrAssign(TestType::k_SelectedTriangleGeometryPath_Key, k_Mesh);
+    args.insertOrAssign(TestType::k_TriangleDataHandling_Key, selection);
+    args.insertOrAssign(TestType::k_TriangleDataSelectedAttributeMatrix_Key, other);
+    args.insertOrAssign(TestType::k_TriangleDataSelectedArrays_Key, std::vector<DataPath>{values});
+  }
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  constexpr int32 k_MaskError = k_Edges ? -56550 : -52550;
+  CHECK(result.output_actions.errors().front().code == k_MaskError - static_cast<int32>(pending));
 }

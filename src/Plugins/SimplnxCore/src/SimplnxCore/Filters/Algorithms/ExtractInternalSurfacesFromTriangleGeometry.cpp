@@ -473,6 +473,20 @@ Result<> ExtractInternalSurfacesFromTriangleGeometry::operator()()
   auto& internalTriangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(internalTrianglesPath);
   auto& vertices = *triangleGeom.getVertices();
   auto& triangles = *triangleGeom.getFaces();
+  const auto& criterion = m_InputValues->criterion_mode == 0 ? m_InputValues->node_types_path : m_InputValues->face_labels_path;
+  std::vector<DataObject::IdType> requiredIds = {vertices.getId(), triangles.getId(), m_DataStructure.getDataRefAs<IDataArray>(criterion).getId()};
+  for(const auto* pathsPtr : {&m_InputValues->copy_vertex_array_paths, &m_InputValues->copy_triangle_array_paths})
+  {
+    for(const auto& path : *pathsPtr)
+    {
+      requiredIds.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+    }
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
   const usize numVerts = triangleGeom.getNumberOfVertices();
   const usize numTris = triangleGeom.getNumberOfFaces();
 

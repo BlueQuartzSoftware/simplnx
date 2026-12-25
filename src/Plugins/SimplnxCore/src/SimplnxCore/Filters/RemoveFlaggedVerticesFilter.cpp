@@ -116,45 +116,36 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
   std::vector<PreflightValue> preflightUpdatedValues;
 
   const auto& inputVertexGeom = dataStructure.getDataRefAs<VertexGeom>(vertexGeomPath);
-  auto verticesId = inputVertexGeom.getSharedVertexDataArrayId();
+  const auto verticesId = inputVertexGeom.getSharedVertexDataArrayId();
+  const auto* vertexDataPtr = inputVertexGeom.getVertexAttributeMatrix();
+  if(vertexDataPtr == nullptr)
+  {
+    return MakePreflightErrorResult(-5751, fmt::format("Select a Vertex Geometry with a Vertex Attribute Matrix. '{}' has none.", vertexGeomPath.toString()));
+  }
 
-  const std::string vertexAttrMatName = inputVertexGeom.getVertexAttributeMatrixDataPath().getTargetName();
+  constexpr int32 k_MaskCountMismatch = -67425;
+  const auto maskPath = filterArgs.value<DataPath>(k_InputMaskPath_Key);
+  auto maskResult = ValidateMeshTupleCount(dataStructure, vertexGeomPath, inputVertexGeom.getVerticesRef(), vertexDataPtr, maskPath, k_MaskCountMismatch);
+  if(maskResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(maskResult))};
+  }
 
-  // Create vertex geometry
-  const uint64 numVertices = inputVertexGeom.getNumberOfVertices();
-  auto reduced = std::make_unique<CreateVertexGeometryAction>(reducedVertexPath, numVertices, vertexAttrMatName, VertexGeom::k_SharedVertexListName, inputVertexGeom.getUnits());
-  const DataPath reducedVertexDataPath = reduced->getVertexDataPath();
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const auto& vertexAttrMatName = vertexDataPtr->getName();
+  auto reduced = std::make_unique<CreateVertexGeometryAction>(reducedVertexPath, pending, vertexAttrMatName, VertexGeom::k_SharedVertexListName, inputVertexGeom.getUnits());
+  const auto reducedVertexDataPath = reduced->getVertexDataPath();
   resultOutputActions.value().appendAction(std::move(reduced));
 
-  std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
-
-  // This section gets the cell attribute matrix for the input Image Geometry and
-  // then creates new arrays from each array that is in that attribute matrix. We
-  // also push this attribute matrix into the `ignorePaths` variable since we do
-  // not need to manually copy these arrays to the destination image geometry
+  std::vector<DataPath> ignorePaths = {vertexGeomPath.createChildPath(vertexAttrMatName), vertexGeomPath.createChildPath(VertexGeom::k_SharedVertexListName)};
+  const auto vertexDataPath = inputVertexGeom.getVertexAttributeMatrixDataPath();
+  std::vector<DataPath> copiedPaths = {maskPath};
+  for(const auto& [identifier, object] : *vertexDataPtr)
   {
-    // Get the name of the Cell Attribute Matrix, so we can use that in the CreateImageGeometryAction
-    const AttributeMatrix* selectedCellDataPtr = inputVertexGeom.getVertexAttributeMatrix();
-    if(selectedCellDataPtr == nullptr)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-5751, fmt::format("'{}' must have cell data attribute matrix", vertexGeomPath.toString()))};
-    }
-    const std::string cellDataName = selectedCellDataPtr->getName();
-    ignorePaths.push_back(vertexGeomPath.createChildPath(cellDataName));
-    ignorePaths.push_back(vertexGeomPath.createChildPath(VertexGeom::k_SharedVertexListName));
-
-    // Now loop over each array in the source vertex geometry's vertex attribute matrix and create the corresponding arrays
-    // in the destination vertex geometry's vertex attribute matrix
-    const DataPath reducedVertGeomAttrMatPath = reducedVertexPath.createChildPath(vertexAttrMatName);
-    for(const auto& [identifier, object] : *selectedCellDataPtr)
-    {
-      const auto& srcArray = dynamic_cast<const IDataArray&>(*object);
-      const DataType dataType = srcArray.getDataType();
-      const ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
-      const TupleShapeType tupleShape = srcArray.getIDataStoreRef().getTupleShape();
-      const DataPath dataArrayPath = reducedVertGeomAttrMatPath.createChildPath(srcArray.getName());
-      resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, tupleShape, componentShape, dataArrayPath));
-    }
+    const auto& srcArray = dynamic_cast<const IDataArray&>(*object);
+    copiedPaths.push_back(vertexDataPath.createChildPath(srcArray.getName()));
+    const auto path = reducedVertexDataPath.createChildPath(srcArray.getName());
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(srcArray.getDataType(), pending, srcArray.getComponentShape(), path));
   }
 
   // The cleared Feature AM keeps its source shape until optional renumbering.
@@ -189,17 +180,23 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
       }
       const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
       const auto featureIdsCount = featureIds.getNumberOfTuples();
-      if(featureIdsCount.has_value() && featureIdsCount->value != numVertices)
+      const auto vertices = inputVertexGeom.getVerticesRef().getNumberOfTuples();
+      const auto numVertices = vertices.has_value() ? vertices : vertexDataPtr->getNumberOfTuples();
+      if(featureIdsCount.has_value() && numVertices.has_value() && featureIdsCount->value != numVertices->value)
       {
         return MakePreflightErrorResult(
             -67424, fmt::format("**Vertex Feature Ids** DataArray '{}' has {} tuples, but the selected Vertex Geometry '{}' has {} vertices. Select a DataArray with one tuple per vertex.",
-                                featureIdsPath.toString(), featureIdsCount->value, vertexGeomPath.toString(), numVertices));
+                                featureIdsPath.toString(), featureIdsCount->value, vertexGeomPath.toString(), numVertices->value));
       }
     }
     ignorePaths.push_back(vertexGeomPath.createChildPath(sourceFeatureAmPtr->getName()));
     const DataPath destFeatureAmPath = reducedVertexPath.createChildPath(featureAmPath.getTargetName());
     resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(destFeatureAmPath, sourceFeatureAmPtr->getShape()));
 
+    if(renumberFeatures)
+    {
+      resultOutputActions.value().appendExecutionDependentPath(destFeatureAmPath);
+    }
     std::string clearedList;
     for(const auto& [identifier, object] : *sourceFeatureAmPtr)
     {
@@ -220,6 +217,13 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
   {
     preflightUpdatedValues.push_back({"Feature Data Not Cleared", "Attribute Matrices other than the Vertex Attribute Matrix are copied to the reduced geometry unchanged. If one of them holds "
                                                                   "Feature data, its values describe the original geometry and are not valid for the reduced geometry."});
+  }
+
+  constexpr int32 k_VertexCountMismatch = -67426;
+  auto copiedResult = ValidateMeshTupleCounts(dataStructure, vertexGeomPath, inputVertexGeom.getVerticesRef(), vertexDataPtr, copiedPaths, k_VertexCountMismatch);
+  if(copiedResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedResult))};
   }
 
   // This section covers copying the other Attribute Matrix objects from the source geometry

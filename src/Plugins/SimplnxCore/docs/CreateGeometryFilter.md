@@ -8,6 +8,8 @@ DREAM3D Review (Geometry)
 
 This **Filter** creates a new **Geometry** object of one of eight supported types, together with the **Attribute Matrices** and **Attribute Arrays** needed to define its topology. Use this filter when you have raw coordinate/connectivity data (typically from an external file or an upstream filter) and need to wrap it in a DREAM3D-NX geometry object.
 
+For a node geometry, an earlier filter can determine the number of vertices or elements during execution. Preflight then shows the corresponding list and Attribute Matrix with undetermined dimensions. For example, a list of feature centroids becomes a point cloud after segmentation determines the number of features. Copy, Move and Reference preserve the tuple dimensions of each supplied list.
+
 For grid-type geometries (Image, Rectilinear Grid), the topology is defined entirely by numeric parameters (dimensions, spacing, origin, or bounds arrays). For mesh-type geometries (Vertex, Edge, Triangle, Quadrilateral, Tetrahedral, Hexahedral), the user supplies a *shared vertex list* and an *element connectivity list* as input arrays.
 
 ### Supported Geometry Types

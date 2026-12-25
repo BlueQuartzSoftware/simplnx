@@ -8,9 +8,11 @@ Surface Meshing (Cleanup)
 
 This **Filter** removes edges from an **Edge Geometry** based on a per-edge mask. An **Edge Geometry** is a node-based geometry made of straight line segments (edges), where each edge connects two vertices. A **mask** is a boolean (or *uint8*) value stored for every edge that flags it as either *true* (1) or *false* (0). Every edge flagged *true* is removed; the remaining edges are written into a new, smaller **Edge Geometry**.
 
+Preflight leaves both the retained edge count and the number of vertices used by those edges undetermined. Execution sizes each list, its Attribute Matrix and any copied arrays together. Each selected edge array needs one tuple per input edge. Each selected vertex array needs one tuple per input vertex.
+
 Because the number of removed edges is not known until the filter runs, the result must be written to a newly created **Edge Geometry** rather than modifying the input in place. The new geometry will *NOT* contain copies of any **Feature Attribute Matrix** or **Ensemble Attribute Matrix** from the original geometry.
 
-The mask is applied to the edges themselves, so it must come from an array in the **Edge Data Attribute Matrix** (one value per edge).
+Select one mask value per input edge.
 
 ## Data Handling
 
@@ -29,8 +31,6 @@ The *Edge Data Handling* parameter controls which edge data arrays are transferr
 
 - *Copy Selected Edge Data [0]*: Copies only the edge arrays selected by the user into the new geometry.
 - *Copy All Edge Data [1]*: Copies all arrays from the edge attribute matrix into the new geometry.
-
-*Note:* Because the number of removed edges cannot be known before run time, the new **Edge Geometry** and all associated edge data to be copied are initialized to size 0 and then grown to the final size during execution.
 
 ## Example Output
 

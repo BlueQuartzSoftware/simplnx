@@ -8,6 +8,8 @@ Geometry
 
 This **Filter** extracts any **Triangles** from the supplied **Triangle Geometry** that contain any *internal nodes*, then uses these extracted **Triangles** to create a new **Data Container** with the reduced **Triangle Geometry**.  This operation is the same as removing all **Triangles** that only lie of the outer surface of the supplied **Triangle Geometry**.  Internal surfaces can be identified two ways, chosen with the **Internal Surface Criterion** parameter below.
 
+The internal surface criterion determines which triangles and vertices remain. Preflight leaves both output counts undetermined. During execution the filter sizes each list, its Attribute Matrix and the copied arrays to match the retained elements. The copied arrays keep their component dimensions.
+
 ### Node Type Range Criterion
 
 With the **Node Type Range** criterion, the user must supply a "Node Type" **Vertex Attribute Array** that defines the type for each node of the **Triangle Geometry**. All three surface meshing **Filters** (Create Surface Mesh (QuickMesh), Create Surface Mesh (Surface Nets), and Create Surface Mesh (M3C)) emit Node Types in the same convention:
