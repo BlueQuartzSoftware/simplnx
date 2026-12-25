@@ -125,8 +125,6 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Valid Filter Execution
 
 TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Manual grid with default dimensions honors Bool and UInt8 masks", "[MapPointCloudToRegularGridFilter]")
 {
-  unit_test::LoadPlugins();
-
   const DataType maskType = GENERATE(DataType::boolean, DataType::uint8);
   DYNAMIC_SECTION(fmt::format("Mask type = {}", DataTypeToString(maskType)))
   {
