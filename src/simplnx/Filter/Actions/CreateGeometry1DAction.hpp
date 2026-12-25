@@ -5,12 +5,14 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Output.hpp"
-#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <fmt/core.h>
 
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -44,9 +46,17 @@ public:
    */
   CreateGeometry1DAction(const DataPath& geometryPath, size_t numEdges, size_t numVertices, std::string vertexAttributeMatrixName, std::string edgeAttributeMatrixName, std::string sharedVerticesName,
                          std::string sharedEdgesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
+  : CreateGeometry1DAction(geometryPath, TupleShapeType({numEdges}), TupleShapeType({numVertices}), std::move(vertexAttributeMatrixName), std::move(edgeAttributeMatrixName),
+                           std::move(sharedVerticesName), std::move(sharedEdgesName), units)
+  {
+  }
+
+  /** @brief Declares new lists with independent known or execution-dependent tuple shapes. */
+  CreateGeometry1DAction(const DataPath& geometryPath, TupleShapeType edgeShape, TupleShapeType vertexShape, std::string vertexAttributeMatrixName, std::string edgeAttributeMatrixName,
+                         std::string sharedVerticesName, std::string sharedEdgesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
-  , m_NumEdges(numEdges)
-  , m_NumVertices(numVertices)
+  , m_EdgeShape(std::move(edgeShape))
+  , m_VertexShape(std::move(vertexShape))
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_EdgeDataName(std::move(edgeAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
@@ -139,26 +149,35 @@ public:
       return MakeErrorResult(-5406, fmt::format("{}CreateGeometry1DAction: Could not find edges array at path '{}'", k_Prefix, m_InputEdges.toString()));
     }
 
-    auto geometry1dPtr = Geometry1DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
-    DimensionType edgeTupleShape = {m_NumEdges};
-    DimensionType vertexTupleShape = {m_NumVertices};
-
-    if(m_ArrayHandlingType != ArrayHandlingType::Create)
+    if(mode == Mode::Execute && m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      edgeTupleShape = edgesPtr->getTupleShape().copyDimensions();
-      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
+      auto resolved = dataStructure.validateResolvedTupleShapes(std::array{verticesPtr->getId(), edgesPtr->getId()});
+      if(resolved.invalid())
+      {
+        return resolved;
+      }
     }
 
-    if(m_ArrayHandlingType == ArrayHandlingType::Copy)
+    auto geometry1dPtr = Geometry1DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
+
+    // Preview copies need only shape metadata. Execution copies values under the destination storage policy.
+    const bool copy = m_ArrayHandlingType == ArrayHandlingType::Copy;
+    if(copy && mode == Mode::Execute)
     {
-      std::shared_ptr<DataObject> vertexCopy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVerticesName), mode);
-      const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(vertexCopy);
-
-      std::shared_ptr<DataObject> edgesCopy = CopyDataObject(*edgesPtr, getCreatedPath().createChildPath(m_SharedEdgesName), mode);
-      const auto edgesArray = std::dynamic_pointer_cast<DataArray<MeshIndexType>>(edgesCopy);
-
-      geometry1dPtr->setEdgeList(*edgesArray);
-      geometry1dPtr->setVertices(*vertexArray);
+      const auto vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
+      auto result = CopyDataObjectAction(m_InputVertices, vertexPath, {vertexPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      const auto elementPath = getCreatedPath().createChildPath(m_SharedEdgesName);
+      result = CopyDataObjectAction(m_InputEdges, elementPath, {elementPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      geometry1dPtr->setEdgeList(dataStructure.getDataRefAs<DataArray<MeshIndexType>>(elementPath));
+      geometry1dPtr->setVertices(dataStructure.getDataRefAs<Float32ArrayType>(vertexPath));
     }
     else if(m_ArrayHandlingType == ArrayHandlingType::Move)
     {
@@ -198,7 +217,7 @@ public:
     else
     {
       DataPath edgesPath = getCreatedPath().createChildPath(m_SharedEdgesName);
-      Result result = array_creation_utilities::CreateArray<MeshIndexType>(dataStructure, edgeTupleShape, {2}, edgesPath, mode);
+      Result result = CreateArrayAction(DataType::uint64, copy ? edgesPtr->getTupleShape() : m_EdgeShape, copy ? edgesPtr->getComponentShape() : ShapeType{2}, edgesPath).apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5409, fmt::format("{}CreateGeometry1DAction: Could not allocate SharedEdgeList '{}'", k_Prefix, edgesPath.toString())));
@@ -213,7 +232,7 @@ public:
       // Vertices use three coordinates.
       DataPath vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
 
-      result = array_creation_utilities::CreateArray<float32>(dataStructure, vertexTupleShape, {3}, vertexPath, mode);
+      result = CreateArrayAction(DataType::float32, copy ? verticesPtr->getTupleShape() : m_VertexShape, copy ? verticesPtr->getComponentShape() : ShapeType{3}, vertexPath).apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5410, fmt::format("{}CreateGeometry1DAction: Could not allocate SharedVertList '{}'", k_Prefix, vertexPath.toString())));
@@ -226,14 +245,14 @@ public:
       geometry1dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_EdgeDataName, TupleShapeType::FromStorage(edgeTupleShape), geometry1dPtr->getId());
+    auto* edgeAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_EdgeDataName, geometry1dPtr->getEdgesRef().getTupleShape(), geometry1dPtr->getId());
     if(edgeAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5411, fmt::format("{}CreateGeometry1DAction: Failed to create attribute matrix: '{}'", k_Prefix, edgeDataPath.toString()));
     }
     geometry1dPtr->setEdgeAttributeMatrix(*edgeAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry1dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, geometry1dPtr->getVerticesRef().getTupleShape(), geometry1dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5412, fmt::format("{}CreateGeometry1DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
@@ -250,7 +269,7 @@ public:
    */
   UniquePointerType clone() const override
   {
-    auto action = std::make_unique<CreateGeometry1DAction>(getCreatedPath(), m_NumEdges, m_NumVertices, m_VertexDataName, m_EdgeDataName, m_SharedVerticesName, m_SharedEdgesName, m_Units);
+    auto action = std::make_unique<CreateGeometry1DAction>(getCreatedPath(), m_EdgeShape, m_VertexShape, m_VertexDataName, m_EdgeDataName, m_SharedVerticesName, m_SharedEdgesName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputEdges = m_InputEdges;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -272,14 +291,16 @@ public:
     return getCreatedPath().createChildPath(m_VertexDataName);
   }
 
-  IGeometry::MeshIndexType numEdges() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numEdges() const
   {
-    return m_NumEdges;
+    return m_EdgeShape.getNumberOfTuples();
   }
 
-  IGeometry::MeshIndexType numVertices() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numVertices() const
   {
-    return m_NumVertices;
+    return m_VertexShape.getNumberOfTuples();
   }
 
   /**
@@ -303,8 +324,8 @@ protected:
   CreateGeometry1DAction() = default;
 
 private:
-  IGeometry::MeshIndexType m_NumEdges = 1;
-  IGeometry::MeshIndexType m_NumVertices = 2;
+  TupleShapeType m_EdgeShape = TupleShapeType::ExecutionDependent();
+  TupleShapeType m_VertexShape = TupleShapeType::ExecutionDependent();
   std::string m_VertexDataName;
   std::string m_EdgeDataName;
   std::string m_SharedVerticesName;

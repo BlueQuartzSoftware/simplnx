@@ -1,8 +1,11 @@
 #include "SimplnxCore/Filters/Algorithms/ScalarSegmentFeatures.hpp"
+#include "SimplnxCore/Filters/ComputeFeatureCentroidsFilter.hpp"
 #include "SimplnxCore/Filters/ComputeFeatureSizesFilter.hpp"
+#include "SimplnxCore/Filters/CreateGeometryFilter.hpp"
 #include "SimplnxCore/Filters/KeepRemoveRankedFeaturesFilter.hpp"
 #include "SimplnxCore/Filters/ScalarSegmentFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -934,4 +937,56 @@ TEMPLATE_TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Exact 64-bit Integer Dif
       unit_test::CheckArraysInheritTupleDims(dataStructure);
     }
   }
+}
+
+TEST_CASE("SimplnxCore::Mesh actions create a point cloud from segmentation centroids", "[SimplnxCore][ScalarSegmentFeatures][ComputeFeatureCentroids][CreateGeometry]")
+{
+  const auto scenario = GENERATE(from_range(SelectAlgorithmTestScenariosForInMemoryStores()));
+  AlgorithmTestScope scope(scenario);
+  DataStructure data;
+  const auto* cellsPtr = BuildSegmentFeaturesTestGeometry(data, {3, 2, 1}, std::string(k_GeomName), std::string(k_CellDataName));
+  auto* signalPtr = CreateTestDataArray<int32>(data, "ScalarData", {1, 2, 3}, {1}, cellsPtr->getId());
+  constexpr std::array<int32, 6> k_Signal = {10, 10, 90, 10, 10, 90};
+  const auto written = signalPtr->getDataStoreRef().copyFromBuffer(0, k_Signal);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  const DataPath cloud({"Points"});
+  const auto features = k_ActivePath.getParent();
+  const auto xyz = features.createChildPath("Centroids");
+
+  Pipeline pipeline;
+  Arguments segment;
+  SetupArgs(segment, false, false, 1);
+  REQUIRE(pipeline.push_back(std::make_unique<ScalarSegmentFeaturesFilter>(), segment));
+  Arguments centroids;
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, k_GeomPath);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, k_FeatureIdsPath);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_FeatureAttributeMatrixPath_Key, features);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_CentroidsArrayName_Key, std::string("Centroids"));
+  REQUIRE(pipeline.push_back(std::make_unique<ComputeFeatureCentroidsFilter>(), centroids));
+  Arguments points;
+  points.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, ChoicesParameter::ValueType{CreateGeometryFilter::k_VertexGeometry});
+  points.insertOrAssign(CreateGeometryFilter::k_ArrayHandling_Key, ChoicesParameter::ValueType{CreateGeometryFilter::k_CopyArray});
+  points.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, cloud);
+  points.insertOrAssign(CreateGeometryFilter::k_VertexListPath_Key, xyz);
+  points.insertOrAssign(CreateGeometryFilter::k_VertexAttributeMatrixName_Key, std::string("Vertex Data"));
+  REQUIRE(pipeline.push_back(std::make_unique<CreateGeometryFilter>(), points));
+
+  DataStructure preview = data;
+  REQUIRE(pipeline.preflight(preview, false));
+  const auto& staged = GetRequiredData<VertexGeom>(preview, cloud);
+  CHECK_FALSE(staged.getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(staged.getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  REQUIRE(scope.executeFilter(*pipeline.at(0), data, false));
+  REQUIRE(pipeline.at(1)->execute(data, false));
+  REQUIRE(pipeline.at(2)->execute(data, false));
+  const auto& output = GetRequiredData<VertexGeom>(data, cloud);
+  REQUIRE(output.getNumberOfVertices() == 3);
+  CHECK(RequireTupleCount(output.getVertexAttributeMatrixRef().getNumberOfTuples()) == 3);
+  const auto& source = GetRequiredData<Float32ArrayType>(data, xyz);
+  CHECK(source.getId() != output.getVerticesRef().getId());
+  for(usize i = 3; i < 9; ++i)
+  {
+    CHECK(source[i] == output.getVerticesRef()[i]);
+  }
+  CHECK_FALSE(staged.getVerticesRef().getNumberOfTuples().has_value());
 }

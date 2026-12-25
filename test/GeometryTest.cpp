@@ -15,6 +15,7 @@
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry3DAction.hpp"
@@ -1388,5 +1389,109 @@ TEMPLATE_TEST_CASE("simplnx::Node geometry validation requires only the primary 
       const auto valid = meshPtr->validate();
       SIMPLNX_RESULT_REQUIRE_VALID(valid);
     }
+  }
+}
+
+TEST_CASE("Mesh actions preserve pending XYZ during vertex geometry preflight", "[simplnx][CreateVertexGeometryAction]")
+{
+  const auto handling = GENERATE(ArrayHandlingType::Copy, ArrayHandlingType::Move, ArrayHandlingType::Reference);
+  DataStructure data;
+  const DataPath xyz({"Centroids"});
+  const DataPath cloud({"Cloud"});
+  const CreateVertexGeometryAction action(cloud, xyz, "Vertex Data", handling);
+  const auto missing = action.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_INVALID(missing);
+  CHECK_FALSE(data.containsData(cloud));
+
+  const auto created = CreateArrayAction(DataType::float32, TupleShapeType::ExecutionDependent(), {3}, xyz).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  DataStructure snapshot = data;
+  const auto preview = action.clone()->apply(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview);
+  const auto* geometryPtr = snapshot.getDataAs<VertexGeom>(cloud);
+  REQUIRE(geometryPtr != nullptr);
+  CHECK_FALSE(geometryPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(geometryPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  const auto unresolved = action.apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_INVALID(unresolved);
+  CHECK_FALSE(data.containsData(cloud));
+  auto* inputPtr = data.getDataAs<Float32ArrayType>(xyz);
+  REQUIRE(inputPtr != nullptr);
+  const auto resized = inputPtr->resizeTuples({1, 2});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto executed = action.apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed);
+  const auto* outputPtr = data.getDataAs<VertexGeom>(cloud);
+  REQUIRE(outputPtr != nullptr);
+  CHECK(outputPtr->getVertexAttributeMatrixRef().getShape().compareShape(TupleShapeType({1, 2})) == ShapeComparison::Equal);
+}
+
+TEMPLATE_TEST_CASE("Mesh actions keep vertex and connectivity shapes independent", "[simplnx][GeometryActionUnits]", CreateEdgeGeometryActionType, CreateTriangleGeometryActionType,
+                   CreateQuadGeometryActionType, CreateTetrahedralGeometryActionType, CreateHexahedralGeometryActionType)
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const bool pendingVertices = GENERATE(true, false);
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const auto vertexShape = pendingVertices ? pending : TupleShapeType({2, 4});
+  const auto elementShape = pendingVertices ? TupleShapeType({0}) : pending;
+  const DataPath path({"Mesh"});
+  const TestType action(path, elementShape, vertexShape, "Vertex Data", "Element Data", "Points", "Elements", IGeometry::LengthUnit::Millimeter);
+  CHECK(action.numVertices().has_value() == !pendingVertices);
+  if constexpr(std::is_same_v<TestType, CreateEdgeGeometryActionType>)
+  {
+    CHECK(action.numEdges().has_value() == pendingVertices);
+  }
+  else if constexpr(std::is_same_v<TestType, CreateTriangleGeometryActionType> || std::is_same_v<TestType, CreateQuadGeometryActionType>)
+  {
+    CHECK(action.numFaces().has_value() == pendingVertices);
+  }
+  else
+  {
+    CHECK(action.numCells().has_value() == pendingVertices);
+  }
+
+  DataStructure data;
+  const auto created = action.clone()->apply(data, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto* geometryPtr = data.getDataAs<INodeGeometry0D>(path);
+  REQUIRE(geometryPtr != nullptr);
+  CHECK(geometryPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
+  const auto valid = geometryPtr->validate();
+  SIMPLNX_RESULT_REQUIRE_VALID(valid);
+  const auto checkShape = [&](const DataPath& meshPath, const std::string& list, const std::string& matrix, const TupleShapeType& expected) {
+    const auto* listPtr = data.getDataAs<IDataArray>(meshPath.createChildPath(list));
+    const auto* matrixPtr = data.getDataAs<AttributeMatrix>(meshPath.createChildPath(matrix));
+    REQUIRE(listPtr != nullptr);
+    REQUIRE(matrixPtr != nullptr);
+    if(expected.getNumberOfTuples().has_value())
+    {
+      CHECK(listPtr->getTupleShape().compareShape(expected) == ShapeComparison::Equal);
+      CHECK(matrixPtr->getShape().compareShape(expected) == ShapeComparison::Equal);
+    }
+    else
+    {
+      CHECK_FALSE(listPtr->getNumberOfTuples().has_value());
+      CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+    }
+  };
+  checkShape(path, "Points", "Vertex Data", vertexShape);
+  checkShape(path, "Elements", "Element Data", elementShape);
+  const DataPath reused({"Reused"});
+  const auto handling = GENERATE(ArrayHandlingType::Copy, ArrayHandlingType::Move, ArrayHandlingType::Reference);
+  const TestType reuseAction(reused, path.createChildPath("Points"), path.createChildPath("Elements"), "Vertex Data", "Element Data", handling);
+  CHECK_FALSE(reuseAction.numVertices().has_value());
+  const auto result = reuseAction.clone()->apply(data, mode);
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    checkShape(reused, "Points", "Vertex Data", vertexShape);
+    checkShape(reused, "Elements", "Element Data", elementShape);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+    CHECK_FALSE(data.containsData(reused));
   }
 }
