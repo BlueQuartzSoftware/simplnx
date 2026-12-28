@@ -3,7 +3,6 @@
 #include "OrientationAnalysis/Filters/Algorithms/WritePoleFigure.hpp"
 #include "OrientationAnalysis/utilities/SIMPLConversion.hpp"
 
-#include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
@@ -71,7 +70,8 @@ Parameters WritePoleFigureFilter::parameters() const
   // Create the filter parameter descriptors.
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<StringParameter>(k_Title_Key, "Figure Title", "The title to place at the top of the Pole Figure", "Figure Title"));
-  params.insert(std::make_unique<Int32ParameterType>(k_ImageSize_Key, "Image Size (Square Pixels)", "The height and width of each output pole figure, from 128 to 8000 pixels (inclusive).", 512));
+  params.insert(std::make_unique<Int32ParameterType>(k_ImageSize_Key, "Image Size (Square Pixels)", "The height and width of each output pole figure, from 128 to 8000 pixels (inclusive).", 512,
+                                                     Int32ParameterType::BoundsType::AtLeast(k_MinImageSize).andAtMost(k_MaxImageSize)));
 
   params.insert(std::make_unique<ChoicesParameter>(k_ImageLayout_Key, "Image Layout", "How to layout the 3 pole figures. 0=Horizontal, 1=Vertical, 2=Square", 0,
                                                    ChoicesParameter::ChoicesType{"Horizontal", "Vertical", "Square"}));
@@ -79,10 +79,13 @@ Parameters WritePoleFigureFilter::parameters() const
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_GenerationAlgorithm_Key, "Pole Figure Type", "The type of pole figure generated. 0=Color, 1=Discrete", 0,
                                                                     ChoicesParameter::ChoicesType{"Color Intensity", "Discrete"}));
   params.insert(std::make_unique<Int32ParameterType>(k_LambertSize_Key, "Lambert Image Size (Pixels)",
-                                                     "The height and width of the internal Lambert square used for interpolation with Color Intensity, from 16 to 1024 pixels (inclusive).", 64));
-  params.insert(std::make_unique<Int32ParameterType>(k_NumColors_Key, "Number of Colors", "The number of colors for Color Intensity pole figures, from 4 to 256 (inclusive).", 32));
-  params.insert(
-      std::make_unique<Int32ParameterType>(k_DiscreteMarkerRadius_Key, "Discrete Marker Radius (Pixels)", "Radius of each discrete pole marker. Only used for the Discrete pole figure type.", 3));
+                                                     "The height and width of the internal Lambert square used for interpolation with Color Intensity, from 16 to 1024 pixels (inclusive).", 64,
+                                                     Int32ParameterType::BoundsType::AtLeast(k_MinLambertSize).andAtMost(k_MaxLambertSize)));
+  params.insert(std::make_unique<Int32ParameterType>(k_NumColors_Key, "Number of Colors", "The number of colors for Color Intensity pole figures, from 4 to 256 (inclusive).", 32,
+                                                     Int32ParameterType::BoundsType::AtLeast(k_MinNumColors).andAtMost(k_MaxNumColors)));
+  params.insert(std::make_unique<Int32ParameterType>(k_DiscreteMarkerRadius_Key, "Discrete Marker Radius (Pixels)",
+                                                     "Radius of each discrete pole marker, in pixels. Must be at least 1. Only used for the Discrete pole figure type.", 3,
+                                                     Int32ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<ChoicesParameter>(
       k_HexConvention_Key, "Hex/Trig Cartesian Basis Convention",
       "Cartesian basis used for hex/trigonal phases. Pole-figure positions and corner labels are rotated 30° about the c-axis between the two:\n"
@@ -185,39 +188,6 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
   auto pIntensityPlot3Name = filterArgs.value<DataObjectNameParameter::ValueType>(k_IntensityPlot3Name);
 
   PreflightResult preflightResult;
-
-  ErrorCollectionType samplingErrors;
-  if(pImageSizeValue < k_MinImageSize || pImageSizeValue > k_MaxImageSize)
-  {
-    samplingErrors.push_back({-680002, fmt::format("'Image Size (Square Pixels)' is {}. Select a value from {} to {} (inclusive).", pImageSizeValue, k_MinImageSize, k_MaxImageSize)});
-  }
-  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == to_underlying(WritePoleFigure::Algorithm::LambertProjection))
-  {
-    const auto pLambertSizeValue = filterArgs.value<int32>(k_LambertSize_Key);
-    if(pLambertSizeValue < k_MinLambertSize || pLambertSizeValue > k_MaxLambertSize)
-    {
-      samplingErrors.push_back({-680004, fmt::format("'Lambert Image Size (Pixels)' is {}. Select a value from {} to {} (inclusive).", pLambertSizeValue, k_MinLambertSize, k_MaxLambertSize)});
-    }
-    const auto pNumColorsValue = filterArgs.value<int32>(k_NumColors_Key);
-    if(pNumColorsValue < k_MinNumColors || pNumColorsValue > k_MaxNumColors)
-    {
-      samplingErrors.push_back({-680005, fmt::format("'Number of Colors' is {}. Select a value from {} to {} (inclusive).", pNumColorsValue, k_MinNumColors, k_MaxNumColors)});
-    }
-  }
-  if(!samplingErrors.empty())
-  {
-    return {.output_actions = {nonstd::make_unexpected(std::move(samplingErrors))}, .output_values = {}};
-  }
-  // The marker radius is only active (and only used) for the Discrete pole figure type.
-  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == to_underlying(WritePoleFigure::Algorithm::Discrete))
-  {
-    const auto pDiscreteMarkerRadiusValue = filterArgs.value<int32>(k_DiscreteMarkerRadius_Key);
-    if(pDiscreteMarkerRadiusValue < 1)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-680003, fmt::format("'Discrete Marker Radius (Pixels)' must be at least 1. Value given: {}", pDiscreteMarkerRadiusValue)),
-              .output_values = {}};
-    }
-  }
 
   nx::core::Result<OutputActions> resultOutputActions;
 

@@ -16,6 +16,8 @@ The GBCD is a 5-dimensional histogram that captures the statistical distribution
 
 The **Misorientation Angle-Axis** gives the angle in degrees followed by the (h, k, l) axis. The values must be finite, and the axis must not be (0, 0, 0) (error -34646).
 
+The **Output Image Dimension** is the width and height of the square output image, in pixels. It must be at least 1.
+
 The GBCD DataArray must have the 6-dimension component shape that Compute GBCD creates (5 positive bin dimensions followed by a final dimension of 2 hemispheres).
 
 ## Algorithm

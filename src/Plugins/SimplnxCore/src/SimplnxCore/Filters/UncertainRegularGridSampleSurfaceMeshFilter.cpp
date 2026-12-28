@@ -66,7 +66,7 @@ Parameters UncertainRegularGridSampleSurfaceMeshFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_Dimensions_Key, "Number of Cells per Axis", "The dimensions of the created Image geometry", std::vector<uint64>{128, 128, 128},
-                                                            std::vector<std::string>{"X Points", "Y Points", "Z Points"}));
+                                                            std::vector<std::string>{"X Points", "Y Points", "Z Points"}, VectorUInt64ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F},
                                                              std::vector<std::string>{"x", "y", "z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The spacing of the created Image geometry", std::vector<float32>{1.0F, 1.0F, 1.0F},

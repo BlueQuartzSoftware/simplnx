@@ -1,8 +1,11 @@
 #include "SimplnxCore/Filters/MapPointCloudToRegularGridFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -120,6 +123,71 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Valid Filter Execution
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Manual grid with default dimensions honors Bool and UInt8 masks", "[MapPointCloudToRegularGridFilter]")
+{
+  const DataType maskType = GENERATE(DataType::boolean, DataType::uint8);
+  DYNAMIC_SECTION(fmt::format("Mask type = {}", DataTypeToString(maskType)))
+  {
+    // The third point lies far outside the other two. The mask excludes it, so it must not enlarge the grid.
+    DataStructure dataStructure;
+    auto* vertexGeomPtr = VertexGeom::Create(dataStructure, "Points");
+    REQUIRE(vertexGeomPtr != nullptr);
+    auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {3}, {3}, vertexGeomPtr->getId());
+    vertexGeomPtr->setVertices(*verticesPtr);
+    vertexGeomPtr->setVertexCoordinate(0, {0.0F, 0.0F, 0.0F});
+    vertexGeomPtr->setVertexCoordinate(1, {2.0F, 6.0F, 12.0F});
+    vertexGeomPtr->setVertexCoordinate(2, {100.0F, 100.0F, 100.0F});
+    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, vertexGeomPtr->getId());
+    REQUIRE(vertexDataPtr != nullptr);
+    vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
+    if(maskType == DataType::boolean)
+    {
+      auto* maskPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Mask", {3}, {1}, vertexDataPtr->getId());
+      (*maskPtr)[0] = true;
+      (*maskPtr)[1] = true;
+      (*maskPtr)[2] = false;
+    }
+    else
+    {
+      auto* maskPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, "Mask", {3}, {1}, vertexDataPtr->getId());
+      (*maskPtr)[0] = 1;
+      (*maskPtr)[1] = 1;
+      (*maskPtr)[2] = 0;
+    }
+
+    // Grid Dimensions keeps its default of {10, 10, 10}.
+    MapPointCloudToRegularGridFilter filter;
+    Arguments args = filter.getDefaultArguments();
+    args.insertOrAssign(MapPointCloudToRegularGridFilter::k_SelectedVertexGeometryPath_Key, std::make_any<DataPath>(DataPath({"Points"})));
+    args.insertOrAssign(MapPointCloudToRegularGridFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
+    args.insertOrAssign(MapPointCloudToRegularGridFilter::k_UseMask_Key, std::make_any<bool>(true));
+    args.insertOrAssign(MapPointCloudToRegularGridFilter::k_InputMaskPath_Key, std::make_any<DataPath>(DataPath({"Points", "Vertex Data", "Mask"})));
+
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
+
+    // Each axis spans the two selected points in 10 steps, plus one cell for the half cell on each side.
+    const auto& gridGeom = dataStructure.getDataRefAs<ImageGeom>(DataPath({"Grid"}));
+    CHECK(gridGeom.getDimensions() == SizeVec3Type{11, 11, 11});
+    const FloatVec3Type spacing = gridGeom.getSpacing();
+    CHECK(spacing[0] == Approx(0.2F));
+    CHECK(spacing[1] == Approx(0.6F));
+    CHECK(spacing[2] == Approx(1.2F));
+    const FloatVec3Type origin = gridGeom.getOrigin();
+    CHECK(origin[0] == Approx(-0.1F));
+    CHECK(origin[1] == Approx(-0.3F));
+    CHECK(origin[2] == Approx(-0.6F));
+
+    const auto& voxelIndices = dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Points", "Vertex Data", "Voxel Indices"}));
+    CHECK(voxelIndices[0] == 0);
+    CHECK(voxelIndices[1] == 1330); // Cell (10, 10, 10) of the 11 x 11 x 11 grid.
+
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+  }
+}
+
 TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Valid Filter Execution - Existing Geometry with Mask", "[MapPointCloudToRegularGridFilter]")
 {
   unit_test::LoadPlugins();
@@ -183,6 +251,10 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Invalid Filter Executi
     gridDimensions[2] = 0;
     args.insertOrAssign(MapPointCloudToRegularGridFilter::k_GridDimensions_Key, std::make_any<std::vector<int32>>(gridDimensions));
     args.insertOrAssign(MapPointCloudToRegularGridFilter::k_InputMaskPath_Key, std::make_any<DataPath>(k_MaskPath));
+    const auto boundResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(boundResult.output_actions);
+    REQUIRE(boundResult.output_actions.errors().size() == 1);
+    CHECK(boundResult.output_actions.errors().front().code == k_NumberBelowLowerBound);
   }
   SECTION("Mismatching mask & voxel indices array tuples")
   {

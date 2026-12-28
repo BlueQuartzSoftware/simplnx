@@ -66,7 +66,7 @@ the copies failed with error -5102.
 **Why:** a string replacement also changes a parent or child whose name contains the same text, and
 `DataPath({geometryName, "Cell Data", name})` is wrong when the geometry is inside a `DataGroup`.
 
-**What to look for:** `StringUtilities::replace(path.toString(), ...)`; a `DataPath` built from a vector of names; an
+**What to look for:** `string_utilities::Replace(path.toString(), ...)`; a `DataPath` built from a vector of names; an
 assumption that source and destination have the same depth.
 
 **Pattern to use:** `DataPath::rebase()`, `createChildPath()` and `replaceName()`, as `CopyDataObjectFilter` uses them.

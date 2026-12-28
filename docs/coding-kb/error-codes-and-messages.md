@@ -50,8 +50,8 @@ do about it.
   than zero"`.
 - Name every DataArray, geometry, Attribute Matrix and file by its path or name, in single quotes:
   `"Could not find array at path '{}'"`.
-- Print a `DataType` with `DataTypeToString()`. Print dimensions with `StringUtilities::FormatDimensions3D()` (XYZ,
-  from `ImageGeom::getDimensions()`) and tuple shapes with `StringUtilities::FormatTupleShape3D()` (ZYX, from
+- Print a `DataType` with `DataTypeToString()`. Print dimensions with `string_utilities::FormatDimensions3D()` (XYZ,
+  from `ImageGeom::getDimensions()`) and tuple shapes with `string_utilities::FormatTupleShape3D()` (ZYX, from
   `getTupleShape()`), never as raw integers or unlabeled lists.
 - When a choice is out of range, list the valid choices.
 - When there is a likely fix, say it: "Check that the directory exists and you have write permissions."
@@ -77,6 +77,6 @@ macro in a message.
 ```cpp
 return MakePreflightErrorResult(k_DimensionMismatch,
     fmt::format("DataArray '{}' dimensions ({}) do not match Image Geometry '{}' dimensions ({}).",
-                arrayPath.toString(), StringUtilities::FormatTupleShape3D(dataStore.getTupleShape()),
-                geomPath.toString(), StringUtilities::FormatDimensions3D(imageGeom.getDimensions())));
+                arrayPath.toString(), string_utilities::FormatTupleShape3D(dataStore.getTupleShape()),
+                geomPath.toString(), string_utilities::FormatDimensions3D(imageGeom.getDimensions())));
 ```

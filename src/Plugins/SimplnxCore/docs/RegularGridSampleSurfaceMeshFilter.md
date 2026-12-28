@@ -107,7 +107,8 @@ All in all, it is best practice to try to fit the bounding box as closely to the
 
 ### Valid Parameter Values
 
-When **Use existing geometry** is set to *Create geometry*, each **Origin** coordinate must be finite.
+When **Use existing geometry** is set to *Create geometry*, each **Dimensions (Voxels)** value must be at least 1, and
+each **Origin** coordinate must be finite.
 Zero and negative coordinates are valid. Each **Spacing** value must be finite and greater than zero.
 Use the geometry's length units for **Origin** and **Spacing**.
 

@@ -106,7 +106,7 @@ Entries D1–D5 below were established by an expert (Class 5) side-by-side revie
 | **Filter UUID** | `00cbb97e-a5c2-43e6-9a35-17a0f9ce26ed` |
 | **Status** | active |
 
-**Symptom:** A converted legacy pipeline can load but fail preflight because a sampling value is outside the supported range. SIMPLNX requires Image Size 128–8000 (`-680002`) for both algorithms. For Color Intensity only, it requires Lambert Image Size 16–1024 (`-680004`) and Number of Colors 4–256 (`-680005`). Both limits are included. Discrete ignores the latter two values.
+**Symptom:** A converted legacy pipeline can load but fail preflight because a sampling value is outside the supported range. SIMPLNX requires Image Size 128–8000 for both algorithms. For Color Intensity only, it requires Lambert Image Size 16–1024 and Number of Colors 4–256. Both limits are included. A value below a range fails with `-86201` and a value above it with `-86202`. Discrete ignores the latter two values.
 
 **Root cause:** Issue #1957 defines supported sampling ranges. DREAM.3D 6.5.171 did not check these three ranges; its defaults were 512/64/32. SIMPL conversion preserves the supplied values. Public legacy source: `BlueQuartzSoftware/DREAM3D`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/WritePoleFigure.cpp`, constructor, `setupFilterParameters()` and `dataCheck()`.
 

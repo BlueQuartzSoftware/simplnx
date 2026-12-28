@@ -31,9 +31,10 @@ The sampled image inherits the input surface mesh's length unit.
 
 ### Valid Parameter Values
 
+Each **Number of Cells per Axis** value must be at least 1.
 Each **Spacing** value must be finite and greater than zero.
 Each **Origin** and **Uncertainty** value must be finite.
-Use the geometry's length units for all three parameters. **Uncertainty** can be zero or negative.
+Use the geometry's length units for **Spacing**, **Origin** and **Uncertainty**. **Uncertainty** can be zero or negative.
 
 % Auto generated parameter table will be inserted here
 

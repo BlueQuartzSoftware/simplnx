@@ -85,7 +85,7 @@ Parameters RegularGridSampleSurfaceMeshFilter::parameters() const
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_UseExistingGeometry_Key, "Use existing geometry", "Should the filter create a new geometry or use an existing one",
                                                                     to_underlying(GeometryOption::Create), ChoicesParameter::ChoicesType{"Create geometry", "Use existing geometry"}));
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_Dimensions_Key, "Dimensions (Voxels)", "The dimensions of the created Image geometry", std::vector<uint64>{128, 128, 128},
-                                                            std::vector<std::string>{"x", "y", "z"}));
+                                                            std::vector<std::string>{"x", "y", "z"}, VectorUInt64ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F},
                                                              std::vector<std::string>{"x", "y", "z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The spacing of the created Image geometry", std::vector<float32>{1.0F, 1.0F, 1.0F},

@@ -179,6 +179,19 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject missing Face 
   REQUIRE(preflightResult.output_actions.errors()[0].code == -11803);
 }
 
+TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject a zero dimension", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
+{
+  DataStructure dataStructure;
+  BuildVerticalQuads(dataStructure, {1.2F, 3.7F}, {{0, 2}, {0, 2}});
+  const RegularGridSampleSurfaceMeshFilter filter;
+  auto args = MakeSmallGridArguments();
+  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::make_any<VectorUInt64ParameterType::ValueType>(std::vector<uint64>{5, 1, 0}));
+  const auto result = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == k_NumberBelowLowerBound);
+}
+
 TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter:CreateImageGeom", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
 {
   unit_test::LoadPlugins();
