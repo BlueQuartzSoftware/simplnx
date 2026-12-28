@@ -8,6 +8,8 @@ Visualization (Crystallographic)
 
 For each orientation a point inside the stereographic sphere of radius=1 is generated. There is an option to also ensure the point is within the fundamental zone (FZ) for a given Laue class.
 
+The filter creates one vertex for each input orientation. If the orientation count is undetermined during preflight, the vertex list and copied arrays inherit that state. All selected per-orientation arrays must agree on the number of tuples.
+
 The vertex coordinates are dimensionless orientation-space values, so the geometry length unit is set to "Unspecified".
 
 The image shows orientations from rotation point group 432 plotted in stereographic coordinates.

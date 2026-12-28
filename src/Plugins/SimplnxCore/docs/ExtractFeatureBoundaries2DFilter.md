@@ -8,6 +8,8 @@ Surface Meshing (Generation)
 
 This **Filter** extracts the 2D boundaries between **Features** in an **Image Geometry** and builds an **Edge Geometry** that traces the outlines of those features. An **Image Geometry** is a regular grid of rectangular cells (pixels in 2D). A **Feature** is a connected region of cells that share the same identifier, recorded in a **Feature IDs** array (one integer label per cell). An **Edge Geometry** is a node-based geometry made of straight line segments (edges); here each edge lies on the interface between two cells that belong to different features.
 
+The grid dimensions give an upper bound on the number of edges. Preflight leaves the actual edge and vertex counts undetermined. Execution counts the boundaries and merges duplicate vertices.
+
 The filter operates only in the XY plane and requires the input **Image Geometry** to have a Z dimension of 1 (a single slice).
 
 **NOTE**: The Feature IDs array can be any integer type, not just the *signed int32* type used by typical feature-id arrays. This means it can operate directly on scalar images that have not been segmented. For example, the user could run a simple threshold to create a *uint8* mask (a boolean per-cell flag stored as 0/1) and feed that mask in as the Feature IDs input. This is useful for outlining just the sample border when there is **overscan** — extra collected area surrounding the actual sample — or for outlining specific regions of a 2D **Image Geometry**.

@@ -8,6 +8,8 @@ Visual Analysis
 
 This filter generates a 3D **isosurface** (a contour surface) through the scalar values stored on an **Image Geometry**, and saves it as a **Triangle Geometry**.
 
+The contour value and the input samples determine how many vertices and triangles the surface contains. Both counts are undetermined during preflight. Execution creates one three-component normal per vertex.
+
 Each scalar is sampled at its cell center. The filter interpolates between neighboring centers to place the surface in the physical coordinate system of the image.
 
 ### What is an Isosurface?

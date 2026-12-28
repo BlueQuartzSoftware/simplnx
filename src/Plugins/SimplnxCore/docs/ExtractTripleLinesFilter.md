@@ -8,6 +8,8 @@ Surface Meshing (Generation)
 
 This **Filter** finds the *triple lines* in a surface mesh and saves them as a new **Edge Geometry**.
 
+Preflight declares the edge and vertex lists with undetermined counts. The *Number of Features* array has one tuple per extracted edge. If *Copy Node Types* is enabled, the copied array follows the extracted vertices.
+
 ### What is a Triple Line?
 
 A **Feature** is one region of the microstructure, for example one grain. Each Feature has a number, its

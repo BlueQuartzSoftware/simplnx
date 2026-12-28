@@ -10,6 +10,8 @@ IO (Input)
 
 This filter extracts geometric and attribute data from CLI files and organizes the data into the *simplnx* data structure by creating an edge geometry out of the imported data. It provides options to selectively mask the dataset based on X, Y, and Z dimensions to focus on specific parts of the model.
 
+Preflight declares the edge geometry and its arrays with undetermined tuple counts. The file contents and selected ranges determine the final edge count. Each retained edge contributes two vertices.
+
 *Note*: If any edges in the dataset intersect the specified dimension range bound, one of the following behaviors will occur due to the specified Out-Of-Bounds Behavior option:
 
 1. Interpolate Outside Vertex - Moves the outside vertex of a boundary-intersecting edge from its current position to the boundary edge.

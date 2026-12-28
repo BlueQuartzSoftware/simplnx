@@ -8,6 +8,8 @@ Core (Conversion)
 
 The **Crop Geometry (Edge) Filter** allows users to crop a region of interest (ROI) from an **Edge Geometry**. This filter is essential for isolating specific portions of edge-based data structures. For cropping voxel-based data instead, see [Crop Geometry (Image)](CropImageGeometryFilter.md).
 
+The number of retained edges, original vertices and new boundary points depends on the intersection tests. Their counts and the sizes of the copied arrays remain undetermined during preflight. When renumbering is enabled, the cleared feature table also takes its final size during execution.
+
 Copied child objects retain their names, including Attribute Matrix and DataArray names that contain the source geometry's name. For example, copying `Geom/Geom Feature Data/Geom Values` to `Geom Out` creates `Geom Out/Geom Feature Data/Geom Values`. The output uses the complete destination path, including its parent DataGroup.
 
 Users can selectively crop specific dimensions of the **Edge Geometry** by toggling **Crop X Dimension**, **Crop Y Dimension**, and **Crop Z Dimension** ON or OFF. Only dimensions that are turned ON will be cropped.

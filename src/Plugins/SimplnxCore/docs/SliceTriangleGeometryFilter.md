@@ -8,6 +8,8 @@ Sampling (Geometry)
 
 This **Filter** slices an input **Triangle Geometry**, producing an **Edge Geometry**.  The user can control the range over which to slice (either the entire range of the geometry or a specified subregion), and the spacing between slices. Currently this filter only supports slicing along the direction of the z axis. The total area and perimeter of each slice is also computed and stored as an attribute on each created slice.
 
+The number of slices and the number of line segments depend on the mesh coordinates. Preflight declares both counts as undetermined. Slice IDs and any copied region IDs have one tuple per retained edge.
+
 Edges from neighboring triangles in a slice share their vertices, so each slice outline is a connected polyline. Every slice vertex lies exactly on its slice plane.
 
 Both the *Slice Spacing* and the *User Defined Range* values are specified in the same physical units as the input **Triangle Geometry** coordinates (for example, microns if the mesh is in microns). The computed slice area and perimeter are likewise reported in those physical units (squared, for area). *Slice Spacing* must be finite and greater than zero. A Triangle Geometry with no triangles passes preflight. If it still has no triangles at execution, the filter succeeds with warning -62105 and produces an empty Edge Geometry with zero slices.

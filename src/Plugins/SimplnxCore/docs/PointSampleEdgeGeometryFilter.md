@@ -8,6 +8,8 @@ Sampling (Geometry)
 
 This filter divides each edge into equal segments based on the requested spacing and places a sample point at the center of each segment. The resulting **Vertex Geometry** uses the input geometry's length unit.
 
+Preflight leaves the point count undetermined because it depends on the lengths of the input edges. Each array selected for transfer must have one tuple per edge. The output identifiers, optional distances and transferred arrays have one tuple per sampled point.
+
 In additive manufacturing, an edge can represent a **scan vector**, the path a laser travels in one pass. The sample points give discrete positions along that path.
 
 Each sample point records its source **edge ID** and inherits the selected edge array values. Enable **Calculate Cumulative Sample Distance** to record the distance from the start of the source edge to each point. This distance starts over on each edge.

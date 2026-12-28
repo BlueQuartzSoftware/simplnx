@@ -8,6 +8,8 @@ IO (Input)
 
 An STL file describes a 3D surface as a list of triangles. This filter reads a **binary** STL file from disk and creates a **Triangle Geometry** (a surface mesh made of triangular faces) in memory, along with a *Face Normals* array (one 3-component normal vector per triangle) and, optionally, a *Face Labels* array.
 
+Preflight reports the triangle count stored in the file header. For a nonempty mesh the unique vertex count remains undetermined until duplicate coordinates are merged. A file with zero triangles produces zero vertices and zero faces.
+
 STL files do not specify a length unit. The reader preserves the coordinates by default. To convert the coordinates to another unit, enable **Scale Output Geometry** and enter a dimensionless **Scale Factor**.
 
 Convert ASCII STL files to binary with a mesh editor before importing them.

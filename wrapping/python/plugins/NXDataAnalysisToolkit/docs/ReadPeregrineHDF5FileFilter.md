@@ -49,6 +49,9 @@ The slice and registered image geometries use millimeters. The X and Y spacing c
 - **`Registered Data Subvolume Z Bounds`** (tuple of integers): Defines the minimum and maximum z-coordinates of the registered data subvolume to be read.
 
 ### Scan Data Parameters
+
+Preflight counts the scan rows in the selected layers to determine the edge count. Execution merges repeated endpoints within each scan before publishing the final vertex count. One edge can share an endpoint with another edge.
+
 - **`Read Scan Datasets`** (boolean): Toggles the reading of the scan datasets stored in the HDF5 file.
 - **`Scan Data Geometry`**: Path to the Scan Data edge geometry to be created.
 - **`Scan Data Edge Attribute Matrix Name`**: Name of the Scan Data edge attribute matrix to be created.

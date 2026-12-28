@@ -8,6 +8,8 @@ Sampling (Memory/Management)
 
 This **Filter** appends one or more **Image Geometries** to a destination Image Geometry along a chosen axis (X, Y, or Z), producing a single larger Image Geometry. The input geometries must have matching dimensions in the two axes that are *not* the append direction. Optionally, the filter can also verify that the input and destination geometries have matching spacing on all axes before appending.
 
+Preflight shows the combined dimensions in both output modes. For example, appending a 3 × 4 × 5 image to a 2 × 4 × 5 image along X produces a 5 × 4 × 5 image. With *Save as new geometry* off, subsequent filters see the new extent at the destination path. The original cells remain available until execution.
+
 For an introduction to Image Geometry dimensions and spacing, see [Create Image Geometry](CreateImageGeometryFilter.md).
 
 This filter also has an option to mirror the resulting geometry in the chosen direction.  If the X direction is chosen, it will mirror the positions of the YZ planes.  If the Y direction is chosen, it will mirror the positions of the XZ planes.  If the Z direction is chosen, it will mirror the positions of the XY planes.

@@ -8,6 +8,8 @@ Core (Geometry/Processing)
 
 Given an input **Edge Geometry**, hatch spacing, hatch length, and hatch rotation angle, this **Filter** will generate an **Edge Geometry** representing the additive manufacturing scan paths along with arrays containing region ids and slice ids for each scan path.
 
+The number of hatch segments depends on the outlines and spacing. Preflight declares the output vertices, edges and identifiers with undetermined counts. Execution assigns one slice ID and one region ID to each hatch segment.
+
 ### Units
 
 - **Hatch Spacing** and **Hatch Length** are lengths expressed in the same coordinate units as the input **Edge Geometry** (e.g., millimeters if the slicing was done in millimeters). They are not dimensionless and not pixels.

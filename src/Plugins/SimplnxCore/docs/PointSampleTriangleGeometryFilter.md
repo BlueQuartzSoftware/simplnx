@@ -36,6 +36,8 @@ The user may opt to use a **mask** (a boolean per-face flag) to prevent certain 
 A value of zero creates an empty Vertex Geometry and empty vertex data arrays.
 When **Use Seed for Random Generation** is enabled, use the same input and **Seed Value** to repeat the sample.
 
+Preflight uses *Number of Sample Points* for the vertex list and every transferred array, including when no arrays are selected. The stored random seed always has one tuple.
+
 % Auto generated parameter table will be inserted here
 
 ## License & Copyright

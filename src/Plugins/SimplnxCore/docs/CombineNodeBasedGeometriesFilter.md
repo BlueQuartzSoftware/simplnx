@@ -8,6 +8,8 @@ Core (Combining)
 
 This **Filter** merges two or more **node-based geometries** into a single combined geometry. A **node-based geometry** is any geometry built from a shared list of vertices (nodes) plus a connectivity that defines its elements: a **Vertex Geometry** (points only), an **Edge Geometry** (line segments), a **Triangle** or **Quadrilateral Geometry** (surface faces), or a **Tetrahedral** or **Hexahedral Geometry** (solid cells).
 
+Preflight adds the input counts separately for vertices, edges, faces and polyhedra. If a face count is undetermined, the combined face list and its attributes stay undetermined. A known vertex total is still available to later filters.
+
 The filter appends the input vertex lists in order. It adds the number of preceding vertices to each vertex index in an element, so each element still refers to the correct vertices. If two inputs contain a vertex at the same location, both vertices appear in the output.
 
 If all inputs use the same length unit, the combined geometry inherits that unit. If the units differ, preflight lists them in a warning. In that case, the filter copies the coordinate values unchanged and labels the output **Meter**.

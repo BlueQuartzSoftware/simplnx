@@ -11,6 +11,8 @@ into a new **Vertex Geometry**. The user is given the option to copy or move cel
 newly created **Vertex Geometry**. The user can also supply a mask array which has the effect of only
 creating a vertex if the mask value = TRUE.
 
+With *Use Mask Array* off, preflight reports one vertex per input cell. With it on, the selected cell count is determined during execution. The output matrix and its arrays follow the resulting vertex count.
+
 ![Example showing the use of a Mask array to only generate specific points.](Images/ExtractVertexGeometry_1.png)
 
 ### Required Input Sources

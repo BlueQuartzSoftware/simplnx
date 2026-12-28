@@ -701,6 +701,10 @@ When an existing table may change size in place, use `actions.appendExecutionDep
 
 During execution, determine the actual dimensions and call `resizeTuples()` on the matrix or standalone array. Propagate errors and warnings. A matrix resolves all its children together. Acquire output stores, views and pointers after that operation because resolution can replace the backing store. If algorithm selection depends on output storage, resolve the outputs before dispatch. See [per-feature histograms](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeArrayHistogramByFeature.cpp).
 
+For a mesh, decide the vertex and connectivity shapes independently. For example, [Read STL File](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ReadStlFileFilter.cpp) knows the triangle count from the header. A nonempty file requires coordinate comparisons to count unique vertices. Pass the two shapes to the geometry creation action in its declared order and use the corresponding shape for each attribute. In Python, `CreateEdgeGeometryAction` accepts `None` independently for the edge and vertex counts.
+
+During preflight, read the tuple shape of the required list. For a filter that works across node geometry types, `geometry_helpers::GetMeshElements()` returns the primary list and a pointer to its optional Attribute Matrix. A missing required list is an error. A missing matrix matters only when the filter requires attributes. Check any known counts that must agree. During execution, resolve each list and its associated matrix before taking references to the output stores. [Extract Triple Lines](../src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ExtractTripleLines.cpp) shows the order and how to propagate resize failures.
+
 Test the preview, a valid execution and invalid final counts. Check empty and one-row outputs independently. For in-place changes, verify that an earlier preview keeps its own dimensions. Every surviving output must have a concrete shape after successful execution.
 
 ### Replace EXECUTE_FUNCTION_TEMPLATE

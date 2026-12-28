@@ -2342,11 +2342,16 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateEdgeGeometryAction(geometry_path: nx.DataPath, num_edges: int, num_vertices: int, vertex_attribute_matrix_name: str, edge_attribute_matrix_name: str, shared_vertices_name: str, shared_edges_name: str) -> None
+      CreateEdgeGeometryAction(geometry_path: nx.DataPath, num_edges: int | None, num_vertices: int | None, vertex_attribute_matrix_name: str, edge_attribute_matrix_name: str, shared_vertices_name: str, shared_edges_name: str) -> None
       CreateEdgeGeometryAction(geometry_path: nx.DataPath, input_vertices_array_path: nx.DataPath, input_edges_array_path: nx.DataPath, vertex_attribute_matrix_name: str, edge_attribute_matrix_name: str, array_type: nx.IDataCreationAction.ArrayHandlingType) -> None
 
    Description
    ~~~~~~~~~~~
+
+   Pass ``None`` independently for ``num_edges`` or ``num_vertices`` when the output size depends on execution.
+   Use ``0`` for a known empty list. Declare associated arrays with the same pending or concrete tuple shape.
+   During execution, call ``resize_edges(count)`` and ``resize_vertices(count)`` before requesting NumPy views.
+   Release each view before resizing its array again.
 
    The ``CreateEdgeGeometryAction`` is used to create an edge geometry in a data structure. There are two ways to create the geometry:
    
