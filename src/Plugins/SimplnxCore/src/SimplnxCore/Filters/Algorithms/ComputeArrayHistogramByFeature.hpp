@@ -8,7 +8,7 @@
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
-#include <mutex>
+#include <optional>
 
 namespace nx::core
 {
@@ -35,12 +35,11 @@ struct SIMPLNXCORE_EXPORT ComputeArrayHistogramByFeatureInputValues
 /**
  * @class ComputeArrayHistogramByFeature
  * @brief Computes per-feature histograms, bin ranges, most-populated bins, and
- * optional modal-bin ranges for one or more scalar cell arrays.
- *
- * Resident arrays use the established parallel feature implementation. If any
- * participating input or output is out-of-core, a bounded multi-pass scan routes
- * each cell directly into its feature histogram. Exact modal values use external
- * sorting when available and an exact repeated-scan fallback otherwise.
+ * optional modal-bin ranges for each numeric array. Every eligible component contributes.
+ * @details Automatic ranges include both native extrema. Custom upper limits are
+ * exclusive. ID zero and empty rows retain zero counts and empty mode lists.
+ * Numeric stores use bounded bulk transfers. Large populations and exact mode
+ * reductions use sorted feature groups with a bounded merge fallback.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayHistogramByFeature
 {
@@ -65,22 +64,16 @@ public:
    * @brief Discovers feature count and computes each selected array.
    * @return Validation, storage, external-sort, or fallback reduction errors.
    *
-   * Dispatch includes all participating input and output stores.
+   * @pre The filter has validated tuple counts and parameters and created matching output stores.
+   * @details Dispatch includes every participant. Failure or cancellation can leave partial results.
    */
   Result<> operator()();
-
-  /**
-   * @brief Thread-safe progress update. Safe to call from ParallelDataAlgorithm workers.
-   * @param counter Features completed since the previous call
-   */
-  void sendThreadSafeProgressMessage(usize counter);
 
 private:
   DataStructure& m_DataStructure;
   const ComputeArrayHistogramByFeatureInputValues* m_InputValues = nullptr;
   const std::atomic_bool& m_ShouldCancel;
   const IFilter::MessageHandler& m_MessageHandler;
-  mutable std::mutex m_ProgressMessageMutex;
   ThrottledMessageHandler m_Throttle;
 };
 } // namespace nx::core
