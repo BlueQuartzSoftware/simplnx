@@ -143,8 +143,8 @@ void MeasureResidentStatistics(std::string_view request)
     REQUIRE(outputPtr->getNumberOfTuples() == k_Count);
     REQUIRE(outputPtr->getDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
     // A Float64 reference with a small tolerance accepts any correct rounding of the standardized value.
-    const float64 referenceMean = sum / count;
-    const float64 referenceDeviation = std::sqrt(squares / count - referenceMean * referenceMean);
+    const float64 referenceMean = sum / static_cast<float64>(count);
+    const float64 referenceDeviation = std::sqrt(squares / static_cast<float64>(count) - referenceMean * referenceMean);
     for(usize i = 0; i < k_Count; ++i)
     {
       const bool unselected = masked && i % 4 == 0;
