@@ -1171,7 +1171,7 @@ public:
       }
     }
 
-    // Each successful read overwrites the entire range passed to the subsequent write.
+    // T can be bool, so use an array instead of vector<bool>; each successful read overwrites the write range.
     auto buffer = std::make_unique_for_overwrite<T[]>(bufferElements);
     for(usize copied = 0; copied < totalElements;)
     {

@@ -1187,3 +1187,54 @@ TEST_CASE("DataStoreBulk aligned copy routing boundaries", "[simplnx][DataStoreB
   RequireAllValues(destination.data(), k_Count * 2, 7);
   RequireAllValues(destination.data() + k_Count * 2, 2, 0);
 }
+
+TEST_CASE("DataStoreBulk aligned Boolean copy preserves values and offsets", "[simplnx][DataStoreBulk][ChunkAlignedTransfer]")
+{
+  constexpr usize k_Unit = usize{256} * 1024;
+  constexpr usize k_SourceOffset = 7;
+  struct BooleanDestination : DataStore<bool>
+  {
+    BooleanDestination()
+    : DataStore<bool>({5 * k_Unit}, {2}, true)
+    {
+    }
+    std::vector<RecordedTransfer> writes;
+
+    StoreType getStoreType() const override
+    {
+      return StoreType::OutOfCore;
+    }
+    std::optional<ShapeType> getChunkShape() const override
+    {
+      return ShapeType{k_Unit};
+    }
+    Result<> copyFromBuffer(usize startIndex, nonstd::span<const bool> buffer) override
+    {
+      writes.push_back({.start_index = startIndex, .value_count = buffer.size()});
+      return DataStore<bool>::copyFromBuffer(startIndex, buffer);
+    }
+  } destination;
+  DataStore<bool> source({5 * k_Unit}, {2}, false);
+  for(usize index = 0; index < source.getSize(); ++index)
+  {
+    source.setValue(index, index % 3 == 0);
+  }
+  auto& manager = CacheMemoryBudgetManager::Instance();
+  const auto previous = manager.budgetBytes();
+  const auto restore = MakeScopeGuard([&]() noexcept {
+    manager.setBudgetBytes(previous);
+    SetAlignedCopyTargetBytesForTesting(0);
+  });
+  manager.setBudgetBytes(uint64{16} * 1024 * 1024);
+  SetAlignedCopyTargetBytesForTesting(2 * k_Unit * sizeof(bool));
+  const auto result = destination.copyFrom(k_Unit, source, k_SourceOffset, 3 * k_Unit);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(destination.writes == std::vector<RecordedTransfer>{{.start_index = 2 * k_Unit, .value_count = 2 * k_Unit},
+                                                            {.start_index = 4 * k_Unit, .value_count = 2 * k_Unit},
+                                                            {.start_index = 6 * k_Unit, .value_count = 2 * k_Unit}});
+  for(usize index = 0; index < destination.getSize(); ++index)
+  {
+    const bool expected = index < 2 * k_Unit || index >= 8 * k_Unit || (index - 2 * k_Unit + 2 * k_SourceOffset) % 3 == 0;
+    REQUIRE(destination.getValue(index) == expected);
+  }
+}
