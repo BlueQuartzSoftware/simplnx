@@ -161,15 +161,13 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  auto vertexCount = ResolveTupleCount(inputOrientationsArray.getNumberOfTuples(), inputOrientationsArray.getName());
-  if(vertexCount.invalid())
-  {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexCount))};
-  }
+  const auto vertexCount = inputOrientationsArray.getNumberOfTuples();
+  const auto vertexShape = vertexCount.has_value() ? TupleShapeType({vertexCount->value}) : TupleShapeType::ExecutionDependent();
+
   // Create the Vertex Geometry
   {
     auto createVertexGeometryAction =
-        std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, vertexCount.value(), outputVertexAttrMatrixName, outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
+        std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, vertexShape, outputVertexAttrMatrixName, outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
   DataPath vertexAttrMatrixPath = outputVertexGeometryPath.createChildPath(outputVertexAttrMatrixName);
@@ -183,7 +181,7 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
     // Copying the source array directly would preserve its tuple shape.
     // Execute copies the values and then updates the destination tuple shape.
-    auto action = std::make_unique<CreateArrayAction>(type, TupleShapeType({vertexCount.value()}), components, destinationDataPath);
+    auto action = std::make_unique<CreateArrayAction>(type, vertexShape, components, destinationDataPath);
     resultOutputActions.value().appendAction(std::move(action));
   }
 

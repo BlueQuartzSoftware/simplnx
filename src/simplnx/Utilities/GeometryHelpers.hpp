@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
+#include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/Math/GeometryMath.hpp"
 
@@ -14,6 +15,7 @@
 #include <memory>
 #include <set>
 #include <unordered_set>
+#include <utility>
 
 /**
  * @namespace nx::core::GeometryHelpers
@@ -26,6 +28,12 @@ namespace nx::core::geometry_helpers
  * @brief Defines integer status values for connectivity utilities.
  */
 using ErrorCodeType = int32;
+
+/**
+ * @brief Returns the primary element list and its optional Attribute Matrix for a validated node geometry.
+ * @pre The geometry has its required lists. Tuple counts may still depend on execution.
+ */
+SIMPLNX_EXPORT std::pair<const IDataArray&, const AttributeMatrix*> GetMeshElements(const INodeGeometry0D& geometry);
 
 /**
  * @namespace Description

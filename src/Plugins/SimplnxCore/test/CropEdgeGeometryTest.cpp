@@ -326,7 +326,21 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Filter Error", "[SimplnxCore][C
   REQUIRE(result.result.errors().size() == 1);
   REQUIRE(result.result.errors()[0].code == to_underlying(CropEdgeGeometry::ErrorCodes::OutsideVertexError));
 
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  // The failed crop has not yet sized its temporary outputs or replaced the source.
+  const auto* temporaryPtr = dataStructure.getDataAs<EdgeGeom>(DataPath({k_TempGeometryName}));
+  REQUIRE(temporaryPtr != nullptr);
+  for(const auto* matrixPtr : {temporaryPtr->getEdgeAttributeMatrix(), temporaryPtr->getVertexAttributeMatrix()})
+  {
+    REQUIRE(matrixPtr != nullptr);
+    CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+    for(const auto& [id, object] : *matrixPtr)
+    {
+      const auto* arrayPtr = dynamic_cast<const IArray*>(object.get());
+      REQUIRE(arrayPtr != nullptr);
+      CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+    }
+  }
+  REQUIRE(dataStructure.containsData(DataPath({k_EdgeGeometry})));
 }
 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Ignore Edges", "[SimplnxCore][CropEdgeGeometryFilter]")
@@ -985,6 +999,14 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON in place", "[SimplnxCor
   CropEdgeGeometryFilter filter;
   Arguments args = MakeFeatureCropArgs(true, true);
   args.insertOrAssign(CropEdgeGeometryFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(true));
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview = dataStructure;
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* featuresPtr = preview.getDataAs<AttributeMatrix>(DataPath({"Edge", "Edge Feature Data"}));
+  REQUIRE(featuresPtr != nullptr);
+  CHECK_FALSE(featuresPtr->getNumberOfTuples().has_value());
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Edge", "Edge Feature Data"})));

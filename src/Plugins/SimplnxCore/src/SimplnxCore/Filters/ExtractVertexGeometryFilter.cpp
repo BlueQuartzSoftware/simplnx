@@ -119,12 +119,10 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
   nx::core::Result<OutputActions> resultOutputActions;
 
   const auto& geometry = dataStructure.getDataRefAs<IGridGeometry>({pInputGeometryPathValue});
-  SizeVec3Type dims = geometry.getDimensions();
-  usize geomElementCount = dims[0] * dims[1] * dims[2];
+  const auto outputShape = pUseGoodVoxelsValue ? TupleShapeType::ExecutionDependent() : TupleShapeType({geometry.getNumberOfCells()});
 
   // Create the Vertex Geometry
-  auto createVertexGeometryAction =
-      std::make_unique<CreateVertexGeometryAction>(pVertexGeometryPathValue, geomElementCount, pVertexAttrMatrixNameValue, pSharedVertexListNameValue, geometry.getUnits());
+  auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(pVertexGeometryPathValue, outputShape, pVertexAttrMatrixNameValue, pSharedVertexListNameValue, geometry.getUnits());
   resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
 
   // Validate the number of tuples for each of the DataArrays that are to be moved/copied
@@ -159,9 +157,7 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
 
     DataPath newDataPath = vertexAttrMatrixPath.createChildPath(dataPath.getTargetName());
-    const auto outputCount = dataArray.getNumberOfTuples();
-    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(),
-                                                                 dataArray.getComponentShape(), newDataPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), outputShape, dataArray.getComponentShape(), newDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
 
     if(pArrayHandlingValue == to_underlying(ArrayHandlingType::Move))

@@ -1,4 +1,6 @@
 #include "SimplnxCore/Filters/ApproximatePointCloudHullFilter.hpp"
+#include "SimplnxCore/Filters/ComputeCoordinateThresholdFilter.hpp"
+#include "SimplnxCore/Filters/ComputeFeatureBoundsFilter.hpp"
 #include "SimplnxCore/Filters/ComputeTriangleAreasFilter.hpp"
 #include "SimplnxCore/Filters/ComputeVertexToTriangleDistancesFilter.hpp"
 #include "SimplnxCore/Filters/ExtractInternalSurfacesFromTriangleGeometryFilter.hpp"
@@ -840,4 +842,46 @@ TEMPLATE_TEST_CASE("SimplnxCore::Mesh actions compare masks with copied elements
   REQUIRE(result.output_actions.errors().size() == 1);
   constexpr int32 k_MaskError = k_Edges ? -56550 : -52550;
   CHECK(result.output_actions.errors().front().code == k_MaskError - static_cast<int32>(pending));
+}
+
+TEST_CASE("SimplnxCore::Pending mesh inputs support bounds and coordinate thresholds", "[SimplnxCore][ComputeFeatureBounds][ComputeCoordinateThreshold]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  CreateMesh(data, pending, pending);
+  const DataPath ids({"Ids"});
+  const auto created = CreateArrayAction(DataType::int32, pending, {1}, ids).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  REQUIRE(AttributeMatrix::Create(data, "Features", TupleShapeType({3})) != nullptr);
+  SECTION("Bounding boxes")
+  {
+    const ComputeFeatureBoundsFilter filter;
+    auto args = filter.getDefaultArguments();
+    args.insertOrAssign(ComputeFeatureBoundsFilter::k_SelectedGeometryPath_Key, k_Mesh);
+    args.insertOrAssign(ComputeFeatureBoundsFilter::k_FeatureIdsArrayPath_Key, ids);
+    args.insertOrAssign(ComputeFeatureBoundsFilter::k_FeatureAMPath_Key, DataPath({"Features"}));
+    args.insertOrAssign(ComputeFeatureBoundsFilter::k_CreateEdgeGeometry_Key, true);
+    args.insertOrAssign(ComputeFeatureBoundsFilter::k_OutputEdgeGeometryPath_Key, DataPath({"Boxes"}));
+    const auto result = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    const auto applied = result.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* boxesPtr = data.getDataAs<EdgeGeom>(DataPath({"Boxes"}));
+    REQUIRE(boxesPtr != nullptr);
+    CHECK_FALSE(boxesPtr->getEdgesRef().getNumberOfTuples().has_value());
+    CHECK_FALSE(boxesPtr->getVerticesRef().getNumberOfTuples().has_value());
+  }
+  SECTION("Mask")
+  {
+    const ComputeCoordinateThresholdFilter filter;
+    auto args = filter.getDefaultArguments();
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SelectedGeometryPath_Key, k_Mesh);
+    const DataPath mask({"Mask"});
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_CreatedMaskPath_Key, mask);
+    const auto result = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    const auto applied = result.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CheckArrayShape(data, mask, pending);
+  }
 }

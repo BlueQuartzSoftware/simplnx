@@ -56,7 +56,17 @@ Result<> CropVertexGeometry::operator()()
   auto zMax = posMax[2];
 
   auto& vertices = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->input_vertex_geometry_path);
-  auto numVerts = static_cast<int64>(vertices.getNumberOfVertices());
+  std::vector<DataObject::IdType> required = {vertices.getVerticesRef().getId()};
+  for(const auto& path : m_InputValues->target_array_paths)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const auto numVerts = static_cast<int64>(vertices.getNumberOfVertices());
   auto* verticesPtr = vertices.getVertices();
   auto& allVerts = verticesPtr->getDataStoreRef();
   std::vector<int64> croppedPoints;

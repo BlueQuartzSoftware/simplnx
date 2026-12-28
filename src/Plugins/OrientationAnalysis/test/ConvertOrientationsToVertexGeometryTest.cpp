@@ -1,3 +1,4 @@
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 
 #include <catch2/catch.hpp>
 
@@ -192,6 +193,22 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: float64 Eul
     args.insertOrAssign(ConvertOrientationsToVertexGeometryFilter::k_VertexGeometryPath_Key, std::make_any<DataPath>(geometryPath));
     return args;
   };
+
+  {
+    DataStructure pendingData;
+    const DataPath orientations({"Orientations"});
+    const auto created = CreateArrayAction(DataType::float32, TupleShapeType::ExecutionDependent(), {3}, orientations).apply(pendingData, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    const DataPath output({"Pending Points"});
+    const auto args = makeArguments(orientations, output, {});
+    const auto preview = filter.preflight(pendingData, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+    const auto applied = preview.output_actions.value().applyAll(pendingData, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* pointsPtr = pendingData.getDataAs<VertexGeom>(output);
+    REQUIRE(pointsPtr != nullptr);
+    CHECK_FALSE(pointsPtr->getVerticesRef().getNumberOfTuples().has_value());
+  }
 
   // float32 control
   const DataPath controlGeometryPath({"float32 Vertices"});

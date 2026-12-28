@@ -40,15 +40,15 @@ void CreateCroppedArrayActions(const AttributeMatrix& source, const DataPath& de
     const auto path = destination.createChildPath(object->getName());
     if(const auto* arrayPtr = dynamic_cast<const IDataArray*>(object.get()); arrayPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), TupleShapeType({1}), arrayPtr->getIDataStoreRef().getComponentShape(), path));
+      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), TupleShapeType::ExecutionDependent(), arrayPtr->getIDataStoreRef().getComponentShape(), path));
     }
     else if(dynamic_cast<const StringArray*>(object.get()) != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({1}), path));
+      actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType::ExecutionDependent(), path));
     }
     else if(const auto* neighborsPtr = dynamic_cast<const INeighborList*>(object.get()); neighborsPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), TupleShapeType({1}), path));
+      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), TupleShapeType::ExecutionDependent(), path));
     }
   }
 }
@@ -242,8 +242,9 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     {
       const auto& verticesArray = srcEdgeGeom.getVerticesRef();
       const auto& edgesArray = srcEdgeGeom.getEdgesRef();
-      resultOutputActions.value().appendAction(std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, 1, 1, vertexDataPtr->getName(), edgeDataPtr->getName(), verticesArray.getName(),
-                                                                                              edgesArray.getName(), srcEdgeGeom.getUnits()));
+      resultOutputActions.value().appendAction(std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, TupleShapeType::ExecutionDependent(), TupleShapeType::ExecutionDependent(),
+                                                                                              vertexDataPtr->getName(), edgeDataPtr->getName(), verticesArray.getName(), edgesArray.getName(),
+                                                                                              srcEdgeGeom.getUnits()));
 
       auto vertexAttrMatDataPaths = vertexDataPtr->getDataPaths();
       auto edgeAttrMatDataPaths = edgeDataPtr->getDataPaths();
@@ -255,7 +256,7 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
       ignorePaths.insert(ignorePaths.end(), edgesArrayDataPaths.begin(), edgesArrayDataPaths.end());
     }
 
-    // The output arrays start with one tuple; execution resizes them to the retained number of edges.
+    // Execution counts the retained edges before allocating the copied arrays.
     DataPath newEdgeAttributeMatrixPath = destEdgeGeomPath.createChildPath(edgeDataPtr->getName());
     CreateCroppedArrayActions(*edgeDataPtr, newEdgeAttributeMatrixPath, resultOutputActions.value());
 
@@ -325,6 +326,10 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     ignorePaths.insert(ignorePaths.end(), featureAmPaths.begin(), featureAmPaths.end());
     const DataPath destFeatureAmPath = destEdgeGeomPath.createChildPath(featureAmPath.getTargetName());
     resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(destFeatureAmPath, srcFeatureDataPtr->getShape()));
+    if(shouldRenumberFeatures)
+    {
+      resultOutputActions.value().appendExecutionDependentPath((pRemoveOriginalGeometry ? srcEdgeGeomPath : destEdgeGeomPath).createChildPath(featureAmPath.getTargetName()));
+    }
 
     std::string clearedList;
     for(const auto& [identifier, object] : *srcFeatureDataPtr)

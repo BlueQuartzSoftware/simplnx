@@ -152,6 +152,16 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(PreserveComponentShapes)", "[Si
   args.insert(CropVertexGeometryFilter::k_TargetArrayPaths_Key,
               std::make_any<std::vector<DataPath>>(std::vector<DataPath>{k_VertexDataPath.createChildPath("Matrices"), k_VertexDataPath.createChildPath("Vectors")}));
 
+  const auto preview = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = dataStructure;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* outputPtr = snapshot.getDataAs<VertexGeom>(k_CroppedGeomPath);
+  REQUIRE(outputPtr != nullptr);
+  CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(outputPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
 
