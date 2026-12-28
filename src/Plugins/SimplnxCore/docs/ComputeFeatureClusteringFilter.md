@@ -28,6 +28,13 @@ The random reference includes all pairs of distinct sample indices among its 1,0
 
 **Number of Bins for RDF** is a dimensionless count and must be at least 1. Preflight rejects zero and negative counts.
 
+### Phases With Too Few Features
+
+The **RDF** needs at least three **Features** in the selected phase whose pairwise centroid distances are not all equal. Otherwise the bin width is zero or does not exist, the **RDF** is undefined, and the **Filter** writes NaN to every **RDF** bin of that phase. The **Filter** does not report this as an error.
+
+- With exactly two **Features**, or when all distances are equal, the clustering list is still written, and the minimum and maximum separation distances hold the one distance.
+- With fewer than two **Features** there are no distances. The clustering lists are empty, and the minimum and maximum separation distances are NaN.
+
 ### Required Input Sources
 
 - **Centroids** -- the X, Y, Z coordinates of each Feature's center of mass, produced by [Compute Feature Centroids](ComputeFeatureCentroidsFilter.md).
