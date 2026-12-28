@@ -1,6 +1,8 @@
 #include "AppendImageGeometryFilter.hpp"
 
 #include <algorithm>
+#include <limits>
+#include <utility>
 
 #include "SimplnxCore/Filters/Algorithms/AppendImageGeometry.hpp"
 
@@ -18,10 +20,56 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
+
+namespace
+{
+// Execution needs the original extent to place the existing cells. Only the preview publishes the new extent here.
+class PreviewAppendedImageAction final : public IDataAction
+{
+public:
+  PreviewAppendedImageAction(DataPath path, SizeVec3Type dims)
+  : m_Path(std::move(path))
+  , m_Dimensions(dims)
+  {
+  }
+
+  Result<> apply(DataStructure& data, Mode mode) const override
+  {
+    if(mode == Mode::Execute)
+    {
+      return {};
+    }
+    auto& image = data.getDataRefAs<ImageGeom>(m_Path);
+    auto& cells = image.getCellDataRef();
+    // Detach the preview's stores before resizing. Earlier snapshots can still share the original stores.
+    auto result = data.markTupleShapesExecutionDependent({m_Path.createChildPath(cells.getName())});
+    if(result.invalid())
+    {
+      return result;
+    }
+    auto resized = cells.resizeTuples({m_Dimensions[2], m_Dimensions[1], m_Dimensions[0]});
+    if(resized.valid())
+    {
+      image.setDimensions(m_Dimensions);
+    }
+    return MergeResults(std::move(result), std::move(resized));
+  }
+
+  UniquePointerType clone() const override
+  {
+    return std::make_unique<PreviewAppendedImageAction>(m_Path, m_Dimensions);
+  }
+
+private:
+  DataPath m_Path;
+  SizeVec3Type m_Dimensions;
+};
+} // namespace
 
 namespace nx::core
 {
@@ -169,18 +217,13 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
           Warning{.code = -8310, .message = fmt::format("Input units ({}) not equal to Destination units ({}).", IGeometry::LengthUnitToString(inputUnits), IGeometry::LengthUnitToString(destUnits))});
     }
 
-    switch(pDirection)
+    const auto axis = to_underlying(pDirection);
+    if(inputGeomDims[axis] > std::numeric_limits<usize>::max() - newDims[axis])
     {
-    case copy_from_array::Direction::X:
-      newDims[0] += inputGeomDims[0];
-      break;
-    case copy_from_array::Direction::Y:
-      newDims[1] += inputGeomDims[1];
-      break;
-    case copy_from_array::Direction::Z:
-      newDims[2] += inputGeomDims[2];
-      break;
+      return MakePreflightErrorResult(dimension_conversion::k_ProductOverflow,
+                                      fmt::format("Appending '{}' to '{}' exceeds the supported image dimensions.", pInputGeometryPathValue.toString(), pDestinationGeometryPathValue.toString()));
     }
+    newDims[axis] += inputGeomDims[axis];
   }
 
   FloatVec3Type origin = destGeometry.getOrigin();
@@ -343,6 +386,7 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
 
   if(!pSaveAsNewGeometry)
   {
+    resultOutputActions.value().appendDeferredAction(std::make_unique<PreviewAppendedImageAction>(pDestinationGeometryPathValue, SizeVec3Type{newDims[0], newDims[1], newDims[2]}));
     resultOutputActions.warnings().push_back(
         {-8412, "You are appending cell data together which may change the number of features. As a result, any feature level attribute matrix data will likely be invalidated!"});
     preflightUpdatedValues.push_back({"Appended Image Geometry Info", geometry_helpers::description::GenerateGeometryInfo(newDims, spacing, origin, destGeometry.getUnits())});

@@ -296,6 +296,32 @@ void AppendGeometries(DataStructure& dataStructure, const DataPath& destinationP
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
 
+  const auto* destinationPtr = dataStructure.getDataAs<ImageGeom>(destinationPath);
+  REQUIRE(destinationPtr != nullptr);
+  const auto original = destinationPtr->getDimensions();
+  auto expected = original;
+  for(const auto& path : inputPaths)
+  {
+    const auto* inputPtr = dataStructure.getDataAs<ImageGeom>(path);
+    REQUIRE(inputPtr != nullptr);
+    expected[appendDimension] += inputPtr->getDimensions()[appendDimension];
+  }
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* previewPtr = preview.getDataAs<ImageGeom>(newGeometryPathOpt.value_or(destinationPath));
+  REQUIRE(previewPtr != nullptr);
+  CHECK(previewPtr->getDimensions() == expected);
+  REQUIRE(previewPtr->getCellData() != nullptr);
+  CHECK(previewPtr->getCellData()->getShape().requireDimensions() == ShapeType{expected[2], expected[1], expected[0]});
+  CHECK(destinationPtr->getDimensions() == original);
+  for(const auto& [id, child] : *previewPtr->getCellData())
+  {
+    const auto* arrayPtr = dynamic_cast<const IArray*>(child.get());
+    REQUIRE(arrayPtr != nullptr);
+    CHECK(arrayPtr->getTupleShape().compareShape(previewPtr->getCellData()->getShape()) == ShapeComparison::Equal);
+  }
+
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
