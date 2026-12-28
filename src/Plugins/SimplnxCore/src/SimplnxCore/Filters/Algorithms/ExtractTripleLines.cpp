@@ -338,7 +338,6 @@ Result<> ExtractTripleLines::operator()()
     }
   }
   const auto& faceLabelsRef = faceLabels.getDataStoreRef();
-  auto& numFeaturesRef = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->num_features_path).getDataStoreRef();
   const usize numVertices = triangleGeom.getNumberOfVertices();
   if(numVertices > k_MaxVertexCount)
   {
@@ -494,17 +493,19 @@ Result<> ExtractTripleLines::operator()()
     return resizeResult;
   }
 
+  auto& numFeaturesRef = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->num_features_path).getDataStoreRef();
+  auto* destinationNodesPtr = m_InputValues->destination_node_types != nullptr ? m_InputValues->destination_node_types->getDataStore() : nullptr;
   progressThrottle.reset(numTripleLineVertices, "Triple Lines: Copying vertices");
   const auto& sourceVertsRef = triangleGeom.getVertices()->getDataStoreRef();
   auto& destVertsRef = tripleLineGeom.getVertices()->getDataStoreRef();
   const bool copyVerticesInBlocks = sourceVertsRef.getStoreType() == IDataStore::StoreType::OutOfCore || destVertsRef.getStoreType() == IDataStore::StoreType::OutOfCore ||
-                                    (m_InputValues->source_node_types != nullptr && (m_InputValues->source_node_types->getStoreType() == IDataStore::StoreType::OutOfCore ||
-                                                                                     m_InputValues->destination_node_types->getStoreType() == IDataStore::StoreType::OutOfCore));
+                                    (m_InputValues->source_node_types != nullptr &&
+                                     (m_InputValues->source_node_types->getStoreType() == IDataStore::StoreType::OutOfCore || destinationNodesPtr->getStoreType() == IDataStore::StoreType::OutOfCore));
   Result<> publicationResult;
   if(copyVerticesInBlocks)
   {
-    publicationResult = CopyTripleLineVertices(sourceVertsRef, destVertsRef, {compactToOriginal.data(), compactToOriginal.size()}, m_InputValues->source_node_types,
-                                               m_InputValues->destination_node_types, m_ShouldCancel, progressThrottle);
+    publicationResult = CopyTripleLineVertices(sourceVertsRef, destVertsRef, {compactToOriginal.data(), compactToOriginal.size()}, m_InputValues->source_node_types, destinationNodesPtr,
+                                               m_ShouldCancel, progressThrottle);
     if(publicationResult.invalid() || m_ShouldCancel)
     {
       return publicationResult;
@@ -524,9 +525,9 @@ Result<> ExtractTripleLines::operator()()
       {
         destVertsRef[vertexIdx * 3 + compIdx] = sourceVertsRef[originalVertex * 3 + compIdx];
       }
-      if(m_InputValues->source_node_types != nullptr && m_InputValues->destination_node_types != nullptr)
+      if(m_InputValues->source_node_types != nullptr && destinationNodesPtr != nullptr)
       {
-        (*m_InputValues->destination_node_types)[vertexIdx] = (*m_InputValues->source_node_types)[originalVertex];
+        (*destinationNodesPtr)[vertexIdx] = (*m_InputValues->source_node_types)[originalVertex];
       }
       progressThrottle.updatePercent(vertexIdx + 1);
     }

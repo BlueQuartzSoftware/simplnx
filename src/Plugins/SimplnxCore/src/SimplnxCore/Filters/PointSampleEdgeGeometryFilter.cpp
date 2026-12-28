@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include "SimplnxCore/Filters/Algorithms/PointSampleEdgeGeometry.hpp"
 
@@ -113,14 +114,19 @@ IFilter::PreflightResult PointSampleEdgeGeometryFilter::preflightImpl(const Data
 
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  // Create the Vertex Geometry action and store it
+  const auto tDims = TupleShapeType::ExecutionDependent();
   {
     const auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(filterArgs.value<DataPath>(k_ScanVectorGeometryPath_Key));
-    auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, 1, pVertexGroupDataName, VertexGeom::k_SharedVertexListName, edgeGeom.getUnits());
+    constexpr int32 k_EdgeCountMismatch = -45363;
+    auto counts = ValidateMeshTupleCounts(dataStructure, filterArgs.value<DataPath>(k_ScanVectorGeometryPath_Key), edgeGeom.getEdgesRef(), edgeGeom.getEdgeAttributeMatrix(), pSelectedDataArrayPaths,
+                                          k_EdgeCountMismatch);
+    if(counts.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(counts))};
+    }
+    auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, tDims, pVertexGroupDataName, VertexGeom::k_SharedVertexListName, edgeGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
-
-  const TupleShapeType tDims({1ULL});
 
   // Create the output EdgeIds Array
   resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, tDims, std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(edgeIdsArrayName)));
@@ -137,8 +143,7 @@ IFilter::PreflightResult PointSampleEdgeGeometryFilter::preflightImpl(const Data
 
   if(calculateCumulativeSampleDist)
   {
-    resultOutputActions.value().appendAction(
-        std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({1}), std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(cumulativeSampleDistArrayName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, tDims, std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(cumulativeSampleDistArrayName)));
   }
 
   // Return both the resultOutputActions and the preflightUpdatedValues  LinkGeometryDataFilter via std::move()
@@ -158,7 +163,7 @@ Result<> PointSampleEdgeGeometryFilter::executeImpl(DataStructure& dataStructure
   inputs.calculate_cumulative_sample_distance = filterArgs.value<bool>(k_CalculateCumulativeSampleDistance_Key);
   inputs.p_selected_data_array_paths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_SelectedDataArrayPaths_Key);
   auto pVertexGroupDataName = filterArgs.value<std::string>(k_VertexDataGroupName_Key);
-  inputs.p_vertex_group_data_path = inputs.scan_vector_geometry_path.createChildPath(pVertexGroupDataName);
+  inputs.p_vertex_group_data_path = inputs.sampled_vertex_geometry_path.createChildPath(pVertexGroupDataName);
 
   MultiArraySelectionParameter::ValueType createdDataPaths;
   for(const auto& selectedDataPath : inputs.p_selected_data_array_paths)

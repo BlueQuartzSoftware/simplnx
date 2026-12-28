@@ -3,6 +3,7 @@
 #include "SimplnxCore/SimplnxCore_export.hpp"
 
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
+#include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/Filter/IFilter.hpp"
@@ -10,7 +11,7 @@
 namespace nx::core
 {
 /**
- * @brief Source and destination paths, optional Node Types stores, and extraction options.
+ * @brief Source and destination paths, optional Node Types inputs and outputs, and extraction options.
  * NumFeatures must belong to the destination Edge Attribute Matrix. DestinationNodeTypes,
  * when supplied, must belong to the destination Vertex Attribute Matrix.
  */
@@ -24,7 +25,7 @@ struct SIMPLNXCORE_EXPORT ExtractTripleLinesInputValues
   DataPath triple_line_geometry_path;
   DataPath num_features_path;
   const Int8AbstractDataStoreType* source_node_types = nullptr;
-  Int8AbstractDataStoreType* destination_node_types = nullptr;
+  Int8ArrayType* destination_node_types = nullptr;
   bool include_exterior_lines = false;
 };
 
@@ -50,7 +51,7 @@ public:
    * @param dataStructure Contains the source mesh and destination geometry and arrays.
    * @param messageHandler Receives throttled progress messages.
    * @param shouldCancel Signals cancellation during each pass.
-   * @param inputValues Supplies paths, paired Node Types stores, and selection options.
+   * @param inputValues Supplies paths, paired Node Types inputs and outputs, and selection options.
    * @pre Arguments and inputValues outlive this executor. Face Labels have two components
    * and one tuple per triangle. Node Types, if supplied, have one tuple per source vertex.
    */
@@ -64,7 +65,7 @@ public:
 
   /**
    * @brief Selects edges, compacts vertices, and resizes both output attribute matrices.
-   * @return A warning when no edges qualify. Errors report zero batch size, excessive source vertices, unpaired Node Types stores, or resize failures.
+   * @return A warning when no edges qualify. Errors report zero batch size, excessive source vertices, unpaired Node Types inputs and outputs, or resize failures.
    * Errors also report insufficient working memory, unaddressable buffer sizes, allocation failures, or the first bulk I/O failure.
    * Bulk I/O warnings are retained on success, failure, and cancellation.
    * Cancellation returns a valid result and can leave resized, partially written output.

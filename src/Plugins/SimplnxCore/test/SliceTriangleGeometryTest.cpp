@@ -341,6 +341,13 @@ TEST_CASE("SliceTriangleGeometryFilter: Slices a QuickSurfaceMesh output in a pi
   REQUIRE(preflightTriangleGeomPtr != nullptr);
   REQUIRE_FALSE(preflightTriangleGeomPtr->getFacesRef().getNumberOfTuples().has_value());
 
+  const auto* previewEdgesPtr = preflightDataStructure.getDataAs<EdgeGeom>(k_ComputedEdgeGeometryPath);
+  REQUIRE(previewEdgesPtr != nullptr);
+  CHECK_FALSE(previewEdgesPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(previewEdgesPtr->getEdgesRef().getNumberOfTuples().has_value());
+  const auto* previewSlicesPtr = preflightDataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
+  REQUIRE(previewSlicesPtr != nullptr);
+  CHECK_FALSE(previewSlicesPtr->getNumberOfTuples().has_value());
   REQUIRE(scope.executeFilter(pipeline, dataStructure, false));
   const auto* sliceNodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
   REQUIRE(sliceNodePtr != nullptr);

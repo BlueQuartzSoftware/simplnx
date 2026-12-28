@@ -641,7 +641,7 @@ Result<> RunExtractTripleLinesAlgorithm(DataStructure& dataStructure, bool inclu
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(DataPath({k_AlgorithmTriangleGeomName, k_AlgorithmNodeTypesName})));
   const auto& sourceNodeTypes = dataStructure.getDataRefAs<Int8ArrayType>(DataPath({k_AlgorithmTriangleGeomName, k_AlgorithmNodeTypesName})).getDataStoreRef();
   const auto* inputNodeTypesPtr = nodeTypePointers == NodeTypePointers::Both || nodeTypePointers == NodeTypePointers::InputOnly ? &sourceNodeTypes : nullptr;
-  auto* outputNodeTypesPtr = nodeTypePointers == NodeTypePointers::Both || nodeTypePointers == NodeTypePointers::OutputOnly ? &nodeTypesPtr->getDataStoreRef() : nullptr;
+  auto* outputNodeTypesPtr = nodeTypePointers == NodeTypePointers::Both || nodeTypePointers == NodeTypePointers::OutputOnly ? nodeTypesPtr : nullptr;
   ExtractTripleLinesInputValues inputValues;
   inputValues.triangle_geometry_path = DataPath({k_AlgorithmTriangleGeomName});
   inputValues.face_labels_path = DataPath({k_AlgorithmTriangleGeomName, k_AlgorithmFaceLabelsName});

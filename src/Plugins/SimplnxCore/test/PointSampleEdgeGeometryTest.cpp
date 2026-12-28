@@ -138,6 +138,13 @@ void RequireEndpointDistanceFixture(bool outOfCore, bool calculateDistance, cons
   args.insertOrAssign(PointSampleEdgeGeometryFilter::k_SelectedDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({attributePath}));
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview = dataStructure;
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* pendingPtr = preview.getDataAs<VertexGeom>(k_SampledVertexGeomPath);
+  REQUIRE(pendingPtr != nullptr);
+  CHECK_FALSE(pendingPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(pendingPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
   auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
 

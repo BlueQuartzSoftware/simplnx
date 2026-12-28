@@ -71,6 +71,15 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Valid Filter Execution", "[Simp
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
 
+  DataStructure snapshot = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* outputPtr = snapshot.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
+  REQUIRE(outputPtr != nullptr);
+  CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(outputPtr->getEdgesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(outputPtr->getEdgeAttributeMatrixRef().getNumberOfTuples().has_value());
+
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result)
 

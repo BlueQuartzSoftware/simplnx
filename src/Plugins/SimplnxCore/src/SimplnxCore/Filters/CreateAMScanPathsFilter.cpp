@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -104,26 +105,34 @@ IFilter::PreflightResult CreateAMScanPathsFilter::preflightImpl(const DataStruct
   auto pRegionIdsArrayNameValue = filterArgs.value<DataObjectNameParameter::ValueType>(k_RegionIdsArrayName_Key);
 
   PreflightResult preflightResult;
+  const auto pending = TupleShapeType::ExecutionDependent();
   Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
   {
     const auto& sliceGeom = dataStructure.getDataRefAs<EdgeGeom>(pCADSliceDataContainerNameValue);
-    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pHatchDataContainerNameValue, 1, 2, pVertexAttributeMatrixNameValue, pHatchAttributeMatrixNameValue,
+    constexpr int32 k_SliceCountMismatch = -58005;
+    const std::array paths = {pCADSliceIdsArrayPathValue, pCADRegionIdsArrayPathValue};
+    auto counts = ValidateMeshTupleCounts(dataStructure, pCADSliceDataContainerNameValue, sliceGeom.getEdgesRef(), sliceGeom.getEdgeAttributeMatrix(), paths, k_SliceCountMismatch);
+    if(counts.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(counts))};
+    }
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pHatchDataContainerNameValue, pending, pending, pVertexAttributeMatrixNameValue, pHatchAttributeMatrixNameValue,
                                                                                EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, sliceGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   const DataPath hatchAttributeMatrixPath = pHatchDataContainerNameValue.createChildPath(pHatchAttributeMatrixNameValue);
-  const TupleShapeType tDims({1});
+
   const std::vector<size_t> compDims = {1};
   {
     DataPath path = hatchAttributeMatrixPath.createChildPath(pCADSliceIdsArrayPathValue.getTargetName());
-    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, tDims, compDims, path);
+    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, pending, compDims, path);
     resultOutputActions.value().appendAction(std::move(createArray));
   }
   {
     DataPath path = hatchAttributeMatrixPath.createChildPath(pRegionIdsArrayNameValue);
-    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, tDims, compDims, path);
+    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, pending, compDims, path);
     resultOutputActions.value().appendAction(std::move(createArray));
   }
 

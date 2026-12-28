@@ -152,21 +152,21 @@ IFilter::PreflightResult ExtractTripleLinesFilter::preflightImpl(const DataStruc
     }
   }
 
-  // Edge and vertex counts depend on the mesh scan. Create an empty geometry and resize it during execution.
+  const auto pending = TupleShapeType::ExecutionDependent();
   {
-    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, 0, 0, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName,
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, pending, pending, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName,
                                                                                EdgeGeom::k_SharedEdgeListName, triangleGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   {
-    auto createNumFeaturesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
-                                                                       pTripleLineGeometryPath.createChildPath(pEdgeDataName).createChildPath(pNumFeaturesName));
+    auto createNumFeaturesAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pTripleLineGeometryPath.createChildPath(pEdgeDataName).createChildPath(pNumFeaturesName));
     resultOutputActions.value().appendAction(std::move(createNumFeaturesAction));
   }
   if(copyNodeTypes)
   {
-    auto createNodeTypesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
-                                                                     pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(pNodeTypesName));
+    auto createNodeTypesAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createNodeTypesAction));
   }
 
@@ -191,7 +191,7 @@ Result<> ExtractTripleLinesFilter::executeImpl(DataStructure& dataStructure, con
   {
     inputValues.source_node_types = &dataStructure.getDataRefAs<Int8ArrayType>(filterArgs.value<DataPath>(k_NodeTypesArrayPath_Key)).getDataStoreRef();
     inputValues.destination_node_types =
-        &dataStructure.getDataRefAs<Int8ArrayType>(pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(filterArgs.value<std::string>(k_NodeTypesArrayName_Key))).getDataStoreRef();
+        &dataStructure.getDataRefAs<Int8ArrayType>(pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(filterArgs.value<std::string>(k_NodeTypesArrayName_Key)));
   }
   return ExtractTripleLines(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }
