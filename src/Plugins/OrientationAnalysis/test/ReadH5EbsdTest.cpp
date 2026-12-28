@@ -910,9 +910,10 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
         return;
       }
       REQUIRE(RequireTupleCount(matrixPtr->getNumberOfTuples()) == 3);
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
       const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
       REQUIRE(fileId >= 0);
-      H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+      const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
       REQUIRE(H5Ocopy(fileId, "0/Header/Phases/2", fileId, "0/Header/Phases/3", H5P_DEFAULT, H5P_DEFAULT) >= 0);
       changed = true;
     }));

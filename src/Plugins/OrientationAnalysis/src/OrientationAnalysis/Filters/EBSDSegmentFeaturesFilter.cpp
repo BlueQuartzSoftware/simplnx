@@ -161,10 +161,15 @@ IFilter::PreflightResult EBSDSegmentFeaturesFilter::preflightImpl(const DataStru
   }
 
   // External inputs may have different dimensions, but each must have one tuple per geometry cell.
-  if(auto cellResult = ValidateCellTupleCount(dataStructure, gridGeomPath, dataPaths, -651); cellResult.invalid())
+  for(const auto& selected : dataPaths)
   {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(selected.path);
+    if(auto result = ValidateCellTupleCount(*inputGridGeomPtr, gridGeomPath, array.getNumberOfTuples(), selected.path, -651); result.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
+    }
   }
+
   const auto& cells = inputGridGeomPtr->getCellDataRef();
   if(auto cellResult = ValidateCellTupleCount(*inputGridGeomPtr, gridGeomPath, cells.getNumberOfTuples(), featureIdsPath.getParent(), -651); cellResult.invalid())
   {
