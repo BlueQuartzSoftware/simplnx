@@ -144,6 +144,19 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     }
   }
 
+  // The copied arrays are read with the same tuple index as the orientations, so they must have the same tuple count.
+  std::vector<NamedArrayPath> copiedArrays;
+  copiedArrays.reserve(sourceDataPaths.size() + 1);
+  copiedArrays.emplace_back("Input Orientations", inputOrientationsArrayPath);
+  for(const auto& sourceDataPath : sourceDataPaths)
+  {
+    copiedArrays.emplace_back("Copy Vertex Arrays", sourceDataPath);
+  }
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -1004); tupleResult.invalid())
+  {
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+  }
+
   // Create the Vertex Geometry
   {
     auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, inputOrientationsArray.getNumberOfTuples(), outputVertexAttrMatrixName,
@@ -158,12 +171,6 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     DataPath destinationDataPath = vertexAttrMatrixPath.createChildPath(sourceDataArray.getName());
     auto numTuples = sourceDataArray.getNumberOfTuples();
     auto components = sourceDataArray.getComponentShape();
-    if(numTuples != inputOrientationsArray.getNumberOfTuples())
-    {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-1004, fmt::format("Array at path {} only has {} tuples, but it MUST have {} tuples to be copied into output vertex attribute matrix at path {}!",
-                                                                    sourceDataPath.toString(), numTuples, inputOrientationsArray.getNumberOfTuples(), vertexAttrMatrixPath.toString()))};
-    }
 
     // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
     // Copying the source array directly would preserve its tuple shape.

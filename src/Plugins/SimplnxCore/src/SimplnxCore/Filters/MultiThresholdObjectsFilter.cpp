@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
 #include "simplnx/Utilities/ArrayThreshold.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
@@ -149,21 +150,15 @@ IFilter::PreflightResult MultiThresholdObjectsFilter::preflightImpl(const DataSt
     return MakePreflightErrorResult(-4000, "No data arrays were found for calculating threshold");
   }
 
+  // The threshold arrays are read with the same tuple index, so they must have the same tuple count.
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, "Data Thresholds", std::vector<DataPath>(thresholdPaths.begin(), thresholdPaths.end()), to_underlying(ErrorCodes::UnequalTuples));
+     tupleResult.invalid())
+  {
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+  }
+
   DataPath firstDataPath = *(thresholdPaths.begin());
   const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(firstDataPath);
-
-  // Check for same number of tuples and components
-  usize numTuples = dataArray.getNumberOfTuples();
-  for(const auto& dataPath : thresholdPaths)
-  {
-    const auto& currentDataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
-    usize currentNumTuples = currentDataArray.getNumberOfTuples();
-    if(currentNumTuples != numTuples)
-    {
-      auto errorMessage = fmt::format("Data Arrays do not have same equal number of tuples. '{}:{}' and '{}:{}'", firstDataPath.toString(), numTuples, dataPath.toString(), currentNumTuples);
-      return MakePreflightErrorResult(to_underlying(ErrorCodes::UnequalTuples), errorMessage);
-    }
-  }
 
   Result<> componentIndicesResult = CheckComponentIndicesInThresholds(thresholdsObject, dataStructure);
   if(componentIndicesResult.invalid())
