@@ -108,8 +108,8 @@ Every message names both paths and both counts.
 count (PR #1840). `ErodeDilateBadData` and two other filters found the arrays to change through an unchecked
 `featureIds.getParent()` and compared paths as strings (PR #1829). Two multi-scan readers sized a volume from the
 first scan only, then copied that many points from smaller later scans (issue #1882). Sibling counts were compared
-through two helpers, one filter-local helper and hand-written comparisons in 55 filters, each with its own message;
-eight filters had no check at all (PR #2157).
+through two helpers, one filter-local helper and hand-written comparisons, each with its own message, and eight
+filters lacked a check (PR #2157).
 
 **Why:** an array with the wrong tuple count is read past its end or at unrelated tuples, and an unrelated parent
 selects the wrong arrays to change.
