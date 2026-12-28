@@ -392,6 +392,25 @@ void RunM3COnToy(usize xDim, usize yDim, usize zDim, const LabelFuncT& labeler, 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
 
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* pendingPtr = preview.getDataAs<TriangleGeom>(computedTriangleGeomPath);
+  REQUIRE(pendingPtr != nullptr);
+  CHECK_FALSE(pendingPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(pendingPtr->getFacesRef().getNumberOfTuples().has_value());
+  for(const auto* matrixPtr : {pendingPtr->getVertexAttributeMatrix(), pendingPtr->getFaceAttributeMatrix()})
+  {
+    REQUIRE(matrixPtr != nullptr);
+    CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+    for(const auto& [id, object] : *matrixPtr)
+    {
+      const auto* arrayPtr = dynamic_cast<const IDataArray*>(object.get());
+      REQUIRE(arrayPtr != nullptr);
+      CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+    }
+  }
+
   auto executeResult = ExecuteDispatchedFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 

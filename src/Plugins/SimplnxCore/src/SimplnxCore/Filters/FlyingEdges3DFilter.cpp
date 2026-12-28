@@ -124,14 +124,15 @@ IFilter::PreflightResult FlyingEdges3DFilter::preflightImpl(const DataStructure&
 
   // Create the Triangle Geometry action and store it
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pImageGeomPath);
+  const auto pending = TupleShapeType::ExecutionDependent();
   auto createTriangleGeometryAction =
-      std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeomName, static_cast<usize>(1), static_cast<usize>(1), INodeGeometry0D::k_VertexAttributeMatrixName,
-                                                         INodeGeometry2D::k_FaceAttributeMatrixName, TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
+      std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeomName, pending, pending, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry2D::k_FaceAttributeMatrixName,
+                                                         TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
   auto vertexNormalsPath = createTriangleGeometryAction->getVertexDataPath().createChildPath(k_VertexNormals);
   resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
 
-  // Create the face Normals DataArray action and store it
-  auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({static_cast<usize>(1)}), std::vector<usize>{static_cast<usize>(3)}, vertexNormalsPath);
+  // Each generated vertex receives a three-component normal.
+  auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, pending, ShapeType{3}, vertexNormalsPath);
   resultOutputActions.value().appendAction(std::move(createArrayAction));
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

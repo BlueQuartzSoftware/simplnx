@@ -3043,16 +3043,6 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
   auto& triStore = triangleGeom.getFaces()->getDataStoreRef();
   auto& faceLabels = dataStructure.getDataRefAs<Int32ArrayType>(inputValues->face_labels_data_path).getDataStoreRef();
   auto& nodeTypesOut = dataStructure.getDataRefAs<Int8ArrayType>(inputValues->node_types_data_path).getDataStoreRef();
-  resizeResult = faceLabels.resizeTuples({static_cast<usize>(nTriangleFinal)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = nodeTypesOut.resizeTuples({static_cast<usize>(nNodes)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
 
   // Emit real candidates in ascending order. This order preserves the legacy
   // compact node numbering without a candidate-to-node map.
@@ -3228,12 +3218,25 @@ Result<> M3CSurfaceMeshing::operator()()
     }
   };
   appendArray(m_InputValues->feature_ids_array_path);
-  appendArray(m_InputValues->node_types_data_path);
-  appendArray(m_InputValues->face_labels_data_path);
   for(const auto& path : m_InputValues->selected_cell_data_array_paths)
   {
     appendArray(path);
   }
+  for(const auto& path : m_InputValues->selected_feature_data_array_paths)
+  {
+    appendArray(path);
+  }
+  // Inputs must be final before classification. The output lists are still pending.
+  for(const auto* inputPtr : dispatchTargets)
+  {
+    auto count = ResolveTupleCount(inputPtr->getNumberOfTuples(), inputPtr->getName());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+  }
+  appendArray(m_InputValues->node_types_data_path);
+  appendArray(m_InputValues->face_labels_data_path);
   for(const auto& path : m_InputValues->created_data_array_paths)
   {
     appendArray(path);
@@ -4006,16 +4009,6 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
   auto& faceStore = triangleGeom.getFaces()->getDataStoreRef();
   auto& faceLabelsStore = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_data_path).getDataStoreRef();
   auto& nodeTypesStore = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->node_types_data_path).getDataStoreRef();
-  resizeResult = faceLabelsStore.resizeTuples({static_cast<usize>(triangleTotal)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = nodeTypesStore.resizeTuples({static_cast<usize>(nodeTotal)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
 
   std::vector<std::shared_ptr<AbstractTupleTransfer>> transfers;
   for(usize index = 0; index < m_InputValues->selected_cell_data_array_paths.size(); index++)

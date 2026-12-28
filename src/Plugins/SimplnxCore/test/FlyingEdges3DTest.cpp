@@ -74,6 +74,27 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: Contour passes through the physical cell 
   args.insertOrAssign(FlyingEdges3DFilter::k_SelectedDataArrayPath_Key, DataPath({"Samples", "Cell Data", "X"}));
   const DataPath contourPath({"Contour"});
   args.insertOrAssign(FlyingEdges3DFilter::k_CreatedTriangleGeometryPath_Key, contourPath);
+  const auto preflightResult = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview = ds;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* pendingPtr = preview.getDataAs<TriangleGeom>(contourPath);
+  REQUIRE(pendingPtr != nullptr);
+  CHECK_FALSE(pendingPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(pendingPtr->getFacesRef().getNumberOfTuples().has_value());
+  for(const auto* matrixPtr : {pendingPtr->getVertexAttributeMatrix(), pendingPtr->getFaceAttributeMatrix()})
+  {
+    REQUIRE(matrixPtr != nullptr);
+    CHECK_FALSE(matrixPtr->getNumberOfTuples().has_value());
+    for(const auto& [id, object] : *matrixPtr)
+    {
+      const auto* arrayPtr = dynamic_cast<const IDataArray*>(object.get());
+      REQUIRE(arrayPtr != nullptr);
+      CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+    }
+  }
+
   const auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* meshPtr = ds.getDataAs<TriangleGeom>(contourPath);
