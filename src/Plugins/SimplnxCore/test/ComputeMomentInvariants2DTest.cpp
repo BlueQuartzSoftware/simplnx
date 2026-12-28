@@ -221,7 +221,7 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Feature rectangle tuple
   const usize featureCount = GENERATE(1, 2, 3);
   CAPTURE(featureCount);
   auto dataStructure = CreateTestData();
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Output Features", {featureCount}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Output Features", TupleShapeType({featureCount})) != nullptr);
 
   FilterType filter;
   auto args = filter.getDefaultArguments();

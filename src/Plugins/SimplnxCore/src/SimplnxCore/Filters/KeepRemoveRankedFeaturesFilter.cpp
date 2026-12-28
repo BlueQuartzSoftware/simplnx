@@ -174,14 +174,8 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
                                                  "must be at least one real Feature to rank.",
                                                  featureAttributeMatrixPath.toString(), numTuples->value))};
   }
-  const usize numFeatures = numTuples - 1;
-
-  // ValidateSameTupleCount() compares the supplied paths against one another, so passing the single
-  // ranking array path would always succeed. Compare against the parent Attribute Matrix's shape
-  // instead, which is the count the removal step actually relies on.
-  const ShapeType& amShape = featureAmPtr->getShape();
-  const usize amTupleCount = std::accumulate(amShape.cbegin(), amShape.cend(), static_cast<usize>(1), std::multiplies<>());
-  if(numTuples != amTupleCount)
+  const auto amTupleCount = featureAmPtr->getNumberOfTuples();
+  if(numTuples.has_value() && amTupleCount.has_value() && numTuples->value != amTupleCount->value)
   {
     return {.output_actions =
                 MakeErrorResult<OutputActions>(k_TupleCountMismatch, fmt::format("The Feature Ranking Array at path '{}' has {} tuples but its parent Attribute Matrix '{}' has {}. They must match.",

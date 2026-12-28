@@ -160,37 +160,26 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
     parentPath = pDataGroupNameValue;
   }
 
-  const IDataArray* maskArrayPtr = nullptr;
+  std::vector<NamedArrayPath> inputs = {{"Cell Feature Ids", pCellFeatureIdsArrayPathValue}};
+  for(const auto& path : pSelectedArrayPathsValue)
+  {
+    inputs.emplace_back("Input Data Arrays", path);
+  }
+  if(auto result = ValidateSameTupleCount(dataStructure, inputs, -57209); result.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
+  }
   if(pUseMaskValue)
   {
-    maskArrayPtr = dataStructure.getDataAs<IDataArray>(pMaskArrayPathValue);
-  }
-
-  const auto featureIdsArrayCount = featureIdsArray.getNumberOfTuples();
-  const auto maskArrayCount = maskArrayPtr != nullptr ? maskArrayPtr->getNumberOfTuples() : std::nullopt;
-  // An unresolved shared input cannot hide a mismatch between two known arrays.
-  if(!featureIdsArrayCount.has_value() && !maskArrayCount.has_value())
-  {
-    if(auto check = dataStructure.validateNumberOfTuples(pSelectedArrayPathsValue); check.invalid())
+    inputs.emplace_back("Mask Array", pMaskArrayPathValue);
+    if(auto result = ValidateSameTupleCount(dataStructure, inputs, -57207); result.invalid())
     {
-      return MakePreflightErrorResult(-57209, fmt::format("The selected histogram inputs must have equal tuple counts.\n{}", check.errors().front().message));
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
     }
   }
-  for(auto& selectedArrayPath : pSelectedArrayPathsValue)
+  for(const auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Cell Feature Ids", pCellFeatureIdsArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -57209); tupleResult.invalid())
-    {
-      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
-    }
-    if(maskArrayPtr != nullptr)
-    {
-      if(auto maskTupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", pMaskArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -57207); maskTupleResult.invalid())
-      {
-        return {.output_actions = ConvertResultTo<OutputActions>(std::move(maskTupleResult), {})};
-      }
-    }
-
     auto arrayGroupPath = parentPath.createChildPath(fmt::format("\"{}\" Histogram", dataArrayPtr->getName()));
     resultOutputActions.value().appendAction(std::make_unique<CreateDataGroupAction>(arrayGroupPath));
 

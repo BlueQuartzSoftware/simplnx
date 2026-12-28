@@ -144,7 +144,7 @@ Use your filter’s existing diagnostic code for `mismatchCode`. If the comparis
 Include `simplnx/Utilities/DataArrayUtilities.hpp` for the free validation functions. Supply all participating paths, including an enabled mask. A pending first operand must never hide a mismatch between the next two known arrays.
 
 ```cpp
-auto checked = data.validateNumberOfTuples(paths);
+auto checked = ValidateSameTupleCount(data, "Selected Arrays", paths, mismatchCode);
 if(checked.invalid())
 {
   return IFilter::MakePreflightErrorResult(
@@ -152,7 +152,7 @@ if(checked.invalid())
 }
 ```
 
-At this checkpoint the return type is `Result<ShapeComparison>`. A known mismatch or invalid path is an invalid result. A valid result may contain `Undetermined`. The shorter `CheckArraysHaveSameTupleCount(data, paths)` returns the enum directly. Compare it explicitly with `ShapeComparison::Different`. Retain existing grid checks using `ValidateCellTupleCount`, which accepts a typed count.
+The return type is `Result<>`. The check rejects missing arrays and conflicting known counts. A valid result allows unresolved counts. Use `CompareTupleCounts` when you need to distinguish `Equal` from `Undetermined`. For inputs from different parameters, pass a vector of `NamedArrayPath` entries so the message identifies each selection. Keep grid checks using `ValidateCellTupleCount`, which accepts a typed count.
 
 ## 5. Resolve once before a loop
 
@@ -253,7 +253,7 @@ Compiler wording varies. Use the operation in the left column to locate the fix.
 | Cannot subscript or iterate `getTupleShape()` | Keep the shape in a local variable and use `dimensions()` or an owned copy. |
 | Call to a deleted function involving `dimensions` | An array returns its shape by value. Name that value before borrowing the extents. |
 | No conversion from `ShapeComparison` to `bool` | Choose the case you mean. An undetermined comparison cannot prove equality. |
-| `validateNumberOfTuples(...).error()` fails to compile | Use `invalid()` and the returned error collection. Retain the path details. |
+| `validateNumberOfTuples(...).error()` fails to compile | Use `ValidateSameTupleCount` with parameter names and the filter’s error code. Check `invalid()` and retain the path details. |
 | A formatter rejects the optional count | Use `FormatTupleCount` or format the checked integer. |
 
 ### If the plugin implements its own stores

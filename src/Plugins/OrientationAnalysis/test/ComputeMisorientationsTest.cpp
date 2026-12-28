@@ -338,7 +338,7 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase tuple counts
   const auto [phaseCount, secondEulerCount] = GENERATE(table<usize, usize>({{1, 2}, {2, 2}, {3, 2}, {2, 1}}));
   CAPTURE(phaseCount, secondEulerCount, computationType);
   DataStructure dataStructure;
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({2}));
   REQUIRE(cellsPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {2}, {3}, cellsPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers2", {secondEulerCount}, {3});

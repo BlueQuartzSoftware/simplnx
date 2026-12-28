@@ -256,7 +256,7 @@ TEST_CASE("DataArrayUtilities::ValidateSameTupleCount", "[simplnx][DataArrayUtil
   CAPTURE(stringCount, neighborCount);
   DataStructure dataStructure;
   // Equal counts with different tuple shapes and different parents are valid.
-  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Matrix", ShapeType{2, 3});
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Matrix", TupleShapeType(ShapeType{2, 3}));
   REQUIRE(matrixPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{2, 3}, ShapeType{2}, 0), matrixPtr->getId()) != nullptr);
   auto* stringsPtr = StringArray::Create(dataStructure, "Strings");
@@ -332,7 +332,7 @@ TEST_CASE("DataArrayUtilities::ValidateSameTupleCount one multiple-array selecti
 TEST_CASE("DataArrayUtilities::ValidateSameTupleCount path that is not an array", "[simplnx][DataArrayUtilities][TupleCount]")
 {
   DataStructure dataStructure;
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Matrix", ShapeType{4}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Matrix", TupleShapeType(ShapeType{4})) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "A", std::make_shared<DataStore<int32>>(ShapeType{4}, ShapeType{1}, 0)) != nullptr);
 
   // An Attribute Matrix has a tuple count but is not an array; a missing path resolves to nothing.

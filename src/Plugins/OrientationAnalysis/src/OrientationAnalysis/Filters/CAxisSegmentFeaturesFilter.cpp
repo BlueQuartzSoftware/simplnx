@@ -153,9 +153,13 @@ IFilter::PreflightResult CAxisSegmentFeaturesFilter::preflightImpl(const DataStr
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  if(auto cellResult = ValidateCellTupleCount(dataStructure, gridGeomPath, dataPaths, -652); cellResult.invalid())
+  for(const auto& selected : dataPaths)
   {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(selected.path);
+    if(auto result = ValidateCellTupleCount(*inputGridGeomPtr, gridGeomPath, array.getNumberOfTuples(), selected.path, -652); result.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
+    }
   }
 
   // Use the cell AttributeMatrix shape for FeatureIds.

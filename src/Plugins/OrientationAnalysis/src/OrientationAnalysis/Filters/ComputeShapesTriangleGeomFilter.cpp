@@ -112,14 +112,14 @@ IFilter::PreflightResult ComputeShapesTriangleGeomFilter::preflightImpl(const Da
         -12901, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
   }
 
-  const usize centroidCount = dataStructure.getDataRefAs<IArray>(pCentroidsArrayPathValue).getNumberOfTuples();
-  const usize featureCount = featureAttrMatrixPtr->getNumberOfTuples();
-  if(centroidCount != featureCount)
+  const auto centroidCount = dataStructure.getDataRefAs<IArray>(pCentroidsArrayPathValue).getNumberOfTuples();
+  const auto featureCount = featureAttrMatrixPtr->getNumberOfTuples();
+  if(centroidCount.has_value() && featureCount.has_value() && centroidCount->value != featureCount->value)
   {
     constexpr int32 k_CentroidTupleCountMismatch = -12904;
     return MakePreflightErrorResult(k_CentroidTupleCountMismatch,
                                     fmt::format("The Face Feature Centroids array '{}' has {} tuples, but Feature Attribute Matrix '{}' has {} tuples. Select one centroid per feature.",
-                                                pCentroidsArrayPathValue.toString(), centroidCount, pFeatureAttributeMatrixPath.toString(), featureCount));
+                                                pCentroidsArrayPathValue.toString(), centroidCount->value, pFeatureAttributeMatrixPath.toString(), featureCount->value));
   }
 
   // Create the Omega3s Output Array

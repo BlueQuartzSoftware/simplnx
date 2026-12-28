@@ -167,12 +167,6 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
   bool useMask = filterArgs.value<bool>(k_UseMask_Key);
   auto maskArrayPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
 
-  const IDataArray* maskArrayPtr = nullptr;
-  if(useMask)
-  {
-    maskArrayPtr = &dataStructure.getDataRefAs<IDataArray>(maskArrayPath);
-  }
-
   nx::core::Result<OutputActions> resultOutputActions;
 
   if(pNewDataGroupValue)
@@ -191,26 +185,21 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
     parentPath = pDataGroupNameValue;
   }
 
-  const auto maskArrayCount = maskArrayPtr != nullptr ? maskArrayPtr->getNumberOfTuples() : std::nullopt;
-  // An unresolved shared input cannot hide a mismatch between two known arrays.
-  if(useMask && !maskArrayCount.has_value())
+  if(useMask)
   {
-    if(auto check = dataStructure.validateNumberOfTuples(pSelectedArrayPathsValue); check.invalid())
+    std::vector<NamedArrayPath> inputs = {{"Mask Array", maskArrayPath}};
+    for(const auto& path : pSelectedArrayPathsValue)
     {
-      return MakePreflightErrorResult(k_MaskTupleCountError, fmt::format("The selected histogram inputs must have equal tuple counts.\n{}", check.errors().front().message));
+      inputs.emplace_back("Input Data Arrays", path);
+    }
+    if(auto result = ValidateSameTupleCount(dataStructure, inputs, k_MaskTupleCountError); result.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
     }
   }
-  for(auto& selectedArrayPath : pSelectedArrayPathsValue)
+  for(const auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(maskArrayPtr != nullptr)
-    {
-      if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", maskArrayPath}, {"Input Data Arrays", selectedArrayPath}}, k_MaskTupleCountError); tupleResult.invalid())
-      {
-        return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
-      }
-    }
-
     auto arrayGroupPath = parentPath.createChildPath(fmt::format("\"{}\" Histogram", dataArrayPtr->getName()));
     resultOutputActions.value().appendAction(std::make_unique<CreateDataGroupAction>(arrayGroupPath));
 

@@ -3605,8 +3605,14 @@ TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[
     const auto result = ValidateSameTupleCount(data, "Inputs", paths, TupleShapeType::k_CountMismatch);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
   }
-  for(const auto& paths : std::vector<std::vector<DataPath>>{{maximum, three}, {three, maximum}, {pending, maximum, three}, {maximum, pending, three}, {maximum, three, pending},
-                                                            {three, maximum, pending}, {pending, three, maximum}, {three, pending, maximum}})
+  for(const auto& paths : std::vector<std::vector<DataPath>>{{maximum, three},
+                                                             {three, maximum},
+                                                             {pending, maximum, three},
+                                                             {maximum, pending, three},
+                                                             {maximum, three, pending},
+                                                             {three, maximum, pending},
+                                                             {pending, three, maximum},
+                                                             {three, pending, maximum}})
   {
     const auto result = ValidateSameTupleCount(data, "Inputs", paths, TupleShapeType::k_CountMismatch);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);

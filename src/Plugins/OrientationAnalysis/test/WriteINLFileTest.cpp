@@ -527,13 +527,13 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Ensemble tuple counts", "[Or
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1}, {1});
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1}, {1});
   unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {1}, {3});
-  auto* namesPtr = AttributeMatrix::Create(dataStructure, "Names", {nameCount});
+  auto* namesPtr = AttributeMatrix::Create(dataStructure, "Names", TupleShapeType({nameCount}));
   REQUIRE(namesPtr != nullptr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Materials", {nameCount}, std::vector<std::string>(nameCount, "Phase"), namesPtr->getId()) != nullptr);
-  auto* structuresPtr = AttributeMatrix::Create(dataStructure, "Structures", {structureCount});
+  auto* structuresPtr = AttributeMatrix::Create(dataStructure, "Structures", TupleShapeType({structureCount}));
   REQUIRE(structuresPtr != nullptr);
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {structureCount}, {1}, structuresPtr->getId());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {featureCount});
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({featureCount}));
   REQUIRE(featuresPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "NumFeatures", {featureCount}, {1}, featuresPtr->getId());
 

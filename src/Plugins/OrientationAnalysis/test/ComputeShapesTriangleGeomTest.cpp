@@ -200,7 +200,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeomFilter: Centroid tuple 
   const usize centroidCount = GENERATE(1, 2, 3);
   CAPTURE(centroidCount);
   auto dataStructure = MeshData(Frustum(), {0, 0, 17.0 / 28.0});
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Features", {centroidCount});
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Features", TupleShapeType({centroidCount}));
   REQUIRE(otherPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {centroidCount}, {3}, otherPtr->getId());
 

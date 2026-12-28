@@ -99,11 +99,11 @@ TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Surface element t
   const usize surfaceCount = GENERATE(1, 2, 3);
   CAPTURE(surfaceCount);
   DataStructure dataStructure;
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 2}));
   REQUIRE(cellsPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 2}, {1}, cellsPtr->getId());
   const auto surfacePath = unit_test::CreateCellTupleCountInput<int8>(dataStructure, {surfaceCount}, 0);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Features", {3}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({3})) != nullptr);
 
   FilterType filter;
   auto args = filter.getDefaultArguments();

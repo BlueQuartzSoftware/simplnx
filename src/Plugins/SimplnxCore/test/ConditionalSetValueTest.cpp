@@ -221,7 +221,7 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Mask tuple counts", "[Simplnx
   const auto [maskCount, useMask] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
   CAPTURE(maskCount, useMask);
   DataStructure dataStructure;
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 2}));
   REQUIRE(cellsPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Values", {1, 2}, {3}, cellsPtr->getId());
   const auto maskPath = unit_test::CreateCellTupleCountInput<uint8>(dataStructure, {maskCount}, 1);

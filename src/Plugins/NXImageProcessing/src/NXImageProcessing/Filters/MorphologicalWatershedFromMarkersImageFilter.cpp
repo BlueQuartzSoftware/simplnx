@@ -113,6 +113,7 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
   // Resident watershed retains the exact RAM flood and its available-memory guard. OOC watershed uses bounded
   // fixed-record voxel/queue storage and therefore requires the temporary-record capability. getPlannedStoreType()
   // reflects an upstream array's eventual backing while it is still an EmptyDataStore placeholder.
+  const auto inputArrayCount = inputArray.getNumberOfTuples();
   const bool inputIsOutOfCore = inputArray.getIDataStoreRef().getPlannedStoreType() == IDataStore::StoreType::OutOfCore;
   Result<OutputActions> memoryCheck;
   if(inputIsOutOfCore)

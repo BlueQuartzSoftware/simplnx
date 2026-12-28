@@ -59,10 +59,10 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Face normal tuple c
   const auto [normalCount, findCoherence] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
   CAPTURE(normalCount, findCoherence);
   DataStructure dataStructure;
-  auto* facesPtr = AttributeMatrix::Create(dataStructure, "Faces", {2});
+  auto* facesPtr = AttributeMatrix::Create(dataStructure, "Faces", TupleShapeType({2}));
   REQUIRE(facesPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "Labels", {2}, {2}, facesPtr->getId());
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Faces", {normalCount});
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Faces", TupleShapeType({normalCount}));
   REQUIRE(otherPtr != nullptr);
   unit_test::CreateTestDataArray<float64>(dataStructure, "Normals", {normalCount}, {3}, otherPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {3}, {4});
