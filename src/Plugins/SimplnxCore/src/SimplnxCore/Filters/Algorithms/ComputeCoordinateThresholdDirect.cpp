@@ -58,15 +58,15 @@ Result<> ComputeRectangleMask(const ImageGeom& imageGeom, uint8* mask, bool shou
       return {};
     }
 
-    const float32 minZValue = zIndex * spacing[2] + origin[2];
-    const float32 maxZValue = zIndex * spacing[2] + origin[2] + spacing[2];
+    const float32 minZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2];
+    const float32 maxZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2] + spacing[2];
     const bool zInBounds = AreEndpointsInBounds(minZValue, maxZValue, minPoint[2], maxPoint[2]);
     const usize zOffset = zIndex * xyCells;
     for(usize yIndex = 0; yIndex < yCells; yIndex++)
     {
       uint8* rowMaskPtr = mask + zOffset + (yIndex * xCells);
-      const float32 minYValue = yIndex * spacing[1] + origin[1];
-      const float32 maxYValue = yIndex * spacing[1] + origin[1] + spacing[1];
+      const float32 minYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1];
+      const float32 maxYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1] + spacing[1];
       if(!zInBounds || !AreEndpointsInBounds(minYValue, maxYValue, minPoint[1], maxPoint[1]))
       {
         std::fill_n(rowMaskPtr, xCells, falseValue);
@@ -75,8 +75,8 @@ Result<> ComputeRectangleMask(const ImageGeom& imageGeom, uint8* mask, bool shou
 
       for(usize xIndex = 0; xIndex < xCells; xIndex++)
       {
-        const float32 minXValue = xIndex * spacing[0] + origin[0];
-        const float32 maxXValue = xIndex * spacing[0] + origin[0] + spacing[0];
+        const float32 minXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0];
+        const float32 maxXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0] + spacing[0];
         rowMaskPtr[xIndex] = AreEndpointsInBounds(minXValue, maxXValue, minPoint[0], maxPoint[0]) ? trueValue : falseValue;
       }
     }
@@ -144,18 +144,18 @@ Result<> ComputeCornerMask(const ImageGeom& imageGeom, uint8* mask, bool shouldI
       return {};
     }
 
-    const float32 minZValue = zIndex * spacing[2] + origin[2];
-    const float32 maxZValue = zIndex * spacing[2] + origin[2] + spacing[2];
+    const float32 minZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2];
+    const float32 maxZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2] + spacing[2];
     const usize zOffset = zIndex * xyCells;
     for(usize yIndex = 0; yIndex < yCells; yIndex++)
     {
-      const float32 minYValue = yIndex * spacing[1] + origin[1];
-      const float32 maxYValue = yIndex * spacing[1] + origin[1] + spacing[1];
+      const float32 minYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1];
+      const float32 maxYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1] + spacing[1];
       uint8* rowMaskPtr = mask + zOffset + (yIndex * xCells);
       for(usize xIndex = 0; xIndex < xCells; xIndex++)
       {
-        const float32 minXValue = xIndex * spacing[0] + origin[0];
-        const float32 maxXValue = xIndex * spacing[0] + origin[0] + spacing[0];
+        const float32 minXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0];
+        const float32 maxXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0] + spacing[0];
 
         uint8 inBoundsVertexCount = 0;
         inBoundsVertexCount += isInBounds(minXValue, minYValue, minZValue);

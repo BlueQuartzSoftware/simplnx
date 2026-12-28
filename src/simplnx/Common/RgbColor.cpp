@@ -46,9 +46,9 @@ bool IsEqual(RgbaType lhs, RgbaType rhs)
 
 std::tuple<float32, float32, float32> FRgb(RgbaType rgb)
 {
-  float32 r = DRed(rgb) / 255.0f;
-  float32 g = DGreen(rgb) / 255.0f;
-  float32 b = DBlue(rgb) / 255.0f;
+  float32 r = static_cast<float32>(DRed(rgb)) / 255.0f;
+  float32 g = static_cast<float32>(DGreen(rgb)) / 255.0f;
+  float32 b = static_cast<float32>(DBlue(rgb)) / 255.0f;
   return std::make_tuple(r, g, b);
 }
 
@@ -68,7 +68,7 @@ void GetColorTable(int numColors, std::vector<float>& colorsOut)
   };
 
   static const int maxNodeIndex = numColorNodes - 1;
-  const float stepSize = 1.0f / numColors;
+  const float stepSize = 1.0f / static_cast<float32>(numColors);
   const float nodeStepSize = 1.0f / (maxNodeIndex);
   for(int i = 0; i < numColors; i++)
   {

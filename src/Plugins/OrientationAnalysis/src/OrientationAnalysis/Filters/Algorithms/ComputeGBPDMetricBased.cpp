@@ -112,7 +112,7 @@ public:
   , m_PhaseOfInterest(phaseOfInterest)
   , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
   , m_Crystal(crystalStruct)
-  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
+  , m_NSym(static_cast<int32>(m_OrientationOps[m_Crystal]->getNumSymOps()))
   , m_EulerCache(eulerCache)
   , m_PhasesCache(phasesCache)
   , m_FaceLabels(faceLabels)
@@ -227,7 +227,7 @@ public:
   , m_BallVolume(ballVolume)
   , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
   , m_Crystal(crystal)
-  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
+  , m_NSym(static_cast<int32>(m_OrientationOps[m_Crystal]->getNumSymOps()))
   {
   }
 
@@ -431,7 +431,7 @@ Result<> ComputeGBPDMetricBased::operator()()
   // ------------------- before computing the distribution, we must find normalization factors -----
   std::vector<ebsdlib::LaueOps::Pointer> mOrientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
   auto crystal = static_cast<int32>(crystalStructuresCache[m_InputValues->phase_of_interest]);
-  const int32 nSym = mOrientationOps[crystal]->getNumSymOps();
+  const int32 nSym = static_cast<int32>(mOrientationOps[crystal]->getNumSymOps());
   auto ballVolume = static_cast<float64>(nSym) * 2.0 * (1.0 - std::cos(limitDist));
 
   // ------------------------------ generation of sampling points ----------------------------------

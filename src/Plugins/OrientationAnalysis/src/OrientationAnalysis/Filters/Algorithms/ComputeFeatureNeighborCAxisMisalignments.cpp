@@ -173,7 +173,7 @@ Result<> ComputeFeatureNeighborCAxisMisalignments::operator()()
       }
     }
 
-    cAxisMisalignmentList.setList(featureIdx, {currentMisalignmentList.begin(), currentMisalignmentList.end()});
+    cAxisMisalignmentList.setList(static_cast<int32>(featureIdx), {currentMisalignmentList.begin(), currentMisalignmentList.end()});
   }
 
   if(m_InputValues->find_avg_misals)

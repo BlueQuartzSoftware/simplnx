@@ -147,7 +147,7 @@ std::vector<int32> MakeMedianTestInput()
 TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: validates stores and cancellation", "[NXImageProcessing][MedianImageFilter][BoxNeighborhoodEngine]")
 {
   const auto median = [](nonstd::span<int32> values) {
-    auto middle = values.begin() + values.size() / 2;
+    auto middle = values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2);
     std::nth_element(values.begin(), middle, values.end());
     return *middle;
   };
@@ -197,7 +197,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D blocks and tiles
   const std::vector<int32> input = MakeMedianTestInput();
   const std::vector<int32> expected = BoxMedian2DOracle(input, k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius);
   const auto median = [](nonstd::span<int32> values) {
-    auto middle = values.begin() + values.size() / 2;
+    auto middle = values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2);
     std::nth_element(values.begin(), middle, values.end());
     return *middle;
   };
@@ -266,7 +266,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D cancellation aft
   constexpr int32 k_Poison = 73;
   const std::vector<int32> input = MakeMedianTestInput();
   const auto median = [](nonstd::span<int32> values) {
-    auto middle = values.begin() + values.size() / 2;
+    auto middle = values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2);
     std::nth_element(values.begin(), middle, values.end());
     return *middle;
   };

@@ -90,7 +90,7 @@ public:
   , m_GFixedT(gFixedT)
   , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
   , m_Crystal(crystalStruct)
-  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
+  , m_NSym(static_cast<int32>(m_OrientationOps[m_Crystal]->getNumSymOps()))
   , m_EulerCache(eulerCache)
   , m_PhasesCache(phasesCache)
   , m_FaceLabels(faceLabels)
@@ -473,7 +473,7 @@ Result<> ComputeGBCDMetricBased::operator()()
                                        m_InputValues->crystal_structures_array_path.toString(), currentLaueIndex, m_InputValues->phase_of_interest, orientationOps.size(), orientationOps.size()));
   }
   {
-    const int32 nSym = orientationOps[currentLaueIndex]->getNumSymOps();
+    const int32 nSym = static_cast<int32>(orientationOps[currentLaueIndex]->getNumSymOps());
 
     if(currentLaueIndex != 1)
     {

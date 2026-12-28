@@ -287,7 +287,7 @@ void CreateVertexGeometry(DataStructure& dataStructure)
   for(usize i = 0; i < vertexGeometryPtr->getNumberOfVertices(); i++)
   {
     ciDataPtr->getDataStore()->setValue(i, static_cast<int16_t>(i * 10));
-    powerDataPtr->getDataStore()->setValue(i, static_cast<float>(i * 2.345f));
+    powerDataPtr->getDataStore()->setValue(i, static_cast<float>(static_cast<float32>(i) * 2.345f));
     laserTtlDataPtr->getDataStore()->setValue(i, static_cast<uint32>(i * 3421));
   }
 }
@@ -514,7 +514,7 @@ void CreateNeighborList(DataStructure& dataStructure)
   {
     for(usize j = 0; j < i + 1; j++)
     {
-      neighborListPtr->addEntry(j, j);
+      neighborListPtr->addEntry(static_cast<int32>(j), static_cast<int64>(j));
     }
   }
   dataStructure.setAdditionalParent(neighborListPtr->getId(), neighborGroup2Ptr->getId());
@@ -1007,7 +1007,7 @@ TEST_CASE("xdmf")
   auto vertsDataStore = std::make_unique<DataStore<float32>>(ShapeType{k_NumVerts}, ShapeType{3}, 0.0f);
   for(auto& item : vertsDataStore->createSpan())
   {
-    item = realDistribution(generator);
+    item = static_cast<float32>(realDistribution(generator));
   }
   auto* vertsPtr = DataArray<float32>::Create(dataStructure, "Verts", std::move(vertsDataStore), geomId);
   auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "VertexData", {k_NumVerts}, geomId);

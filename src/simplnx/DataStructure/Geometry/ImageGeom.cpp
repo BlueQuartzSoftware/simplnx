@@ -167,15 +167,23 @@ Result<> ImageGeom::setOrigin(float32 x, float32 y, float32 z)
 
 BoundingBox<float32> ImageGeom::getBoundingBoxf() const
 {
-  std::array<float32, 6> arr{
-      m_Origin[0], m_Origin[1], m_Origin[2], m_Origin[0] + (m_Dimensions[0] * m_Spacing[0]), m_Origin[1] + (m_Dimensions[1] * m_Spacing[1]), m_Origin[2] + (m_Dimensions[2] * m_Spacing[2])};
+  std::array<float32, 6> arr{m_Origin[0],
+                             m_Origin[1],
+                             m_Origin[2],
+                             m_Origin[0] + (static_cast<float32>(m_Dimensions[0]) * m_Spacing[0]),
+                             m_Origin[1] + (static_cast<float32>(m_Dimensions[1]) * m_Spacing[1]),
+                             m_Origin[2] + (static_cast<float32>(m_Dimensions[2]) * m_Spacing[2])};
   return BoundingBox<float32>(arr);
 }
 
 BoundingBox<float64> ImageGeom::getBoundingBox() const
 {
-  std::array<float64, 6> arr{
-      m_Origin[0], m_Origin[1], m_Origin[2], m_Origin[0] + (m_Dimensions[0] * m_Spacing[0]), m_Origin[1] + (m_Dimensions[1] * m_Spacing[1]), m_Origin[2] + (m_Dimensions[2] * m_Spacing[2])};
+  std::array<float64, 6> arr{m_Origin[0],
+                             m_Origin[1],
+                             m_Origin[2],
+                             m_Origin[0] + (static_cast<float32>(m_Dimensions[0]) * m_Spacing[0]),
+                             m_Origin[1] + (static_cast<float32>(m_Dimensions[1]) * m_Spacing[1]),
+                             m_Origin[2] + (static_cast<float32>(m_Dimensions[2]) * m_Spacing[2])};
   return BoundingBox<float64>(arr);
 }
 
@@ -307,18 +315,18 @@ usize ImageGeom::getNumZCells() const
 Vec3<float32> ImageGeom::getPlaneCoordsf(usize idx[3]) const
 {
   Vec3<float32> coords;
-  coords[0] = idx[0] * m_Spacing[0] + m_Origin[0];
-  coords[1] = idx[1] * m_Spacing[1] + m_Origin[1];
-  coords[2] = idx[2] * m_Spacing[2] + m_Origin[2];
+  coords[0] = static_cast<float32>(idx[0]) * m_Spacing[0] + m_Origin[0];
+  coords[1] = static_cast<float32>(idx[1]) * m_Spacing[1] + m_Origin[1];
+  coords[2] = static_cast<float32>(idx[2]) * m_Spacing[2] + m_Origin[2];
   return coords;
 }
 
 Vec3<float32> ImageGeom::getPlaneCoordsf(usize x, usize y, usize z) const
 {
   Vec3<float32> coords;
-  coords[0] = x * m_Spacing[0] + m_Origin[0];
-  coords[1] = y * m_Spacing[1] + m_Origin[1];
-  coords[2] = z * m_Spacing[2] + m_Origin[2];
+  coords[0] = static_cast<float32>(x) * m_Spacing[0] + m_Origin[0];
+  coords[1] = static_cast<float32>(y) * m_Spacing[1] + m_Origin[1];
+  coords[2] = static_cast<float32>(z) * m_Spacing[2] + m_Origin[2];
   return coords;
 }
 
@@ -329,9 +337,9 @@ Vec3<float32> ImageGeom::getPlaneCoordsf(usize idx) const
   usize plane = idx / (m_Dimensions[0] * m_Dimensions[1]);
 
   Vec3<float32> coords;
-  coords[0] = column * m_Spacing[0] + m_Origin[0];
-  coords[1] = row * m_Spacing[1] + m_Origin[1];
-  coords[2] = plane * m_Spacing[2] + m_Origin[2];
+  coords[0] = static_cast<float32>(column) * m_Spacing[0] + m_Origin[0];
+  coords[1] = static_cast<float32>(row) * m_Spacing[1] + m_Origin[1];
+  coords[2] = static_cast<float32>(plane) * m_Spacing[2] + m_Origin[2];
   return coords;
 }
 
@@ -369,18 +377,18 @@ Vec3<float64> ImageGeom::getPlaneCoords(usize idx) const
 Vec3<float32> ImageGeom::getCoordsf(usize idx[3]) const
 {
   Vec3<float32> coords;
-  coords[0] = idx[0] * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
-  coords[1] = idx[1] * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
-  coords[2] = idx[2] * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
+  coords[0] = static_cast<float32>(idx[0]) * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
+  coords[1] = static_cast<float32>(idx[1]) * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
+  coords[2] = static_cast<float32>(idx[2]) * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
   return coords;
 }
 
 Vec3<float32> ImageGeom::getCoordsf(usize x, usize y, usize z) const
 {
   Vec3<float32> coords;
-  coords[0] = x * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
-  coords[1] = y * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
-  coords[2] = z * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
+  coords[0] = static_cast<float32>(x) * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
+  coords[1] = static_cast<float32>(y) * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
+  coords[2] = static_cast<float32>(z) * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
   return coords;
 }
 
@@ -391,9 +399,9 @@ Vec3<float32> ImageGeom::getCoordsf(usize idx) const
   usize plane = idx / (m_Dimensions[0] * m_Dimensions[1]);
 
   Vec3<float32> coords;
-  coords[0] = column * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
-  coords[1] = row * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
-  coords[2] = plane * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
+  coords[0] = static_cast<float32>(column) * m_Spacing[0] + m_Origin[0] + (0.5f * m_Spacing[0]);
+  coords[1] = static_cast<float32>(row) * m_Spacing[1] + m_Origin[1] + (0.5f * m_Spacing[1]);
+  coords[2] = static_cast<float32>(plane) * m_Spacing[2] + m_Origin[2] + (0.5f * m_Spacing[2]);
   return coords;
 }
 
@@ -513,7 +521,7 @@ ImageGeom::ErrorType ImageGeom::computeCellIndex(const Vec3<float32>& coords, Si
     {
       return static_cast<ImageGeom::ErrorType>(i * 2);
     }
-    if(coords[i] > (m_Origin[i] + m_Dimensions[i] * m_Spacing[i]))
+    if(coords[i] > (m_Origin[i] + static_cast<float32>(m_Dimensions[i]) * m_Spacing[i]))
     {
       return static_cast<ImageGeom::ErrorType>(i * 2 + 1);
     }

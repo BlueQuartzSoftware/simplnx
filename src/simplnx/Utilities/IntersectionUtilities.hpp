@@ -217,8 +217,8 @@ inline bool RayTriangleIntersect2(const Vec3fType& orig, const Vec3fType& dir, c
   } /* ray is parallel to the plane of the triangle */
 
   // float t = edge2.dotProduct(qvec) * inv_det;
-  float u = bcoord[0] * invDet;
-  float v = bcoord[1] * invDet;
+  float u = static_cast<float32>(bcoord[0] * invDet);
+  float v = static_cast<float32>(bcoord[1] * invDet);
 
   bcoord[0] = 1 - u - v;
   bcoord[1] = u;

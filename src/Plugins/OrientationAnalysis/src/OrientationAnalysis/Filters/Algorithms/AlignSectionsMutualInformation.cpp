@@ -147,7 +147,7 @@ Result<int32> AlignSectionsMutualInformation::formFeaturesForSlice(const float32
             if(currentLaueIndex == neighborLaueIndex)
             {
               ebsdlib::AxisAngleDType axisAngle = orientationOps[currentLaueIndex]->calculateMisorientation(quat1, quat2);
-              angle = axisAngle[3];
+              angle = static_cast<float32>(axisAngle[3]);
             }
             if(angle < misorientationTolerance)
             {

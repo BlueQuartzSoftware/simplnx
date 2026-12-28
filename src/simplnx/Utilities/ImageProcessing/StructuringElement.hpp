@@ -172,14 +172,14 @@ inline StructuringElement MakeStructuringElement(KernelType type, const std::arr
   }
 
   // Ellipsoid half-axes (shared by Ball and the Annulus outer shell).
-  const double outerHx = rx + 0.5;
-  const double outerHy = ry + 0.5;
-  const double outerHz = rz + 0.5;
+  const double outerHx = static_cast<float64>(rx) + 0.5;
+  const double outerHy = static_cast<float64>(ry) + 0.5;
+  const double outerHz = static_cast<float64>(rz) + 0.5;
 
   // Annulus inner-shell half-axes (only used for Annulus).
-  const double innerHx = 0.5 * std::max<int64>(2 * rx + 1 - 2LL * detail::k_AnnulusThickness, 1);
-  const double innerHy = 0.5 * std::max<int64>(2 * ry + 1 - 2LL * detail::k_AnnulusThickness, 1);
-  const double innerHz = 0.5 * std::max<int64>(2 * rz + 1 - 2LL * detail::k_AnnulusThickness, 1);
+  const double innerHx = 0.5 * static_cast<float64>(std::max<int64>(2 * rx + 1 - 2LL * detail::k_AnnulusThickness, 1));
+  const double innerHy = 0.5 * static_cast<float64>(std::max<int64>(2 * ry + 1 - 2LL * detail::k_AnnulusThickness, 1));
+  const double innerHz = 0.5 * static_cast<float64>(std::max<int64>(2 * rz + 1 - 2LL * detail::k_AnnulusThickness, 1));
 
   // A checked bounding-box reservation avoids reallocation without wrapping the element count.
   usize bound = 1;

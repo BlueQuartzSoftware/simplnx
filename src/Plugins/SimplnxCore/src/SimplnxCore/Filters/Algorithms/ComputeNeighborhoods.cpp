@@ -81,7 +81,7 @@ public:
 
   void convert(usize start, usize end) const
   {
-    const auto increment = static_cast<int64>((end - start) / 100.0);
+    const auto increment = static_cast<int64>(static_cast<float64>(end - start) / 100.0);
     int64 incCount = 0.0;
 
     const usize totalFeatures = m_Centroids.getNumberOfTuples();

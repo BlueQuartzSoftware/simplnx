@@ -57,12 +57,12 @@ Result<> ComputeImageMask(const ImageGeom& imageGeom, UInt8AbstractDataStoreType
       const usize xIndex = xyIndex % xCells;
 
       // The arithmetic and corner order match the direct ImageGeom implementation.
-      const float32 minXValue = xIndex * spacing[0] + origin[0];
-      const float32 minYValue = yIndex * spacing[1] + origin[1];
-      const float32 minZValue = zIndex * spacing[2] + origin[2];
-      const float32 maxXValue = xIndex * spacing[0] + origin[0] + spacing[0];
-      const float32 maxYValue = yIndex * spacing[1] + origin[1] + spacing[1];
-      const float32 maxZValue = zIndex * spacing[2] + origin[2] + spacing[2];
+      const float32 minXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0];
+      const float32 minYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1];
+      const float32 minZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2];
+      const float32 maxXValue = static_cast<float32>(xIndex) * spacing[0] + origin[0] + spacing[0];
+      const float32 maxYValue = static_cast<float32>(yIndex) * spacing[1] + origin[1] + spacing[1];
+      const float32 maxZValue = static_cast<float32>(zIndex) * spacing[2] + origin[2] + spacing[2];
 
       uint8 inBoundsVertexCount = 0;
       inBoundsVertexCount += isInBounds(minXValue, minYValue, minZValue);

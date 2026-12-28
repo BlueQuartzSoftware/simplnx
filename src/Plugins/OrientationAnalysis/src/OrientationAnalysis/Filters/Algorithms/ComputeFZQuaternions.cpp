@@ -118,10 +118,10 @@ public:
         {
           ebsdlib::QuatD quat(m_Quats[quaternionIndex], m_Quats[quaternionIndex + 1], m_Quats[quaternionIndex + 2], m_Quats[quaternionIndex + 3]);
           quat = m_PhaseOps[phase]->getFZQuat(quat);
-          m_FZQuats[quaternionIndex] = quat.x();
-          m_FZQuats[quaternionIndex + 1] = quat.y();
-          m_FZQuats[quaternionIndex + 2] = quat.z();
-          m_FZQuats[quaternionIndex + 3] = quat.w();
+          m_FZQuats[quaternionIndex] = static_cast<float32>(quat.x());
+          m_FZQuats[quaternionIndex + 1] = static_cast<float32>(quat.y());
+          m_FZQuats[quaternionIndex + 2] = static_cast<float32>(quat.z());
+          m_FZQuats[quaternionIndex + 3] = static_cast<float32>(quat.w());
         }
       }
       m_ReportProgress(chunkEnd - chunkStart);
@@ -200,10 +200,10 @@ public:
         {
           ebsdlib::QuatD quat(m_Quats[quaternionIndex], m_Quats[quaternionIndex + 1], m_Quats[quaternionIndex + 2], m_Quats[quaternionIndex + 3]);
           quat = m_PhaseOps[phase]->getFZQuat(quat);
-          m_FZQuats[quaternionIndex] = quat.x();
-          m_FZQuats[quaternionIndex + 1] = quat.y();
-          m_FZQuats[quaternionIndex + 2] = quat.z();
-          m_FZQuats[quaternionIndex + 3] = quat.w();
+          m_FZQuats[quaternionIndex] = static_cast<float32>(quat.x());
+          m_FZQuats[quaternionIndex + 1] = static_cast<float32>(quat.y());
+          m_FZQuats[quaternionIndex + 2] = static_cast<float32>(quat.z());
+          m_FZQuats[quaternionIndex + 3] = static_cast<float32>(quat.w());
         }
       }
       m_ReportProgress(chunkEnd - chunkStart);
@@ -507,10 +507,10 @@ private:
           ebsdlib::QuatD quat(quatBuffer[quaternionIndex], quatBuffer[quaternionIndex + 1], quatBuffer[quaternionIndex + 2], quatBuffer[quaternionIndex + 3]);
           const int32 crystalStructure = static_cast<int32>(crystalStructures[phase]);
           quat = ops[crystalStructure]->getFZQuat(quat);
-          outputBuffer[quaternionIndex] = quat.x();
-          outputBuffer[quaternionIndex + 1] = quat.y();
-          outputBuffer[quaternionIndex + 2] = quat.z();
-          outputBuffer[quaternionIndex + 3] = quat.w();
+          outputBuffer[quaternionIndex] = static_cast<float32>(quat.x());
+          outputBuffer[quaternionIndex + 1] = static_cast<float32>(quat.y());
+          outputBuffer[quaternionIndex + 2] = static_cast<float32>(quat.z());
+          outputBuffer[quaternionIndex + 3] = static_cast<float32>(quat.w());
         }
       }
 

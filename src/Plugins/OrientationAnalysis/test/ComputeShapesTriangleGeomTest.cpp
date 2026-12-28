@@ -102,7 +102,7 @@ DataStructure MeshData(const ShapeMesh& mesh, const PointType& centroid, const F
     const PointType point = centroid + rotation * (mesh.vertices[i] - centroid);
     for(usize axis = 0; axis < 3; axis++)
     {
-      (*verticesPtr)[3 * i + axis] = static_cast<float32>(point[axis]);
+      (*verticesPtr)[3 * i + axis] = static_cast<float32>(point[static_cast<Eigen::Index>(axis)]);
     }
   }
   for(usize i = 0; i < mesh.faces.size(); i++)
@@ -124,7 +124,7 @@ DataStructure MeshData(const ShapeMesh& mesh, const PointType& centroid, const F
   centersPtr->fill(0.0F);
   for(usize axis = 0; axis < 3; axis++)
   {
-    (*centersPtr)[3 + axis] = static_cast<float32>(centroid[axis]);
+    (*centersPtr)[3 + axis] = static_cast<float32>(centroid[static_cast<Eigen::Index>(axis)]);
   }
   for(usize i = 0; i < mesh.faces.size(); i++)
   {

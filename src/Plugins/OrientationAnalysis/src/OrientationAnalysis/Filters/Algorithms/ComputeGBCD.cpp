@@ -96,9 +96,9 @@ public:
         continue;
       }
 
-      normal[0] = m_Normals[3 * triangleIndex];
-      normal[1] = m_Normals[3 * triangleIndex + 1];
-      normal[2] = m_Normals[3 * triangleIndex + 2];
+      normal[0] = static_cast<float32>(m_Normals[3 * triangleIndex]);
+      normal[1] = static_cast<float32>(m_Normals[3 * triangleIndex + 1]);
+      normal[2] = static_cast<float32>(m_Normals[3 * triangleIndex + 2]);
 
       if(m_PhasesCache[feature1] == m_PhasesCache[feature2] && m_PhasesCache[feature1] > 0)
       {
@@ -123,7 +123,7 @@ public:
           ebsdlib::Matrix3X3<float32> g1 = ebsdlib::EulerFType(g1ea.data()).toOrientationMatrix().toGMatrix();
           ebsdlib::Matrix3X3<float32> g2 = ebsdlib::EulerFType(g2ea.data()).toOrientationMatrix().toGMatrix();
 
-          int32 nSym = m_OrientationOps[laueClass1]->getNumSymOps();
+          int32 nSym = static_cast<int32>(m_OrientationOps[laueClass1]->getNumSymOps());
           for(int32 j = 0; j < nSym; j++)
           {
             ebsdlib::Matrix3X3<float32> sym1 = m_OrientationOps[laueClass1]->getMatSymOpF(j);
@@ -297,8 +297,8 @@ SizeGBCD::SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes)
   m_gbcd_limits[8] = 1.0f;
   m_gbcd_limits[9] = constants::k_2PiD;
 
-  float32 binSize = gbcdRes * constants::k_PiOver180D;
-  float32 binSize2 = binSize * (2.0 / constants::k_PiD);
+  float32 binSize = static_cast<float32>(gbcdRes * constants::k_PiOver180D);
+  float32 binSize2 = static_cast<float32>(binSize * (2.0 / constants::k_PiD));
   m_gbcd_deltas[0] = binSize;
   m_gbcd_deltas[1] = binSize2;
   m_gbcd_deltas[2] = binSize;
@@ -312,7 +312,7 @@ SizeGBCD::SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes)
   m_gbcd_sizes[4] = static_cast<int32>(std::lround((m_gbcd_limits[9] - m_gbcd_limits[4]) / m_gbcd_deltas[4]));
 
   // The square projection defines the last two GBCD dimensions.
-  float32 totalNormalBins = m_gbcd_sizes[3] * m_gbcd_sizes[4];
+  float32 totalNormalBins = static_cast<float32>(m_gbcd_sizes[3] * m_gbcd_sizes[4]);
   m_gbcd_sizes[3] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
   m_gbcd_sizes[4] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
   m_gbcd_limits[3] = -sqrtf(constants::k_PiOver2D);

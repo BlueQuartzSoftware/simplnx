@@ -72,9 +72,9 @@ Result<> RotateEulerRefFrame::operator()()
       // Normalize columns to remove numerical drift before matrix-to-Euler conversion.
       orientation_utilities::Matrix3dRType gNew = (om * rotMat).colwise().normalized();
       ebsdlib::EulerDType eu = ebsdlib::OrientationMatrixDType(gNew.data()).toEuler();
-      buf[i * 3] = eu[0];
-      buf[i * 3 + 1] = eu[1];
-      buf[i * 3 + 2] = eu[2];
+      buf[i * 3] = static_cast<float32>(eu[0]);
+      buf[i * 3 + 1] = static_cast<float32>(eu[1]);
+      buf[i * 3 + 2] = static_cast<float32>(eu[2]);
     }
 
     if(auto writeResult = eulerStore.copyFromBuffer(startTup * 3, nonstd::span<const float32>(buf.data(), count * 3)); writeResult.invalid())

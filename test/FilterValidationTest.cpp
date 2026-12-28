@@ -285,7 +285,7 @@ TEST_CASE("nx::core::FilterValidation::Filter Version", "[simplnx][Filter]")
     for(const auto& filterHandle : pluginFilterHandles)
     {
       IFilter::UniquePointerType filter = filterListPtr->createFilter(filterHandle);
-      const int filterVersion = filter->parametersVersion();
+      const int filterVersion = static_cast<int>(filter->parametersVersion());
 
       REQUIRE(filterVersion >= 1);
     }

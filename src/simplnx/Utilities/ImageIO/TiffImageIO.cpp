@@ -240,7 +240,7 @@ Result<> ReadTiledUInt8Rows(const TiffFile& tiffFile, const std::string& pathStr
           const std::array<uint8_t, 4> components = {static_cast<uint8_t>(TIFFGetR(rgba)), static_cast<uint8_t>(TIFFGetG(rgba)), static_cast<uint8_t>(TIFFGetB(rgba)),
                                                      static_cast<uint8_t>(TIFFGetA(rgba))};
           const usize destinationOffset = localColumn * samplesPerPixel;
-          std::copy_n(components.begin(), samplesPerPixel, convertedRow.begin() + destinationOffset);
+          std::copy_n(components.begin(), samplesPerPixel, convertedRow.begin() + static_cast<std::ptrdiff_t>(destinationOffset));
         }
 
         Result<> result = callback(outputRow + localRow, outputColumn, validWidth, std::span<const uint8_t>(convertedRow.data(), static_cast<usize>(validWidth) * samplesPerPixel));

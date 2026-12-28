@@ -166,9 +166,9 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Valid Filter Executio
     auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, k_NeighborListArrayName, cellDataAM.getShape(), cellDataAM.getId());
     for(usize i = 0; i < numTuples; ++i)
     {
-      const float32 factor = static_cast<float32>(i) * 0.001;
+      const float32 factor = static_cast<float32>(static_cast<float32>(i) * 0.001);
       std::vector<float32> list = {factor * 117, factor * 875, factor * 1035, factor * 3905, factor * 4214};
-      neighborListPtr->setList(i, std::make_shared<std::vector<float32>>(list));
+      neighborListPtr->setList(static_cast<int32>(i), std::make_shared<std::vector<float32>>(list));
       stringArrayValues[i] = "String_" + string_utilities::Number(factor);
     }
 

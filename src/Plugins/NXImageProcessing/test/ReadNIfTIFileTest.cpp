@@ -365,7 +365,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: int16 with scaling transform"
   std::vector<int16_t> voxels(numVoxels);
   for(usize i = 0; i < numVoxels; i++)
   {
-    voxels[i] = static_cast<int16_t>(i) - 4;
+    voxels[i] = static_cast<int16>(static_cast<int16_t>(i) - 4);
   }
 
   SyntheticNiftiParams params;
@@ -1386,7 +1386,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: identity scaling transform is
   std::vector<int16_t> voxels(numVoxels);
   for(usize i = 0; i < numVoxels; i++)
   {
-    voxels[i] = static_cast<int16_t>(i) - 2;
+    voxels[i] = static_cast<int16>(static_cast<int16_t>(i) - 2);
   }
 
   SyntheticNiftiParams params;

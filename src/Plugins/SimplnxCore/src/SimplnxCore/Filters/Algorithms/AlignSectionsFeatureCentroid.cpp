@@ -158,8 +158,8 @@ Result<> AlignSectionsFeatureCentroid::findShifts(std::vector<int64>& xShifts, s
         // Accumulate consecutive-slice offsets.
         relativexshift = ComputeCentroidShift(xCentroid[iter], xCentroid[iter - 1], spacing[0]);
         relativeyshift = ComputeCentroidShift(yCentroid[iter], yCentroid[iter - 1], spacing[1]);
-        xShifts[iter] = xShifts[iter - 1] + relativexshift;
-        yShifts[iter] = yShifts[iter - 1] + relativeyshift;
+        xShifts[iter] = static_cast<int64>(xShifts[iter - 1] + relativexshift);
+        yShifts[iter] = static_cast<int64>(yShifts[iter - 1] + relativeyshift);
       }
 
       if((xShifts[iter] < -sdims[0] || xShifts[iter] > sdims[0]) && !xWarning)
@@ -195,8 +195,8 @@ Result<> AlignSectionsFeatureCentroid::findShifts(std::vector<int64>& xShifts, s
       usize yIndex = (iter * 2) + 1;
       slicesStore[xIndex] = slice;
       slicesStore[yIndex] = iter == 0 ? dims[2] - 1 - static_cast<usize>(m_InputValues->reference_slice) : slice + 1;
-      relativeShiftsStore[xIndex] = relativexshift;
-      relativeShiftsStore[yIndex] = relativeyshift;
+      relativeShiftsStore[xIndex] = static_cast<int64>(relativexshift);
+      relativeShiftsStore[yIndex] = static_cast<int64>(relativeyshift);
       cumulativeShiftsStore[xIndex] = xShifts[iter];
       cumulativeShiftsStore[yIndex] = yShifts[iter];
       centroidsStore[xIndex] = xCentroid[iter];

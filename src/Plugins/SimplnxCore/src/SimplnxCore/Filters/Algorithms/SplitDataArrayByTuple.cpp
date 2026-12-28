@@ -36,7 +36,7 @@ constexpr usize k_TargetChunkBytes = 1024ULL * 1024;
  */
 usize CalculateProduct(const ShapeType& shape, usize first, usize last)
 {
-  return std::accumulate(shape.begin() + first, shape.begin() + last, usize{1}, std::multiplies<>());
+  return std::accumulate(shape.begin() + static_cast<std::ptrdiff_t>(first), shape.begin() + static_cast<std::ptrdiff_t>(last), usize{1}, std::multiplies<>());
 }
 
 /**

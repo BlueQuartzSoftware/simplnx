@@ -136,7 +136,7 @@ Result<> PadImageGeometry::operator()()
         continue;
       }
       const auto minimum = (vectors[axis].get())[0];
-      const float32 result = origin[axis] - minimum * spacing[axis];
+      const float32 result = origin[axis] - static_cast<float32>(minimum) * spacing[axis];
       if(!std::isfinite(result))
       {
         return MakeErrorResult(k_PaddedOrigin, fmt::format("Parameter '{} Min & Max Padding' Min value {} with origin {} and spacing {} produces origin result {}. Use values with a finite result.",

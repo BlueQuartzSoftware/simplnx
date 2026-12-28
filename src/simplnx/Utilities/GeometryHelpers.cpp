@@ -23,8 +23,8 @@ std::string GenerateGeometryInfo(const nx::core::SizeVec3Type& dims, const nx::c
 
   for(size_t i = 0; i < 3; i++)
   {
-    description << label[i] << " Bounds: " << origin[i] << " to " << (origin[i] + (static_cast<float>(dims[i]) * spacing[i])) << " (Delta: " << (dims[i] * spacing[i]) << ") " << unitStr
-                << "    |  Extent: " << 0 << "-" << dims[i] - 1 << "    |  Dims: " << dims[i] << " Voxels    |  Spacing: " << spacing[i] << "\n";
+    description << label[i] << " Bounds: " << origin[i] << " to " << (origin[i] + (static_cast<float>(dims[i]) * spacing[i])) << " (Delta: " << (static_cast<float32>(dims[i]) * spacing[i]) << ") "
+                << unitStr << "    |  Extent: " << 0 << "-" << dims[i] - 1 << "    |  Dims: " << dims[i] << " Voxels    |  Spacing: " << spacing[i] << "\n";
   }
 
   return description.str();

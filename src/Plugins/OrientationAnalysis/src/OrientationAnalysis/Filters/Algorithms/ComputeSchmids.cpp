@@ -126,8 +126,8 @@ Result<> ComputeSchmids::operator()()
     schmidsRef[featureIdx] = static_cast<float>(schmid);
     if(m_InputValues->store_angle_components)
     {
-      (*phisPtr)[featureIdx] = angleComponents[0];
-      (*lambdasPtr)[featureIdx] = angleComponents[1];
+      (*phisPtr)[featureIdx] = static_cast<float32>(angleComponents[0]);
+      (*lambdasPtr)[featureIdx] = static_cast<float32>(angleComponents[1]);
     }
 
     polesRef[3 * featureIdx] = static_cast<int32>(crystalLoading[0] * 100.0);

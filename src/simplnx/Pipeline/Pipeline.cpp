@@ -242,7 +242,7 @@ bool Pipeline::preflightFrom(index_type index, DataStructure& dataStructure, Ren
   setHasWarnings(hasWarningsBeforeIndex(index));
   setHasErrors(false);
   bool returnValue = true;
-  for(auto iter = begin() + index; iter != end(); iter++)
+  for(auto iter = begin() + static_cast<std::ptrdiff_t>(index); iter != end(); iter++)
   {
     // insertAt() rejects null nodes, so the collection holds none.
     auto* nodePtr = &**iter;
@@ -332,7 +332,7 @@ bool Pipeline::executeFrom(index_type index, DataStructure& dataStructure, const
   sendPipelineRunStateMessage(RunState::Executing);
   size_t currentIndex = 0;
   // Send notifications that all the filters in the pipeline are queued up
-  for(auto iter = begin() + index; iter != end(); iter++)
+  for(auto iter = begin() + static_cast<std::ptrdiff_t>(index); iter != end(); iter++)
   {
     auto* filterPtr = iter->get();
     if(filterPtr->isEnabled())
@@ -347,7 +347,7 @@ bool Pipeline::executeFrom(index_type index, DataStructure& dataStructure, const
 
   clearFaultState();
   // Loop over each filter and execute the filter.
-  for(auto iter = begin() + index; iter != end(); iter++)
+  for(auto iter = begin() + static_cast<std::ptrdiff_t>(index); iter != end(); iter++)
   {
     auto* filterPtr = iter->get();
     if(filterPtr->isDisabled())
@@ -488,7 +488,7 @@ bool Pipeline::insertAt(index_type index, std::shared_ptr<AbstractPipelineNode> 
   {
     return false;
   }
-  return insertAt(begin() + index, std::move(node));
+  return insertAt(begin() + static_cast<std::ptrdiff_t>(index), std::move(node));
 }
 
 bool Pipeline::insertAt(index_type index, IFilter::UniquePointerType&& filter, const Arguments& args)
@@ -571,7 +571,7 @@ bool Pipeline::removeAt(index_type pos)
     return false;
   }
 
-  return remove(begin() + pos);
+  return remove(begin() + static_cast<std::ptrdiff_t>(pos));
 }
 
 bool Pipeline::move(index_type fromIndex, index_type toIndex)
@@ -585,8 +585,8 @@ bool Pipeline::move(index_type fromIndex, index_type toIndex)
     return true;
   }
 
-  auto fromIter = m_Collection.begin() + fromIndex;
-  auto toIter = m_Collection.begin() + toIndex;
+  auto fromIter = m_Collection.begin() + static_cast<std::ptrdiff_t>(fromIndex);
+  auto toIter = m_Collection.begin() + static_cast<std::ptrdiff_t>(toIndex);
 
   if(fromIndex < toIndex)
   {

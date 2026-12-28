@@ -389,7 +389,7 @@ Result<> ComputeShapes::findMoments()
 
     // calculating the modified volume for the omega3 value
     vol5 = volumes[featureId] * konst3;
-    volumes[featureId] = volumes[featureId] * konst2;
+    volumes[featureId] = static_cast<float>(volumes[featureId] * konst2);
     m_FeatureMoments[featureId * 6 + 0] = m_FeatureMoments[featureId * 6 + 0] * konst1;
     m_FeatureMoments[featureId * 6 + 1] = m_FeatureMoments[featureId * 6 + 1] * konst1;
     m_FeatureMoments[featureId * 6 + 2] = m_FeatureMoments[featureId * 6 + 2] * konst1;
@@ -401,9 +401,9 @@ Result<> ComputeShapes::findMoments()
     Eigen::Matrix3f moment;
     /* clang-format off */
     moment <<
-      m_FeatureMoments[featureId * 6 + 0], m_FeatureMoments[featureId * 6 + 3], m_FeatureMoments[featureId * 6 + 5],
-      m_FeatureMoments[featureId * 6 + 3], m_FeatureMoments[featureId * 6 + 1], m_FeatureMoments[featureId * 6 + 4],
-      m_FeatureMoments[featureId * 6 + 5], m_FeatureMoments[featureId * 6 + 4], m_FeatureMoments[featureId * 6 + 2];
+      static_cast<float>(m_FeatureMoments[featureId * 6 + 0]), static_cast<float>(m_FeatureMoments[featureId * 6 + 3]), static_cast<float>(m_FeatureMoments[featureId * 6 + 5]),
+      static_cast<float>(m_FeatureMoments[featureId * 6 + 3]), static_cast<float>(m_FeatureMoments[featureId * 6 + 1]), static_cast<float>(m_FeatureMoments[featureId * 6 + 4]),
+      static_cast<float>(m_FeatureMoments[featureId * 6 + 5]), static_cast<float>(m_FeatureMoments[featureId * 6 + 4]), static_cast<float>(m_FeatureMoments[featureId * 6 + 2]);
     /* clang-format on */
     Eigen::EigenSolver<Eigen::Matrix3f> es(moment);
     Eigen::EigenSolver<Eigen::Matrix3f>::EigenvalueType eigenValues = es.eigenvalues();
@@ -411,24 +411,24 @@ Result<> ComputeShapes::findMoments()
 
     // Returns the argument order sorted high to low
     std::array<size_t, 3> idxs = ::TripletSort(eigenValues[0].real(), eigenValues[1].real(), eigenValues[2].real(), false);
-    m_FeatureEigenVals[featureId * 3 + 0] = eigenValues[idxs[0]].real();
-    m_FeatureEigenVals[featureId * 3 + 1] = eigenValues[idxs[1]].real();
-    m_FeatureEigenVals[featureId * 3 + 2] = eigenValues[idxs[2]].real();
+    m_FeatureEigenVals[featureId * 3 + 0] = eigenValues[static_cast<Eigen::Index>(idxs[0])].real();
+    m_FeatureEigenVals[featureId * 3 + 1] = eigenValues[static_cast<Eigen::Index>(idxs[1])].real();
+    m_FeatureEigenVals[featureId * 3 + 2] = eigenValues[static_cast<Eigen::Index>(idxs[2])].real();
 
     // The largest eigenvector becomes the third reference-frame column.
-    auto col = eigenVectors.col(idxs[0]);
+    auto col = eigenVectors.col(static_cast<Eigen::Index>(idxs[0]));
     m_EFVec[featureId * 9 + 2] = col(0).real();
     m_EFVec[featureId * 9 + 5] = col(1).real();
     m_EFVec[featureId * 9 + 8] = col(2).real();
 
     // Then the next largest into the 2nd column
-    col = eigenVectors.col(idxs[1]);
+    col = eigenVectors.col(static_cast<Eigen::Index>(idxs[1]));
     m_EFVec[featureId * 9 + 1] = col(0).real();
     m_EFVec[featureId * 9 + 4] = col(1).real();
     m_EFVec[featureId * 9 + 7] = col(2).real();
 
     // The smallest into the 1rst column
-    col = eigenVectors.col(idxs[2]);
+    col = eigenVectors.col(static_cast<Eigen::Index>(idxs[2]));
     m_EFVec[featureId * 9 + 0] = col(0).real();
     m_EFVec[featureId * 9 + 3] = col(1).real();
     m_EFVec[featureId * 9 + 6] = col(2).real();
@@ -480,8 +480,8 @@ Result<> ComputeShapes::findMoments2D()
   const usize xPoints = dims[axes[0]];
   const usize yPoints = dims[axes[1]];
   const auto spacing = imageGeom.getSpacing();
-  const float32 modXRes = spacing[axes[0]] * m_ScaleFactor;
-  const float32 modYRes = spacing[axes[1]] * m_ScaleFactor;
+  const float32 modXRes = static_cast<float32>(spacing[axes[0]] * m_ScaleFactor);
+  const float32 modYRes = static_cast<float32>(spacing[axes[1]] * m_ScaleFactor);
 
   for(size_t featureId = 0; featureId < 6 * numfeatures; featureId++)
   {
@@ -573,7 +573,7 @@ Result<> ComputeShapes::findMoments2D()
     // Eq. 11 Omega 2
     // E1. 13 Omega 1
     // xx = u20 =
-    volumes[featureId] = volumes[featureId] * konst2;                                    // Area
+    volumes[featureId] = static_cast<float>(volumes[featureId] * konst2);                // Area
     m_FeatureMoments[featureId * 6 + 0] = m_FeatureMoments[featureId * 6 + 0] * konst1;  // u20
     m_FeatureMoments[featureId * 6 + 1] = m_FeatureMoments[featureId * 6 + 1] * konst1;  // u02
     m_FeatureMoments[featureId * 6 + 2] = -m_FeatureMoments[featureId * 6 + 2] * konst1; // u11
@@ -630,8 +630,8 @@ void ComputeShapes::findAxes()
       bovera = 0.0f;
       covera = 0.0f;
     }
-    aspectRatios[2 * featureId] = bovera;
-    aspectRatios[2 * featureId + 1] = covera;
+    aspectRatios[2 * featureId] = static_cast<float32>(bovera);
+    aspectRatios[2 * featureId + 1] = static_cast<float32>(covera);
   }
   m_Throttle.updateCount(numfeatures > 0 ? numfeatures - 1 : 0);
 }
@@ -731,9 +731,9 @@ void ComputeShapes::findAxisEulers()
     frame << m_EFVec[idx + 0], m_EFVec[idx + 3], m_EFVec[idx + 6], m_EFVec[idx + 1], m_EFVec[idx + 4], m_EFVec[idx + 7], m_EFVec[idx + 2], m_EFVec[idx + 5], m_EFVec[idx + 8];
     const auto eu = orientation_utilities::PrincipalAxisFrameToEuler(frame);
 
-    axisEulerAngles[3 * featureId] = eu[0];
-    axisEulerAngles[3 * featureId + 1] = eu[1];
-    axisEulerAngles[3 * featureId + 2] = eu[2];
+    axisEulerAngles[3 * featureId] = static_cast<float32>(eu[0]);
+    axisEulerAngles[3 * featureId + 1] = static_cast<float32>(eu[1]);
+    axisEulerAngles[3 * featureId + 2] = static_cast<float32>(eu[2]);
   }
   m_Throttle.updateCount(numfeatures > 0 ? numfeatures - 1 : 0);
 }

@@ -71,11 +71,11 @@ public:
       }
 
       const usize sliceOffset = zIndex * sliceTuples;
-      const float32 zCoordinate = zIndex * m_Spacing[2] + m_Origin[2] + (0.5F * m_Spacing[2]);
+      const float32 zCoordinate = static_cast<float32>(zIndex) * m_Spacing[2] + m_Origin[2] + (0.5F * m_Spacing[2]);
       for(usize yIndex = 0; yIndex < m_YCells; yIndex++)
       {
         const usize rowOffset = sliceOffset + (yIndex * m_XCells);
-        const float32 yCoordinate = yIndex * m_Spacing[1] + m_Origin[1] + (0.5F * m_Spacing[1]);
+        const float32 yCoordinate = static_cast<float32>(yIndex) * m_Spacing[1] + m_Origin[1] + (0.5F * m_Spacing[1]);
         float32* coordinatesPtr = nullptr;
         int32* indicesPtr = nullptr;
         if constexpr(WriteCoordinates)
@@ -91,7 +91,7 @@ public:
         {
           if constexpr(WriteCoordinates)
           {
-            coordinatesPtr[0] = xIndex * m_Spacing[0] + m_Origin[0] + (0.5F * m_Spacing[0]);
+            coordinatesPtr[0] = static_cast<float32>(xIndex) * m_Spacing[0] + m_Origin[0] + (0.5F * m_Spacing[0]);
             coordinatesPtr[1] = yCoordinate;
             coordinatesPtr[2] = zCoordinate;
             coordinatesPtr += k_NumComponents;
@@ -215,9 +215,9 @@ private:
         const usize componentOffset = chunkIndex * k_NumComponents;
         if constexpr(WriteCoordinates)
         {
-          coordinatesBuffer[componentOffset] = xIndex * spacing[0] + origin[0] + (0.5F * spacing[0]);
-          coordinatesBuffer[componentOffset + 1] = yIndex * spacing[1] + origin[1] + (0.5F * spacing[1]);
-          coordinatesBuffer[componentOffset + 2] = zIndex * spacing[2] + origin[2] + (0.5F * spacing[2]);
+          coordinatesBuffer[componentOffset] = static_cast<float32>(xIndex) * spacing[0] + origin[0] + (0.5F * spacing[0]);
+          coordinatesBuffer[componentOffset + 1] = static_cast<float32>(yIndex) * spacing[1] + origin[1] + (0.5F * spacing[1]);
+          coordinatesBuffer[componentOffset + 2] = static_cast<float32>(zIndex) * spacing[2] + origin[2] + (0.5F * spacing[2]);
         }
         if constexpr(WriteIndices)
         {

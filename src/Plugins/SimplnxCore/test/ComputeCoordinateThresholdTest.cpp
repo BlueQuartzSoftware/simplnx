@@ -91,9 +91,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Rectangle Preflight Er
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType minCoord = {3.5f, 3.5f, 3.5f};
@@ -133,9 +133,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere Preflight Error
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType sphereInfo = {1.0f, 1.0f, 1.0f, -1.75f};
@@ -233,9 +233,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Rectangle Runtime Warn
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType minCoord;
@@ -292,9 +292,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere Runtime Warning
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType sphereInfo = {6.0f, 6.0f, 6.0f, 0.75f};
@@ -559,9 +559,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Vertex Geom Test - Rec
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType minCoord = {3.0f, 3.0f, 3.0f};
@@ -613,9 +613,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Vertex Geom Test - Sph
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType sphereInfo = {2.5f, 2.5f, 2.5f, 2.6f};
@@ -671,9 +671,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Edge Geom Test - Recta
   {
     edges[(i * 2) + 0] = i;
     edges[(i * 2) + 1] = i + 1;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
@@ -732,9 +732,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Edge Geom Test - Spher
   {
     edges[(i * 2) + 0] = i;
     edges[(i * 2) + 1] = i + 1;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
@@ -791,9 +791,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Triangle Geom Test - R
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType minCoord = {-1.0f, -1.0f, -1.0f};
@@ -838,9 +838,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Triangle Geom Test - S
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType sphereInfo = {1.0f, 1.0f, 1.0f, 1.75f};
@@ -884,9 +884,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Quad Geom Test - Recta
   for(usize i = 0; i < k_TupleCount; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType minCoord = {0.0f, 0.0f, 0.0f};
@@ -931,9 +931,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Quad Geom Test - Spher
   for(usize i = 0; i < k_TupleCount; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
 
   VectorFloat32ParameterType::ValueType sphereInfo = {5.5f, 5.5f, 5.5f, 2.6f};

@@ -58,8 +58,8 @@ TEST_CASE("SimplnxCore::IterativeClosestPointFilter: Test Algorithm", "[DREAM3DR
   usize numVertices = vertices1Ptr->getSize();
   for(usize i = 0; i < numVertices; i++)
   {
-    (*vertices1Ptr)[i] = i;
-    (*vertices2Ptr)[i] = i;
+    (*vertices1Ptr)[i] = static_cast<float32>(i);
+    (*vertices2Ptr)[i] = static_cast<float32>(i);
   }
 
   args.insertOrAssign(IterativeClosestPointFilter::k_MovingVertexPath_Key, std::make_any<DataPath>(movingVertexPath));

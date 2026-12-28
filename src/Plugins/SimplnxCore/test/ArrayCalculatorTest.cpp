@@ -228,7 +228,7 @@ void MultiComponentArrayCalculatorTest()
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
-        int index = arrayPtr->getNumberOfComponents() * t + c;
+        int index = static_cast<int32>(arrayPtr->getNumberOfComponents() * t + c);
         REQUIRE(arrayPtr->at(index) == mcArray1Ptr->at(index) + mcArray2Ptr->at(index));
       }
     }
@@ -248,9 +248,9 @@ void MultiComponentArrayCalculatorTest()
     REQUIRE(arrayPtr->getNumberOfComponents() == 1);
     for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
     {
-      int index1 = mcArray1Ptr->getNumberOfComponents() * t + 1;
-      int index2 = mcArray2Ptr->getNumberOfComponents() * t + 0;
-      int arrayIndex = arrayPtr->getNumberOfComponents() * t + 0;
+      int index1 = static_cast<int32>(mcArray1Ptr->getNumberOfComponents() * t + 1);
+      int index2 = static_cast<int32>(mcArray2Ptr->getNumberOfComponents() * t + 0);
+      int arrayIndex = static_cast<int32>(arrayPtr->getNumberOfComponents() * t + 0);
       REQUIRE(arrayPtr->at(arrayIndex) == mcArray1Ptr->at(index1) + mcArray2Ptr->at(index2));
     }
   }
@@ -269,7 +269,7 @@ void MultiComponentArrayCalculatorTest()
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
-        int index = nArrayPtr->getNumberOfComponents() * t + c;
+        int index = static_cast<int32>(nArrayPtr->getNumberOfComponents() * t + c);
         REQUIRE(arrayPtr->at(index) == nArrayPtr->at(index) + 2);
       }
     }
@@ -290,7 +290,7 @@ void MultiComponentArrayCalculatorTest()
     {
       for(int c = 0; c < arrayPtr->getNumberOfComponents(); c++)
       {
-        int index = nArrayPtr->getNumberOfComponents() * t + c;
+        int index = static_cast<int32>(nArrayPtr->getNumberOfComponents() * t + c);
         REQUIRE(arrayPtr->at(index) == nArrayPtr->at(index) + sArrayPtr->at(index));
       }
     }
@@ -309,8 +309,8 @@ void MultiComponentArrayCalculatorTest()
     REQUIRE(arrayPtr->getNumberOfComponents() == 1);
     for(int t = 0; t < arrayPtr->getNumberOfTuples(); t++)
     {
-      int nIndex = nArrayPtr->getNumberOfComponents() * t + 0;
-      int sIndex = sArrayPtr->getNumberOfComponents() * t + 1;
+      int nIndex = static_cast<int32>(nArrayPtr->getNumberOfComponents() * t + 0);
+      int sIndex = static_cast<int32>(sArrayPtr->getNumberOfComponents() * t + 1);
       REQUIRE(arrayPtr->at(t) == nArrayPtr->at(nIndex) + sArrayPtr->at(sIndex));
     }
   }

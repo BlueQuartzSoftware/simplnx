@@ -310,7 +310,7 @@ public:
     const DataspaceIdHandle space{H5Screate_simple(1, &size, nullptr)};
     if(!space.isValid())
     {
-      return MakeErrorResult(space.get(), "Invalid Dataspace ID");
+      return MakeErrorResult(static_cast<int32>(space.get()), "Invalid Dataspace ID");
     }
     deleteAttributeLocked(attributeName);
     AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
@@ -361,7 +361,7 @@ public:
     const DataspaceIdHandle space{H5Screate_simple(1, &size, nullptr)};
     if(!space.isValid())
     {
-      return MakeErrorResult(space.get(), "Error Opening Dataspace ID");
+      return MakeErrorResult(static_cast<int32>(space.get()), "Error Opening Dataspace ID");
     }
     deleteAttributeLocked(attributeName);
     AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
