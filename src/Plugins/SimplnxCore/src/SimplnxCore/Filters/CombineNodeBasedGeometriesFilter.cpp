@@ -926,7 +926,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(polyShape))};
   }
-  const CombinedShapes shapes{vertexShape.value(), edgeShape.value(), faceShape.value(), polyShape.value()};
+  const CombinedShapes shapes{.vertices = vertexShape.value(), .edges = edgeShape.value(), .faces = faceShape.value(), .cells = polyShape.value()};
 
   // Create the output geometry with all its vertex, edge, face, and polyhedra attribute matrices and arrays
   OutputActions actions;

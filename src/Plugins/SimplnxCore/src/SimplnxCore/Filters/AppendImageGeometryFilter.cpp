@@ -34,7 +34,7 @@ class PreviewAppendedImageAction final : public IDataAction
 public:
   PreviewAppendedImageAction(DataPath path, SizeVec3Type dims)
   : m_Path(std::move(path))
-  , m_Dimensions(dims)
+  , m_Dimensions(std::move(dims))
   {
   }
 

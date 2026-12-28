@@ -4292,8 +4292,11 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
       {
         const auto& connectivity = m_DataStructure.getDataRefAs<IGeometry::ElementDynamicListType>(optionalId.value());
         auto result = meshing_utilities::RepairTriangleWinding(faceStore, connectivity, faceLabelsStore, m_ShouldCancel, m_MessageHandler);
-        m_DataStructure.removeData(triangleGeom.getElementContainingVertId().value());
-        m_DataStructure.removeData(triangleGeom.getElementNeighborsId().value());
+        if(const auto containingVertId = triangleGeom.getElementContainingVertId(); containingVertId.has_value())
+        {
+          m_DataStructure.removeData(*containingVertId);
+        }
+        m_DataStructure.removeData(*optionalId);
         if(result.invalid())
         {
           return result;

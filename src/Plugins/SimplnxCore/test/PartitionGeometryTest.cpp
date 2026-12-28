@@ -1396,7 +1396,7 @@ TEST_CASE("SimplnxCore::PartitionGeometry: Inactive advanced parameters", "[Simp
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic preflight accepts Extract Triple Lines placeholder geometry", "[SimplnxCore][PartitionGeometryFilter]")
+TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic preflight accepts pending Extract Triple Lines geometry", "[SimplnxCore][PartitionGeometryFilter]")
 {
   DataStructure dataStructure;
   const DataPath meshPath({"Triangle Mesh"});
@@ -1418,7 +1418,10 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic preflight accepts Extract
   SIMPLNX_RESULT_REQUIRE_VALID(extractPreflight.output_actions);
   const auto extractResult = extractPreflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(extractResult);
-  CHECK(dataStructure.getDataRefAs<EdgeGeom>(tripleLinePath).getNumberOfVertices() == 0);
+  const auto* previewPtr = dataStructure.getDataAs<EdgeGeom>(tripleLinePath);
+  REQUIRE(previewPtr != nullptr);
+  CHECK_FALSE(previewPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(previewPtr->getEdgesRef().getNumberOfTuples().has_value());
 
   const auto vertexMatrix = tripleLinePath.createChildPath(extractArgs.value<std::string>(ExtractTripleLinesFilter::k_VertexDataGroupName_Key));
   auto partitionArgs = CreateBasicPartitionGeometryArguments(tripleLinePath, vertexMatrix, "Partition Ids", {2, 3, 4}, std::nullopt);
@@ -1429,6 +1432,9 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic preflight accepts Extract
   SIMPLNX_RESULT_REQUIRE_VALID(partitionPreflight.output_actions);
   const auto partitionResult = partitionPreflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(partitionResult);
+  const auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(vertexMatrix.createChildPath("Partition Ids"));
+  REQUIRE(idsPtr != nullptr);
+  CHECK_FALSE(idsPtr->getNumberOfTuples().has_value());
   const auto& partitionGrid = dataStructure.getDataRefAs<ImageGeom>(gridPath);
   CHECK(partitionGrid.getDimensions() == SizeVec3Type{2, 3, 4});
   CHECK(partitionGrid.getSpacing() == FloatVec3Type{1.0F, 1.0F, 1.0F});
