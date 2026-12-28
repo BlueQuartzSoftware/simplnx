@@ -11,6 +11,7 @@ namespace nx::core
 namespace
 {
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test setter changes this process-wide atomic override.
 std::atomic<usize> GAlignedCopyTargetBytesOverride{0}; // Test piece byte target; 0 selects k_AlignedCopyTargetBytes.
 #endif
 

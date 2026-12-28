@@ -1135,7 +1135,7 @@ public:
       return {};
     }
 
-    constexpr usize k_PageElements = 1024 * 1024 / sizeof(T);
+    constexpr usize k_PageElements = usize{1024} * 1024 / sizeof(T);
     const usize totalElements = totalSrcTuples * numComponents;
     usize bufferElements = std::min(totalElements, k_PageElements);
     usize alignedCapacity = 0;

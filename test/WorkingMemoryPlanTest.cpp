@@ -51,11 +51,13 @@ public:
   explicit BudgetFixture(uint64 freeWorkingBytes)
   : m_Manager(CacheMemoryBudgetManager::Instance())
   , m_PreviousBudget(m_Manager.budgetBytes())
-  {
+  , m_Pressure([this, freeWorkingBytes] {
     m_Manager.clear();
     m_Manager.setBudgetBytes(k_BudgetBytes);
-    m_Pressure = m_Manager.reserveWorkingMemory(m_Manager.maximumWorkingMemoryBytes() - freeWorkingBytes);
-    m_InitialReservedBytes = m_Manager.reservedWorkingMemoryBytes();
+    return m_Manager.reserveWorkingMemory(m_Manager.maximumWorkingMemoryBytes() - freeWorkingBytes);
+  }())
+  , m_InitialReservedBytes(m_Manager.reservedWorkingMemoryBytes())
+  {
     m_Witness = m_Manager.allocate("WorkingMemoryPlanTest", "witness", m_Manager.effectiveCacheBudgetBytes(), [this]() { m_WitnessEvicted = true; }).first;
   }
 

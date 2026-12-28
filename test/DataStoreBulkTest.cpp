@@ -833,23 +833,53 @@ public:
     return m_ChunkShape;
   }
 
-  std::optional<usize> fail_read;
-  std::optional<usize> fail_write;
-  mutable std::vector<RecordedTransfer> reads;
-  std::vector<uint64> reserved;
-  std::optional<uint64> before_prepare;
-  Result<> preparation;
+  void setFailRead(usize transfer)
+  {
+    m_FailRead = transfer;
+  }
+  void setFailWrite(usize transfer)
+  {
+    m_FailWrite = transfer;
+  }
+  void setPreparation(Result<> result)
+  {
+    m_Preparation = std::move(result);
+  }
+  const std::optional<usize>& failRead() const
+  {
+    return m_FailRead;
+  }
+  const std::optional<usize>& failWrite() const
+  {
+    return m_FailWrite;
+  }
+  const std::vector<RecordedTransfer>& reads() const
+  {
+    return m_Reads;
+  }
+  const std::vector<uint64>& reserved() const
+  {
+    return m_Reserved;
+  }
+  const std::optional<uint64>& beforePrepare() const
+  {
+    return m_BeforePrepare;
+  }
+  const Result<>& preparation() const
+  {
+    return m_Preparation;
+  }
 
   Result<> prepareForWrite() override
   {
-    before_prepare = CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes();
-    return preparation;
+    m_BeforePrepare = CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes();
+    return m_Preparation;
   }
 
   Result<> copyIntoBuffer(usize startIndex, nonstd::span<int32> buffer) const override
   {
-    reads.push_back({startIndex, buffer.size()});
-    if(fail_read == reads.size())
+    m_Reads.push_back({startIndex, buffer.size()});
+    if(m_FailRead == m_Reads.size())
     {
       return MakeErrorResult(k_SourceReadFailure, "Injected aligned read failure.");
     }
@@ -859,8 +889,8 @@ public:
   [[nodiscard]] Result<> copyFromBuffer(usize startIndex, nonstd::span<const int32> buffer) override
   {
     m_Writes.push_back({startIndex, buffer.size()});
-    reserved.push_back(CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes());
-    if(fail_write == m_Writes.size())
+    m_Reserved.push_back(CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes());
+    if(m_FailWrite == m_Writes.size())
     {
       return MakeErrorResult(k_DestinationWriteFailure, "Injected aligned write failure.");
     }
@@ -873,6 +903,12 @@ public:
   }
 
 private:
+  std::optional<usize> m_FailRead;
+  std::optional<usize> m_FailWrite;
+  mutable std::vector<RecordedTransfer> m_Reads;
+  std::vector<uint64> m_Reserved;
+  std::optional<uint64> m_BeforePrepare;
+  Result<> m_Preparation;
   IDataStore::StoreType m_StoreType;
   std::optional<ShapeType> m_ChunkShape;
   std::vector<RecordedTransfer> m_Writes;
@@ -1024,7 +1060,7 @@ TEST_CASE("DataStoreBulk copyFrom rejects wrapped tuple ranges before transfer",
   CHECK(source.m_bulk_read_calls == 0);
   CHECK(destination.writes().empty());
   CHECK(destination.chunkShapeQueries() == 0);
-  CHECK_FALSE(destination.before_prepare.has_value());
+  CHECK_FALSE(destination.beforePrepare().has_value());
   RequireAllValues(destination.data(), destination.getSize(), 0);
   auto exactEnd = destination.copyFrom(6, source, 6, 2);
   SIMPLNX_RESULT_REQUIRE_VALID(exactEnd);
@@ -1042,14 +1078,14 @@ TEST_CASE("DataStoreBulk aligned copy preserves offsets and the first transfer e
   ChunkReportingDataStore source(shape, IDataStore::StoreType::InMemory, std::nullopt);
   ChunkReportingDataStore destination(shape, IDataStore::StoreType::OutOfCore, ShapeType{k_Unit});
   std::iota(source.data(), source.data() + source.getSize(), 1);
-  destination.preparation = MakeWarningVoidResult(k_PreparationProbeWarning, "Prepared destination.");
+  destination.setPreparation(MakeWarningVoidResult(k_PreparationProbeWarning, "Prepared destination."));
   auto& manager = CacheMemoryBudgetManager::Instance();
   const auto previous = manager.budgetBytes();
   const auto restore = MakeScopeGuard([&]() noexcept {
     manager.setBudgetBytes(previous);
     SetAlignedCopyTargetBytesForTesting(0);
   });
-  manager.setBudgetBytes(16 * 1024 * 1024);
+  manager.setBudgetBytes(uint64{16} * 1024 * 1024);
   SetAlignedCopyTargetBytesForTesting(3 * k_Bytes);
   const auto pressure = manager.reserveWorkingMemory(manager.maximumWorkingMemoryBytes() - k_Bytes - 3);
   const auto initial = manager.reservedWorkingMemoryBytes();
@@ -1058,37 +1094,39 @@ TEST_CASE("DataStoreBulk aligned copy preserves offsets and the first transfer e
   CAPTURE(failure);
   if(failure == k_SourceReadFailure)
   {
-    source.fail_read = 2;
+    source.setFailRead(2);
   }
   else if(failure == k_DestinationWriteFailure)
   {
-    destination.fail_write = 2;
+    destination.setFailWrite(2);
   }
   else if(failure == k_PreparationProbeError)
   {
-    destination.preparation = MakeErrorResult(k_PreparationProbeError, "Cannot prepare destination.");
+    destination.setPreparation(MakeErrorResult(k_PreparationProbeError, "Cannot prepare destination."));
   }
   const auto result = destination.copyFrom(k_Dest, source, k_Source, 3 * k_Unit);
   CHECK(manager.reservedWorkingMemoryBytes() == initial);
-  CHECK(destination.before_prepare == initial);
-  if(destination.preparation.invalid())
+  CHECK(destination.beforePrepare() == initial);
+  if(destination.preparation().invalid())
   {
     RequireErrorCode(result, k_PreparationProbeError);
-    CHECK(source.reads.empty());
+    CHECK(source.reads().empty());
     CHECK(destination.writes().empty());
     return;
   }
-  const bool failed = source.fail_read || destination.fail_write;
-  std::vector<RecordedTransfer> reads{{2 * k_Source, k_Values}, {2 * k_Source + k_Values, k_Values}, {2 * k_Source + 2 * k_Values, k_Values}};
-  std::vector<RecordedTransfer> writes{{k_Values, k_Values}, {2 * k_Values, k_Values}, {3 * k_Values, k_Values}};
+  const bool failed = source.failRead() || destination.failWrite();
+  std::vector<RecordedTransfer> reads{
+      {.start_index = 2 * k_Source, .value_count = k_Values}, {.start_index = 2 * k_Source + k_Values, .value_count = k_Values}, {.start_index = 2 * k_Source + 2 * k_Values, .value_count = k_Values}};
+  std::vector<RecordedTransfer> writes{
+      {.start_index = k_Values, .value_count = k_Values}, {.start_index = 2 * k_Values, .value_count = k_Values}, {.start_index = 3 * k_Values, .value_count = k_Values}};
   reads.resize(failed ? 2 : 3);
-  writes.resize(source.fail_read ? 1 : reads.size());
-  CHECK(source.reads == reads);
+  writes.resize(source.failRead() ? 1 : reads.size());
+  CHECK(source.reads() == reads);
   CHECK(destination.writes() == writes);
-  CHECK(destination.reserved == std::vector<uint64>(writes.size(), initial + k_Bytes));
+  CHECK(destination.reserved() == std::vector<uint64>(writes.size(), initial + k_Bytes));
   if(failed)
   {
-    RequireErrorCode(result, source.fail_read ? k_SourceReadFailure : k_DestinationWriteFailure);
+    RequireErrorCode(result, source.failRead() ? k_SourceReadFailure : k_DestinationWriteFailure);
   }
   else
   {
@@ -1113,29 +1151,29 @@ TEST_CASE("DataStoreBulk aligned copy routing boundaries", "[simplnx][DataStoreB
     manager.setBudgetBytes(previous);
     SetAlignedCopyTargetBytesForTesting(0);
   });
-  manager.setBudgetBytes(16 * 1024 * 1024);
-  SetAlignedCopyTargetBytesForTesting(2 * 1024 * 1024);
+  manager.setBudgetBytes(uint64{16} * 1024 * 1024);
+  SetAlignedCopyTargetBytesForTesting(usize{2} * 1024 * 1024);
   usize unit = 98304;
-  uint64 grant = 2 * 1024 * 1024;
+  uint64 grant = uint64{2} * 1024 * 1024;
   std::vector<RecordedTransfer> expected;
   SECTION("One complete tuple above 1 MiB")
   {
-    expected = {{0, 2 * unit}, {2 * unit, 2 * (k_Count - unit)}};
+    expected = {{.start_index = 0, .value_count = 2 * unit}, {.start_index = 2 * unit, .value_count = 2 * (k_Count - unit)}};
   }
   SECTION("Exactly one aligned unit larger than 1 MiB")
   {
     unit = k_Count;
-    expected = {{0, 2 * k_Count}};
+    expected = {{.start_index = 0, .value_count = 2 * k_Count}};
   }
   SECTION("One tuple exceeds the target")
   {
     SetAlignedCopyTargetBytesForTesting(1);
-    expected = {{0, 2 * k_Page}, {2 * k_Page, 2}};
+    expected = {{.start_index = 0, .value_count = 2 * k_Page}, {.start_index = 2 * k_Page, .value_count = 2}};
   }
   SECTION("Less than one unit available")
   {
     grant = unit * 2 * sizeof(int32) - 1;
-    expected = {{0, 2 * k_Page}, {2 * k_Page, 2}};
+    expected = {{.start_index = 0, .value_count = 2 * k_Page}, {.start_index = 2 * k_Page, .value_count = 2}};
   }
   const auto pressure = manager.reserveWorkingMemory(manager.maximumWorkingMemoryBytes() - grant);
   const uint64 initial = manager.reservedWorkingMemoryBytes();
@@ -1145,7 +1183,7 @@ TEST_CASE("DataStoreBulk aligned copy routing boundaries", "[simplnx][DataStoreB
   CHECK(destination.writes() == expected);
   CHECK(manager.reservedWorkingMemoryBytes() == initial);
   const uint64 scratch = expected.front().value_count == 2 * k_Page ? 0 : k_Count * 2 * sizeof(int32);
-  CHECK(destination.reserved == std::vector<uint64>(expected.size(), initial + scratch));
+  CHECK(destination.reserved() == std::vector<uint64>(expected.size(), initial + scratch));
   RequireAllValues(destination.data(), k_Count * 2, 7);
   RequireAllValues(destination.data() + k_Count * 2, 2, 0);
 }
