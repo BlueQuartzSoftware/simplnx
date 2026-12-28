@@ -434,7 +434,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: Face Label range",
   const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "compute_gbcd_metric_based" / "compute_gbcd_metric_based.dream3d";
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFile);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath));
-  const usize numFeatures = dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath).getNumberOfTuples();
+  const usize numFeatures = RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath).getNumberOfTuples());
 
   const fs::path distributionOutput = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbpd_metric_face_label_range_distribution.dat";
   const fs::path errorsOutput = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbpd_metric_face_label_range_errors.dat";

@@ -381,7 +381,8 @@ TEST_CASE("OrientationAnalysis::WriteGBCDTriangleDataFilter: Face Label range", 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(avgEulerAnglesPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(faceLabelsPath));
   // The first index past the Feature Euler Angles array.
-  dataStructure.getDataRefAs<Int32ArrayType>(faceLabelsPath).getDataStoreRef()[1] = static_cast<int32>(dataStructure.getDataRefAs<Float32ArrayType>(avgEulerAnglesPath).getNumberOfTuples());
+  dataStructure.getDataRefAs<Int32ArrayType>(faceLabelsPath).getDataStoreRef()[1] =
+      static_cast<int32>(RequireTupleCount(dataStructure.getDataRefAs<Float32ArrayType>(avgEulerAnglesPath).getNumberOfTuples()));
 
   const fs::path outputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbcd_triangle_data_face_label_range.ph";
   std::error_code errorCode;

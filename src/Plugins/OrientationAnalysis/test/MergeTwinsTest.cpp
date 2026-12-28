@@ -161,7 +161,7 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
-  const auto numFeatures = static_cast<int32>(featurePhasesArrayRef.getNumberOfTuples());
+  const auto numFeatures = static_cast<int32>(RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));
 
   SECTION("Cell Feature Id outside the Feature tuples returns an error")
   {

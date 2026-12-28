@@ -144,7 +144,7 @@ TEST_CASE("DataArrayUtilities::ValidateNeighborListToFeatureAttributeMatrixIndex
   CAPTURE(lastEntry, useFeatureArray);
 
   DataStructure dataStructure;
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Features", ShapeType{2});
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}));
   REQUIRE(featureAmPtr != nullptr);
   REQUIRE(Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Values", {2}, {1}, featureAmPtr->getId()) != nullptr);
   auto* neighborListPtr = Int32NeighborListType::Create(dataStructure, "NeighborList", ShapeType{2}, featureAmPtr->getId());
@@ -2808,7 +2808,7 @@ TEST_CASE("CopyDataObjectAction copies nested arrays only during execution", "[s
   const ShapeType components{2, 2};
   auto* groupPtr = DataGroup::Create(dataStructure, "Source");
   REQUIRE(groupPtr != nullptr);
-  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Data", tuples, groupPtr->getId());
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Data", TupleShapeType(tuples), groupPtr->getId());
   REQUIRE(matrixPtr != nullptr);
   auto numbers = std::make_shared<RecordingCopyStore>(tuples, components, 17);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Numbers", numbers, matrixPtr->getId()) != nullptr);
@@ -2827,11 +2827,11 @@ TEST_CASE("CopyDataObjectAction copies nested arrays only during execution", "[s
   auto& copiedNumbers = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Data", "Numbers"}));
   auto& copiedNames = dataStructure.getDataRefAs<StringArray>(DataPath({"Copy", "Data", "Names"}));
   auto& copiedLists = dataStructure.getDataRefAs<Int32NeighborListType>(DataPath({"Copy", "Data", "Neighbors"}));
-  CHECK(copiedNumbers.getTupleShape() == tuples);
+  CHECK(copiedNumbers.getTupleShape().copyDimensions() == tuples);
   CHECK(copiedNumbers.getComponentShape() == components);
-  CHECK(copiedNames.getTupleShape() == tuples);
+  CHECK(copiedNames.getTupleShape().copyDimensions() == tuples);
   CHECK(copiedNames.getComponentShape() == ShapeType{1});
-  CHECK(copiedLists.getTupleShape() == tuples);
+  CHECK(copiedLists.getTupleShape().copyDimensions() == tuples);
   CHECK(copiedLists.getComponentShape() == ShapeType{1});
   CHECK(copiedLists.getNumNeighborsArrayName() == "Counts");
 

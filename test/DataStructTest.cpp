@@ -3244,7 +3244,7 @@ TEST_CASE("CopyDataObjectExcludingAction: excludes every link and restores the s
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
 
   const auto& kept = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Misc", "Keep"}));
-  CHECK(kept.getTupleShape() == ShapeType{1});
+  CHECK(kept.getTupleShape().copyDimensions() == ShapeType{1});
   if(mode == IDataAction::Mode::Preflight)
   {
     CHECK(kept.getStoreType() == IDataStore::StoreType::Empty);

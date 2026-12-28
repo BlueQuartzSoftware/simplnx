@@ -492,8 +492,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: normalizes grayscale weig
       const DataPath path({"Zen DataGroup", tile, "Tile Data", "Image"});
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
       const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(path);
-      REQUIRE(gray.getNumberOfTuples() == 6);
-      for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+      REQUIRE(RequireTupleCount(gray.getNumberOfTuples()) == 6);
+      for(usize index = 0; index < RequireTupleCount(gray.getNumberOfTuples()); index++)
       {
         CHECK(gray[index] == 110);
       }
@@ -522,7 +522,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: unused zero grayscale wei
   const DataPath outputPath({"Zen DataGroup", "Mosaic-zero_gray", "Tile Data", "Image"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
   const auto& data = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-  REQUIRE(data.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(data.getNumberOfTuples()) == 4);
   CHECK(data[0] == 73);
 }
 

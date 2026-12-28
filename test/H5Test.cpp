@@ -2451,7 +2451,7 @@ TEST_CASE("DREAM3D::WriteFile matches XDMF hyperslabs to the stored cell dimensi
   const auto origin = gridPtr->setOrigin({0.0F, 0.0F, 0.0F});
   SIMPLNX_RESULT_REQUIRE_VALID(origin);
   const ShapeType shape{2, 3, 4};
-  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", shape, gridPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", TupleShapeType(shape), gridPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   gridPtr->setCellData(*cellsPtr);
   REQUIRE(CreateTestDataArray<float32>("Pairs", data, shape, {2}, cellsPtr->getId()) != nullptr);

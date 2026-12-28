@@ -419,7 +419,7 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Face label 
   // The tetrahedron is x, y, z >= 0 and x + y + z <= 4. The cell centers are (2, 0.5, 0.5), inside it, and (6, 0.5, 0.5), outside it.
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"})));
   const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == k_LargeLabel);
   CHECK(ids[1] == 0);
 }

@@ -508,13 +508,13 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Large integer median acros
   const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Statistics", "Median"}));
   REQUIRE(mediansPtr != nullptr);
   const usize index = grouped && range == RangeType::None ? 1 : 0;
-  REQUIRE(mediansPtr->getNumberOfTuples() == index + 1);
+  REQUIRE(RequireTupleCount(mediansPtr->getNumberOfTuples()) == index + 1);
   CHECK((*mediansPtr)[index] == (withDeviation ? 3.5F : 2000000000.0F));
   if(withDeviation)
   {
     const auto* deviationsPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"}));
     REQUIRE(deviationsPtr != nullptr);
-    REQUIRE(deviationsPtr->getNumberOfTuples() == index + 1);
+    REQUIRE(RequireTupleCount(deviationsPtr->getNumberOfTuples()) == index + 1);
     CHECK((*deviationsPtr)[index] == 1.5F);
   }
 }
@@ -2809,7 +2809,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: scanline output diagnostic
   }
   // The filter creates the outputs. Exercise the algorithm with a missing or malformed destination after allocation.
   DataStructure dataStructure;
-  auto* destinationPtr = AttributeMatrix::Create(dataStructure, "Statistics", {1});
+  auto* destinationPtr = AttributeMatrix::Create(dataStructure, "Statistics", TupleShapeType({1}));
   REQUIRE(destinationPtr != nullptr);
   auto values = CreateMinimalStatisticsInputValues(DataPath({"Values"}), DataPath({"Statistics"}));
   auto* inputPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", {2}, {1});

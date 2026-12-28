@@ -647,7 +647,8 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Cell Phase range", "[Orienta
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath));
   // The first index past the Ensemble arrays.
-  dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath).getDataStoreRef()[1] = static_cast<int32>(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath).getNumberOfTuples());
+  dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath).getDataStoreRef()[1] =
+      static_cast<int32>(RequireTupleCount(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath).getNumberOfTuples()));
 
   const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "inl_writer_cell_phase_range.inl";
   std::error_code errorCode;

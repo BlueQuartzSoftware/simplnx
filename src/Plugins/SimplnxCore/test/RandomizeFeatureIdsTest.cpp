@@ -331,8 +331,8 @@ TEST_CASE("SimplnxCore::RandomizeFeatureIdsFilter: Negative Feature Id", "[Simpl
   {
     (*featureIdsArrayPtr)[i] = featureIds[i];
   }
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, std::vector<usize>{3});
-  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape(), std::vector<usize>{1}, featureAmPtr->getId()) != nullptr);
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}));
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape().copyDimensions(), std::vector<usize>{1}, featureAmPtr->getId()) != nullptr);
 
   RandomizeFeatureIdsFilter filter;
   Arguments args;

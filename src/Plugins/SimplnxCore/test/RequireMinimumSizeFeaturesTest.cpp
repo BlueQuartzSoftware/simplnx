@@ -349,9 +349,9 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeaturesFilter: Feature Id range", "[S
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType(ShapeType{1, 1, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType(ShapeType{3}), imageGeomPtr->getId());
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, cellDataPtr->getId());
   auto* numCellsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumCells", {3}, {1}, featureDataPtr->getId());
   (*numCellsPtr)[1] = 2;
@@ -399,5 +399,5 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeaturesFilter: Feature Id range", "[S
   const auto& resultIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
   const std::array<int32, 4> expectedIds = {1, 1, 1, 1};
   CHECK(std::equal(expectedIds.begin(), expectedIds.end(), resultIds.begin()));
-  CHECK(dataStructure.getDataRefAs<Int32ArrayType>(numCellsPath).getNumberOfTuples() == 2);
+  CHECK(RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(numCellsPath).getNumberOfTuples()) == 2);
 }

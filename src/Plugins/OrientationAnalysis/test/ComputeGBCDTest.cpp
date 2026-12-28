@@ -451,7 +451,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase and Laue Index Bounds",
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(faceDataPath.createChildPath(constants::k_FaceLabels)));
     auto& faceLabelsArrayRef = dataStructure.getDataRefAs<Int32ArrayType>(faceDataPath.createChildPath(constants::k_FaceLabels));
-    faceLabelsArrayRef.getDataStoreRef()[1] = static_cast<int32>(featurePhasesArrayRef.getNumberOfTuples());
+    faceLabelsArrayRef.getDataStoreRef()[1] = static_cast<int32>(RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     auto executeResult = filter.execute(dataStructure, args);
@@ -461,7 +461,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase and Laue Index Bounds",
 
   SECTION("Feature-level arrays with different tuple counts fail preflight")
   {
-    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortEulerAngles", {featurePhasesArrayRef.getNumberOfTuples() - 1}, {3}) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortEulerAngles", {RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()) - 1}, {3}) != nullptr);
     args.insertOrAssign(ComputeGBCDFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortEulerAngles"})));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);

@@ -1652,7 +1652,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Feature Ids index the selected 
     return x < 2 ? 1 : 2;
   };
   DataStructure dataStructure = BuildToyVolume(SizeVec3Type{4, 4, 4}, FloatVec3Type{1.0F, 1.0F, 1.0F}, FloatVec3Type{0.0F, 0.0F, 0.0F}, labeler);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, dataStructure.getId(k_SharpEdgesImageGeomPath));
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), dataStructure.getId(k_SharpEdgesImageGeomPath));
   REQUIRE(featureDataPtr != nullptr);
   auto* featureValuesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "FeatureValues", {3}, {1}, featureDataPtr->getId());
   REQUIRE(featureValuesPtr != nullptr);
@@ -1690,10 +1690,10 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Feature Ids index the selected 
   // Each face carries the feature value of the Feature on each of its two sides.
   const auto& faceLabels = dataStructure.getDataRefAs<Int32ArrayType>(k_SharpEdgesFaceLabelsPath);
   const auto& faceValues = dataStructure.getDataRefAs<Float32ArrayType>(k_SharpEdgesTriGeomPath.createChildPath(k_FaceDataGroupName).createChildPath("FeatureValues"));
-  REQUIRE(faceValues.getNumberOfTuples() == faceLabels.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(faceValues.getNumberOfTuples()) == RequireTupleCount(faceLabels.getNumberOfTuples()));
   REQUIRE(faceValues.getNumberOfComponents() == 2);
   usize interiorFaces = 0;
-  for(usize face = 0; face < faceLabels.getNumberOfTuples(); face++)
+  for(usize face = 0; face < RequireTupleCount(faceLabels.getNumberOfTuples()); face++)
   {
     const int32 label0 = faceLabels[2 * face];
     const int32 label1 = faceLabels[2 * face + 1];

@@ -3260,7 +3260,7 @@ Result<> M3CSurfaceMeshing::operator()()
   if(!featureArrayPaths.empty())
   {
     const auto shortestIter = std::ranges::min_element(featureArrayPaths, [this](const DataPath& lhs, const DataPath& rhs) {
-      return m_DataStructure.getDataRefAs<IArray>(lhs).getNumberOfTuples() < m_DataStructure.getDataRefAs<IArray>(rhs).getNumberOfTuples();
+      return RequireTupleCount(m_DataStructure.getDataRefAs<IArray>(lhs).getNumberOfTuples()) < RequireTupleCount(m_DataStructure.getDataRefAs<IArray>(rhs).getNumberOfTuples());
     });
     Result<> featureRangeCheck = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, *shortestIter, featureIds, false, m_MessageHandler, &m_ShouldCancel);
     if(featureRangeCheck.invalid())

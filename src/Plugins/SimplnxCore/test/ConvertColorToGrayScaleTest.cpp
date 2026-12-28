@@ -505,7 +505,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Normalizes luminosity weights",
   const DataPath outputPath({"Gray_RGB"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
   const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-  REQUIRE(output.getNumberOfTuples() == weightCase.expected.size());
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == weightCase.expected.size());
   for(usize i = 0; i < weightCase.expected.size(); i++)
   {
     CHECK(output[i] == weightCase.expected[i]);
@@ -550,7 +550,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Normalizes near-unity luminosit
     const DataPath outputPath({name});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-    REQUIRE(output.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 4);
     REQUIRE(output.getNumberOfComponents() == 1);
     for(usize i = 0; i < expected.size(); i++)
     {

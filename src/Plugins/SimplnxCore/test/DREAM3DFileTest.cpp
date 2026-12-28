@@ -1252,7 +1252,7 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: failed TupleDims write preserves the
   args.insertOrAssign(WriteDREAM3DFilter::k_WriteXdmf, false);
   const WriteDREAM3DFilter filter;
   DataStructure original;
-  REQUIRE(AttributeMatrix::Create(original, "AM", {1, 1, 1}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(original, "AM", TupleShapeType({1, 1, 1})) != nullptr);
   const auto saved = filter.execute(original, args).result;
   SIMPLNX_RESULT_REQUIRE_VALID(saved);
   const auto before = readBytes();
@@ -1261,7 +1261,7 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: failed TupleDims write preserves the
 
   // One tuple, but the shape alone exceeds the compact HDF5 attribute size limit.
   DataStructure replacement;
-  REQUIRE(AttributeMatrix::Create(replacement, "AM", ShapeType(16384, 1)) != nullptr);
+  REQUIRE(AttributeMatrix::Create(replacement, "AM", TupleShapeType(ShapeType(16384, 1))) != nullptr);
   const auto failed = filter.execute(replacement, args).result;
   SIMPLNX_RESULT_REQUIRE_INVALID(failed);
   REQUIRE_FALSE(failed.errors().empty());
@@ -1272,7 +1272,7 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: failed TupleDims write preserves the
   SIMPLNX_RESULT_REQUIRE_VALID(reopened);
   const auto* matrixPtr = reopened.value().second.getDataAs<AttributeMatrix>(DataPath({"AM"}));
   REQUIRE(matrixPtr != nullptr);
-  CHECK(matrixPtr->getShape() == ShapeType{1, 1, 1});
+  CHECK(matrixPtr->getShape().copyDimensions() == ShapeType{1, 1, 1});
 }
 
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement", "[SimplnxCore][WriteDREAM3DFilter]")

@@ -449,6 +449,20 @@ Result<> ResizeAndReplaceDataArray(DataStructure& dataStructure, const DataPath&
   return MakeErrorResult(-401, fmt::format("The input array at DataPath '{}' was of an unsupported type", dataPath.toString()));
 }
 
+namespace
+{
+Result<usize> ResolveFeatureCount(const DataStructure& dataStructure, const DataPath& sourceDataPath)
+{
+  const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
+  const auto* arrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
+  if(matrixPtr == nullptr && arrayPtr == nullptr)
+  {
+    return MakeErrorResult<usize>(TupleShapeType::k_InvalidArray, fmt::format("Select a feature Attribute Matrix or array at '{}'.", sourceDataPath.toString()));
+  }
+  return ResolveTupleCount(matrixPtr != nullptr ? matrixPtr->getNumberOfTuples() : arrayPtr->getNumberOfTuples(), sourceDataPath.toString());
+}
+} // namespace
+
 Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure& dataStructure, const DataPath& sourceDataPath, const Int32ArrayType& featureIds, bool ignoreNegativeValues,
                                                             const IFilter::MessageHandler& messageHandler)
 {
@@ -460,13 +474,7 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
 {
   messageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Validating range of values within input array '{}'...", featureIds.getName())});
 
-  const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
-  const auto* arrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
-  if(matrixPtr == nullptr && arrayPtr == nullptr)
-  {
-    return MakeErrorResult(TupleShapeType::k_InvalidArray, fmt::format("Select a feature Attribute Matrix or array at '{}'.", sourceDataPath.toString()));
-  }
-  auto features = ResolveTupleCount(matrixPtr != nullptr ? matrixPtr->getNumberOfTuples() : arrayPtr->getNumberOfTuples(), sourceDataPath.toString());
+  auto features = ResolveFeatureCount(dataStructure, sourceDataPath);
   if(features.invalid())
   {
     return ConvertResult(std::move(features));
@@ -528,18 +536,18 @@ Result<> ValidateNeighborListToFeatureAttributeMatrixIndexing(const DataStructur
   messageHandler.sendMessage(
       IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Validating range of values within input NeighborList '{}'...", neighborList.getName())});
 
-  // The source can be an AttributeMatrix or one feature-level array.
-  usize numFeatures = 0;
-  if(const auto* attributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath); attributeMatrixPtr != nullptr)
+  auto features = ResolveFeatureCount(dataStructure, sourceDataPath);
+  if(features.invalid())
   {
-    numFeatures = attributeMatrixPtr->getNumberOfTuples();
+    return ConvertResult(std::move(features));
   }
-  if(const auto* featureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath); featureArrayPtr != nullptr)
+  const usize numFeatures = features.value();
+  auto listCount = ResolveTupleCount(neighborList.getNumberOfTuples(), neighborList.getName());
+  if(listCount.invalid())
   {
-    numFeatures = featureArrayPtr->getNumberOfTuples();
+    return ConvertResult(std::move(listCount));
   }
-
-  const usize numLists = neighborList.getNumberOfTuples();
+  const usize numLists = listCount.value();
   for(usize listIndex = 0; listIndex < numLists; listIndex++)
   {
     if(shouldCancel != nullptr && *shouldCancel)

@@ -1014,8 +1014,8 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: normalizes grayscale weights
     const DataPath outputPath({"Stack", "Cells", "Image"});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
     const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-    REQUIRE(gray.getNumberOfTuples() == 12);
-    for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+    REQUIRE(RequireTupleCount(gray.getNumberOfTuples()) == 12);
+    for(usize index = 0; index < RequireTupleCount(gray.getNumberOfTuples()); index++)
     {
       CHECK(gray[index] == 110);
     }

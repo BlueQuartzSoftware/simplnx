@@ -88,7 +88,7 @@ void CheckUndefinedRdf(DataStructure& dataStructure, const Arguments& args, usiz
   const DataPath ensembles({"BinCountGeometry", "Ensembles"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDF")));
   const auto& rdf = dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDF"));
-  REQUIRE(rdf.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(rdf.getNumberOfTuples()) == 2);
   REQUIRE(rdf.getNumberOfComponents() == numberOfBins);
   for(usize bin = 0; bin < numberOfBins; bin++)
   {
@@ -97,7 +97,7 @@ void CheckUndefinedRdf(DataStructure& dataStructure, const Arguments& args, usiz
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDFMaxMinDistances")));
   const auto& maxMin = dataStructure.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDFMaxMinDistances"));
-  REQUIRE(maxMin.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(maxMin.getNumberOfTuples()) == 2);
   REQUIRE(maxMin.getNumberOfComponents() == 2);
   CHECK(maxMin[0] == 0.0F);
   CHECK(maxMin[1] == 0.0F);

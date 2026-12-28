@@ -724,7 +724,7 @@ TEMPLATE_TEST_CASE("Mesh geometry copy actions use placeholders only in prefligh
     CAPTURE(namePtr);
     const auto& original = dataStructure.getDataRefAs<IDataArray>(source.createChildPath(namePtr));
     const auto& copied = dataStructure.getDataRefAs<IDataArray>(copy.createChildPath(namePtr));
-    CHECK(copied.getTupleShape() == original.getTupleShape());
+    CHECK(copied.getTupleShape().copyDimensions() == original.getTupleShape().copyDimensions());
     CHECK(copied.getComponentShape() == original.getComponentShape());
     CHECK(copied.getStoreType() == (mode == IDataAction::Mode::Preflight ? IDataStore::StoreType::Empty : original.getStoreType()));
   }

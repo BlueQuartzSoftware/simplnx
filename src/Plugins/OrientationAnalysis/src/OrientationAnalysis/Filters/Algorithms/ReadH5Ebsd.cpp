@@ -264,7 +264,7 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
   if(manufacturer == ebsdlib::Ctf::Manufacturer && phasePtr != nullptr)
   {
     // An HKL cell Phase is an index into the Ensemble arrays, here and in later filters. Check each one before any cell data is written.
-    const usize ensembleTupleCount = xtalData.getNumberOfTuples();
+    const usize ensembleTupleCount = RequireTupleCount(xtalData.getNumberOfTuples());
     for(usize i = 0; i < totalPoints; i++)
     {
       if(i % k_ChunkTuples == 0 && shouldCancel)

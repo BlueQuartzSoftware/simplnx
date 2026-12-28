@@ -183,9 +183,9 @@ TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Feature Id range"
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType(ShapeType{1, 1, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType(ShapeType{3}), imageGeomPtr->getId()) != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 1, 4}, {1}, cellDataPtr->getId());
   auto* boundaryCellsPtr = unit_test::CreateTestDataArray<int8>(dataStructure, "BoundaryCells", {1, 1, 4}, {1}, cellDataPtr->getId());
   const std::array<int8, 4> boundaryCells = {1, 0, 1, 1};
@@ -234,7 +234,7 @@ TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Feature Id range"
 
   // Feature 1 owns cells 0 and 1, and one is a boundary cell. Feature 2 owns cells 2 and 3, and both are boundary cells.
   const auto& fractions = dataStructure.getDataRefAs<Float32ArrayType>(featureDataPath.createChildPath(k_BCFName));
-  REQUIRE(fractions.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(fractions.getNumberOfTuples()) == 3);
   CHECK(fractions[1] == 0.5F);
   CHECK(fractions[2] == 1.0F);
 }
