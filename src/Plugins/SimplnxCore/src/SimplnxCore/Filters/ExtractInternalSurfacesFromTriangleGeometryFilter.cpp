@@ -134,9 +134,9 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   Result<OutputActions> actions;
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomPath);
 
-  auto criterionResult = criterionMode == 0 ?
-                             ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getVerticesRef(), triangleGeom.getVertexAttributeMatrix(), nodeTypesArrayPath, k_NodeTypesTupleMismatch) :
-                             ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), faceLabelsArrayPath, -2072);
+  auto criterionResult = criterionMode == 0 ? ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getVerticesRef(), triangleGeom.getVertexAttributeMatrix(), nodeTypesArrayPath,
+                                                                     k_NodeTypesTupleMismatch) :
+                                              ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), faceLabelsArrayPath, -2072);
   if(criterionResult.invalid())
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(criterionResult))};
