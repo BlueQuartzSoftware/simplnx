@@ -26,17 +26,16 @@ With grouping enabled, each selected value uses the statistics of its own group.
 
 ### Precision
 
-For a whole array, the filter adds integer values exactly, at any count and magnitude, and computes the mean, the standard deviation and the standardized values in Float64. It rounds each result once to Float32. A constant array has a standard deviation of exactly zero.
+For a whole array, the filter adds integer values exactly, at any count and magnitude, and computes the mean, the standard deviation and the standardized values in Float64. It converts each result from Float64 to Float32. A constant array has a standard deviation of exactly zero.
 
 With **Compute Statistics Per Feature/Ensemble**, the per-feature results use an older calculation that rounds the mean in Float32. The same values can therefore give a slightly different **Summation**, **Mean** and **Standard Deviation** with the option on and off.
 
 Whole-array results can differ slightly from those of earlier DREAM3D-NX versions:
 
-- **Summation** of integer input whose sum passes the 64-bit range is now exact before rounding.
+- **Summation** of integer input whose sum passes the 64-bit range no longer wraps.
 - **Mean** divides in Float64 instead of Float32.
 - **Standard Deviation** uses the Float64 mean and corrects for its rounding. It is exactly zero for a constant array.
 - Standardized values use the Float64 terms for every input type.
-- **Median** of wide input, requested without mode or unique count, averages the two middle values in 64-bit arithmetic.
 
 ### Median
 
