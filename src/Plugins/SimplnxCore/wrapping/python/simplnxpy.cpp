@@ -1541,8 +1541,13 @@ PYBIND11_MODULE(simplnx, mod)
   createDataGroupAction.def(py::init<const DataPath&>(), "path"_a);
 
   auto createEdgeGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateEdgeGeometryActionType, "CreateEdgeGeometryAction", IDataCreationAction);
-  createEdgeGeometryAction.def(py::init<const DataPath&, size_t, size_t, const std::string&, const std::string&, const std::string&, const std::string&>(), "geometry_path"_a, "num_edges"_a,
-                               "num_vertices"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "shared_vertices_name"_a, "shared_edges_name"_a);
+  createEdgeGeometryAction.def(py::init([](const DataPath& path, std::optional<usize> edges, std::optional<usize> vertices, const std::string& vertexMatrix, const std::string& edgeMatrix,
+                                           const std::string& vertexList, const std::string& edgeList) {
+                                 const auto shape = [](std::optional<usize> count) { return count.has_value() ? TupleShapeType({*count}) : TupleShapeType::ExecutionDependent(); };
+                                 return std::make_unique<CreateEdgeGeometryActionType>(path, shape(edges), shape(vertices), vertexMatrix, edgeMatrix, vertexList, edgeList);
+                               }),
+                               "geometry_path"_a, "num_edges"_a, "num_vertices"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "shared_vertices_name"_a, "shared_edges_name"_a,
+                               "Pass None for each count that depends on execution. Zero declares an empty list.");
   createEdgeGeometryAction.def(py::init<const DataPath&, const DataPath&, const DataPath&, const std::string&, const std::string&, const ArrayHandlingType&>(), "geometry_path"_a,
                                "input_vertices_array_path"_a, "input_edges_array_path"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "array_type"_a);
 

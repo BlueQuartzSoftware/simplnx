@@ -587,10 +587,10 @@ class ReadPeregrineHDF5File:
     except Exception as e:
       return make_error_result(code=-4032, message=f"Error counting objects at path '{ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH}' in HDF5 file '{h5_file_reader.filename}': {e}")
     
-    if scan_data_subvolume_minmax[1] > num_scans - 1:
+    if read_scan_data_subvolume and scan_data_subvolume_minmax[1] > num_scans - 1:
       return make_error_result(code=-4033, message=f"The scan data subvolume maximum value ({scan_data_subvolume_minmax[1]}) cannot be larger than the largest scan number ({num_scans - 1}).")
 
-    if scan_data_subvolume_minmax[0] > scan_data_subvolume_minmax[1]:
+    if read_scan_data_subvolume and scan_data_subvolume_minmax[0] > scan_data_subvolume_minmax[1]:
       return make_error_result(code=-4034, message=f"The scan data subvolume minimum value ({scan_data_subvolume_minmax[0]}) cannot be larger than the maximum value ({scan_data_subvolume_minmax[1]}).")
 
     z_start: int = 0
@@ -617,7 +617,7 @@ class ReadPeregrineHDF5File:
         return make_error_result(code=-4035, message=f"Scan dataset at path '{ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH}' in HDF5 file '{h5_file_reader.filename}' MUST have 2 dimensions, but instead it has {len(scan_dims)} dimensions.")
       num_edges += scan_dims[0]
     
-    actions.append_action(nx.CreateEdgeGeometryAction(scan_data_edge_geom_path, num_edges, 0, scan_data_vertex_attr_mat_name, scan_data_edge_attr_mat_name, vertex_list_array_name, edge_list_array_name))
+    actions.append_action(nx.CreateEdgeGeometryAction(scan_data_edge_geom_path, num_edges, None if num_edges else 0, scan_data_vertex_attr_mat_name, scan_data_edge_attr_mat_name, vertex_list_array_name, edge_list_array_name))
 
     time_of_travel_array_path: nx.DataPath = scan_data_edge_geom_path.create_child_path(scan_data_edge_attr_mat_name).create_child_path(time_of_travel_array_name)
     actions.append_action(nx.CreateArrayAction(nx.DataType.float32, [num_edges], [1], time_of_travel_array_path))
@@ -978,7 +978,6 @@ class ReadPeregrineHDF5File:
     layer_thickness: float = filter_args[ReadPeregrineHDF5File.LAYER_THICKNESS_KEY]
     read_scan_datasets: bool = filter_args[ReadPeregrineHDF5File.READ_SCAN_DATASETS_KEY]
     scan_data_edge_geom_path: nx.DataPath = filter_args[ReadPeregrineHDF5File.SCAN_DATA_KEY]
-    scan_data_vertex_attr_mat_name: str = filter_args[ReadPeregrineHDF5File.SCAN_DATA_VERTEX_ATTR_MAT_KEY]
     scan_data_edge_attr_mat_name: str = filter_args[ReadPeregrineHDF5File.SCAN_DATA_CELL_ATTR_MAT_KEY]
     vertex_list_array_name: str = filter_args[ReadPeregrineHDF5File.SCAN_DATA_VERTEX_LIST_NAME_KEY]
     edge_list_array_name: str = filter_args[ReadPeregrineHDF5File.SCAN_DATA_EDGE_LIST_NAME_KEY]
@@ -986,10 +985,11 @@ class ReadPeregrineHDF5File:
     read_scan_data_subvolume: bool = filter_args[ReadPeregrineHDF5File.ENABLE_SCAN_DATA_SUBVOLUME_KEY]
     scan_data_subvolume_minmax: list = filter_args[ReadPeregrineHDF5File.SCAN_DATA_SUBVOLUME_MINMAX_KEY]
 
-    vertex_attr_mat_path: nx.DataPath = scan_data_edge_geom_path.create_child_path(scan_data_vertex_attr_mat_name)
+    if not read_scan_datasets:
+      return Result()
+    edge_geom = data_structure[scan_data_edge_geom_path]
     vertex_list_path: nx.DataPath = scan_data_edge_geom_path.create_child_path(vertex_list_array_name)
     vertex_list: nx.Float32Array = data_structure[vertex_list_path]
-    vertex_attr_mat: nx.AttributeMatrix = data_structure[vertex_attr_mat_path]
 
     edge_list_path: nx.DataPath = scan_data_edge_geom_path.create_child_path(edge_list_array_name)
     edge_list: nx.UInt64Array = data_structure[edge_list_path]
@@ -997,85 +997,81 @@ class ReadPeregrineHDF5File:
     time_of_travel_path: nx.DataPath = scan_data_edge_geom_path.create_child_path(scan_data_edge_attr_mat_name).create_child_path(time_of_travel_array_name)
     time_of_travel_array: nx.Float32Array = data_structure[time_of_travel_path]
 
-    # Read the scan datasets
-    if read_scan_datasets:
-      # Resize the vertex attribute matrix and vertex list to the estimated size
-      number_of_tuples: int = 1
-      for tdim in edge_list.tdims:
-        number_of_tuples *= tdim
-      vertex_attr_mat.resize_tuples([number_of_tuples * 2])
-      vertex_list.resize_tuples([number_of_tuples * 2])
+    # The header gives the number of edges. The two endpoints per edge bound the working capacity.
+    number_of_tuples = edge_list.tdims[0]
+    if number_of_tuples == 0:
+      return Result()
+    edge_geom.resize_vertices(number_of_tuples * 2)
 
-      # Read scan datasets
-      result: Result[h5py.Group] = self._open_hdf5_data_object(h5_file_reader, ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH)
-      if result.invalid():
-        return Result(errors=result.errors)
-      scan_group_reader: h5py.Group = result.value
-      
-      if override_layer_thickness:
-        z_thickness = layer_thickness
-      else:
-        # Read the Z thickness value
-        if ReadPeregrineHDF5File.LAYER_THICKNESS_PATH not in h5_file_reader.attrs:
-          return make_error_result(code=-3007, message=f"Attribute at path '{ReadPeregrineHDF5File.LAYER_THICKNESS_PATH}' does not exist in HDF5 file '{h5_file_reader.filename}', so the scan datasets cannot be read!")
-        try:
-          z_thickness: float = h5_file_reader.attrs[ReadPeregrineHDF5File.LAYER_THICKNESS_PATH]
-        except Exception as e:
-          return make_error_result(code=-3008, message=f"Attribute at path '{ReadPeregrineHDF5File.LAYER_THICKNESS_PATH}' cannot be accessed in HDF5 file '{h5_file_reader.filename}', so the scan datasets cannot be read!\n\n{e}")
+    # Read scan datasets
+    result: Result[h5py.Group] = self._open_hdf5_data_object(h5_file_reader, ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH)
+    if result.invalid():
+      return Result(errors=result.errors)
+    scan_group_reader: h5py.Group = result.value
 
-      # Calculate the start and end values for the scans
-      z_start: int = 0
-
+    if override_layer_thickness:
+      z_thickness = layer_thickness
+    else:
+      # Read the Z thickness value
+      if ReadPeregrineHDF5File.LAYER_THICKNESS_PATH not in h5_file_reader.attrs:
+        return make_error_result(code=-3007, message=f"Attribute at path '{ReadPeregrineHDF5File.LAYER_THICKNESS_PATH}' does not exist in HDF5 file '{h5_file_reader.filename}', so the scan datasets cannot be read!")
       try:
-        z_end: int = sum(1 for item in scan_group_reader.values() if isinstance(item, h5py.Dataset))
+        z_thickness: float = h5_file_reader.attrs[ReadPeregrineHDF5File.LAYER_THICKNESS_PATH]
       except Exception as e:
-        return make_error_result(code=-4032, message=f"Error counting objects at path '{ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH}' in HDF5 file '{h5_file_reader.filename}': {e}")
-      
-      if read_scan_data_subvolume:
-        z_start = scan_data_subvolume_minmax[0]
-        z_end = scan_data_subvolume_minmax[1]
-      
-      # This section loops over each scan, reads the scan data as vertices and edges, eliminates any duplicate vertices, and then copies the data into the edge geometry.
-      edge_tuple_offset = 0
-      vertex_tuple_offset = 0
-      vertex_list_view = np.squeeze(vertex_list.npview())
-      edge_list_view = np.squeeze(edge_list.npview())
-      time_of_travel_array_view = np.squeeze(time_of_travel_array.npview())
-      for z in range(z_start, z_end + 1):
-        if should_cancel:
-          return Result()
-        
-        # Read the scan data into memory as vertices and edges
-        scan_path = Path(ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH) / str(z)
-        message_handler(nx.IFilter.Message(nx.IFilter.Message.Type.Info, f"Reading Scan Dataset '{scan_path.as_posix()}' ({z - z_start + 1}/{z_end - z_start + 1})..."))
-        scan_data_result: Result[Tuple[np.array, np.array, np.array]] = self._read_scan_data(h5_file_reader, scan_path.as_posix(), z * z_thickness)
-        if scan_data_result.invalid():
-          return scan_data_result
-        vertices, edges, tot = scan_data_result.value
+        return make_error_result(code=-3008, message=f"Attribute at path '{ReadPeregrineHDF5File.LAYER_THICKNESS_PATH}' cannot be accessed in HDF5 file '{h5_file_reader.filename}', so the scan datasets cannot be read!\n\n{e}")
 
-        # Flip vertices across the X axis
-        # vertices = self._flip_vertices_across_x_axis(vertices)
+    # Calculate the start and end values for the scans
+    z_start: int = 0
 
-        # Copy the vertices into the edge geometry
-        v_end = vertex_tuple_offset + vertices.shape[0]
-        vertex_list_view[vertex_tuple_offset:v_end, :] = vertices
+    try:
+      z_end: int = sum(1 for item in scan_group_reader.values() if isinstance(item, h5py.Dataset))
+    except Exception as e:
+      return make_error_result(code=-4032, message=f"Error counting objects at path '{ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH}' in HDF5 file '{h5_file_reader.filename}': {e}")
 
-        # Update edges values to match the actual vertices indices
-        edges += vertex_tuple_offset
+    if read_scan_data_subvolume:
+      z_start = scan_data_subvolume_minmax[0]
+      z_end = scan_data_subvolume_minmax[1] + 1
 
-        # Copy the edges and time of travel into the edge geometry
-        e_end = edge_tuple_offset + edges.shape[0]
-        edge_list_view[edge_tuple_offset:e_end, :] = edges
-        time_of_travel_array_view[edge_tuple_offset:e_end] = tot
+    # This section loops over each scan, reads the scan data as vertices and edges, eliminates any duplicate vertices, and then copies the data into the edge geometry.
+    edge_tuple_offset = 0
+    vertex_tuple_offset = 0
+    vertex_list_view = vertex_list.npview().reshape(-1, 3)
+    edge_list_view = edge_list.npview().reshape(-1, 2)
+    time_of_travel_array_view = time_of_travel_array.npview().reshape(-1)
+    for z in range(z_start, z_end):
+      if should_cancel:
+        return Result()
 
-        edge_tuple_offset += edges.shape[0]
-        vertex_tuple_offset += vertices.shape[0]
-      
-      # Resize the vertex attribute matrix and vertex list to the actual size.
-      # This needs to be done because duplicate vertices may have been removed.
-      vertex_attr_mat.resize_tuples([vertex_tuple_offset])
-      vertex_list.resize_tuples([vertex_tuple_offset])
-    
+      # Read the scan data into memory as vertices and edges
+      scan_path = Path(ReadPeregrineHDF5File.SCANS_GROUP_H5_PATH) / str(z)
+      message_handler(nx.IFilter.Message(nx.IFilter.Message.Type.Info, f"Reading Scan Dataset '{scan_path.as_posix()}' ({z - z_start + 1}/{z_end - z_start})..."))
+      scan_data_result: Result[Tuple[np.array, np.array, np.array]] = self._read_scan_data(h5_file_reader, scan_path.as_posix(), z * z_thickness)
+      if scan_data_result.invalid():
+        return scan_data_result
+      vertices, edges, tot = scan_data_result.value
+
+      # Flip vertices across the X axis
+      # vertices = self._flip_vertices_across_x_axis(vertices)
+
+      # Copy the vertices into the edge geometry
+      v_end = vertex_tuple_offset + vertices.shape[0]
+      vertex_list_view[vertex_tuple_offset:v_end, :] = vertices
+
+      # Update edges values to match the actual vertices indices
+      edges += vertex_tuple_offset
+
+      # Copy the edges and time of travel into the edge geometry
+      e_end = edge_tuple_offset + edges.shape[0]
+      edge_list_view[edge_tuple_offset:e_end, :] = edges
+      time_of_travel_array_view[edge_tuple_offset:e_end] = tot
+
+      edge_tuple_offset += edges.shape[0]
+      vertex_tuple_offset += vertices.shape[0]
+
+    # No NumPy view can outlive the storage it borrows.
+    del vertex_list_view
+    edge_geom.resize_vertices(vertex_tuple_offset)
+
     return Result()
   
   def _flip_slice_across_x_axis(self, image_arr: np.ndarray):

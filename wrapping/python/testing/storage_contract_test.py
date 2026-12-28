@@ -247,6 +247,22 @@ class StorageContractTest(unittest.TestCase):
         self.assertEqual(view.reshape(-1).tolist(), [41, 9, 9])
         del view
 
+    def test_edge_action_counts_are_independent(self):
+        for edges, vertices in ((None, None), (1, None), (None, 0), (0, 0)):
+            with self.subTest(edges=edges, vertices=vertices):
+                data = nx.DataStructure()
+                path = data_path("Lines")
+                self.apply_action(nx.CreateEdgeGeometryAction(path, edges, vertices, "Points", "Segments", "XYZ", "Pairs"), data)
+                mesh = data[path]
+                self.assertEqual(mesh.vertices.tdims, None if vertices is None else [vertices])
+                self.assertEqual(mesh.edges.tdims, None if edges is None else [edges])
+                self.assertEqual(mesh.vertex_data.tuple_shape, mesh.vertices.tdims)
+                self.assertEqual(mesh.edge_data.tuple_shape, mesh.edges.tdims)
+                mesh.resize_vertices(3)
+                mesh.resize_edges(2)
+                self.assertEqual(mesh.vertices.tdims, [3])
+                self.assertEqual(mesh.edges.tdims, [2])
+
     def test_geometry_role_resizes_update_shared_list_and_attribute_matrix(self):
         data_structure = nx.DataStructure()
 
