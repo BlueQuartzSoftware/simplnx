@@ -683,7 +683,10 @@ public:
       }
       if(m_FindNumUniqueValues)
       {
-        const auto last = std::unique(values.begin(), values.end(), [](T left, T right) { return !StatisticsLess{}(left, right) && !StatisticsLess{}(right, left); });
+        const auto last = std::unique(values.begin(), values.end(), [](T left, T right) {
+          // NOLINTNEXTLINE(readability-suspicious-call-argument) Equivalence requires testing the ordering in both directions.
+          return !StatisticsLess{}(left, right) && !StatisticsLess{}(right, left);
+        });
         m_NumUniqueValuesArray->setValue(featureSourceIndex + start, static_cast<int32>(last - values.begin()));
       }
     }
@@ -1524,6 +1527,7 @@ int32 CompareStatisticsRecords(nonstd::span<const std::byte> left, nonstd::span<
 template <typename T>
 bool EquivalentStatisticsValues(const T& left, const T& right)
 {
+  // NOLINTNEXTLINE(readability-suspicious-call-argument) Equivalence requires testing the ordering in both directions.
   return !StatisticsLess{}(left, right) && !StatisticsLess{}(right, left);
 }
 
@@ -1844,13 +1848,21 @@ constexpr usize k_ScanPageBytes = 32ULL * 1024ULL * 1024ULL;
 constexpr usize k_ScanBlockBytes = 1024ULL * 1024ULL;
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
-std::atomic<usize> GScanPageBytesOverride{0};   // Test page byte budget; 0 selects the production size.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test setter changes this process-wide atomic page budget.
+std::atomic<usize> GScanPageBytesOverride{0}; // Test page byte budget; 0 selects the production size.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test setter changes this process-wide atomic block size.
 std::atomic<usize> GScanBlockTuplesOverride{0}; // Test block tuple count; 0 selects the production size.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness records histogram slots across executions.
 std::atomic<usize> GHistogramSlots{0};
-std::atomic<usize> GHistogramPages{0};          // Parallel histogram page dispatches.
-std::atomic<usize> GMomentPages{0};             // Parallel count, extrema, and sum page dispatches.
-std::atomic<usize> GDeviationPages{0};          // Parallel squared-difference page dispatches.
-std::atomic<usize> GStandardizePages{0};        // Parallel standardization page dispatches.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness counts parallel histogram pages.
+std::atomic<usize> GHistogramPages{0}; // Parallel histogram page dispatches.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness counts parallel moment pages.
+std::atomic<usize> GMomentPages{0}; // Parallel count, extrema, and sum page dispatches.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness counts parallel deviation pages.
+std::atomic<usize> GDeviationPages{0}; // Parallel squared-difference page dispatches.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness counts parallel standardization pages.
+std::atomic<usize> GStandardizePages{0}; // Parallel standardization page dispatches.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness records the largest standardization piece.
 std::atomic<usize> GLargestStandardizePiece{0}; // Most tuples in one standardization piece.
 #endif
 
@@ -2209,10 +2221,7 @@ void FinishDeviation(uint64 count, bool constant, float64 firstGuess, float64 su
   if(sumOfSquares != std::numeric_limits<float64>::infinity())
   {
     variance = (sumOfSquares - sum * sum / n) / n;
-    if(variance < 0.0)
-    {
-      variance = 0.0;
-    }
+    variance = std::max(variance, 0.0);
   }
   terms.deviation = std::sqrt(variance);
 }
@@ -4000,7 +4009,7 @@ public:
    */
   Result<> operator()() const
   {
-    return ExecuteDataFunction(StatisticsScanlineFunctor{m_Throttle}, m_InputArray.getDataType(), m_DataStructure, m_InputArray, m_FeatureIdsArray, m_MaskArray, m_Layout, m_InputValues,
+    return ExecuteDataFunction(StatisticsScanlineFunctor{.throttle = m_Throttle}, m_InputArray.getDataType(), m_DataStructure, m_InputArray, m_FeatureIdsArray, m_MaskArray, m_Layout, m_InputValues,
                                m_ShouldCancel);
   }
 
@@ -4153,8 +4162,8 @@ Result<> ComputeArrayStatistics::operator()()
   const std::function<Result<>()> executeDirect = [&]() -> Result<> {
     if(!layout.compute_by_index || inputArrayPtr->getDataType() == DataType::boolean || layout.group_count == 0)
     {
-      return ExecuteDataFunction(StatisticsScanlineFunctor{m_Throttle, false}, inputArrayPtr->getDataType(), m_DataStructure, *inputArrayPtr, featureIdsArrayPtr, maskArrayPtr, layout, *m_InputValues,
-                                 m_ShouldCancel);
+      return ExecuteDataFunction(StatisticsScanlineFunctor{.throttle = m_Throttle, .bounded = false}, inputArrayPtr->getDataType(), m_DataStructure, *inputArrayPtr, featureIdsArrayPtr, maskArrayPtr,
+                                 layout, *m_InputValues, m_ShouldCancel);
     }
     if(m_InputValues->range_type == to_underlying(FeatureIdRangeControls::None))
     {

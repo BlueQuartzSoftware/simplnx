@@ -1510,210 +1510,212 @@ constexpr float32 k_GoldenInfinity = std::numeric_limits<float32>::infinity();
 // clang-format off
 // Int64 sum past +2^64.
 constexpr std::array<int64, 4> k_GoldenInt64PastPositive2To64Values = {9223372036854775807LL, 9223372036854775803LL, 9223372036854775799LL, 12LL};
-constexpr StatisticsGolden k_GoldenInt64PastPositive2To64 = {2.76701161e+19F, 6.91752903e+18F, 9.22337204e+18F, 3.99383717e+18F};
+constexpr StatisticsGolden k_GoldenInt64PastPositive2To64 = {.summation = 2.76701161e+19F, .mean = 6.91752903e+18F, .median = 9.22337204e+18F, .standard_deviation = 3.99383717e+18F};
 // Int64 sum past -2^64.
 constexpr std::array<int64, 4> k_GoldenInt64PastNegative2To64Values = {std::numeric_limits<int64>::min(), -9223372036854775801LL, -9223372036854775805LL, -4LL};
-constexpr StatisticsGolden k_GoldenInt64PastNegative2To64 = {-2.76701161e+19F, -6.91752903e+18F, -9.22337204e+18F, 3.99383717e+18F};
+constexpr StatisticsGolden k_GoldenInt64PastNegative2To64 = {.summation = -2.76701161e+19F, .mean = -6.91752903e+18F, .median = -9.22337204e+18F, .standard_deviation = 3.99383717e+18F};
 // Int64 small negative sum.
 constexpr std::array<int64, 3> k_GoldenInt64SmallNegativeSumValues = {-3LL, 1LL, 1LL};
-constexpr StatisticsGolden k_GoldenInt64SmallNegativeSum = {-1.0F, -0.333333343F, 1.0F, 1.88561809F};
+constexpr StatisticsGolden k_GoldenInt64SmallNegativeSum = {.summation = -1.0F, .mean = -0.333333343F, .median = 1.0F, .standard_deviation = 1.88561809F};
 // Int64 extremes.
 constexpr std::array<int64, 2> k_GoldenInt64ExtremesValues = {std::numeric_limits<int64>::min(), 9223372036854775807LL};
-constexpr StatisticsGolden k_GoldenInt64Extremes = {-1.0F, -0.5F, -0.5F, 9.22337204e+18F};
+constexpr StatisticsGolden k_GoldenInt64Extremes = {.summation = -1.0F, .mean = -0.5F, .median = -0.5F, .standard_deviation = 9.22337204e+18F};
 // Int32 values above 2^24, where Float32 loses the odd value.
 constexpr std::array<int32, 2> k_GoldenInt32Above2To24Values = {16777216, 16777217};
-constexpr StatisticsGolden k_GoldenInt32Above2To24 = {33554432.0F, 16777216.0F, 16777216.0F, 0.5F};
+constexpr StatisticsGolden k_GoldenInt32Above2To24 = {.summation = 33554432.0F, .mean = 16777216.0F, .median = 16777216.0F, .standard_deviation = 0.5F};
 constexpr std::array<float32, 2> k_GoldenInt32Above2To24Standardized = {-1.0F, 1.0F};
 // Int32 cluster above 2^24.
 constexpr std::array<int32, 5> k_GoldenInt32ClusterAbove2To24Values = {16777216, 16777223, 16777217, 16777220, 16777219};
-constexpr StatisticsGolden k_GoldenInt32ClusterAbove2To24 = {83886096.0F, 16777220.0F, 16777220.0F, 2.44948983F};
+constexpr StatisticsGolden k_GoldenInt32ClusterAbove2To24 = {.summation = 83886096.0F, .mean = 16777220.0F, .median = 16777220.0F, .standard_deviation = 2.44948983F};
 constexpr std::array<float32, 5> k_GoldenInt32ClusterAbove2To24Standardized = {-1.22474492F, 1.63299322F, -0.816496611F, 0.408248305F, 0.0F};
 // UInt32 values near 4e9.
 constexpr std::array<uint32, 5> k_GoldenUInt32Near4e9Values = {4000000000U, 4000000001U, 4000000001U, 4000000007U, 4000000003U};
-constexpr StatisticsGolden k_GoldenUInt32Near4e9 = {2e+10F, 4e+09F, 4e+09F, 2.49799919F};
+constexpr StatisticsGolden k_GoldenUInt32Near4e9 = {.summation = 2e+10F, .mean = 4e+09F, .median = 4e+09F, .standard_deviation = 2.49799919F};
 // Int64 cluster above 2^53.
 constexpr std::array<int64, 4> k_GoldenInt64Above2To53Values = {9007199254740992LL, 9007199254740993LL, 9007199254740994LL, 9007199254740995LL};
-constexpr StatisticsGolden k_GoldenInt64Above2To53 = {3.6028797e+16F, 9.00719925e+15F, 9.00719925e+15F, 1.11803401F};
+constexpr StatisticsGolden k_GoldenInt64Above2To53 = {.summation = 3.6028797e+16F, .mean = 9.00719925e+15F, .median = 9.00719925e+15F, .standard_deviation = 1.11803401F};
 constexpr std::array<float32, 4> k_GoldenInt64Above2To53Standardized = {-1.34164083F, -0.44721359F, 0.44721359F, 1.34164083F};
 // Int64 nanosecond timestamps 1 ns apart.
 constexpr std::array<int64, 8> k_GoldenInt64TimestampsValues = {1798000000123456789LL, 1798000000123456790LL, 1798000000123456791LL, 1798000000123456792LL, 1798000000123456793LL, 1798000000123456794LL, 1798000000123456795LL, 1798000000123456796LL};
-constexpr StatisticsGolden k_GoldenInt64Timestamps = {1.43840002e+19F, 1.79800003e+18F, 1.79800003e+18F, 2.2912879F};
+constexpr StatisticsGolden k_GoldenInt64Timestamps = {.summation = 1.43840002e+19F, .mean = 1.79800003e+18F, .median = 1.79800003e+18F, .standard_deviation = 2.2912879F};
 // UInt64 values near 2^63.
 constexpr std::array<uint64, 5> k_GoldenUInt64Near2To63Values = {9223372036854775808ULL, 9223372036854775813ULL, 9223372036854775810ULL, 9223372036854775811ULL, 9223372036854775809ULL};
-constexpr StatisticsGolden k_GoldenUInt64Near2To63 = {4.61168602e+19F, 9.22337204e+18F, 9.22337204e+18F, 1.72046506F};
+constexpr StatisticsGolden k_GoldenUInt64Near2To63 = {.summation = 4.61168602e+19F, .mean = 9.22337204e+18F, .median = 9.22337204e+18F, .standard_deviation = 1.72046506F};
 // Float64 cluster above 2^53.
 constexpr std::array<float64, 4> k_GoldenFloat64Above2To53Values = {9007199254740992.0, 9007199254740994.0, 9007199254740996.0, 9007199254740998.0};
-constexpr StatisticsGolden k_GoldenFloat64Above2To53 = {3.6028797e+16F, 9.00719925e+15F, 9.00719925e+15F, 2.23606801F};
+constexpr StatisticsGolden k_GoldenFloat64Above2To53 = {.summation = 3.6028797e+16F, .mean = 9.00719925e+15F, .median = 9.00719925e+15F, .standard_deviation = 2.23606801F};
 // Int16 with negative values on the histogram engine.
 constexpr std::array<int16, 5> k_GoldenInt16NegativeValues = {-300, -7, 0, 12, 250};
-constexpr StatisticsGolden k_GoldenInt16Negative = {-45.0F, -9.0F, 0.0F, 174.521057F};
+constexpr StatisticsGolden k_GoldenInt16Negative = {.summation = -45.0F, .mean = -9.0F, .median = 0.0F, .standard_deviation = 174.521057F};
 constexpr std::array<float32, 5> k_GoldenInt16NegativeStandardized = {-1.66742051F, 0.0114599355F, 0.0515697077F, 0.12032932F, 1.4840616F};
 // Int16 with two tied modes.
 constexpr std::array<int16, 7> k_GoldenInt16TiedModesValues = {-300, 7, -300, 12, 7, -32768, 32767};
-constexpr StatisticsGolden k_GoldenInt16TiedModes = {-575.0F, -82.1428604F, 7.0F, 17515.5078F};
+constexpr StatisticsGolden k_GoldenInt16TiedModes = {.summation = -575.0F, .mean = -82.1428604F, .median = 7.0F, .standard_deviation = 17515.5078F};
 // Int8 with an even count.
 constexpr std::array<int8, 6> k_GoldenInt8EvenCountValues = {-128, -5, -4, 127, -5, -4};
-constexpr StatisticsGolden k_GoldenInt8EvenCount = {-19.0F, -3.16666675F, -4.5F, 73.6374359F};
+constexpr StatisticsGolden k_GoldenInt8EvenCount = {.summation = -19.0F, .mean = -3.16666675F, .median = -4.5F, .standard_deviation = 73.6374359F};
 // UInt8 where every value is a mode.
 constexpr std::array<uint8, 4> k_GoldenUInt8EveryValueIsAModeValues = {9, 3, 255, 0};
-constexpr StatisticsGolden k_GoldenUInt8EveryValueIsAMode = {267.0F, 66.75F, 6.0F, 108.734482F};
+constexpr StatisticsGolden k_GoldenUInt8EveryValueIsAMode = {.summation = 267.0F, .mean = 66.75F, .median = 6.0F, .standard_deviation = 108.734482F};
 // Boolean with an even count.
 constexpr std::array<bool, 4> k_GoldenBoolEvenCountValues = {true, false, false, true};
-constexpr StatisticsGolden k_GoldenBoolEvenCount = {2.0F, 0.5F, 0.5F, 0.5F};
+constexpr StatisticsGolden k_GoldenBoolEvenCount = {.summation = 2.0F, .mean = 0.5F, .median = 0.5F, .standard_deviation = 0.5F};
 // Boolean with an odd count.
 constexpr std::array<bool, 3> k_GoldenBoolOddCountValues = {true, false, true};
-constexpr StatisticsGolden k_GoldenBoolOddCount = {2.0F, 0.666666687F, 1.0F, 0.471404523F};
+constexpr StatisticsGolden k_GoldenBoolOddCount = {.summation = 2.0F, .mean = 0.666666687F, .median = 1.0F, .standard_deviation = 0.471404523F};
 // Nearly constant Int64: every value equals the base except the one at the index, which is larger by 1.
 constexpr int64 k_GoldenNearlyConstantBase = 5839918917489059118LL;
 constexpr usize k_GoldenNearlyConstantCount = 100003;
 constexpr usize k_GoldenNearlyConstantIndex = 50001;
-constexpr StatisticsGolden k_GoldenNearlyConstant = {5.84009398e+23F, 5.83991912e+18F, 5.83991912e+18F, 0.00316221453F};
+constexpr StatisticsGolden k_GoldenNearlyConstant = {.summation = 5.84009398e+23F, .mean = 5.83991912e+18F, .median = 5.83991912e+18F, .standard_deviation = 0.00316221453F};
 // Constant Int32 and Float64 arrays: deviation 0, so every standardized value is NaN.
 constexpr int32 k_GoldenConstantInt32Value = 2000000001;
 constexpr usize k_GoldenConstantInt32Count = 1000;
-constexpr StatisticsGolden k_GoldenConstantInt32 = {1.99999999e+12F, 2e+09F, 2e+09F, 0.0F};
+constexpr StatisticsGolden k_GoldenConstantInt32 = {.summation = 1.99999999e+12F, .mean = 2e+09F, .median = 2e+09F, .standard_deviation = 0.0F};
 constexpr float64 k_GoldenConstantFloat64Value = 0.3333333333333333;
 constexpr usize k_GoldenConstantFloat64Count = 100003;
-constexpr StatisticsGolden k_GoldenConstantFloat64 = {33334.332F, 0.333333343F, 0.333333343F, 0.0F};
+constexpr StatisticsGolden k_GoldenConstantFloat64 = {.summation = 33334.332F, .mean = 0.333333343F, .median = 0.333333343F, .standard_deviation = 0.0F};
 // Mean and deviation of the selected values of MakeWholeArrayInput() under each test mask.
 constexpr std::array<GeneratedStatisticsGolden, 137> k_GeneratedStatisticsGoldens = {{
-    {DataType::boolean, 1, WholeArrayMask::None, 1.0F, 0.0F},
-    {DataType::boolean, 1, WholeArrayMask::Bool, 1.0F, 0.0F},
-    {DataType::boolean, 1, WholeArrayMask::UInt8, 1.0F, 0.0F},
-    {DataType::boolean, 7, WholeArrayMask::None, 0.428571433F, 0.494871646F},
-    {DataType::boolean, 7, WholeArrayMask::Bool, 0.400000006F, 0.489897937F},
-    {DataType::boolean, 7, WholeArrayMask::UInt8, 0.400000006F, 0.489897937F},
-    {DataType::boolean, 1000, WholeArrayMask::None, 0.433999985F, 0.49562487F},
-    {DataType::boolean, 1000, WholeArrayMask::Bool, 0.434782594F, 0.495728433F},
-    {DataType::boolean, 1000, WholeArrayMask::UInt8, 0.423333347F, 0.494087249F},
-    {DataType::boolean, 4099, WholeArrayMask::None, 0.422786057F, 0.494002044F},
-    {DataType::boolean, 4099, WholeArrayMask::Bool, 0.420051217F, 0.493566811F},
-    {DataType::boolean, 4099, WholeArrayMask::UInt8, 0.411382109F, 0.492084205F},
-    {DataType::int8, 1, WholeArrayMask::None, 2.0F, 0.0F},
-    {DataType::int8, 1, WholeArrayMask::Bool, 2.0F, 0.0F},
-    {DataType::int8, 1, WholeArrayMask::UInt8, 2.0F, 0.0F},
-    {DataType::int8, 7, WholeArrayMask::None, 13.0F, 76.2046127F},
-    {DataType::int8, 7, WholeArrayMask::Bool, 8.60000038F, 73.7417145F},
-    {DataType::int8, 7, WholeArrayMask::UInt8, -5.80000019F, 77.9933319F},
-    {DataType::int8, 1000, WholeArrayMask::None, 0.225999996F, 73.7974167F},
-    {DataType::int8, 1000, WholeArrayMask::Bool, -0.0659670159F, 73.9369583F},
-    {DataType::int8, 1000, WholeArrayMask::UInt8, 1.16833329F, 73.6189041F},
-    {DataType::int8, 4099, WholeArrayMask::None, 0.0483044647F, 74.9376907F},
-    {DataType::int8, 4099, WholeArrayMask::Bool, 0.218807176F, 74.4523163F},
-    {DataType::int8, 4099, WholeArrayMask::UInt8, -0.97235775F, 74.3604813F},
-    {DataType::uint8, 1, WholeArrayMask::None, 130.0F, 0.0F},
-    {DataType::uint8, 1, WholeArrayMask::Bool, 130.0F, 0.0F},
-    {DataType::uint8, 1, WholeArrayMask::UInt8, 130.0F, 0.0F},
-    {DataType::uint8, 7, WholeArrayMask::None, 141.0F, 76.2046127F},
-    {DataType::uint8, 7, WholeArrayMask::Bool, 136.600006F, 73.7417145F},
-    {DataType::uint8, 7, WholeArrayMask::UInt8, 122.199997F, 77.9933319F},
-    {DataType::uint8, 1000, WholeArrayMask::None, 128.225998F, 73.7974167F},
-    {DataType::uint8, 1000, WholeArrayMask::Bool, 127.934036F, 73.9369583F},
-    {DataType::uint8, 1000, WholeArrayMask::UInt8, 129.168335F, 73.6189041F},
-    {DataType::uint8, 4099, WholeArrayMask::None, 128.048309F, 74.9376907F},
-    {DataType::uint8, 4099, WholeArrayMask::Bool, 128.218811F, 74.4523163F},
-    {DataType::uint8, 4099, WholeArrayMask::UInt8, 127.027641F, 74.3604813F},
-    {DataType::int16, 1, WholeArrayMask::None, 682.0F, 0.0F},
-    {DataType::int16, 1, WholeArrayMask::Bool, 682.0F, 0.0F},
-    {DataType::int16, 1, WholeArrayMask::UInt8, 682.0F, 0.0F},
-    {DataType::int16, 7, WholeArrayMask::None, 3607.28564F, 19540.6855F},
-    {DataType::int16, 7, WholeArrayMask::Bool, 2456.6001F, 18882.1035F},
-    {DataType::int16, 7, WholeArrayMask::UInt8, -1229.80005F, 19970.2891F},
-    {DataType::int16, 1000, WholeArrayMask::None, 306.226013F, 18962.7168F},
-    {DataType::int16, 1000, WholeArrayMask::Bool, 231.358322F, 18996.2168F},
-    {DataType::int16, 1000, WholeArrayMask::UInt8, 549.70166F, 18913.9863F},
-    {DataType::int16, 4099, WholeArrayMask::None, 264.483521F, 19252.8418F},
-    {DataType::int16, 4099, WholeArrayMask::Bool, 308.744232F, 19128.457F},
-    {DataType::int16, 4099, WholeArrayMask::UInt8, 2.89756107F, 19103.6348F},
-    {DataType::uint16, 1, WholeArrayMask::None, 33450.0F, 0.0F},
-    {DataType::uint16, 1, WholeArrayMask::Bool, 33450.0F, 0.0F},
-    {DataType::uint16, 1, WholeArrayMask::UInt8, 33450.0F, 0.0F},
-    {DataType::uint16, 7, WholeArrayMask::None, 36375.2852F, 19540.6855F},
-    {DataType::uint16, 7, WholeArrayMask::Bool, 35224.6016F, 18882.1035F},
-    {DataType::uint16, 7, WholeArrayMask::UInt8, 31538.1992F, 19970.2891F},
-    {DataType::uint16, 1000, WholeArrayMask::None, 33074.2266F, 18962.7168F},
-    {DataType::uint16, 1000, WholeArrayMask::Bool, 32999.3594F, 18996.2168F},
-    {DataType::uint16, 1000, WholeArrayMask::UInt8, 33317.7031F, 18913.9863F},
-    {DataType::uint16, 4099, WholeArrayMask::None, 33032.4844F, 19252.8418F},
-    {DataType::uint16, 4099, WholeArrayMask::Bool, 33076.7461F, 19128.457F},
-    {DataType::uint16, 4099, WholeArrayMask::UInt8, 32770.8984F, 19103.6348F},
-    {DataType::int32, 1, WholeArrayMask::None, -341392480.0F, 0.0F},
-    {DataType::int32, 1, WholeArrayMask::Bool, -341392480.0F, 0.0F},
-    {DataType::int32, 1, WholeArrayMask::UInt8, -341392480.0F, 0.0F},
-    {DataType::int32, 7, WholeArrayMask::None, 1712907.25F, 459956192.0F},
-    {DataType::int32, 7, WholeArrayMask::Bool, -48687220.0F, 533999072.0F},
-    {DataType::int32, 7, WholeArrayMask::UInt8, -9150536.0F, 543604352.0F},
-    {DataType::int32, 1000, WholeArrayMask::None, 24489880.0F, 577042176.0F},
-    {DataType::int32, 1000, WholeArrayMask::Bool, 19347286.0F, 577915136.0F},
-    {DataType::int32, 1000, WholeArrayMask::UInt8, 17605096.0F, 580701760.0F},
-    {DataType::int32, 4099, WholeArrayMask::None, 22515360.0F, 573091712.0F},
-    {DataType::int32, 4099, WholeArrayMask::Bool, 22117342.0F, 573594752.0F},
-    {DataType::int32, 4099, WholeArrayMask::UInt8, 25861906.0F, 576373824.0F},
-    {DataType::uint32, 1, WholeArrayMask::None, 4.19860762e+09F, 0.0F},
-    {DataType::uint32, 1, WholeArrayMask::Bool, 4.19860762e+09F, 0.0F},
-    {DataType::uint32, 1, WholeArrayMask::UInt8, 4.19860762e+09F, 0.0F},
-    {DataType::uint32, 7, WholeArrayMask::None, 4.1931415e+09F, 53394324.0F},
-    {DataType::uint32, 7, WholeArrayMask::Bool, 4.17731277e+09F, 49117048.0F},
-    {DataType::uint32, 7, WholeArrayMask::UInt8, 4.17884954e+09F, 49394696.0F},
-    {DataType::uint32, 1000, WholeArrayMask::None, 4.1448e+09F, 83956408.0F},
-    {DataType::uint32, 1000, WholeArrayMask::Bool, 4.14321536e+09F, 85337680.0F},
-    {DataType::uint32, 1000, WholeArrayMask::UInt8, 4.14387174e+09F, 82750104.0F},
-    {DataType::uint32, 4099, WholeArrayMask::None, 4.14366208e+09F, 83613848.0F},
-    {DataType::uint32, 4099, WholeArrayMask::Bool, 4.14420659e+09F, 84225320.0F},
-    {DataType::uint32, 4099, WholeArrayMask::UInt8, 4.14228454e+09F, 82932960.0F},
-    {DataType::int64, 1, WholeArrayMask::None, -7.91583344e+14F, 0.0F},
-    {DataType::int64, 1, WholeArrayMask::Bool, -7.91583344e+14F, 0.0F},
-    {DataType::int64, 1, WholeArrayMask::UInt8, -7.91583344e+14F, 0.0F},
-    {DataType::int64, 7, WholeArrayMask::None, -6.83884287e+13F, 4.07239941e+14F},
-    {DataType::int64, 7, WholeArrayMask::Bool, -1.30029447e+14F, 4.60493341e+14F},
-    {DataType::int64, 7, WholeArrayMask::UInt8, -4.46386101e+13F, 4.76932697e+14F},
-    {DataType::int64, 1000, WholeArrayMask::None, 2.4737326e+12F, 5.90708864e+14F},
-    {DataType::int64, 1000, WholeArrayMask::Bool, 1.87514204e+13F, 5.84447607e+14F},
-    {DataType::int64, 1000, WholeArrayMask::UInt8, -2.91385246e+12F, 5.83710282e+14F},
-    {DataType::int64, 4099, WholeArrayMask::None, -1.33627629e+12F, 5.77429295e+14F},
-    {DataType::int64, 4099, WholeArrayMask::Bool, -3.96002394e+11F, 5.77573512e+14F},
-    {DataType::int64, 4099, WholeArrayMask::UInt8, 3.37153491e+12F, 5.76116041e+14F},
-    {DataType::uint64, 1, WholeArrayMask::None, 2.0841666e+14F, 0.0F},
-    {DataType::uint64, 1, WholeArrayMask::Bool, 2.0841666e+14F, 0.0F},
-    {DataType::uint64, 1, WholeArrayMask::UInt8, 2.0841666e+14F, 0.0F},
-    {DataType::uint64, 7, WholeArrayMask::None, 5.03040159e+14F, 2.80409254e+14F},
-    {DataType::uint64, 7, WholeArrayMask::Bool, 4.69970555e+14F, 2.27354748e+14F},
-    {DataType::uint64, 7, WholeArrayMask::UInt8, 3.553614e+14F, 1.76086361e+14F},
-    {DataType::uint64, 1000, WholeArrayMask::None, 4.94473746e+14F, 2.89443517e+14F},
-    {DataType::uint64, 1000, WholeArrayMask::Bool, 5.07507059e+14F, 2.89842009e+14F},
-    {DataType::uint64, 1000, WholeArrayMask::UInt8, 4.9708616e+14F, 2.91883864e+14F},
-    {DataType::uint64, 4099, WholeArrayMask::None, 4.95126279e+14F, 2.87999636e+14F},
-    {DataType::uint64, 4099, WholeArrayMask::Bool, 4.99055134e+14F, 2.8832394e+14F},
-    {DataType::uint64, 4099, WholeArrayMask::UInt8, 4.98899979e+14F, 2.88816519e+14F},
-    {DataType::float32, 1, WholeArrayMask::None, -61034.8555F, 0.0F},
-    {DataType::float32, 1, WholeArrayMask::Bool, -61034.8555F, 0.0F},
-    {DataType::float32, 1, WholeArrayMask::UInt8, -61034.8555F, 0.0F},
-    {DataType::float32, 7, WholeArrayMask::None, 3489.18335F, 77122.4766F},
-    {DataType::float32, 7, WholeArrayMask::Bool, -9825.34375F, 87424.2422F},
-    {DataType::float32, 7, WholeArrayMask::UInt8, -1370.51489F, 90638.0469F},
-    {DataType::float32, 1000, WholeArrayMask::None, 10691.876F, 84793.0547F},
-    {DataType::float32, 1000, WholeArrayMask::Bool, 11291.0215F, 84673.6719F},
-    {DataType::float32, 1000, WholeArrayMask::UInt8, 12846.1758F, 84588.3672F},
-    {DataType::float32, 4099, WholeArrayMask::None, 12438.4717F, 83262.8359F},
-    {DataType::float32, 4099, WholeArrayMask::Bool, 12555.8662F, 83336.8047F},
-    {DataType::float32, 4099, WholeArrayMask::UInt8, 11588.7568F, 83303.8203F},
-    {DataType::float64, 1, WholeArrayMask::None, -61034.8555F, 0.0F},
-    {DataType::float64, 1, WholeArrayMask::Bool, -61034.8555F, 0.0F},
-    {DataType::float64, 1, WholeArrayMask::UInt8, -61034.8555F, 0.0F},
-    {DataType::float64, 7, WholeArrayMask::None, 3489.18359F, 77122.4844F},
-    {DataType::float64, 7, WholeArrayMask::Bool, -9825.34277F, 87424.25F},
-    {DataType::float64, 7, WholeArrayMask::UInt8, -1370.51428F, 90638.0469F},
-    {DataType::float64, 1000, WholeArrayMask::None, 10691.876F, 84793.0547F},
-    {DataType::float64, 1000, WholeArrayMask::Bool, 11291.0215F, 84673.6719F},
-    {DataType::float64, 1000, WholeArrayMask::UInt8, 12846.1758F, 84588.3672F},
-    {DataType::float64, 4099, WholeArrayMask::None, 12438.4717F, 83262.8359F},
-    {DataType::float64, 4099, WholeArrayMask::Bool, 12555.8662F, 83336.8047F},
-    {DataType::float64, 4099, WholeArrayMask::UInt8, 11588.7568F, 83303.8203F},
-    {DataType::boolean, 200003, WholeArrayMask::None, 0.427273601F, 0.49468258F},
-    {DataType::uint16, 200003, WholeArrayMask::Bool, 32829.7383F, 19073.0215F},
-    {DataType::uint16, 200003, WholeArrayMask::UInt8, 32811.4453F, 19087.3457F},
-    {DataType::int32, 200003, WholeArrayMask::None, 78616.4766F, 576418304.0F},
-    {DataType::int32, 200003, WholeArrayMask::Bool, 1288596.75F, 575798720.0F},
+    {.type = DataType::boolean, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 1.0F, .standard_deviation = 0.0F},
+    {.type = DataType::boolean, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 1.0F, .standard_deviation = 0.0F},
+    {.type = DataType::boolean, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 1.0F, .standard_deviation = 0.0F},
+    {.type = DataType::boolean, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 0.428571433F, .standard_deviation = 0.494871646F},
+    {.type = DataType::boolean, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 0.400000006F, .standard_deviation = 0.489897937F},
+    {.type = DataType::boolean, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = 0.400000006F, .standard_deviation = 0.489897937F},
+    // NOLINTNEXTLINE(modernize-use-std-numbers) Generated statistical mean, not the mathematical constant log10(e).
+    {.type = DataType::boolean, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 0.433999985F, .standard_deviation = 0.49562487F},
+    // NOLINTNEXTLINE(modernize-use-std-numbers) Generated statistical mean, not the mathematical constant log10(e).
+    {.type = DataType::boolean, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 0.434782594F, .standard_deviation = 0.495728433F},
+    {.type = DataType::boolean, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 0.423333347F, .standard_deviation = 0.494087249F},
+    {.type = DataType::boolean, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 0.422786057F, .standard_deviation = 0.494002044F},
+    {.type = DataType::boolean, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 0.420051217F, .standard_deviation = 0.493566811F},
+    {.type = DataType::boolean, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 0.411382109F, .standard_deviation = 0.492084205F},
+    {.type = DataType::int8, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 2.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int8, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 2.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int8, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 2.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int8, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 13.0F, .standard_deviation = 76.2046127F},
+    {.type = DataType::int8, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 8.60000038F, .standard_deviation = 73.7417145F},
+    {.type = DataType::int8, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -5.80000019F, .standard_deviation = 77.9933319F},
+    {.type = DataType::int8, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 0.225999996F, .standard_deviation = 73.7974167F},
+    {.type = DataType::int8, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = -0.0659670159F, .standard_deviation = 73.9369583F},
+    {.type = DataType::int8, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 1.16833329F, .standard_deviation = 73.6189041F},
+    {.type = DataType::int8, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 0.0483044647F, .standard_deviation = 74.9376907F},
+    {.type = DataType::int8, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 0.218807176F, .standard_deviation = 74.4523163F},
+    {.type = DataType::int8, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = -0.97235775F, .standard_deviation = 74.3604813F},
+    {.type = DataType::uint8, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 130.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint8, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 130.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint8, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 130.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint8, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 141.0F, .standard_deviation = 76.2046127F},
+    {.type = DataType::uint8, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 136.600006F, .standard_deviation = 73.7417145F},
+    {.type = DataType::uint8, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = 122.199997F, .standard_deviation = 77.9933319F},
+    {.type = DataType::uint8, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 128.225998F, .standard_deviation = 73.7974167F},
+    {.type = DataType::uint8, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 127.934036F, .standard_deviation = 73.9369583F},
+    {.type = DataType::uint8, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 129.168335F, .standard_deviation = 73.6189041F},
+    {.type = DataType::uint8, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 128.048309F, .standard_deviation = 74.9376907F},
+    {.type = DataType::uint8, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 128.218811F, .standard_deviation = 74.4523163F},
+    {.type = DataType::uint8, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 127.027641F, .standard_deviation = 74.3604813F},
+    {.type = DataType::int16, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 682.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int16, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 682.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int16, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 682.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int16, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 3607.28564F, .standard_deviation = 19540.6855F},
+    {.type = DataType::int16, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 2456.6001F, .standard_deviation = 18882.1035F},
+    {.type = DataType::int16, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -1229.80005F, .standard_deviation = 19970.2891F},
+    {.type = DataType::int16, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 306.226013F, .standard_deviation = 18962.7168F},
+    {.type = DataType::int16, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 231.358322F, .standard_deviation = 18996.2168F},
+    {.type = DataType::int16, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 549.70166F, .standard_deviation = 18913.9863F},
+    {.type = DataType::int16, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 264.483521F, .standard_deviation = 19252.8418F},
+    {.type = DataType::int16, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 308.744232F, .standard_deviation = 19128.457F},
+    {.type = DataType::int16, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 2.89756107F, .standard_deviation = 19103.6348F},
+    {.type = DataType::uint16, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 33450.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint16, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 33450.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint16, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 33450.0F, .standard_deviation = 0.0F},
+    {.type = DataType::uint16, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 36375.2852F, .standard_deviation = 19540.6855F},
+    {.type = DataType::uint16, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 35224.6016F, .standard_deviation = 18882.1035F},
+    {.type = DataType::uint16, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = 31538.1992F, .standard_deviation = 19970.2891F},
+    {.type = DataType::uint16, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 33074.2266F, .standard_deviation = 18962.7168F},
+    {.type = DataType::uint16, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 32999.3594F, .standard_deviation = 18996.2168F},
+    {.type = DataType::uint16, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 33317.7031F, .standard_deviation = 18913.9863F},
+    {.type = DataType::uint16, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 33032.4844F, .standard_deviation = 19252.8418F},
+    {.type = DataType::uint16, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 33076.7461F, .standard_deviation = 19128.457F},
+    {.type = DataType::uint16, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 32770.8984F, .standard_deviation = 19103.6348F},
+    {.type = DataType::int32, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = -341392480.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int32, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = -341392480.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int32, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = -341392480.0F, .standard_deviation = 0.0F},
+    {.type = DataType::int32, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 1712907.25F, .standard_deviation = 459956192.0F},
+    {.type = DataType::int32, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = -48687220.0F, .standard_deviation = 533999072.0F},
+    {.type = DataType::int32, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -9150536.0F, .standard_deviation = 543604352.0F},
+    {.type = DataType::int32, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 24489880.0F, .standard_deviation = 577042176.0F},
+    {.type = DataType::int32, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 19347286.0F, .standard_deviation = 577915136.0F},
+    {.type = DataType::int32, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 17605096.0F, .standard_deviation = 580701760.0F},
+    {.type = DataType::int32, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 22515360.0F, .standard_deviation = 573091712.0F},
+    {.type = DataType::int32, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 22117342.0F, .standard_deviation = 573594752.0F},
+    {.type = DataType::int32, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 25861906.0F, .standard_deviation = 576373824.0F},
+    {.type = DataType::uint32, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 4.19860762e+09F, .standard_deviation = 0.0F},
+    {.type = DataType::uint32, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 4.19860762e+09F, .standard_deviation = 0.0F},
+    {.type = DataType::uint32, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 4.19860762e+09F, .standard_deviation = 0.0F},
+    {.type = DataType::uint32, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 4.1931415e+09F, .standard_deviation = 53394324.0F},
+    {.type = DataType::uint32, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 4.17731277e+09F, .standard_deviation = 49117048.0F},
+    {.type = DataType::uint32, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = 4.17884954e+09F, .standard_deviation = 49394696.0F},
+    {.type = DataType::uint32, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 4.1448e+09F, .standard_deviation = 83956408.0F},
+    {.type = DataType::uint32, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 4.14321536e+09F, .standard_deviation = 85337680.0F},
+    {.type = DataType::uint32, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 4.14387174e+09F, .standard_deviation = 82750104.0F},
+    {.type = DataType::uint32, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 4.14366208e+09F, .standard_deviation = 83613848.0F},
+    {.type = DataType::uint32, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 4.14420659e+09F, .standard_deviation = 84225320.0F},
+    {.type = DataType::uint32, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 4.14228454e+09F, .standard_deviation = 82932960.0F},
+    {.type = DataType::int64, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = -7.91583344e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::int64, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = -7.91583344e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::int64, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = -7.91583344e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::int64, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = -6.83884287e+13F, .standard_deviation = 4.07239941e+14F},
+    {.type = DataType::int64, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = -1.30029447e+14F, .standard_deviation = 4.60493341e+14F},
+    {.type = DataType::int64, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -4.46386101e+13F, .standard_deviation = 4.76932697e+14F},
+    {.type = DataType::int64, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 2.4737326e+12F, .standard_deviation = 5.90708864e+14F},
+    {.type = DataType::int64, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 1.87514204e+13F, .standard_deviation = 5.84447607e+14F},
+    {.type = DataType::int64, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = -2.91385246e+12F, .standard_deviation = 5.83710282e+14F},
+    {.type = DataType::int64, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = -1.33627629e+12F, .standard_deviation = 5.77429295e+14F},
+    {.type = DataType::int64, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = -3.96002394e+11F, .standard_deviation = 5.77573512e+14F},
+    {.type = DataType::int64, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 3.37153491e+12F, .standard_deviation = 5.76116041e+14F},
+    {.type = DataType::uint64, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = 2.0841666e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::uint64, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = 2.0841666e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::uint64, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = 2.0841666e+14F, .standard_deviation = 0.0F},
+    {.type = DataType::uint64, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 5.03040159e+14F, .standard_deviation = 2.80409254e+14F},
+    {.type = DataType::uint64, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = 4.69970555e+14F, .standard_deviation = 2.27354748e+14F},
+    {.type = DataType::uint64, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = 3.553614e+14F, .standard_deviation = 1.76086361e+14F},
+    {.type = DataType::uint64, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 4.94473746e+14F, .standard_deviation = 2.89443517e+14F},
+    {.type = DataType::uint64, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 5.07507059e+14F, .standard_deviation = 2.89842009e+14F},
+    {.type = DataType::uint64, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 4.9708616e+14F, .standard_deviation = 2.91883864e+14F},
+    {.type = DataType::uint64, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 4.95126279e+14F, .standard_deviation = 2.87999636e+14F},
+    {.type = DataType::uint64, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 4.99055134e+14F, .standard_deviation = 2.8832394e+14F},
+    {.type = DataType::uint64, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 4.98899979e+14F, .standard_deviation = 2.88816519e+14F},
+    {.type = DataType::float32, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float32, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float32, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float32, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 3489.18335F, .standard_deviation = 77122.4766F},
+    {.type = DataType::float32, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = -9825.34375F, .standard_deviation = 87424.2422F},
+    {.type = DataType::float32, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -1370.51489F, .standard_deviation = 90638.0469F},
+    {.type = DataType::float32, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 10691.876F, .standard_deviation = 84793.0547F},
+    {.type = DataType::float32, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 11291.0215F, .standard_deviation = 84673.6719F},
+    {.type = DataType::float32, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 12846.1758F, .standard_deviation = 84588.3672F},
+    {.type = DataType::float32, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 12438.4717F, .standard_deviation = 83262.8359F},
+    {.type = DataType::float32, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 12555.8662F, .standard_deviation = 83336.8047F},
+    {.type = DataType::float32, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 11588.7568F, .standard_deviation = 83303.8203F},
+    {.type = DataType::float64, .tuple_count = 1, .mask = WholeArrayMask::None, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float64, .tuple_count = 1, .mask = WholeArrayMask::Bool, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float64, .tuple_count = 1, .mask = WholeArrayMask::UInt8, .mean = -61034.8555F, .standard_deviation = 0.0F},
+    {.type = DataType::float64, .tuple_count = 7, .mask = WholeArrayMask::None, .mean = 3489.18359F, .standard_deviation = 77122.4844F},
+    {.type = DataType::float64, .tuple_count = 7, .mask = WholeArrayMask::Bool, .mean = -9825.34277F, .standard_deviation = 87424.25F},
+    {.type = DataType::float64, .tuple_count = 7, .mask = WholeArrayMask::UInt8, .mean = -1370.51428F, .standard_deviation = 90638.0469F},
+    {.type = DataType::float64, .tuple_count = 1000, .mask = WholeArrayMask::None, .mean = 10691.876F, .standard_deviation = 84793.0547F},
+    {.type = DataType::float64, .tuple_count = 1000, .mask = WholeArrayMask::Bool, .mean = 11291.0215F, .standard_deviation = 84673.6719F},
+    {.type = DataType::float64, .tuple_count = 1000, .mask = WholeArrayMask::UInt8, .mean = 12846.1758F, .standard_deviation = 84588.3672F},
+    {.type = DataType::float64, .tuple_count = 4099, .mask = WholeArrayMask::None, .mean = 12438.4717F, .standard_deviation = 83262.8359F},
+    {.type = DataType::float64, .tuple_count = 4099, .mask = WholeArrayMask::Bool, .mean = 12555.8662F, .standard_deviation = 83336.8047F},
+    {.type = DataType::float64, .tuple_count = 4099, .mask = WholeArrayMask::UInt8, .mean = 11588.7568F, .standard_deviation = 83303.8203F},
+    {.type = DataType::boolean, .tuple_count = 200003, .mask = WholeArrayMask::None, .mean = 0.427273601F, .standard_deviation = 0.49468258F},
+    {.type = DataType::uint16, .tuple_count = 200003, .mask = WholeArrayMask::Bool, .mean = 32829.7383F, .standard_deviation = 19073.0215F},
+    {.type = DataType::uint16, .tuple_count = 200003, .mask = WholeArrayMask::UInt8, .mean = 32811.4453F, .standard_deviation = 19087.3457F},
+    {.type = DataType::int32, .tuple_count = 200003, .mask = WholeArrayMask::None, .mean = 78616.4766F, .standard_deviation = 576418304.0F},
+    {.type = DataType::int32, .tuple_count = 200003, .mask = WholeArrayMask::Bool, .mean = 1288596.75F, .standard_deviation = 575798720.0F},
 }};
 // clang-format on
 // END GENERATED BY GenerateStatisticsGoldenValues.py
@@ -1725,11 +1727,11 @@ constexpr std::array<GeneratedStatisticsGolden, 137> k_GeneratedStatisticsGolden
 template <typename T>
 GeneratedStatisticsGolden FindGeneratedGolden(usize tupleCount, WholeArrayMask maskKind)
 {
-  const auto iter = std::ranges::find_if(k_GeneratedStatisticsGoldens, [tupleCount, maskKind](const GeneratedStatisticsGolden& golden) {
+  const auto iterPtr = std::ranges::find_if(k_GeneratedStatisticsGoldens, [tupleCount, maskKind](const GeneratedStatisticsGolden& golden) {
     return golden.type == GetDataType<T>() && golden.tuple_count == tupleCount && golden.mask == maskKind;
   });
-  REQUIRE(iter != k_GeneratedStatisticsGoldens.cend());
-  return *iter;
+  REQUIRE(iterPtr != k_GeneratedStatisticsGoldens.cend());
+  return *iterPtr;
 }
 
 /**
@@ -2186,7 +2188,11 @@ void RunHistogramOracleCases(unit_test::AlgorithmTestScenario scanlineScenario)
       const WholeArrayResult<T> actual = RunWholeArrayCase<T>(execute, values, maskKind, true);
       RequireHistogramResultMatchesOracle(values, maskKind, actual, GeneratedGoldenMean<T>(tupleCount, maskKind));
 
-      const usize maskBytes = maskKind == WholeArrayMask::None ? 0 : (maskKind == WholeArrayMask::Bool ? sizeof(bool) : sizeof(uint8));
+      usize maskBytes = 0;
+      if(maskKind != WholeArrayMask::None)
+      {
+        maskBytes = maskKind == WholeArrayMask::Bool ? sizeof(bool) : sizeof(uint8);
+      }
       const ComputeArrayStatisticsScanWitness witness = GetComputeArrayStatisticsScanWitnessForTesting();
       REQUIRE(witness.histogram_pages == ExpectedReductionPages(tupleCount, sizeof(T) + maskBytes));
       REQUIRE(witness.moment_pages == 0);
@@ -2214,7 +2220,11 @@ void RunTwoPassOracleCases(unit_test::AlgorithmTestScenario scanlineScenario)
       const WholeArrayResult<T> actual = RunWholeArrayCase<T>(execute, values, maskKind, false);
       RequireTwoPassResultMatchesOracle(values, maskKind, actual, GeneratedGoldenMean<T>(tupleCount, maskKind));
 
-      const usize maskBytes = maskKind == WholeArrayMask::None ? 0 : (maskKind == WholeArrayMask::Bool ? sizeof(bool) : sizeof(uint8));
+      usize maskBytes = 0;
+      if(maskKind != WholeArrayMask::None)
+      {
+        maskBytes = maskKind == WholeArrayMask::Bool ? sizeof(bool) : sizeof(uint8);
+      }
       const usize expectedPages = ExpectedReductionPages(tupleCount, sizeof(T) + maskBytes);
       const ComputeArrayStatisticsScanWitness witness = GetComputeArrayStatisticsScanWitnessForTesting();
       REQUIRE(witness.histogram_pages == 0);
@@ -2526,7 +2536,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: exact outputs pre
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: fixed block cancellation and resident zero grant", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
   Application::GetOrCreateInstance();
-  constexpr usize k_Block = 1024 * 1024 / sizeof(float32);
+  constexpr usize k_Block = usize{1024} * 1024 / sizeof(float32);
   std::vector<float32> values(k_Block + 2, 0);
   values[k_Block - 1] = 0x1p60F;
   values[k_Block] = -0x1p60F;
@@ -2773,7 +2783,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: small grants run every pha
       RequireBitIdentical(*reference, actual);
       const auto witness = GetComputeArrayStatisticsScanWitnessForTesting();
       CHECK(witness.largest_standardize_piece > 0);
-      CHECK(witness.largest_standardize_piece <= 1024 * 1024 / standardizeTupleBytes);
+      CHECK(witness.largest_standardize_piece <= usize{1024} * 1024 / standardizeTupleBytes);
       CHECK(budget.reservedWorkingMemoryBytes() == initial);
     }
   };
@@ -2782,20 +2792,20 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: small grants run every pha
     // UInt8: the histogram phase has the smallest minimum, two histograms of 256 counters, 256 mode bytes and one
     // block of 300,000 values. The Standardize fallback piece of 209,715 tuples is smaller than that block.
     constexpr usize k_Count = 300000;
-    compare(MakeWholeArrayInput<uint8>(k_Count), WholeArrayMask::None, 2 * 256 * sizeof(uint64) + 256 + k_Count, sizeof(uint8) + sizeof(float32));
+    compare(MakeWholeArrayInput<uint8>(k_Count), WholeArrayMask::None, usize{2} * 256 * sizeof(uint64) + 256 + k_Count, sizeof(uint8) + sizeof(float32));
   }
   {
     // UInt16 with a mask on disk: two histograms of 65,536 counters, the mode bytes and one masked block of
     // 524,288 tuples, 2.625 MiB, the largest fallback of the statistics engines.
-    constexpr usize k_Block = 1024 * 1024 / sizeof(uint16);
-    compare(MakeWholeArrayInput<uint16>(600000), WholeArrayMask::UInt8, 2 * 65536 * sizeof(uint64) + 65536 * sizeof(uint16) + k_Block * (sizeof(uint16) + sizeof(uint8)),
+    constexpr usize k_Block = usize{1024} * 1024 / sizeof(uint16);
+    compare(MakeWholeArrayInput<uint16>(600000), WholeArrayMask::UInt8, usize{2} * 65536 * sizeof(uint64) + 65536 * sizeof(uint16) + k_Block * (sizeof(uint16) + sizeof(uint8)),
             sizeof(uint16) + sizeof(uint8) + sizeof(float32));
   }
   {
     // Int64 with a mask, order statistics over several order pages, deviation and Standardize. The moments phase
     // needs one masked block and one block partial: count, minimum, maximum and a two-word sum, 40 bytes. The order
     // pass needs one page of 65,536 tuples, with sort records when an external sort is available.
-    constexpr usize k_Block = 1024 * 1024 / sizeof(int64);
+    constexpr usize k_Block = usize{1024} * 1024 / sizeof(int64);
     const uint64 moments = k_Block * (sizeof(int64) + sizeof(uint8)) + 40;
     const uint64 recordBytes = data_store_utilities::GetIOCollection().hasExternalSortCapability() ? sizeof(int32) + sizeof(int64) + sizeof(uint64) : 0;
     const uint64 order = 65536 * (sizeof(int64) + sizeof(uint8) + recordBytes);
@@ -2944,7 +2954,7 @@ void CheckInterruptedScan(bool fail, unit_test::AlgorithmTestScope* scopePtr)
   const auto before = budget.reservedWorkingMemoryBytes();
   const auto run = [&] { return ComputeArrayStatistics(data, handler, cancel, &input)(); };
   Result<> result;
-  if(scopePtr)
+  if(scopePtr != nullptr)
   {
     result = scopePtr->execute(run);
     CHECK(store->reserved == before);
