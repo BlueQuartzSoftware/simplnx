@@ -303,18 +303,28 @@ void RunCompactNumericStatistics(unit_test::AlgorithmTestScope& scope)
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Statistics", "Length"})));
   REQUIRE(dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Statistics", "Length"}))[0] == 4);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({"Statistics", "Minimum"})));
   REQUIRE(dataStructure.getDataRefAs<DataArray<T>>(DataPath({"Statistics", "Minimum"}))[0] == static_cast<T>(1));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(DataPath({"Statistics", "Maximum"})));
   REQUIRE(dataStructure.getDataRefAs<DataArray<T>>(DataPath({"Statistics", "Maximum"}))[0] == static_cast<T>(5));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Summation"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Summation"}))[0] == Approx(10.0F));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Mean"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Mean"}))[0] == Approx(2.5F));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Median"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Median"}))[0] == Approx(2.0F));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"}))[0] == Approx(1.5F));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Statistics", "NumUniqueValues"})));
   REQUIRE(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Statistics", "NumUniqueValues"}))[0] == 3);
   if constexpr(std::is_integral_v<T> && !std::is_same_v<T, bool>)
   {
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(DataPath({"Statistics", "Mode"})));
     REQUIRE(dataStructure.getDataRefAs<NeighborList<T>>(DataPath({"Statistics", "Mode"})).getList(0) == std::vector<T>{static_cast<T>(2)});
   }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 template <>
@@ -342,14 +352,23 @@ void RunCompactNumericStatistics<bool>(unit_test::AlgorithmTestScope& scope)
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Statistics", "Length"})));
   REQUIRE(dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({"Statistics", "Length"}))[0] == 4);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(DataPath({"Statistics", "Minimum"})));
   REQUIRE_FALSE(dataStructure.getDataRefAs<BoolArrayType>(DataPath({"Statistics", "Minimum"}))[0]);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(DataPath({"Statistics", "Maximum"})));
   REQUIRE(dataStructure.getDataRefAs<BoolArrayType>(DataPath({"Statistics", "Maximum"}))[0]);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Summation"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Summation"}))[0] == 3.0F);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Mean"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Mean"}))[0] == 0.75F);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Median"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "Median"}))[0] == 1.0F);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"})));
   REQUIRE(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"}))[0] == Approx(0.4330127F));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Statistics", "NumUniqueValues"})));
   REQUIRE(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Statistics", "NumUniqueValues"}))[0] == 2);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 struct StatisticsParityResult
@@ -412,6 +431,7 @@ StatisticsParityResult RunStatisticsParityCase(unit_test::AlgorithmTestScope& sc
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataPath statisticsPath({"Statistics"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length")));
   const usize groupCount = dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length")).getNumberOfTuples();
   StatisticsParityResult result;
   result.length.resize(groupCount);
@@ -424,28 +444,38 @@ StatisticsParityResult RunStatisticsParityCase(unit_test::AlgorithmTestScope& sc
   result.unique.resize(groupCount);
   result.modes.resize(groupCount);
   result.standardized.resize(k_TupleCount);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length")));
   auto lengthReadResult = dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length")).getDataStoreRef().copyIntoBuffer(0, result.length);
   SIMPLNX_RESULT_REQUIRE_VALID(lengthReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("Minimum")));
   auto minimumReadResult = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("Minimum")).getDataStoreRef().copyIntoBuffer(0, result.minimum);
   SIMPLNX_RESULT_REQUIRE_VALID(minimumReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("Maximum")));
   auto maximumReadResult = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("Maximum")).getDataStoreRef().copyIntoBuffer(0, result.maximum);
   SIMPLNX_RESULT_REQUIRE_VALID(maximumReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Mean")));
   auto meanReadResult = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Mean")).getDataStoreRef().copyIntoBuffer(0, result.mean);
   SIMPLNX_RESULT_REQUIRE_VALID(meanReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Median")));
   auto medianReadResult = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Median")).getDataStoreRef().copyIntoBuffer(0, result.median);
   SIMPLNX_RESULT_REQUIRE_VALID(medianReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("StandardDeviation")));
   auto standardDeviationReadResult = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("StandardDeviation")).getDataStoreRef().copyIntoBuffer(0, result.standard_deviation);
   SIMPLNX_RESULT_REQUIRE_VALID(standardDeviationReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Summation")));
   auto summationReadResult = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Summation")).getDataStoreRef().copyIntoBuffer(0, result.summation);
   SIMPLNX_RESULT_REQUIRE_VALID(summationReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("NumUniqueValues")));
   auto numUniqueValuesReadResult = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("NumUniqueValues")).getDataStoreRef().copyIntoBuffer(0, result.unique);
   SIMPLNX_RESULT_REQUIRE_VALID(numUniqueValuesReadResult);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"})));
   auto standardizedReadResult = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"})).getDataStoreRef().copyIntoBuffer(0, result.standardized);
   SIMPLNX_RESULT_REQUIRE_VALID(standardizedReadResult);
   if(computeByIndex)
   {
     result.feature_has_data.resize(groupCount);
     auto featureHasData = std::make_unique<bool[]>(groupCount);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(statisticsPath.createChildPath("FeatureHasData")));
     auto featureHasDataReadResult =
         dataStructure.getDataRefAs<BoolArrayType>(statisticsPath.createChildPath("FeatureHasData")).getDataStoreRef().copyIntoBuffer(0, nonstd::span<bool>(featureHasData.get(), groupCount));
     SIMPLNX_RESULT_REQUIRE_VALID(featureHasDataReadResult);
@@ -454,11 +484,13 @@ StatisticsParityResult RunStatisticsParityCase(unit_test::AlgorithmTestScope& sc
       result.feature_has_data[group] = featureHasData[group] ? 1 : 0;
     }
   }
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(statisticsPath.createChildPath("Mode")));
   const auto& mode = dataStructure.getDataRefAs<NeighborList<int32>>(statisticsPath.createChildPath("Mode"));
   for(usize group = 0; group < groupCount; ++group)
   {
     result.modes[group] = mode.getList(static_cast<int32>(group));
   }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
   return result;
 }
 } // namespace
@@ -1909,25 +1941,25 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
 
   const DataPath statisticsPath({"Statistics"});
   WholeArrayResult<T> result;
-  result.length = dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length"))[0];
-  result.minimum = dataStructure.getDataRefAs<DataArray<T>>(statisticsPath.createChildPath("Minimum"))[0];
-  result.maximum = dataStructure.getDataRefAs<DataArray<T>>(statisticsPath.createChildPath("Maximum"))[0];
-  result.mean = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Mean"))[0];
-  result.standard_deviation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("StandardDeviation"))[0];
-  result.summation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Summation"))[0];
+  REQUIRE_NOTHROW(result.length = dataStructure.getDataRefAs<UInt64ArrayType>(statisticsPath.createChildPath("Length"))[0]);
+  REQUIRE_NOTHROW(result.minimum = dataStructure.getDataRefAs<DataArray<T>>(statisticsPath.createChildPath("Minimum"))[0]);
+  REQUIRE_NOTHROW(result.maximum = dataStructure.getDataRefAs<DataArray<T>>(statisticsPath.createChildPath("Maximum"))[0]);
+  REQUIRE_NOTHROW(result.mean = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Mean"))[0]);
+  REQUIRE_NOTHROW(result.standard_deviation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("StandardDeviation"))[0]);
+  REQUIRE_NOTHROW(result.summation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Summation"))[0]);
   if(orderStatistics && requests[0])
   {
-    result.median = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Median"))[0];
+    REQUIRE_NOTHROW(result.median = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Median"))[0]);
   }
   if(orderStatistics && requests[1])
   {
-    result.unique = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("NumUniqueValues"))[0];
+    REQUIRE_NOTHROW(result.unique = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("NumUniqueValues"))[0]);
   }
   if constexpr(k_SupportsMode)
   {
     if(orderStatistics && requests[2])
     {
-      result.modes = dataStructure.getDataRefAs<NeighborList<T>>(statisticsPath.createChildPath("Mode")).getList(0);
+      REQUIRE_NOTHROW(result.modes = dataStructure.getDataRefAs<NeighborList<T>>(statisticsPath.createChildPath("Mode")).getList(0));
     }
   }
   if(preferenceStores)
@@ -1937,8 +1969,10 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
     REQUIRE(outputPtr->getDataStoreRef().getStoreType() == IDataStore::StoreType::OutOfCore);
   }
   result.standardized.resize(values.size());
-  auto standardizedReadResult = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"})).getDataStoreRef().copyIntoBuffer(0, result.standardized);
+  Result<> standardizedReadResult;
+  REQUIRE_NOTHROW(standardizedReadResult = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"})).getDataStoreRef().copyIntoBuffer(0, result.standardized));
   SIMPLNX_RESULT_REQUIRE_VALID(standardizedReadResult);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
   return result;
 }
 
@@ -2282,7 +2316,9 @@ WholeArrayResult<T> RunScanlineWithLimits(unit_test::AlgorithmTestScenario scanl
   const ScanSeamScope seams(pageBytes, k_SeamBlockTuples);
   unit_test::AlgorithmTestScope scope(scanlineScenario);
   const auto execute = [&scope](ComputeArrayStatisticsFilter& filter, DataStructure& dataStructure, const Arguments& args) { return scope.executeFilter(filter, dataStructure, args); };
-  return RunWholeArrayCase<T>(execute, values, WholeArrayMask::Bool, orderStatistics);
+  auto result = RunWholeArrayCase<T>(execute, values, WholeArrayMask::Bool, orderStatistics);
+  REQUIRE(GetComputeArrayStatisticsScanWitnessForTesting().has_statistics);
+  return result;
 }
 
 /**
@@ -2652,12 +2688,15 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines do not
   const auto compareType = [&scanlineScenario](auto typeTag, bool orderStatistics) {
     using T = decltype(typeTag);
     CAPTURE(std::string(DataTypeToString(GetDataType<T>()).view()));
-    const std::vector<T> values = MakeWholeArrayInput<T>(20011);
-    const WholeArrayResult<T> serial = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, k_SeamPageBytes, k_SerialLimit);
-    const WholeArrayResult<T> parallel = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, k_SeamPageBytes, 0);
+    // This count leaves at least four blocks in the last page for both page budgets.
+    const std::vector<T> values = MakeWholeArrayInput<T>(20480);
+    // Include the standardized output so every phase can dispatch at least four blocks per full page.
+    constexpr usize k_PageBytes = 4 * k_SeamBlockTuples * (sizeof(T) + sizeof(bool) + sizeof(float32));
+    const WholeArrayResult<T> serial = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, k_PageBytes, k_SerialLimit);
+    const WholeArrayResult<T> parallel = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, k_PageBytes, 0);
     RequireBitIdentical(serial, parallel);
     // A four-times larger page keeps the same global block grid.
-    const WholeArrayResult<T> largerPages = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, 4 * k_SeamPageBytes, 0);
+    const WholeArrayResult<T> largerPages = RunScanlineWithLimits<T>(*scanlineScenario, values, orderStatistics, 4 * k_PageBytes, 0);
     RequireBitIdentical(serial, largerPages);
   };
   compareType(uint16{}, true);
@@ -3484,6 +3523,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array deviation-pass
   const ComputeArrayStatisticsScanWitness witness = GetComputeArrayStatisticsScanWitnessForTesting();
   REQUIRE(witness.moment_pages == pagesPerPass);
   REQUIRE(witness.deviation_pages == 0);
+  REQUIRE_FALSE(witness.has_statistics);
   REQUIRE((*lengthPtr)[0] == 94);
   REQUIRE((*deviationPtr)[0] == 95.0F);
 }

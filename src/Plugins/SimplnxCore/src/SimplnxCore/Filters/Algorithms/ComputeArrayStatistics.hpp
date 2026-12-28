@@ -160,6 +160,7 @@ struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness
   usize deviation_pages = 0;           ///< Pages reduced into squared-difference partials.
   usize standardize_pages = 0;         ///< Pages transformed into standardized values.
   usize largest_standardize_piece = 0; ///< Most tuples in one standardization piece.
+  bool has_statistics = false;         ///< The last reduction returned complete statistics rather than cancellation or failure.
 };
 
 /**

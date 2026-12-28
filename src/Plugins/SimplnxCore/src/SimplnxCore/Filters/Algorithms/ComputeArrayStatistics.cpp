@@ -1766,29 +1766,23 @@ template <typename T>
 Result<> WriteScalarStatisticsOutputs(DataStructure& dataStructure, const ComputeArrayStatisticsInputValues& inputValues, const ScalarStatisticsValues<T>& values, const std::atomic_bool& shouldCancel)
 {
   const usize count = values.group_count;
-  const std::array<std::function<Result<>()>, 8> writes = {
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_length, inputValues.length_array_name, values.lengths, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_min, inputValues.minimum_array_name, values.minimums, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_max, inputValues.maximum_array_name, values.maximums, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_mean, inputValues.mean_array_name, values.means, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_median, inputValues.median_array_name, values.medians, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_std_deviation, inputValues.std_deviation_array_name, values.standard_deviations, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_summation, inputValues.summation_array_name, values.summations, count); },
-      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_num_unique_values, inputValues.num_unique_values_name, values.unique_counts, count); },
+  // Skips each later write once the run is cancelled or a write fails.
+  Result<> writeResult;
+  const auto write = [&](bool requested, const DataPath& arrayPath, const auto* outputValues) {
+    if(writeResult.valid() && !shouldCancel)
+    {
+      writeResult = WriteRequestedStatisticsOutput(dataStructure, requested, arrayPath, outputValues, count);
+    }
   };
-  for(const auto& write : writes)
-  {
-    if(shouldCancel)
-    {
-      return {};
-    }
-    Result<> writeResult = write();
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  return {};
+  write(inputValues.find_length, inputValues.length_array_name, values.lengths);
+  write(inputValues.find_min, inputValues.minimum_array_name, values.minimums);
+  write(inputValues.find_max, inputValues.maximum_array_name, values.maximums);
+  write(inputValues.find_mean, inputValues.mean_array_name, values.means);
+  write(inputValues.find_median, inputValues.median_array_name, values.medians);
+  write(inputValues.find_std_deviation, inputValues.std_deviation_array_name, values.standard_deviations);
+  write(inputValues.find_summation, inputValues.summation_array_name, values.summations);
+  write(inputValues.find_num_unique_values, inputValues.num_unique_values_name, values.unique_counts);
+  return writeResult;
 }
 
 /**
@@ -1864,6 +1858,8 @@ std::atomic<usize> GDeviationPages{0}; // Parallel squared-difference page dispa
 std::atomic<usize> GStandardizePages{0}; // Parallel standardization page dispatches.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness records the largest standardization piece.
 std::atomic<usize> GLargestStandardizePiece{0}; // Most tuples in one standardization piece.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The test witness observes the last reduction result.
+std::atomic_bool GHasStatistics{false};
 #endif
 
 /**
@@ -2466,16 +2462,21 @@ WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram,
  * @param shouldCancel Checked between pages and before each block.
  * @param reservation Covers the counters, input buffers and any mode ties until publication.
  * @param throttle Reports completed pages on the calling thread.
- * @return Statistics or a memory or transfer error. A cancelled scan has no usable result.
+ * @return Complete statistics, std::nullopt on cancellation, or a memory or transfer error.
  */
 template <typename T, typename MaskT>
-Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
-                                                           const std::atomic_bool& shouldCancel, ReservationType& reservation, ThrottledMessageHandler& throttle)
+Result<std::optional<WholeArrayStatistics<T>>> ComputeHistogramStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore,
+                                                                          const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, ReservationType& reservation,
+                                                                          ThrottledMessageHandler& throttle)
 {
   const usize tupleCount = inputStore.getNumberOfTuples();
-  if(tupleCount == 0 || shouldCancel)
+  if(shouldCancel)
   {
-    return {WholeArrayStatistics<T>{}};
+    return {std::optional<WholeArrayStatistics<T>>{std::nullopt}};
+  }
+  if(tupleCount == 0)
+  {
+    return {std::optional<WholeArrayStatistics<T>>{WholeArrayStatistics<T>{}}};
   }
   constexpr usize k_Bins = k_HistogramBins<T>;
   const ReductionPagePlan plan = PlanReductionPages(reservation, inputStore, maskStore, nullptr, {.histogram = k_Bins * sizeof(uint64), .modes = inputValues.find_mode ? k_Bins * sizeof(T) : 0});
@@ -2490,17 +2491,17 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
   {
     if(shouldCancel)
     {
-      return ConvertResultTo(std::move(diagnostics), WholeArrayStatistics<T>{});
+      return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::nullopt});
     }
     const usize count = std::min(plan.page_tuples, tupleCount - offset);
     diagnostics = MergeResults(std::move(diagnostics), reader.read(offset, count));
     if(diagnostics.invalid())
     {
-      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(diagnostics));
+      return ConvertInvalidResult<std::optional<WholeArrayStatistics<T>>>(std::move(diagnostics));
     }
     if(shouldCancel)
     {
-      return ConvertResultTo(std::move(diagnostics), WholeArrayStatistics<T>{});
+      return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::nullopt});
     }
     const usize blockCount = (count + plan.block_tuples - 1) / plan.block_tuples;
     const usize slots = std::min(plan.histogram_slots, blockCount);
@@ -2521,7 +2522,7 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
   throttle.flush();
   if(shouldCancel)
   {
-    return ConvertResultTo(std::move(diagnostics), WholeArrayStatistics<T>{});
+    return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::nullopt});
   }
 
   std::vector<uint64> merged(k_Bins, 0);
@@ -2532,7 +2533,7 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
       merged[bin] += histograms[slot * k_Bins + bin];
     }
   }
-  return ConvertResultTo(std::move(diagnostics), SummarizeHistogram<T>(merged, inputValues.find_std_deviation, inputValues.find_mode));
+  return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{SummarizeHistogram<T>(merged, inputValues.find_std_deviation, inputValues.find_mode)});
 }
 
 /**
@@ -2782,7 +2783,7 @@ BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize co
  * @param inputValues Selected statistics and array paths.
  * @param shouldCancel Checked between pages and before each block.
  * @param throttle Reports completed pages on the calling thread.
- * @return Moments or a memory or transfer error. Discard the result on cancellation.
+ * @return Complete moments, std::nullopt on cancellation, or a memory or transfer error.
  *
  * Workers reduce fixed blocks. The caller merges them in block order, independent of page size
  * and thread count. Integer sums are exact. Floating-point sums use Float64.
@@ -2792,13 +2793,17 @@ BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize co
  * n * c, rounded once. FinishDeviation() turns the sums into the deviation and the Standardize terms.
  */
 template <typename T, typename MaskT>
-Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
-                                                        const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
+Result<std::optional<WholeArrayStatistics<T>>> ComputeMomentStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore,
+                                                                       const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
 {
   const usize tupleCount = inputStore.getNumberOfTuples();
-  if(tupleCount == 0 || shouldCancel)
+  if(shouldCancel)
   {
-    return {WholeArrayStatistics<T>{}};
+    return {std::optional<WholeArrayStatistics<T>>{std::nullopt}};
+  }
+  if(tupleCount == 0)
+  {
+    return {std::optional<WholeArrayStatistics<T>>{WholeArrayStatistics<T>{}}};
   }
   ReservationType reservation;
   const ReductionPagePlan plan = PlanReductionPages(reservation, inputStore, maskStore, nullptr, {.partial = std::max(sizeof(BlockMoments<T>), sizeof(BlockDeviation))});
@@ -2855,17 +2860,17 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
         [&total](const BlockMoments<T>& block) { MergeBlockMoments(total, block); });
     if(passResult.invalid())
     {
-      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(passResult));
+      return ConvertInvalidResult<std::optional<WholeArrayStatistics<T>>>(std::move(passResult));
     }
     if(shouldCancel)
     {
-      return ConvertResultTo(std::move(diagnostics), std::move(statistics));
+      return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::nullopt});
     }
   }
   statistics.length = total.count;
   if(statistics.length == 0)
   {
-    return ConvertResultTo(std::move(diagnostics), std::move(statistics));
+    return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::move(statistics)});
   }
   statistics.minimum = total.minimum;
   statistics.maximum = total.maximum;
@@ -2911,18 +2916,18 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
         });
     if(passResult.invalid())
     {
-      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(passResult));
+      return ConvertInvalidResult<std::optional<WholeArrayStatistics<T>>>(std::move(passResult));
     }
     if(shouldCancel)
     {
-      return ConvertResultTo(std::move(diagnostics), std::move(statistics));
+      return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::nullopt});
     }
     statistics.standardize.shift = shift;
     const bool constant = statistics.minimum == statistics.maximum && std::isfinite(mean64);
     FinishDeviation(statistics.length, constant, firstGuess, sumOfDifferences, sumOfSquares, statistics.standardize);
     statistics.standard_deviation = static_cast<float32>(statistics.standardize.deviation);
   }
-  return ConvertResultTo(std::move(diagnostics), std::move(statistics));
+  return ConvertResultTo(std::move(diagnostics), std::optional<WholeArrayStatistics<T>>{std::move(statistics)});
 }
 
 /**
@@ -3389,7 +3394,7 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
                                       const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, bool bounded, ThrottledMessageHandler& throttle)
 {
   ReservationType histogramReservation;
-  Result<WholeArrayStatistics<T>> statisticsResult = [&]() {
+  Result<std::optional<WholeArrayStatistics<T>>> statisticsResult = [&]() {
     if constexpr(k_UsesHistogramEngine<T>)
     {
       return ComputeHistogramStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel, histogramReservation, throttle);
@@ -3399,11 +3404,19 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
       return ComputeMomentStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel, throttle);
     }
   }();
-  if(statisticsResult.invalid() || shouldCancel)
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+  GHasStatistics.store(statisticsResult.valid() && statisticsResult.value().has_value(), std::memory_order_relaxed);
+#endif
+  if(statisticsResult.invalid())
   {
     return ConvertResult(std::move(statisticsResult));
   }
-  auto& statistics = statisticsResult.value();
+  auto& optionalStatistics = statisticsResult.value();
+  if(!optionalStatistics.has_value() || shouldCancel)
+  {
+    return ConvertResult(std::move(statisticsResult));
+  }
+  auto& statistics = *optionalStatistics;
   Result<> diagnostics;
   diagnostics.warnings() = std::move(statisticsResult.warnings());
   if constexpr(!k_UsesHistogramEngine<T>)
@@ -4254,6 +4267,7 @@ ComputeArrayStatisticsScanWitness nx::core::GetComputeArrayStatisticsScanWitness
   witness.deviation_pages = GDeviationPages.load(std::memory_order_relaxed);
   witness.standardize_pages = GStandardizePages.load(std::memory_order_relaxed);
   witness.largest_standardize_piece = GLargestStandardizePiece.load(std::memory_order_relaxed);
+  witness.has_statistics = GHasStatistics.load(std::memory_order_relaxed);
   return witness;
 }
 
@@ -4265,5 +4279,6 @@ void nx::core::ResetComputeArrayStatisticsScanWitnessForTesting()
   GDeviationPages.store(0, std::memory_order_relaxed);
   GStandardizePages.store(0, std::memory_order_relaxed);
   GLargestStandardizePiece.store(0, std::memory_order_relaxed);
+  GHasStatistics.store(false, std::memory_order_relaxed);
 }
 #endif
