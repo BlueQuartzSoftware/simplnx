@@ -15,9 +15,9 @@
 
 #include <ctime>
 
-MMSurfaceNet::MMSurfaceNet(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], float voxelSize[3])
+MMSurfaceNet::MMSurfaceNet(TriangleGeom::SharedVertexListType& vertices, Int32ArrayType* labels, size_t arraySize[3], float voxelSize[3])
 {
-  m_CellMap = std::make_shared<MMCellMap>(verticesStore, labels, arraySize, voxelSize);
+  m_CellMap = std::make_shared<MMCellMap>(vertices, labels, arraySize, voxelSize);
   if(!m_CellMap->valid())
   {
     return;

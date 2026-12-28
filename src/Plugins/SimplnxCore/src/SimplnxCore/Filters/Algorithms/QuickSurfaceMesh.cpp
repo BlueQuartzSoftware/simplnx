@@ -35,8 +35,6 @@ Result<> QuickSurfaceMesh::operator()()
   };
 
   append(m_InputValues->feature_ids_array_path);
-  append(m_InputValues->node_types_data_path);
-  append(m_InputValues->face_labels_data_path);
   for(const auto& path : m_InputValues->selected_cell_data_array_paths)
   {
     append(path);
@@ -45,6 +43,18 @@ Result<> QuickSurfaceMesh::operator()()
   {
     append(path);
   }
+  // Inputs must be resolved before classification. Mesh outputs are still pending at dispatch.
+  for(const auto* inputPtr : targets)
+  {
+    auto count = ResolveTupleCount(inputPtr->getNumberOfTuples(), inputPtr->getName());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+  }
+
+  append(m_InputValues->node_types_data_path);
+  append(m_InputValues->face_labels_data_path);
   for(const auto& path : m_InputValues->created_data_array_paths)
   {
     append(path);

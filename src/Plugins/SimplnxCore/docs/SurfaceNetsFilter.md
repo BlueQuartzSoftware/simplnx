@@ -8,6 +8,8 @@ Surface Meshing (Generation)
 
 This filter generates a **Triangle Geometry** (a surface mesh) that wraps the boundaries between labeled regions in a volume. It uses the **Surface Nets** algorithm from {1}. The code is based directly on the sample code from that paper, modified to work with the simplnx library classes.
 
+The number of vertices and triangles depends on the boundaries between features. Preflight shows these counts as undetermined. Later filters can still select the output arrays by name. During execution, **Node Types** receives one tuple per vertex. **Face Labels** and each transferred array receive one tuple per triangle. If no surface remains, both counts are zero.
+
 Unlike **marching cubes** (a classic algorithm that builds an isosurface by placing triangles inside each cube of eight neighboring **Cells**), Surface Nets keeps sharp edges between materials while still producing a mesh that is generally smoother and higher quality than either marching cubes or the older [Create Surface Mesh (QuickMesh)](QuickSurfaceMeshFilter.md) approach.
 
 An **isosurface** is the surface that separates regions above a threshold from regions below it; for a labeled volume the "threshold" is simply the boundary between one **Feature** label and a different one.
@@ -68,7 +70,7 @@ Each triangle has a 2-component **Face Labels** array that holds the Feature Id 
 
 ## Algorithm
 
-This filter uses a dispatch mechanism to select the optimal algorithm implementation based on the storage type of the input arrays.
+The filter selects the algorithm from the storage types available when execution starts. It allocates the output arrays once their sizes are known.
 
 ### In-Core Algorithm (Direct)
 
@@ -90,7 +92,7 @@ The algorithm proceeds in six phases:
 
 ### Out-of-Core Algorithm (Scanline)
 
-When any backend-capable input or created output uses chunked out-of-core (OOC) storage, the **SurfaceNetsScanline** algorithm is selected automatically. This variant reimplements the entire Surface Nets algorithm without the MMSurfaceNet library using disk-backed fixed records and bounded working sets.
+When any input uses chunked out-of-core (OOC) storage, the **SurfaceNetsScanline** algorithm is selected automatically. This variant reimplements the entire Surface Nets algorithm without the MMSurfaceNet library using disk-backed fixed records and bounded working sets.
 
 Key optimizations:
 
@@ -102,7 +104,7 @@ Key optimizations:
 
 - **Chunked output and transfers**: Vertices, node types, connectivity, labels, and selected transfer arrays are emitted in fixed chunks. FeatureIds and transfer sources use bounded pages; no cell-level singleton access is used in the OOC path.
 
-The optional **Repair Triangle Winding** stage currently uses the shared in-core triangle-connectivity utility after mesh generation. The bounded external replacement for that common stage is tracked separately because it is also used by Quick Surface Mesh and M3C Surface Meshing.
+The optional **Repair Triangle Winding** stage runs after mesh generation. The scanline path can use external sorting and temporary records to repair winding without keeping the complete connectivity in memory.
 
 ### Performance
 

@@ -103,10 +103,9 @@ private:
    * @brief Writes mesh topology, labels, node types, and transferred arrays.
    * @param nodeIds Dual-grid-to-vertex mapping from determineActiveNodes().
    * @param nodeCount Exact vertex count from the count pass.
-   * @param triangleCount Exact triangle count from the count pass.
-   * @return The first geometry, attribute-matrix, or node-type resize error.
+   * @return An error if the feature data cannot be indexed by the supplied IDs.
    */
-  Result<> createNodesAndTriangles(std::vector<MeshIndexType>& nodeIds, MeshIndexType nodeCount, MeshIndexType triangleCount);
+  Result<> createNodesAndTriangles(std::vector<MeshIndexType>& nodeIds, MeshIndexType nodeCount);
 
   DataStructure& m_DataStructure;
   const QuickSurfaceMeshInputValues* m_InputValues = nullptr;

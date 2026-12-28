@@ -185,24 +185,23 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
       return MakePreflightErrorResult(-56353, fmt::format("Relaxation Iterations must be >= 0 when Apply smoothing operations is on. Current value: {}.", smoothingIterations));
     }
   }
-  constexpr usize k_NumElements = 0;
+  // The feature boundaries determine both mesh counts during execution.
+  const auto pending = TupleShapeType::ExecutionDependent();
 
   // Create the Triangle Geometry action and store it
   {
-    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, 1, pVertexGroupDataName, pFaceGroupDataName,
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, pending, pending, pVertexGroupDataName, pFaceGroupDataName,
                                                                                            TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, gridGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
   }
-  // Create the face NodesType DataArray action and store it
+  // Node Types has one tuple per vertex.
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({1}), std::vector<usize>{1},
-                                                                 pTriangleGeometryPath.createChildPath(pVertexGroupDataName).createChildPath(pNodeTypesName));
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pVertexGroupDataPath.createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
-  // Create the face Labels DataArray action and store it
+  // Face Labels has one pair per triangle.
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({k_NumElements}), std::vector<usize>{2},
-                                                                 pTriangleGeometryPath.createChildPath(pFaceGroupDataName).createChildPath(pFaceLabelsName));
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, pending, std::vector<usize>{2}, pFaceGroupDataPath.createChildPath(pFaceLabelsName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -214,7 +213,7 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
     // Double the size of the DataArray because we need the value from both sides of the triangle.
     compShape.insert(compShape.begin(), 2);
 
-    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), pending, compShape, createdDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -227,7 +226,7 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
       // Double the size of the DataArray because we need the value from both sides of the triangle.
       compShape.insert(compShape.begin(), 2);
 
-      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
+      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), pending, compShape, createdDataPath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

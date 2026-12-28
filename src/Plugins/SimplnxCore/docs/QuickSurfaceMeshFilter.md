@@ -12,6 +12,8 @@ Surface Meshing (Generation)
 
 This **Filter** generates a **Triangle Geometry** surface mesh from a grid **Geometry** (Image or Rectilinear Grid). For every cell face shared between two different **Features** (i.e., a Feature boundary), the filter emits two triangles, producing the *stair-stepped* surface that defines the boundary of each Feature.
 
+The number of vertices and triangles depends on the boundaries between features. Preflight shows these counts as undetermined. Later filters can still select the output arrays by name. During execution, **Node Types** receives one tuple per vertex. **Face Labels** and each transferred array receive one tuple per triangle. If no surface remains, both counts are zero.
+
 **Cell Feature Ids** must have one tuple per cell of the selected Image or Rectilinear Grid Geometry. When **Attempt to Fix Problem Voxels** is on, **Cell Feature Ids** must also be in that geometry's Cell Attribute Matrix because the filter modifies this array in place. When this option is off, **Cell Feature Ids** may be in any Attribute Matrix.
 
 With the same starting **Cell Feature Ids**, settings, and software build, each run makes the same voxel corrections, even when another run processes separate data at the same time.
@@ -153,6 +155,10 @@ For each selected feature **DataArray**, the number of tuples must be greater th
 Execution fails with error `-62073` if a Feature Id is outside a selected feature DataArray.
 
 % Auto generated parameter table will be inserted here
+
+## Algorithm
+
+The filter counts active vertices and triangles before it allocates the mesh and its attributes. The in-memory path keeps a map of the grid corners and reads the grid directly. When an input uses out-of-core storage, the scanline path reads two slices at a time, tracks node IDs on two planes and uses temporary records for vertex ownership. Both paths write the mesh and the selected values in the order established by the count pass.
 
 ## Example Pipelines
 

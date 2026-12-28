@@ -239,7 +239,6 @@ Result<> QuickSurfaceMeshDirect::operator()()
   }
 
   // Count first so generation writes final-size geometry and attribute arrays.
-  ShapeType tupleShape = {triangleCount};
   Result<> resizeResult = triangleGeom.resizeFaceList(triangleCount);
   if(resizeResult.invalid())
   {
@@ -250,7 +249,7 @@ Result<> QuickSurfaceMeshDirect::operator()()
   {
     return resizeResult;
   }
-  resizeResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples(tupleShape);
+  resizeResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples({triangleCount});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -261,16 +260,7 @@ Result<> QuickSurfaceMeshDirect::operator()()
     return resizeResult;
   }
 
-  for(const auto& dataPath : m_InputValues->created_data_array_paths)
-  {
-    Result<> result = nx::core::ResizeAndReplaceDataArray(m_DataStructure, dataPath, tupleShape, nx::core::IDataAction::Mode::Execute);
-    if(result.invalid())
-    {
-      return result;
-    }
-  }
-
-  Result<> createResult = createNodesAndTriangles(nodeIds, nodeCount, triangleCount);
+  Result<> createResult = createNodesAndTriangles(nodeIds, nodeCount);
   if(createResult.invalid())
   {
     return createResult;
@@ -861,7 +851,7 @@ void QuickSurfaceMeshDirect::determineActiveNodes(std::vector<MeshIndexType>& no
   }
 }
 
-Result<> QuickSurfaceMeshDirect::createNodesAndTriangles(std::vector<MeshIndexType>& m_NodeIds, MeshIndexType nodeCount, MeshIndexType triangleCount)
+Result<> QuickSurfaceMeshDirect::createNodesAndTriangles(std::vector<MeshIndexType>& m_NodeIds, MeshIndexType nodeCount)
 {
   if(m_ShouldCancel)
   {
@@ -926,37 +916,7 @@ Result<> QuickSurfaceMeshDirect::createNodesAndTriangles(std::vector<MeshIndexTy
 
   auto* triangleGeomPtr = m_DataStructure.getDataAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
 
-  ShapeType tDims = {nodeCount};
-  Result<> resizeResult = triangleGeomPtr->resizeVertexList(nodeCount);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->resizeFaceList(triangleCount);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->getFaceAttributeMatrix()->resizeTuples({triangleCount});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->getVertexAttributeMatrix()->resizeTuples(tDims);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  auto& faceLabelsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef();
-
-  auto& nodeTypes = m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->node_types_data_path)->getDataStoreRef();
-  resizeResult = nodeTypes.resizeTuples({nodeCount});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
+  auto& faceLabelsStore = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_data_path).getDataStoreRef();
   VertexStoreType& vertex = triangleGeomPtr->getVertices()->getDataStoreRef();
   TriStoreType& triangle = triangleGeomPtr->getFaces()->getDataStoreRef();
 
