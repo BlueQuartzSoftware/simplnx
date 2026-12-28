@@ -1,6 +1,7 @@
 #include "CombineStlFilesFilter.hpp"
 
 #include "SimplnxCore/Filters/Algorithms/CombineStlFiles.hpp"
+#include "SimplnxCore/utils/StlUtilities.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
@@ -16,6 +17,7 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <filesystem>
+#include <limits>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -148,9 +150,26 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
     return MakePreflightErrorResult(-9370, fmt::format("No STL files were found in the selected directory '{}'", pStlFilesPathValue.string()));
   }
 
+  usize totalFaces = 0;
+  for(const auto& path : stlFiles)
   {
-    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleDataContainerNameValue, 1, 1, pVertexAttributeMatrixNameValue, pFaceAttributeMatrixNameValue,
-                                                                                           TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName);
+    const auto header = stl_utilities::SanityCheckFile(path);
+    if(header.error != 0)
+    {
+      return MakePreflightErrorResult(header.error, header.error_message);
+    }
+    if(header.num_triangles > std::numeric_limits<usize>::max() - totalFaces)
+    {
+      return MakePreflightErrorResult(stl_constants::k_MeshSizeOverflow, fmt::format("The triangle count exceeds the supported range when adding '{}'. Combine fewer files.", path.string()));
+    }
+    totalFaces += header.num_triangles;
+  }
+  const TupleShapeType faceShape({totalFaces});
+  const auto vertexShape = totalFaces == 0 ? TupleShapeType({0}) : TupleShapeType::ExecutionDependent();
+
+  {
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleDataContainerNameValue, faceShape, vertexShape, pVertexAttributeMatrixNameValue,
+                                                                                           pFaceAttributeMatrixNameValue, TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName);
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
   }
 
@@ -158,7 +177,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   // Create the Triangle Normals path
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(pFaceNormalsArrayNameValue);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({1}), std::vector<usize>{3}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, faceShape, std::vector<usize>{3}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -166,7 +185,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createPartNumbers)
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(partNumbersName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{1}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, faceShape, std::vector<usize>{1}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -174,7 +193,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createFaceLabels)
   {
     auto facePath = faceAttributeMatrixDataPath.createChildPath(faceLabelsName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{2}, facePath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, faceShape, std::vector<usize>{2}, facePath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -182,7 +201,7 @@ IFilter::PreflightResult CombineStlFilesFilter::preflightImpl(const DataStructur
   if(createVertexLabels)
   {
     auto vertexPath = pTriangleDataContainerNameValue.createChildPath(pVertexAttributeMatrixNameValue).createChildPath(vertexLabelsName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({1}), std::vector<usize>{1}, vertexPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, vertexShape, std::vector<usize>{1}, vertexPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 

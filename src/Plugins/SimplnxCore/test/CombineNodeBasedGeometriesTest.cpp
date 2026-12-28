@@ -7,6 +7,8 @@
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataObjectUtilities.hpp"
@@ -1134,4 +1136,49 @@ TEST_CASE("SimplnxCore::Combine Node Geometries: Missing Required Lists", "[Simp
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors()[0].code == expectedCode);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("Combine Node Geometries: independent vertex and face totals", "[SimplnxCore][CombineNodeBasedGeometries]")
+{
+  DataStructure data;
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const bool verticesPending = GENERATE(false, true);
+  const bool facesPending = GENERATE(false, true);
+  const auto points = verticesPending ? pending : TupleShapeType({2, 2});
+  const auto faces = facesPending ? pending : TupleShapeType({2});
+  const auto first = CreateTriangleGeometryActionType(k_InputGeometry1Path, faces, points, "Points", "Faces", "XYZ", "Cells").apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(first);
+  const auto second = CreateTriangleGeometryActionType(k_InputGeometry2Path, 0, 3, "Points", "Faces", "XYZ", "Cells").apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(second);
+  for(const auto& path : {k_InputGeometry1Path, k_InputGeometry2Path})
+  {
+    const auto shape = path == k_InputGeometry1Path ? faces : TupleShapeType({0});
+    const auto created = CreateArrayAction(DataType::int32, shape, {2}, path.createChildPath("Faces").createChildPath("Labels")).apply(data, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+  }
+  Arguments args;
+  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_InputGeometries_Key, std::vector<DataPath>{k_InputGeometry1Path, k_InputGeometry2Path});
+  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_OutputGeometryPath_Key, k_OutputGeometryPath1);
+  const auto result = CombineNodeBasedGeometriesFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  const auto applied = result.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* meshPtr = data.getDataAs<TriangleGeom>(k_OutputGeometryPath1);
+  REQUIRE(meshPtr != nullptr);
+  CHECK(meshPtr->getVerticesRef().getNumberOfTuples().has_value() == !verticesPending);
+  CHECK(meshPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value() == !verticesPending);
+  CHECK(meshPtr->getFacesRef().getNumberOfTuples().has_value() == !facesPending);
+  CHECK(meshPtr->getFaceAttributeMatrixRef().getNumberOfTuples().has_value() == !facesPending);
+  const auto* labelsPtr = data.getDataAs<Int32ArrayType>(k_OutputGeometryPath1.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName).createChildPath("Labels"));
+  REQUIRE(labelsPtr != nullptr);
+  CHECK(labelsPtr->getNumberOfTuples().has_value() == !facesPending);
+  if(!verticesPending)
+  {
+    CHECK(meshPtr->getNumberOfVertices() == 7);
+  }
+  if(!facesPending)
+  {
+    CHECK(meshPtr->getNumberOfFaces() == 2);
+    CHECK(RequireTupleCount(labelsPtr->getNumberOfTuples()) == 2);
+  }
 }

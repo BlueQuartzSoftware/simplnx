@@ -304,6 +304,13 @@ TEST_CASE("SimplnxCore::CombineStlFilesFilter: Part numbers match file list", "[
   args.insertOrAssign(CombineStlFilesFilter::k_FileListName_Key, std::make_any<std::string>("Paths"));
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview = dataStructure;
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& mesh = unit_test::GetRequiredData<TriangleGeom>(preview, geometryPath);
+  CHECK(mesh.getNumberOfFaces() == 2);
+  CHECK_FALSE(mesh.getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(mesh.getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
 

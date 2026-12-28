@@ -4,6 +4,7 @@
 
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
@@ -34,6 +35,12 @@ public:
   CombineNodeBasedGeometries(CombineNodeBasedGeometries&&) noexcept = delete;
   CombineNodeBasedGeometries& operator=(const CombineNodeBasedGeometries&) = delete;
   CombineNodeBasedGeometries& operator=(CombineNodeBasedGeometries&&) noexcept = delete;
+
+  /**
+   * @brief Sums the list counts of one element type. A pending input delays only that sum.
+   * @return The combined tuple shape or an error if the known subtotal overflows.
+   */
+  static Result<TupleShapeType> CombinedShape(const std::vector<const IDataArray*>& lists);
 
   enum class ErrorCodes : int64
   {

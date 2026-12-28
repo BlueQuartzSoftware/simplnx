@@ -30,6 +30,14 @@ using namespace nx::core;
 
 namespace
 {
+struct CombinedShapes
+{
+  TupleShapeType vertices;
+  TupleShapeType edges;
+  TupleShapeType faces;
+  TupleShapeType cells;
+};
+
 struct GeometryArrayInfo
 {
   std::string name;
@@ -39,9 +47,9 @@ struct GeometryArrayInfo
 };
 
 template <typename NodeGeomType, typename GetArrayFunc, typename GetAttrMatrixFunc>
-std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindGeometryElements(const IGeometry* geom, GetArrayFunc getArray, GetAttrMatrixFunc getAttrMatrix)
+std::tuple<const IDataArray*, bool, std::vector<GeometryArrayInfo>> FindGeometryElements(const IGeometry* geom, GetArrayFunc getArray, GetAttrMatrixFunc getAttrMatrix)
 {
-  bool arrayExists = false;
+  const IDataArray* listPtr = nullptr;
   bool attrMatrixExists = false;
   std::vector<GeometryArrayInfo> geometryArraysInfo;
 
@@ -50,8 +58,7 @@ std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindGeometryElements(cons
   if(nodeGeomPtr != nullptr)
   {
     // Retrieve the array (edges, faces, polyhedra, etc.)
-    auto* arrayPtr = getArray(nodeGeomPtr);
-    arrayExists = (arrayPtr != nullptr);
+    listPtr = getArray(nodeGeomPtr);
 
     // Retrieve the attribute matrix
     auto* attrMatrixPtr = getAttrMatrix(nodeGeomPtr);
@@ -79,31 +86,31 @@ std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindGeometryElements(cons
     }
   }
 
-  return std::make_tuple(arrayExists, attrMatrixExists, geometryArraysInfo);
+  return std::make_tuple(listPtr, attrMatrixExists, geometryArraysInfo);
 }
 
-std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindVertexElements(const IGeometry* geom)
+std::tuple<const IDataArray*, bool, std::vector<GeometryArrayInfo>> FindVertexElements(const IGeometry* geom)
 {
   auto getVerticesArrayFunc = [](const INodeGeometry0D* ptr) -> auto { return ptr->getVertices(); };
   auto getVertexAttrMatrixFunc = [](const INodeGeometry0D* ptr) -> auto { return ptr->getVertexAttributeMatrix(); };
   return FindGeometryElements<INodeGeometry0D>(geom, getVerticesArrayFunc, getVertexAttrMatrixFunc);
 }
 
-std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindEdgeElements(const IGeometry* geom)
+std::tuple<const IDataArray*, bool, std::vector<GeometryArrayInfo>> FindEdgeElements(const IGeometry* geom)
 {
   auto getEdgesArrayFunc = [](const INodeGeometry1D* ptr) -> auto { return ptr->getEdges(); };
   auto getEdgeAttrMatrixFunc = [](const INodeGeometry1D* ptr) -> auto { return ptr->getEdgeAttributeMatrix(); };
   return FindGeometryElements<INodeGeometry1D>(geom, getEdgesArrayFunc, getEdgeAttrMatrixFunc);
 }
 
-std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindFaceElements(const IGeometry* geom)
+std::tuple<const IDataArray*, bool, std::vector<GeometryArrayInfo>> FindFaceElements(const IGeometry* geom)
 {
   auto getFacesArrayFunc = [](const INodeGeometry2D* ptr) -> auto { return ptr->getFaces(); };
   auto getFaceAttrMatrixFunc = [](const INodeGeometry2D* ptr) -> auto { return ptr->getFaceAttributeMatrix(); };
   return FindGeometryElements<INodeGeometry2D>(geom, getFacesArrayFunc, getFaceAttrMatrixFunc);
 }
 
-std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindPolyElements(const IGeometry* geom)
+std::tuple<const IDataArray*, bool, std::vector<GeometryArrayInfo>> FindPolyElements(const IGeometry* geom)
 {
   auto getPolyArrayFunc = [](const INodeGeometry3D* ptr) -> auto { return ptr->getPolyhedra(); };
   auto getPolyAttrMatrixFunc = [](const INodeGeometry3D* ptr) -> auto { return ptr->getPolyhedraAttributeMatrix(); };
@@ -254,7 +261,7 @@ Result<> ValidateDataArrayDataTypes(const std::vector<GeometryArrayInfo>& arrays
   return {};
 }
 
-Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const DataPath& outputGeomPath, const std::string& attrMatrixName, OutputActions& actions)
+Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const TupleShapeType& shape, const DataPath& outputGeomPath, const std::string& attrMatrixName, OutputActions& actions)
 {
   const DataPath outputArrayPath = outputGeomPath.createChildPath(attrMatrixName).createChildPath(arrayInfo.name);
   const bool needsDataType = arrayInfo.array_type == IArray::ArrayType::DataArray || arrayInfo.array_type == IArray::ArrayType::NeighborListArray;
@@ -267,15 +274,15 @@ Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const DataPath& outp
   switch(arrayInfo.array_type)
   {
   case IArray::ArrayType::DataArray: {
-    actions.appendAction(std::make_unique<CreateArrayAction>(dataType, TupleShapeType({1}), arrayInfo.comp_dims, outputArrayPath));
+    actions.appendAction(std::make_unique<CreateArrayAction>(dataType, shape, arrayInfo.comp_dims, outputArrayPath));
     break;
   }
   case IArray::ArrayType::StringArray: {
-    actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({1}), outputArrayPath));
+    actions.appendAction(std::make_unique<CreateStringArrayAction>(shape, outputArrayPath));
     break;
   }
   case IArray::ArrayType::NeighborListArray: {
-    actions.appendAction(std::make_unique<CreateNeighborListAction>(dataType, TupleShapeType({1}), outputArrayPath));
+    actions.appendAction(std::make_unique<CreateNeighborListAction>(dataType, shape, outputArrayPath));
     break;
   }
   case IArray::ArrayType::Any: {
@@ -287,11 +294,11 @@ Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const DataPath& outp
   return {};
 }
 
-Result<> CreateINodeGeometry0DObjects(const DataPath& outputGeomPath, const std::vector<GeometryArrayInfo>& vertexDataArraysInfo, OutputActions& actions)
+Result<> CreateINodeGeometry0DObjects(const DataPath& outputGeomPath, const TupleShapeType& shape, const std::vector<GeometryArrayInfo>& vertexDataArraysInfo, OutputActions& actions)
 {
   for(const auto& vertexDataArrayInfo : vertexDataArraysInfo)
   {
-    auto result = AddOutputArray(vertexDataArrayInfo, outputGeomPath, INodeGeometry0D::k_VertexAttributeMatrixName, actions);
+    auto result = AddOutputArray(vertexDataArrayInfo, shape, outputGeomPath, INodeGeometry0D::k_VertexAttributeMatrixName, actions);
     if(result.invalid())
     {
       return result;
@@ -302,25 +309,25 @@ Result<> CreateINodeGeometry0DObjects(const DataPath& outputGeomPath, const std:
 }
 
 template <class INodeGeom>
-Result<> CreateINodeGeometry1DObjects(const DataPath& outputGeomPath, bool edgesArrayExists, bool edgeAttrMatrixExists, const std::vector<GeometryArrayInfo>& edgeDataArraysInfo,
-                                      OutputActions& actions)
+Result<> CreateINodeGeometry1DObjects(const DataPath& outputGeomPath, const TupleShapeType& shape, bool edgesArrayExists, bool edgeAttrMatrixExists,
+                                      const std::vector<GeometryArrayInfo>& edgeDataArraysInfo, OutputActions& actions)
 {
   if constexpr(!std::is_same_v<INodeGeometry1D, INodeGeom>)
   {
     // Create Edge Attribute Matrix and Edges Array
     if(edgeAttrMatrixExists)
     {
-      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry1D::k_EdgeAttributeMatrixName), TupleShapeType({1})));
+      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry1D::k_EdgeAttributeMatrixName), shape));
     }
     if(edgesArrayExists)
     {
-      actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{2}, outputGeomPath.createChildPath(INodeGeometry1D::k_SharedEdgeListName)));
+      actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, shape, std::vector<usize>{2}, outputGeomPath.createChildPath(INodeGeometry1D::k_SharedEdgeListName)));
     }
   }
 
   for(const auto& edgeDataArrayInfo : edgeDataArraysInfo)
   {
-    auto result = AddOutputArray(edgeDataArrayInfo, outputGeomPath, INodeGeometry1D::k_EdgeAttributeMatrixName, actions);
+    auto result = AddOutputArray(edgeDataArrayInfo, shape, outputGeomPath, INodeGeometry1D::k_EdgeAttributeMatrixName, actions);
     if(result.invalid())
     {
       return result;
@@ -331,34 +338,34 @@ Result<> CreateINodeGeometry1DObjects(const DataPath& outputGeomPath, bool edges
 }
 
 template <class NodeGeom, class INodeGeom>
-Result<> CreateINodeGeometry2DObjects(const DataPath& outputGeomPath, bool facesArrayExists, bool faceAttrMatrixExists, const std::vector<GeometryArrayInfo>& faceDataArraysInfo,
-                                      OutputActions& actions)
+Result<> CreateINodeGeometry2DObjects(const DataPath& outputGeomPath, const TupleShapeType& shape, bool facesArrayExists, bool faceAttrMatrixExists,
+                                      const std::vector<GeometryArrayInfo>& faceDataArraysInfo, OutputActions& actions)
 {
   if constexpr(!std::is_same_v<INodeGeometry2D, INodeGeom>)
   {
     // Create Face Attribute Matrix and Faces Array
     if(faceAttrMatrixExists)
     {
-      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName), TupleShapeType({1})));
+      actions.appendAction(std::make_unique<CreateAttributeMatrixAction>(outputGeomPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName), shape));
     }
     if(facesArrayExists)
     {
       if constexpr(std::is_same_v<TetrahedralGeom, NodeGeom>)
       {
-        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{TetrahedralGeom::k_NumFaceVerts},
-                                                                 outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
+        actions.appendAction(
+            std::make_unique<CreateArrayAction>(DataType::uint64, shape, std::vector<usize>{TetrahedralGeom::k_NumFaceVerts}, outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
       }
       else if constexpr(std::is_same_v<HexahedralGeom, NodeGeom>)
       {
-        actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{HexahedralGeom::k_NumFaceVerts},
-                                                                 outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
+        actions.appendAction(
+            std::make_unique<CreateArrayAction>(DataType::uint64, shape, std::vector<usize>{HexahedralGeom::k_NumFaceVerts}, outputGeomPath.createChildPath(INodeGeometry2D::k_SharedFacesListName)));
       }
     }
   }
 
   for(const auto& faceDataArrayInfo : faceDataArraysInfo)
   {
-    auto result = AddOutputArray(faceDataArrayInfo, outputGeomPath, INodeGeometry2D::k_FaceAttributeMatrixName, actions);
+    auto result = AddOutputArray(faceDataArrayInfo, shape, outputGeomPath, INodeGeometry2D::k_FaceAttributeMatrixName, actions);
     if(result.invalid())
     {
       return result;
@@ -368,11 +375,11 @@ Result<> CreateINodeGeometry2DObjects(const DataPath& outputGeomPath, bool faces
   return {};
 }
 
-Result<> CreateINodeGeometry3DObjects(const DataPath& outputGeomPath, const std::vector<GeometryArrayInfo>& polyDataArraysInfo, OutputActions& actions)
+Result<> CreateINodeGeometry3DObjects(const DataPath& outputGeomPath, const TupleShapeType& shape, const std::vector<GeometryArrayInfo>& polyDataArraysInfo, OutputActions& actions)
 {
   for(const auto& polyDataArrayInfo : polyDataArraysInfo)
   {
-    auto result = AddOutputArray(polyDataArrayInfo, outputGeomPath, INodeGeometry3D::k_PolyhedronDataName, actions);
+    auto result = AddOutputArray(polyDataArrayInfo, shape, outputGeomPath, INodeGeometry3D::k_PolyhedronDataName, actions);
     if(result.invalid())
     {
       return result;
@@ -383,13 +390,13 @@ Result<> CreateINodeGeometry3DObjects(const DataPath& outputGeomPath, const std:
 }
 
 template <class NodeGeom, class INodeGeom>
-Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const std::vector<GeometryArrayInfo>& vertexDataArraysInfo, bool edgesArrayExists, bool edgeAttrMatrixExists,
-                                          const std::vector<GeometryArrayInfo>& edgeDataArraysInfo, bool facesArrayExists, bool faceAttrMatrixExists,
+Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const CombinedShapes& shapes, const std::vector<GeometryArrayInfo>& vertexDataArraysInfo, bool edgesArrayExists,
+                                          bool edgeAttrMatrixExists, const std::vector<GeometryArrayInfo>& edgeDataArraysInfo, bool facesArrayExists, bool faceAttrMatrixExists,
                                           const std::vector<GeometryArrayInfo>& faceDataArraysInfo, const std::vector<GeometryArrayInfo>& polyDataArraysInfo, OutputActions& actions)
 {
   if constexpr(std::is_base_of_v<INodeGeometry3D, NodeGeom>)
   {
-    auto result = CreateINodeGeometry3DObjects(outputGeomPath, polyDataArraysInfo, actions);
+    auto result = CreateINodeGeometry3DObjects(outputGeomPath, shapes.cells, polyDataArraysInfo, actions);
     if(result.invalid())
     {
       return result;
@@ -398,7 +405,7 @@ Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const 
 
   if constexpr(std::is_base_of_v<INodeGeometry2D, NodeGeom>)
   {
-    auto result = CreateINodeGeometry2DObjects<NodeGeom, INodeGeom>(outputGeomPath, facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, actions);
+    auto result = CreateINodeGeometry2DObjects<NodeGeom, INodeGeom>(outputGeomPath, shapes.faces, facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, actions);
     if(result.invalid())
     {
       return result;
@@ -407,7 +414,7 @@ Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const 
 
   if constexpr(std::is_base_of_v<INodeGeometry1D, NodeGeom>)
   {
-    auto result = CreateINodeGeometry1DObjects<INodeGeom>(outputGeomPath, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo, actions);
+    auto result = CreateINodeGeometry1DObjects<INodeGeom>(outputGeomPath, shapes.edges, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo, actions);
     if(result.invalid())
     {
       return result;
@@ -416,7 +423,7 @@ Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const 
 
   if constexpr(std::is_base_of_v<INodeGeometry0D, NodeGeom>)
   {
-    auto result = CreateINodeGeometry0DObjects(outputGeomPath, vertexDataArraysInfo, actions);
+    auto result = CreateINodeGeometry0DObjects(outputGeomPath, shapes.vertices, vertexDataArraysInfo, actions);
     if(result.invalid())
     {
       return result;
@@ -427,14 +434,18 @@ Result<> CreateOtherAttrMatricesAndArrays(const DataPath& outputGeomPath, const 
 }
 
 template <typename FindFunc>
-void RecordElementPresence(FindFunc findFunc, const IGeometry* geom, usize i, usize totalCount, std::vector<bool>& arraysExist, std::vector<bool>& attrMatricesExist,
-                           std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>>& dataArraysExistMap)
+void RecordElementPresence(FindFunc findFunc, const IGeometry* geom, usize i, usize totalCount, std::vector<const IDataArray*>& lists, std::vector<bool>& arraysExist,
+                           std::vector<bool>& attrMatricesExist, std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>>& dataArraysExistMap)
 {
   // Call the provided find function, which returns a tuple.
-  auto [arrayExists, attrMatrixExists, dataArraysInfo] = findFunc(geom);
+  auto [listPtr, attrMatrixExists, dataArraysInfo] = findFunc(geom);
 
   // Update the boolean arrays.
-  arraysExist[i] = arrayExists;
+  arraysExist[i] = listPtr != nullptr;
+  if(listPtr != nullptr)
+  {
+    lists.push_back(listPtr);
+  }
   attrMatricesExist[i] = attrMatrixExists;
 
   // Update the map entries for each data array info.
@@ -535,15 +546,19 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   std::set<IGeometry::LengthUnit> inputUnits;
 
   // Record each input's arrays and attribute matrices so preflight can check that they match.
+  std::vector<const IDataArray*> vertexLists;
   std::vector<bool> vertexArraysExist(inputGeometryPaths.size());
   std::vector<bool> vertexAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> vertexDataArraysExistMap;
+  std::vector<const IDataArray*> edgeLists;
   std::vector<bool> edgeArraysExist(inputGeometryPaths.size());
   std::vector<bool> edgeAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> edgeDataArraysExistMap;
+  std::vector<const IDataArray*> faceLists;
   std::vector<bool> faceArraysExist(inputGeometryPaths.size());
   std::vector<bool> faceAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> faceDataArraysExistMap;
+  std::vector<const IDataArray*> polyLists;
   std::vector<bool> polyArraysExist(inputGeometryPaths.size());
   std::vector<bool> polyAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> polyDataArraysExistMap;
@@ -598,19 +613,19 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
 
     // Determine if the vertex data array and attribute matrix exist or not for this geometry, and update the boolean vectors to record that.  Also update the std::map
     // to record which vertex data arrays are found.  This allows us to keep track of what vertex data exists in which geometries and later check for inconsistencies.
-    RecordElementPresence(FindVertexElements, iGeomPtr, i, inputGeometryPaths.size(), vertexArraysExist, vertexAttrMatricesExist, vertexDataArraysExistMap);
+    RecordElementPresence(FindVertexElements, iGeomPtr, i, inputGeometryPaths.size(), vertexLists, vertexArraysExist, vertexAttrMatricesExist, vertexDataArraysExistMap);
 
     // Determine if the edge data array and attribute matrix exist or not for this geometry, and update the boolean vectors to record that.  Also update the std::map
     // to record which edge data arrays are found.  This allows us to keep track of what edge data exists in which geometries and later check for inconsistencies.
-    RecordElementPresence(FindEdgeElements, iGeomPtr, i, inputGeometryPaths.size(), edgeArraysExist, edgeAttrMatricesExist, edgeDataArraysExistMap);
+    RecordElementPresence(FindEdgeElements, iGeomPtr, i, inputGeometryPaths.size(), edgeLists, edgeArraysExist, edgeAttrMatricesExist, edgeDataArraysExistMap);
 
     // Determine if the face data array and attribute matrix exist or not for this geometry, and update the boolean vectors to record that.  Also update the std::map
     // to record which face data arrays are found.  This allows us to keep track of what face data exists in which geometries and later check for inconsistencies.
-    RecordElementPresence(FindFaceElements, iGeomPtr, i, inputGeometryPaths.size(), faceArraysExist, faceAttrMatricesExist, faceDataArraysExistMap);
+    RecordElementPresence(FindFaceElements, iGeomPtr, i, inputGeometryPaths.size(), faceLists, faceArraysExist, faceAttrMatricesExist, faceDataArraysExistMap);
 
     // Determine if the polyhedron data array and attribute matrix exist or not for this geometry, and update the boolean vectors to record that.  Also update the std::map
     // to record which polyhedron data arrays are found.  This allows us to keep track of what polyhedron data exists in which geometries and later check for inconsistencies.
-    RecordElementPresence(FindPolyElements, iGeomPtr, i, inputGeometryPaths.size(), polyArraysExist, polyAttrMatricesExist, polyDataArraysExistMap);
+    RecordElementPresence(FindPolyElements, iGeomPtr, i, inputGeometryPaths.size(), polyLists, polyArraysExist, polyAttrMatricesExist, polyDataArraysExistMap);
   }
 
   // Determine whether the vertex array exists in all geometries
@@ -891,6 +906,28 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
                             typeName, fmt::join(geometryPaths, ", "), missingListName, typeName))};
   }
 
+  auto vertexShape = CombineNodeBasedGeometries::CombinedShape(vertexLists);
+  if(vertexShape.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexShape))};
+  }
+  auto edgeShape = CombineNodeBasedGeometries::CombinedShape(edgeLists);
+  if(edgeShape.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(edgeShape))};
+  }
+  auto faceShape = CombineNodeBasedGeometries::CombinedShape(faceLists);
+  if(faceShape.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(faceShape))};
+  }
+  auto polyShape = CombineNodeBasedGeometries::CombinedShape(polyLists);
+  if(polyShape.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(polyShape))};
+  }
+  const CombinedShapes shapes{vertexShape.value(), edgeShape.value(), faceShape.value(), polyShape.value()};
+
   // Create the output geometry with all its vertex, edge, face, and polyhedra attribute matrices and arrays
   OutputActions actions;
   // Existing pipelines use Meter for mixed units and append the coordinates without rescaling them.
@@ -899,8 +936,8 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   switch(geometryType)
   {
   case IGeometry::Type::Vertex: {
-    actions.appendAction(std::make_unique<CreateVertexGeometryAction>(outputGeometryPath, 1, VertexGeom::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<VertexGeom, INodeGeometry0D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+    actions.appendAction(std::make_unique<CreateVertexGeometryAction>(outputGeometryPath, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName, outputUnits));
+    auto creationResult = CreateOtherAttrMatricesAndArrays<VertexGeom, INodeGeometry0D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                         facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
@@ -909,9 +946,9 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     break;
   }
   case IGeometry::Type::Edge: {
-    actions.appendAction(std::make_unique<CreateEdgeGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, EdgeGeom::k_EdgeAttributeMatrixName,
+    actions.appendAction(std::make_unique<CreateEdgeGeometryActionType>(outputGeometryPath, shapes.edges, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName, EdgeGeom::k_EdgeAttributeMatrixName,
                                                                         VertexGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<EdgeGeom, INodeGeometry1D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+    auto creationResult = CreateOtherAttrMatricesAndArrays<EdgeGeom, INodeGeometry1D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                       facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
@@ -920,9 +957,10 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     break;
   }
   case IGeometry::Type::Triangle: {
-    actions.appendAction(std::make_unique<CreateTriangleGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, TriangleGeom::k_FaceAttributeMatrixName,
-                                                                            VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<TriangleGeom, INodeGeometry2D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+    actions.appendAction(std::make_unique<CreateTriangleGeometryActionType>(outputGeometryPath, shapes.faces, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName,
+                                                                            TriangleGeom::k_FaceAttributeMatrixName, VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName,
+                                                                            outputUnits));
+    auto creationResult = CreateOtherAttrMatricesAndArrays<TriangleGeom, INodeGeometry2D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                           facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
@@ -931,9 +969,9 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     break;
   }
   case IGeometry::Type::Quad: {
-    actions.appendAction(std::make_unique<CreateQuadGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, QuadGeom::k_FaceAttributeMatrixName,
+    actions.appendAction(std::make_unique<CreateQuadGeometryActionType>(outputGeometryPath, shapes.faces, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName, QuadGeom::k_FaceAttributeMatrixName,
                                                                         VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<QuadGeom, INodeGeometry2D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+    auto creationResult = CreateOtherAttrMatricesAndArrays<QuadGeom, INodeGeometry2D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                       facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
@@ -942,10 +980,12 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     break;
   }
   case IGeometry::Type::Tetrahedral: {
-    actions.appendAction(std::make_unique<CreateTetrahedralGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, TetrahedralGeom::k_PolyhedronDataName,
-                                                                               VertexGeom::k_SharedVertexListName, TetrahedralGeom::k_SharedPolyhedronListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<TetrahedralGeom, INodeGeometry3D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
-                                                                                             facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
+    actions.appendAction(std::make_unique<CreateTetrahedralGeometryActionType>(outputGeometryPath, shapes.cells, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName,
+                                                                               TetrahedralGeom::k_PolyhedronDataName, VertexGeom::k_SharedVertexListName, TetrahedralGeom::k_SharedPolyhedronListName,
+                                                                               outputUnits));
+    auto creationResult =
+        CreateOtherAttrMatricesAndArrays<TetrahedralGeom, INodeGeometry3D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+                                                                           facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(creationResult), {})};
@@ -953,10 +993,12 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     break;
   }
   case IGeometry::Type::Hexahedral: {
-    actions.appendAction(std::make_unique<CreateHexahedralGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, HexahedralGeom::k_PolyhedronDataName,
-                                                                              VertexGeom::k_SharedVertexListName, HexahedralGeom::k_SharedPolyhedronListName, outputUnits));
-    auto creationResult = CreateOtherAttrMatricesAndArrays<HexahedralGeom, INodeGeometry3D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
-                                                                                            facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
+    actions.appendAction(std::make_unique<CreateHexahedralGeometryActionType>(outputGeometryPath, shapes.cells, shapes.vertices, VertexGeom::k_VertexAttributeMatrixName,
+                                                                              HexahedralGeom::k_PolyhedronDataName, VertexGeom::k_SharedVertexListName, HexahedralGeom::k_SharedPolyhedronListName,
+                                                                              outputUnits));
+    auto creationResult =
+        CreateOtherAttrMatricesAndArrays<HexahedralGeom, INodeGeometry3D>(outputGeometryPath, shapes, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
+                                                                          facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(creationResult), {})};

@@ -94,6 +94,15 @@ IFilter::ExecuteResult RunReadStlFileFilter(DataStructure& dataStructure, const 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& mesh = unit_test::GetRequiredData<TriangleGeom>(preview, triangleGeomDataPath);
+  const auto faces = stl_utilities::SanityCheckFile(inputFile).num_triangles;
+  CHECK(mesh.getNumberOfFaces() == faces);
+  CHECK(mesh.getVerticesRef().getNumberOfTuples().has_value() == (faces == 0));
+  CHECK(mesh.getVertexAttributeMatrixRef().getNumberOfTuples().has_value() == (faces == 0));
+
   return filter.execute(dataStructure, args);
 }
 
