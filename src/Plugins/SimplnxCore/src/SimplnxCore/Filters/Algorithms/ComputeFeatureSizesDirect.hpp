@@ -23,8 +23,9 @@ struct ComputeFeatureSizesInputValues;
  * scheduling for a nonresident Feature ID store. It does not make generic DataArray or DataStore
  * concurrent access safe.
  *
- * RectGrid workers also access generated element sizes. The direct scheduling guard does not include
- * that store. A forced direct out-of-core run can use per-element access.
+ * Workers for a 3D RectGrid also access generated element sizes. The direct scheduling guard does not include
+ * that store. A forced direct out-of-core run can use per-element access. Workers for a 2D RectGrid (one flat
+ * axis) use in-memory axis factors instead.
  *
  * @see ComputeFeatureSizesScanline.
  */

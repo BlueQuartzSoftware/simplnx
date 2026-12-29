@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/ComputeFeatureSizes.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
@@ -12,6 +13,9 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
+
+#include <algorithm>
 
 namespace nx::core
 {
@@ -112,30 +116,15 @@ IFilter::PreflightResult ComputeFeatureSizesFilter::preflightImpl(const DataStru
   DataPath equivalentDiametersPath = featureAttributeMatrixPath.createChildPath(equivalentDiametersName);
   DataPath numElementsPath = featureAttributeMatrixPath.createChildPath(numElementsName);
 
-  const auto& geomRef = dataStructure.getDataRefAs<IGeometry>(geometryPath);
-  IGeometry::Type geomType = geomRef.getGeomType();
-  if(geomType == IGeometry::Type::Image)
+  const auto& gridGeom = dataStructure.getDataRefAs<IGridGeometry>(geometryPath);
+  if(std::ranges::count(gridGeom.getActiveAxes(), true) < 2)
   {
-    const auto& imageGeom = dynamic_cast<const ImageGeom&>(geomRef);
-
-    usize emptyDimCount = 0;
-    if(imageGeom.getNumXCells() < 2)
-    {
-      emptyDimCount++;
-    }
-    if(imageGeom.getNumYCells() < 2)
-    {
-      emptyDimCount++;
-    }
-    if(imageGeom.getNumZCells() < 2)
-    {
-      emptyDimCount++;
-    }
-
-    if(emptyDimCount > 1)
-    {
-      return MakePreflightErrorResult(k_InvalidInputDimensions, "This filter requires at least 2 valid dimensions in the image geom. Two or more 1's were found in the image's dimensions");
-    }
+    return MakePreflightErrorResult(
+        k_InvalidInputDimensions,
+        fmt::format("This filter requires at least 2 valid dimensions (more than one cell) in the {} '{}', but its dimensions are ({}). Two or more 1's were found. Select a 3D grid or a 2D grid that "
+                    "has only one dimension equal to 1.",
+                    gridGeom.getGeomType() == IGeometry::Type::Image ? "Image Geometry" : "Rectilinear Grid Geometry", geometryPath.toString(),
+                    string_utilities::FormatDimensions3D(gridGeom.getDimensions())));
   }
 
   const auto& featAttributeMatrix = dataStructure.getDataRefAs<AttributeMatrix>(featureAttributeMatrixPath);

@@ -156,21 +156,12 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
     return {};
   }
 
-  const FloatVec3Type spacing = imageGeom.getSpacing();
-
-  const usize xDimSize = imageGeom.getNumXCells();
-  const usize yDimSize = imageGeom.getNumYCells();
-  const usize zDimSize = imageGeom.getNumZCells();
-
-  // A unit dimension selects flat ImageGeom area calculation.
-  if(xDimSize == 1 || yDimSize == 1 || zDimSize == 1)
+  // A flat axis selects the ImageGeom area calculation.
+  if(std::ranges::count(imageGeom.getActiveAxes(), true) == 2)
   {
     messageHandler.sendInfoMessage("Singular image detected. Proceeding with 2D calculations...");
     // Preflight permits one unit dimension. More unit dimensions do not identify a unique area plane.
-    // The slab convention matches ImageGeom::findElementSizes.
-    // It differs from DREAM3D 6.5.171 when flat spacing is not one.
-    // The [2DFlatSpacing] V&V case records this compatibility difference.
-    const float64 voxelArea = static_cast<float64>(spacing[0]) * static_cast<float64>(spacing[1]) * static_cast<float64>(spacing[2]);
+    const float64 voxelArea = imageGeom.getCellMeasure();
 
     messageHandler.sendInfoMessage("Feature Level: Storing Voxel Counts and Calculating Area and ECD...");
     for(usize featureIdx = 1; featureIdx < numFeatures; featureIdx++)
@@ -199,6 +190,7 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
   {
     messageHandler.sendInfoMessage("Image Stack detected. Proceeding with 3D calculations...");
 
+    const FloatVec3Type spacing = imageGeom.getSpacing();
     const float64 voxelVolume = spacing[0] * spacing[1] * spacing[2];
 
     messageHandler.sendInfoMessage("Feature Level: Storing Voxel Counts and Calculating Volume and ESD...");
@@ -236,30 +228,32 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
 
 /**
  * @class RectGridSummationImpl
- * @brief Counts RectGrid cells and sums their element volumes.
+ * @brief Counts RectGrid cells and sums their areas or volumes.
+ * @tparam CellSizeFunctorT Supplies one cell area or volume from the flat cell index and the X, Y, and Z indices.
  *
  * Workers use thread-local counts, sums, and Kahan compensators.
  */
+template <typename CellSizeFunctorT>
 class RectGridSummationImpl
 {
 public:
   /**
    * @brief Initializes a RectGrid summation worker.
    * @param voxelCounts Receives thread-local feature counts.
-   * @param volumes Receives thread-local feature volume sums.
+   * @param volumes Receives thread-local feature area or volume sums.
    * @param dims Supplies RectGrid dimensions.
    * @param featureIds Supplies Feature IDs.
-   * @param elemSizes Supplies generated element volumes.
+   * @param cellSizeFunctor Supplies cell areas or volumes.
    * @param shouldCancel Signals cancellation between Z slices.
    * @pre All arguments outlive the worker execution.
    */
   RectGridSummationImpl(FeatureVoxelCountsTType& voxelCounts, FeatureVolumesTType& volumes, const SizeVec3Type& dims, const Int32AbstractDataStoreType& featureIds,
-                        const Float32AbstractDataStoreType& elemSizes, const std::atomic_bool& shouldCancel)
+                        const CellSizeFunctorT& cellSizeFunctor, const std::atomic_bool& shouldCancel)
   : m_VoxelCounts(voxelCounts)
   , m_Volumes(volumes)
   , m_Dims(dims)
   , m_FeatureIds(featureIds)
-  , m_ElemSizes(elemSizes)
+  , m_CellSizeFunctor(cellSizeFunctor)
   , m_ShouldCancel(shouldCancel)
   {
   }
@@ -274,7 +268,7 @@ public:
     std::vector<uint64>& threadLocalVoxelCounts = m_VoxelCounts.local();
     std::vector<float64>& threadLocalVolumes = m_Volumes.local();
 
-    // Kahan compensation retains low-order volume contributions.
+    // Kahan compensation retains low-order area or volume contributions.
     std::vector<float64> featureCompensators(threadLocalVolumes.size(), 0.0);
     for(usize zIndex = start; zIndex < end; zIndex++)
     {
@@ -292,7 +286,7 @@ public:
           const int32 voxelFeatureId = m_FeatureIds.getValue(voxelIdx);
           threadLocalVoxelCounts[voxelFeatureId]++;
 
-          const float64 value = static_cast<float64>(m_ElemSizes.getValue(voxelIdx)) - featureCompensators[voxelFeatureId];
+          const float64 value = m_CellSizeFunctor(voxelIdx, xIndex, yIndex, zIndex) - featureCompensators[voxelFeatureId];
           const float64 volSum = threadLocalVolumes[voxelFeatureId] + value;
           featureCompensators[voxelFeatureId] = (volSum - threadLocalVolumes[voxelFeatureId]) - value;
           threadLocalVolumes[voxelFeatureId] = volSum;
@@ -315,47 +309,40 @@ private:
   FeatureVolumesTType& m_Volumes;
   const SizeVec3Type& m_Dims;
   const Int32AbstractDataStoreType& m_FeatureIds;
-  const Float32AbstractDataStoreType& m_ElemSizes;
+  const CellSizeFunctorT& m_CellSizeFunctor;
   const std::atomic_bool& m_ShouldCancel;
 };
 
 /**
- * @brief Computes RectGrid feature sizes with direct feature access.
- * @param rectGridGeom Supplies dimensions and generated element sizes.
- * @param volumes Receives feature volumes.
- * @param equivalentDiameters Receives equivalent spherical diameters.
+ * @brief Sums RectGrid cell sizes for each feature and stores the feature outputs.
+ * @tparam CellSizeFunctorT Supplies one cell area or volume from the flat cell index and the X, Y, and Z indices.
+ * @tparam EquivalentDiameterFunctorT Calculates one equivalent diameter from a feature area or volume.
+ * @param dims Supplies RectGrid dimensions.
+ * @param cellSizeFunctor Supplies cell areas or volumes. Workers call it concurrently.
+ * @param equivalentDiameterFunctor Calculates equivalent diameters.
+ * @param volumes Receives feature areas or volumes.
+ * @param equivalentDiameters Receives equivalent circular or spherical diameters.
  * @param numElements Receives voxel counts.
  * @param featureIds Supplies Feature IDs.
- * @param saveElementSizes True to retain generated element sizes.
  * @param messageHandler Supplies progress messages.
  * @param shouldCancel Signals cancellation between Z slices or features.
- * @return Success, or an element-size or feature-count error.
+ * @return Success, or a feature-count error.
  *
  * requireStoresInMemory() considers Feature IDs only. It does not pin or synchronize Feature IDs
- * or element sizes.
+ * or the data that cellSizeFunctor reads.
  */
-Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStoreType& volumes, Float32AbstractDataStoreType& equivalentDiameters, Int32AbstractDataStoreType& numElements,
-                             const Int32AbstractDataStoreType& featureIds, const bool saveElementSizes, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
+template <typename CellSizeFunctorT, typename EquivalentDiameterFunctorT>
+Result<> SumRectGridFeatures(const SizeVec3Type& dims, const CellSizeFunctorT& cellSizeFunctor, const EquivalentDiameterFunctorT& equivalentDiameterFunctor, Float32AbstractDataStoreType& volumes,
+                             Float32AbstractDataStoreType& equivalentDiameters, Int32AbstractDataStoreType& numElements, const Int32AbstractDataStoreType& featureIds,
+                             const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
 
   const usize numFeatures = volumes.getNumberOfTuples();
-  SizeVec3Type dims = rectGridGeom.getDimensions();
-
-  messageHandler.sendInfoMessage("Finding Element Sizes...");
-  Result<> result = rectGridGeom.findElementSizes(false);
-  if(result.invalid())
-  {
-    return result;
-  }
-
-  const Float32AbstractDataStoreType& elemSizes = rectGridGeom.getElementSizes()->getDataStoreRef();
-
   std::vector<uint64> featureVoxelCounts(numFeatures, 0);
   std::vector<float64> featureVolumes(numFeatures, 0.0);
 
-  messageHandler.sendInfoMessage("Cell Level: Finding Voxel Counts and Summing Volumes...");
-  // Count each feature and sum element volumes with thread-local Z ranges.
+  // Count each feature and sum cell sizes with thread-local Z ranges.
   FeatureVoxelCountsTType threadLocalVoxelCounts([numFeatures] { return std::vector<uint64>(numFeatures, 0); });
   FeatureVolumesTType threadLocalVolumes([numFeatures] { return std::vector<float64>(numFeatures, 0); });
   ParallelDataAlgorithm dataAlg;
@@ -364,7 +351,7 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
   IParallelAlgorithm::AlgorithmStoresType algStores;
   algStores.push_back(&featureIds);
   dataAlg.requireStoresInMemory(algStores);
-  dataAlg.execute(RectGridSummationImpl(threadLocalVoxelCounts, threadLocalVolumes, dims, featureIds, elemSizes, shouldCancel));
+  dataAlg.execute(RectGridSummationImpl<CellSizeFunctorT>(threadLocalVoxelCounts, threadLocalVolumes, dims, featureIds, cellSizeFunctor, shouldCancel));
 
   if(shouldCancel)
   {
@@ -373,7 +360,7 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
 
   // Reduce thread-local voxel counts after all Z ranges complete.
   threadLocalVoxelCounts.combine_each([&](const std::vector<uint64>& localCounts) { std::ranges::transform(localCounts, featureVoxelCounts, featureVoxelCounts.begin(), std::plus{}); });
-  // Combine thread-local volume sums with Kahan compensation.
+  // Combine thread-local sums with Kahan compensation.
   std::vector<float64> featureCompensators(numFeatures, 0.0);
   threadLocalVolumes.combine_each([&](const std::vector<float64>& localVolumes) {
     for(usize featureIdx = 0; featureIdx < localVolumes.size(); featureIdx++)
@@ -390,7 +377,7 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
     return {};
   }
 
-  messageHandler.sendInfoMessage("Feature Level: Storing Voxel Counts and Calculating ESD...");
+  messageHandler.sendInfoMessage("Feature Level: Storing Voxel Counts and Calculating Equivalent Diameters...");
   for(usize featureIdx = 1; featureIdx < numFeatures; featureIdx++)
   {
     if(shouldCancel)
@@ -407,7 +394,74 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
 
     numElements.setValue(featureIdx, static_cast<int32>(featureVoxelCounts[featureIdx]));
     volumes.setValue(featureIdx, static_cast<float32>(featureVolumes[featureIdx]));
-    equivalentDiameters.setValue(featureIdx, static_cast<float32>(2.0 * std::cbrt(featureVolumes[featureIdx] / k_ESDVolumeDenominator)));
+    equivalentDiameters.setValue(featureIdx, static_cast<float32>(equivalentDiameterFunctor(featureVolumes[featureIdx])));
+  }
+
+  return {};
+}
+
+/**
+ * @brief Computes RectGrid feature sizes with direct feature access.
+ * @param rectGridGeom Supplies dimensions, bounds, and generated element sizes.
+ * @param volumes Receives feature area or volume.
+ * @param equivalentDiameters Receives equivalent circular or spherical diameters.
+ * @param numElements Receives voxel counts.
+ * @param featureIds Supplies Feature IDs.
+ * @param saveElementSizes True to retain generated element sizes.
+ * @param messageHandler Supplies progress messages.
+ * @param shouldCancel Signals cancellation between Z slices or features.
+ * @return Success, or a bounds, element-size, or feature-count error.
+ *
+ * A grid with one flat axis uses cell areas from the bounds of the two active axes. A 3D grid uses the
+ * element sizes array.
+ */
+Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStoreType& volumes, Float32AbstractDataStoreType& equivalentDiameters, Int32AbstractDataStoreType& numElements,
+                             const Int32AbstractDataStoreType& featureIds, const bool saveElementSizes, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
+{
+  const SizeVec3Type dims = rectGridGeom.getDimensions();
+
+  if(std::ranges::count(rectGridGeom.getActiveAxes(), true) == 2)
+  {
+    messageHandler.sendInfoMessage("Single-layer grid detected. Proceeding with 2D calculations...");
+    auto factorsResult = rectGridGeom.getCellMeasureFactors();
+    if(factorsResult.invalid())
+    {
+      return ConvertResult(std::move(factorsResult));
+    }
+    const auto& factors = factorsResult.value();
+
+    messageHandler.sendInfoMessage("Cell Level: Finding Voxel Counts and Summing Areas...");
+    Result<> result = SumRectGridFeatures(
+        dims, [&factors](usize /*voxelIdx*/, usize xIndex, usize yIndex, usize zIndex) { return factors[0][xIndex] * (factors[1][yIndex] * factors[2][zIndex]); },
+        [](float64 featureArea) { return 2.0 * std::sqrt(featureArea / k_ECDAreaDenominator); }, volumes, equivalentDiameters, numElements, featureIds, messageHandler, shouldCancel);
+    result = MergeResults(ConvertResult(std::move(factorsResult)), std::move(result));
+    if(result.invalid() || shouldCancel || !saveElementSizes)
+    {
+      return result;
+    }
+
+    // The saved element sizes are 3D cell volumes, also for a 2D grid.
+    messageHandler.sendInfoMessage("Calculating Element Sizes...");
+    return MergeResults(std::move(result), rectGridGeom.findElementSizes(false));
+  }
+
+  messageHandler.sendInfoMessage("Finding Element Sizes...");
+  Result<> result = rectGridGeom.findElementSizes(false);
+  if(result.invalid())
+  {
+    return result;
+  }
+
+  const Float32AbstractDataStoreType& elemSizes = rectGridGeom.getElementSizes()->getDataStoreRef();
+
+  messageHandler.sendInfoMessage("Cell Level: Finding Voxel Counts and Summing Volumes...");
+  result = MergeResults(std::move(result), SumRectGridFeatures(
+                                               dims, [&elemSizes](usize voxelIdx, usize /*xIndex*/, usize /*yIndex*/, usize /*zIndex*/) { return static_cast<float64>(elemSizes.getValue(voxelIdx)); },
+                                               [](float64 featureVolume) { return 2.0 * std::cbrt(featureVolume / k_ESDVolumeDenominator); }, volumes, equivalentDiameters, numElements, featureIds,
+                                               messageHandler, shouldCancel));
+  if(result.invalid() || shouldCancel)
+  {
+    return result;
   }
 
   if(!saveElementSizes)
@@ -416,7 +470,7 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
     rectGridGeom.deleteElementSizes();
   }
 
-  return {};
+  return result;
 }
 } // namespace
 

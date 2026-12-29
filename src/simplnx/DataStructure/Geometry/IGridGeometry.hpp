@@ -5,6 +5,8 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 
+#include <array>
+
 namespace nx::core
 {
 class SIMPLNX_EXPORT IGridGeometry : public IGeometry
@@ -51,6 +53,15 @@ public:
    * @return usize The number of cells in Z
    */
   virtual usize getNumZCells() const = 0;
+
+  /**
+   * @brief Reports which axes are active. An axis is active when it has more than one cell.
+   *
+   * A grid with three active axes is 3D, with two it is a 2D image, and with one it is 1D. The result comes from
+   * getDimensions() on each call. It is independent of getUnitDimensionality(), which describes the shape of a cell.
+   * @return One flag for each axis in X, Y, and Z order.
+   */
+  std::array<bool, 3> getActiveAxes() const;
 
   /**
    * @brief Returns the plane coordinates at the specified index array as float32.

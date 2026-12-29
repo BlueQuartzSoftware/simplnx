@@ -23,6 +23,12 @@ This **Filter** characterizes the 3D shape of each **Feature** (grain or particl
 4. Convert eigenvalues to ellipsoid semi-axis lengths using the relationship between principal moments and axis lengths [4]
 5. Compute aspect ratios, axis orientation angles, and the Omega3 shape invariant
 
+### 2D Images
+
+An Image Geometry with exactly one dimension equal to 1 is a 2D image. The filter then fits an ellipse in the image plane. The **Volumes** output holds the area of each **Feature**, the c/a aspect ratio is 0, and the third axis length and **Omega3** are not computed. The spacing of the axis with one cell does not change any result.
+
+The Image Geometry must have at least two dimensions greater than 1. If two or more dimensions are 1, the filter reports an error in preflight.
+
 ### Note
 
 For shape analysis on triangle geometry meshes rather than voxelized image geometry, see the [Compute Feature Shapes (Triangle Geometry)](ComputeShapesTriangleGeomFilter.md) filter.

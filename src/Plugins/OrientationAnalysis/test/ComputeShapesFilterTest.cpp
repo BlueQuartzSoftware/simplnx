@@ -200,13 +200,15 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Cell Feature Ids requires 1
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({2, 1, 1});
+  // The planar image is valid, so the component count is the only defect.
+  imageGeomPtr->setDimensions({2, 2, 1});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 2, 2}, imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Feature Ids", {1, 1, 2}, {2}, cellDataPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Feature Ids", {1, 2, 2}, {2}, cellDataPtr->getId());
+  featureIdsPtr->fill(0);
   (*featureIdsPtr)[0] = 1;
   (*featureIdsPtr)[1] = 0;
   (*featureIdsPtr)[2] = 2;
@@ -262,15 +264,22 @@ void CheckOrderedAxisLines(const std::array<float64, 3>& euler, const orientatio
 }
 } // namespace
 
-TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar rectangle uses active axes and cell centers", "[OrientationAnalysis][ComputeShapesFilter]")
+namespace
 {
-  const usize plane = GENERATE(usize{0}, usize{1}, usize{2});
-  CAPTURE(plane);
+/**
+ * @brief Creates a planar image with one rectangular feature.
+ * @param plane Selects the XY (0), YZ (1) or XZ (2) plane.
+ * @param flatSpacing Spacing of the axis with one cell.
+ * @return The populated DataStructure.
+ */
+DataStructure CreatePlanarRectangle(usize plane, float32 flatSpacing)
+{
   // XY, YZ and XZ contain the same 2-by-3 rectangle with active spacings 2 and 4.
   const std::array<SizeVec3Type, 3> dims = {{{2, 3, 1}, {1, 2, 3}, {2, 1, 3}}};
-  const std::array<FloatVec3Type, 3> spacing = {{{2, 4, 8}, {8, 2, 4}, {2, 8, 4}}};
+  const std::array<FloatVec3Type, 3> spacing = {{{2, 4, flatSpacing}, {flatSpacing, 2, 4}, {2, flatSpacing, 4}}};
   const std::array<FloatVec3Type, 3> origin = {{{10, 20, 30}, {30, 10, 20}, {10, 30, 20}}};
-  const std::array<FloatVec3Type, 3> centroid = {{{12, 26, 34}, {34, 12, 26}, {12, 34, 26}}};
+  const float32 flatCenter = 30 + flatSpacing / 2;
+  const std::array<FloatVec3Type, 3> centroid = {{{12, 26, flatCenter}, {flatCenter, 12, 26}, {12, flatCenter, 26}}};
   DataStructure dataStructure;
   auto* geometryPtr = ImageGeom::Create(dataStructure, "Grid");
   REQUIRE(geometryPtr != nullptr);
@@ -292,6 +301,17 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar rectangle uses activ
   {
     (*centersPtr)[3 + axis] = centroid[plane][axis];
   }
+  return dataStructure;
+}
+} // namespace
+
+TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar rectangle uses active axes and cell centers", "[OrientationAnalysis][ComputeShapesFilter]")
+{
+  const usize plane = GENERATE(usize{0}, usize{1}, usize{2});
+  // The hand calculation below does not contain the flat spacing.
+  const float32 flatSpacing = 8.0f;
+  CAPTURE(plane, flatSpacing);
+  DataStructure dataStructure = CreatePlanarRectangle(plane, flatSpacing);
   ComputeShapesFilter filter;
   const auto args = ShapeArguments();
   const auto result = filter.execute(dataStructure, args);
@@ -318,6 +338,70 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar rectangle uses activ
   CHECK((*eulersPtr)[4] == 0.0F);
   CHECK((*eulersPtr)[5] == 0.0F);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar results do not depend on the flat spacing", "[OrientationAnalysis][ComputeShapesFilter]")
+{
+  const usize plane = GENERATE(usize{0}, usize{1}, usize{2});
+  const float32 flatSpacing = GENERATE(1000.0f, 0.001f);
+  CAPTURE(plane, flatSpacing);
+  DataStructure unitSpacing = CreatePlanarRectangle(plane, 1.0f);
+  DataStructure otherSpacing = CreatePlanarRectangle(plane, flatSpacing);
+  // Without one corner cell, the feature has a nonzero cross moment.
+  for(DataStructure* dataStructurePtr : {&unitSpacing, &otherSpacing})
+  {
+    Int32ArrayType* idsPtr = nullptr;
+    REQUIRE_NOTHROW(idsPtr = &dataStructurePtr->getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cells", "Ids"})));
+    (*idsPtr)[0] = 0;
+    const auto result = ComputeShapesFilter{}.execute(*dataStructurePtr, ShapeArguments());
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  }
+
+  for(const std::string name : {"Areas", "Lengths", "Ratios", "Eulers"})
+  {
+    CAPTURE(name);
+    const DataPath path({"Grid", "Features", name});
+    const Float32ArrayType* expectedPtr = nullptr;
+    const Float32ArrayType* actualPtr = nullptr;
+    REQUIRE_NOTHROW(expectedPtr = &unitSpacing.getDataRefAs<Float32ArrayType>(path));
+    REQUIRE_NOTHROW(actualPtr = &otherSpacing.getDataRefAs<Float32ArrayType>(path));
+    REQUIRE(actualPtr->getSize() == expectedPtr->getSize());
+    for(usize i = expectedPtr->getNumberOfComponents(); i < expectedPtr->getSize(); i++)
+    {
+      CAPTURE(i);
+      CHECK((*actualPtr)[i] == (*expectedPtr)[i]);
+    }
+    if(name == "Areas")
+    {
+      CHECK((*actualPtr)[1] == 40.0F); // Five cells with area 2*4.
+    }
+  }
+}
+
+TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Image needs two active axes", "[OrientationAnalysis][ComputeShapesFilter]")
+{
+  // One active axis covers each pair of flat axes. The last case has no active axis.
+  const SizeVec3Type dims = GENERATE(SizeVec3Type{5, 1, 1}, SizeVec3Type{1, 5, 1}, SizeVec3Type{1, 1, 5}, SizeVec3Type{1, 1, 1});
+  CAPTURE(dims[0], dims[1], dims[2]);
+  DataStructure dataStructure;
+  auto* geometryPtr = ImageGeom::Create(dataStructure, "Grid");
+  REQUIRE(geometryPtr != nullptr);
+  geometryPtr->setDimensions(dims);
+  const ShapeType shape = {dims[2], dims[1], dims[0]};
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, geometryPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geometryPtr->setCellData(*cellsPtr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", shape, {1}, cellsPtr->getId()) != nullptr);
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2}, geometryPtr->getId());
+  REQUIRE(featuresPtr != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {2}, {3}, featuresPtr->getId()) != nullptr);
+
+  const ComputeShapesFilter filter;
+  const auto result = filter.preflight(dataStructure, ShapeArguments());
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -12807);
+  CHECK(result.output_actions.errors().front().message.find("Image Geometry 'Grid'") != std::string::npos);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Principal Euler frame preserves ordered axes", "[OrientationAnalysis][ComputeShapesFilter]")

@@ -14,6 +14,12 @@ IGridGeometry::IGridGeometry(DataStructure& dataStructure, std::string name, IdT
 {
 }
 
+std::array<bool, 3> IGridGeometry::getActiveAxes() const
+{
+  const SizeVec3Type dims = getDimensions();
+  return {dims[0] > 1, dims[1] > 1, dims[2] > 1};
+}
+
 const std::optional<IGridGeometry::IdType>& IGridGeometry::getCellDataId() const
 {
   return m_CellDataId;

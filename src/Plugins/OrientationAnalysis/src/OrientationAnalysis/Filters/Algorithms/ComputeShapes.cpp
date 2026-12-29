@@ -12,6 +12,7 @@
 
 #include <nonstd/span.hpp>
 
+#include <algorithm>
 #include <array>
 #include <numbers>
 #include <utility>
@@ -19,17 +20,16 @@
 
 namespace
 {
-std::array<nx::core::usize, 2> ActivePlanarAxes(const nx::core::ImageGeom& geometry)
+/**
+ * @brief Gets the indices of the two active axes of a planar image, in X, Y, Z order.
+ * @param geometry Supplies the active axes.
+ * @return Indices of the active axes.
+ * @pre Exactly two axes are active.
+ */
+std::array<nx::core::usize, 2> PlanarAxes(const nx::core::ImageGeom& geometry)
 {
-  if(geometry.getNumZCells() == 1)
-  {
-    return {0, 1};
-  }
-  if(geometry.getNumYCells() == 1)
-  {
-    return {0, 2};
-  }
-  return {1, 2};
+  const std::array<bool, 3> activeAxes = geometry.getActiveAxes();
+  return {activeAxes[0] ? nx::core::usize{0} : nx::core::usize{1}, activeAxes[2] ? nx::core::usize{2} : nx::core::usize{1}};
 }
 
 /**
@@ -175,6 +175,10 @@ Result<> ComputeShapes::operator()()
   }
   if(imageGeom.getNumXCells() == 1 || imageGeom.getNumYCells() == 1 || imageGeom.getNumZCells() == 1)
   {
+    // The flat spacing is not part of a planar measurement, so it must not set the scale.
+    const auto axes = PlanarAxes(imageGeom);
+    m_ScaleFactor = static_cast<double>(1.0f / std::max(spacing[axes[0]], spacing[axes[1]]));
+
     if(Result<> result = findMoments2D(); result.invalid())
     {
       return ConvertResult(std::move(result));
@@ -475,7 +479,7 @@ Result<> ComputeShapes::findMoments2D()
   float xy = 0.0f;
   size_t numfeatures = centroids.getNumberOfTuples();
 
-  const auto axes = ActivePlanarAxes(imageGeom);
+  const auto axes = PlanarAxes(imageGeom);
   const auto dims = imageGeom.getDimensions();
   const usize xPoints = dims[axes[0]];
   const usize yPoints = dims[axes[1]];
@@ -558,7 +562,7 @@ Result<> ComputeShapes::findMoments2D()
   }
 
   double konst1 = static_cast<double>((modXRes / 2.0f) * (modYRes / 2.0f));
-  double konst2 = static_cast<double>(spacing[axes[0]] * spacing[axes[1]]);
+  double konst2 = imageGeom.getCellMeasure();
   m_MessageHandler.sendInfoMessage("Computing Planar Feature Moments");
   m_Throttle.reset(numfeatures > 0 ? numfeatures - 1 : 0, "Computing Planar Feature Moments");
   for(size_t featureId = 1; featureId < numfeatures; featureId++)
@@ -652,7 +656,7 @@ void ComputeShapes::findAxes2D()
   size_t numfeatures = centroids.getNumberOfTuples();
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
 
-  const auto axes = ActivePlanarAxes(imageGeom);
+  const auto axes = PlanarAxes(imageGeom);
   const auto spacing = imageGeom.getSpacing();
 
   double preterm = 4.0 / std::numbers::pi;
