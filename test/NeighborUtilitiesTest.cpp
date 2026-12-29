@@ -172,36 +172,81 @@ TEST_CASE("Simplnx::NeighborUtilities: computeValidFaceNeighbors bounds checks",
   }
 }
 
-TEST_CASE("Simplnx::NeighborUtilities: computeFaceSurfaceAreas precision and ordering", "[Simplnx][NeighborUtilities]")
+TEST_CASE("Simplnx::NeighborUtilities: ComputeFaceSurfaceAreas for every dimensionality", "[simplnx][NeighborUtilities]")
 {
-  // Use values chosen so that float64 math is exactly representable but
-  // float32 intermediates would visibly truncate. spacing = {0.1, 0.2, 0.3}.
-  const std::array<float64, 3> spacing = {0.1, 0.2, 0.3};
-  const float64 zFace = spacing[0] * spacing[1]; // 0.02
-  const float64 yFace = spacing[0] * spacing[2]; // 0.03
-  const float64 xFace = spacing[1] * spacing[2]; // 0.06
+  // Unequal spacings show a swapped axis. Every expected value is a product of 2, 3 and 5 worked out by hand.
+  constexpr std::array<float64, 3> k_Spacing = {2.0, 3.0, 5.0};
 
-  SECTION("Image3D area ordering matches neighbor internal index order")
+  SECTION("3D image: face areas")
   {
-    const auto areas = ComputeFaceSurfaceAreas<Image3DType>(spacing);
-    // Order: -Z, -Y, -X, +X, +Y, +Z
-    REQUIRE(areas == std::array<float64, 6>{zFace, yFace, xFace, xFace, yFace, zFace});
+    // Order: -Z, -Y, -X, +X, +Y, +Z. Z face = 2*3, Y face = 2*5, X face = 3*5.
+    REQUIRE(ComputeFaceSurfaceAreas<Image3DType>(k_Spacing) == std::array<float64, 6>{6.0, 10.0, 15.0, 15.0, 10.0, 6.0});
   }
-  SECTION("EmptyZImage2D returns only Y and X faces")
+  SECTION("2D image, flat X: edge lengths")
   {
-    const auto areas = ComputeFaceSurfaceAreas<EmptyZImage2DType>(spacing);
-    // Order: -Y, -X, +X, +Y
-    REQUIRE(areas == std::array<float64, 4>{yFace, xFace, xFace, yFace});
+    // Order: -Z, -Y, +Y, +Z. The edge across Z runs along Y (3). The edge across Y runs along Z (5).
+    REQUIRE(ComputeFaceSurfaceAreas<EmptyXImage2DType>(k_Spacing) == std::array<float64, 4>{3.0, 5.0, 5.0, 3.0});
+  }
+  SECTION("2D image, flat Y: edge lengths")
+  {
+    // Order: -Z, -X, +X, +Z. The edge across Z runs along X (2). The edge across X runs along Z (5).
+    REQUIRE(ComputeFaceSurfaceAreas<EmptyYImage2DType>(k_Spacing) == std::array<float64, 4>{2.0, 5.0, 5.0, 2.0});
+  }
+  SECTION("2D image, flat Z: edge lengths")
+  {
+    // Order: -Y, -X, +X, +Y. The edge across Y runs along X (2). The edge across X runs along Y (3).
+    REQUIRE(ComputeFaceSurfaceAreas<EmptyZImage2DType>(k_Spacing) == std::array<float64, 4>{2.0, 3.0, 3.0, 2.0});
+  }
+  SECTION("1D image: 1.0 for each contact")
+  {
+    REQUIRE(ComputeFaceSurfaceAreas<XImage1DType>(k_Spacing) == std::array<float64, 2>{1.0, 1.0});
+    REQUIRE(ComputeFaceSurfaceAreas<YImage1DType>(k_Spacing) == std::array<float64, 2>{1.0, 1.0});
+    REQUIRE(ComputeFaceSurfaceAreas<ZImage1DType>(k_Spacing) == std::array<float64, 2>{1.0, 1.0});
+  }
+  SECTION("Single voxel: no neighbors")
+  {
+    REQUIRE(ComputeFaceSurfaceAreas<SingleVoxelImageType>(k_Spacing).empty());
   }
   SECTION("Computations stay in float64 precision")
   {
-    // spacing chosen so that the float32 round-trip loses precision in the 8th significant digit.
-    const std::array<float64, 3> tight = {0.10000001, 0.20000002, 0.30000003};
-    const auto areas = ComputeFaceSurfaceAreas<Image3DType>(tight);
-    const float64 expectedZ = tight[0] * tight[1];
-    REQUIRE(areas[0] == Approx(expectedZ).epsilon(1e-15));
-    // If someone re-introduces a static_cast<float32> on the intermediate, the
-    // relative error grows to ~1e-7, which this epsilon would flag.
+    // The product needs more digits than float32 holds. A float32 intermediate gives a relative error near 1e-7.
+    const auto areas = ComputeFaceSurfaceAreas<Image3DType>({0.10000001, 0.20000002, 0.30000003});
+    REQUIRE(areas[0] == Approx(0.0200000040000002).epsilon(1e-14));
+  }
+}
+
+TEST_CASE("Simplnx::NeighborUtilities: ComputeSharedBoundaryMeasures for every dimensionality", "[simplnx][NeighborUtilities]")
+{
+  constexpr std::array<float64, 3> k_Spacing = {2.0, 3.0, 5.0};
+
+  SECTION("3D image: face areas across X, Y and Z")
+  {
+    REQUIRE(ComputeSharedBoundaryMeasures({true, true, true}, k_Spacing) == std::array<float64, 3>{15.0, 10.0, 6.0});
+  }
+  // Only the two active axes are checked, because no cells share a boundary across the flat axis.
+  SECTION("2D image, flat X")
+  {
+    const auto measures = ComputeSharedBoundaryMeasures({false, true, true}, k_Spacing);
+    REQUIRE(measures[1] == 5.0);
+    REQUIRE(measures[2] == 3.0);
+  }
+  SECTION("2D image, flat Y")
+  {
+    const auto measures = ComputeSharedBoundaryMeasures({true, false, true}, k_Spacing);
+    REQUIRE(measures[0] == 5.0);
+    REQUIRE(measures[2] == 2.0);
+  }
+  SECTION("2D image, flat Z")
+  {
+    const auto measures = ComputeSharedBoundaryMeasures({true, true, false}, k_Spacing);
+    REQUIRE(measures[0] == 3.0);
+    REQUIRE(measures[1] == 2.0);
+  }
+  SECTION("1D image: 1.0 across the active axis")
+  {
+    REQUIRE(ComputeSharedBoundaryMeasures({true, false, false}, k_Spacing)[0] == 1.0);
+    REQUIRE(ComputeSharedBoundaryMeasures({false, true, false}, k_Spacing)[1] == 1.0);
+    REQUIRE(ComputeSharedBoundaryMeasures({false, false, true}, k_Spacing)[2] == 1.0);
   }
 }
 

@@ -45,8 +45,8 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
   FloatVec3Type spacing32 = imageGeom.getSpacing();
   std::array<float64, 3> spacing64 = {static_cast<float64>(spacing32[0]), static_cast<float64>(spacing32[1]), static_cast<float64>(spacing32[2])};
 
-  // Each face orientation uses its physical ImageGeom area.
-  const std::array<float64, VoxelNeighbors<Image3DType>::k_FaceNeighborCount> precomputedFaceAreas = ComputeFaceSurfaceAreas<Image3DType>(spacing64);
+  // A shared boundary is a face area in 3D, an edge length in 2D and 1.0 for each contact in 1D.
+  const auto [xBoundaryMeasure, yBoundaryMeasure, zBoundaryMeasure] = ComputeSharedBoundaryMeasures(imageGeom.getActiveAxes(), spacing64);
 
   // Map keys accumulate every shared face under the neighboring Feature ID.
   std::vector<std::map<usize, float64>> neighborSurfaceAreas(totalFeatures);
@@ -132,7 +132,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_NegativeZNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += zBoundaryMeasure;
             }
           }
 
@@ -142,7 +142,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_NegativeYNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += yBoundaryMeasure;
             }
           }
 
@@ -152,7 +152,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_NegativeXNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += xBoundaryMeasure;
             }
           }
 
@@ -162,7 +162,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_PositiveXNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += xBoundaryMeasure;
             }
           }
 
@@ -172,7 +172,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_PositiveYNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += yBoundaryMeasure;
             }
           }
 
@@ -182,7 +182,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
             if(neighborFeature != feature && neighborFeature > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeature] += precomputedFaceAreas[VoxelNeighbors<Image3DType>::k_PositiveZNeighbor];
+              neighborSurfaceAreas[feature][neighborFeature] += zBoundaryMeasure;
             }
           }
         }

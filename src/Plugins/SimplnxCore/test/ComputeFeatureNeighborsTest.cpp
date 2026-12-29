@@ -12,9 +12,12 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <functional>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -159,6 +162,7 @@ void Fill1DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   exemplarNeighborsListPtr->setList(4, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
 
   Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  // Each pair of neighboring features meets at one contact, which counts 1.0 whatever the three spacings are.
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f, 1.0f}));
   exemplarSsaListPtr->setList(3, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{1.0f}));
@@ -173,7 +177,7 @@ DataStructure Create1DZDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{1.0f, 1.0f, 2.2f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{3.0f, 5.0f, 2.2f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{1, 1, 7}});
 
@@ -190,7 +194,7 @@ DataStructure Create1DYDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{1.0f, 2.2f, 1.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{3.0f, 2.2f, 5.0f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{1, 7, 1}});
 
@@ -207,7 +211,7 @@ DataStructure Create1DXDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 1.0f, 1.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 3.0f, 5.0f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{7, 1, 1}});
 
@@ -299,6 +303,11 @@ void Fill2DImage(DataStructure& dataStructure, const ShapeType& imageShape)
   exemplarNeighborsListPtr->setList(5, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{}));
 
   Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
+  // The spacing is 2.2 along a row and 1.2 between rows. Two cells side by side in a row share an edge of length 1.2.
+  // Two cells in adjacent rows share an edge of length 2.2. The flat-axis spacing of 3.7 is not used.
+  //   Features 1 and 2:  6 * 1.2 +  7 * 2.2 = 22.6
+  //   Features 2 and 3:  2 * 1.2 +  2 * 2.2 =  6.8
+  //   Features 2 and 4:  7 * 1.2 +  7 * 2.2 = 23.8
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{22.6f}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{22.6f, 6.8f, 23.8f}));
   exemplarSsaListPtr->setList(3, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{6.8f}));
@@ -314,7 +323,7 @@ DataStructure Create2DEmptyZDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 1.2f, 1.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 1.2f, 3.7f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{5, 5, 1}});
 
@@ -331,7 +340,7 @@ DataStructure Create2DEmptyYDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 1.0f, 1.2f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.2f, 3.7f, 1.2f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{5, 1, 5}});
 
@@ -348,7 +357,7 @@ DataStructure Create2DEmptyXDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{1.0f, 2.2f, 1.2f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{3.7f, 2.2f, 1.2f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{1, 5, 5}});
 
@@ -361,12 +370,12 @@ DataStructure Create2DEmptyXDataStructure()
  * @brief Adds a non-square two-feature layout and analytical outputs to an ImageGeom.
  * @param dataStructure Contains the ImageGeom and receives the arrays.
  * @param imageShape Non-square cell tuple shape with one axis of size 1.
- * @param expectedBoundaryFaceArea Area of one face between the two features.
+ * @param expectedEdgeLength Length of one cell edge between the two features.
  *
  * Square fixtures cannot distinguish the two possible row strides. This 3 by
- * 2 layout puts one feature in each row and creates three equal boundary faces.
+ * 2 layout puts one feature in each row and creates three equal boundary edges.
  */
-void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imageShape, float32 expectedBoundaryFaceArea)
+void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imageShape, float32 expectedEdgeLength)
 {
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
 
@@ -410,9 +419,9 @@ void FillNonSquare2DFeatures(DataStructure& dataStructure, const ShapeType& imag
   exemplarNeighborsListPtr->setList(1, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{2}));
   exemplarNeighborsListPtr->setList(2, std::make_shared<Int32NeighborListType::VectorType>(Int32NeighborListType::VectorType{1}));
 
-  // Three cells on each side contribute one face, so shared area equals three face areas.
-  // An incorrect row stride misses one face and produces only two face areas.
-  const float32 expectedSSA = 3.0f * expectedBoundaryFaceArea;
+  // Three cells on each side contribute one edge, so the shared boundary is three edge lengths.
+  // An incorrect row stride misses one edge and produces only two edge lengths.
+  const float32 expectedSSA = 3.0f * expectedEdgeLength;
   Float32NeighborListType* exemplarSsaListPtr = Float32NeighborListType::Create(dataStructure, k_ExemplarSSAListName, featureDataPtr->getShape(), featureDataPtr->getId());
   exemplarSsaListPtr->setList(1, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{expectedSSA}));
   exemplarSsaListPtr->setList(2, std::make_shared<Float32NeighborListType::VectorType>(Float32NeighborListType::VectorType{expectedSSA}));
@@ -427,10 +436,10 @@ DataStructure Create2DNonSquareEmptyZDataStructure()
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   // The correct row stride is dimension 0 with length 3, not dimension 1 with length 2.
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.0f, 3.0f, 1.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.0f, 3.0f, 5.0f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{3, 2, 1}});
-  // A Y-normal boundary face has area `spacing[0] * spacing[2]`, which is 2.
+  // The features share an edge along X, so each cell contributes `spacing[0]`, which is 2.
   FillNonSquare2DFeatures(dataStructure, ShapeType{3, 2, 1}, 2.0f);
   return dataStructure;
 }
@@ -443,10 +452,10 @@ DataStructure Create2DNonSquareEmptyYDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.0f, 1.0f, 3.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{2.0f, 5.0f, 3.0f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{3, 1, 2}});
-  // A Z-normal boundary face has area `spacing[0] * spacing[1]`, which is 2.
+  // The features share an edge along X, so each cell contributes `spacing[0]`, which is 2.
   FillNonSquare2DFeatures(dataStructure, ShapeType{3, 1, 2}, 2.0f);
   return dataStructure;
 }
@@ -459,10 +468,10 @@ DataStructure Create2DNonSquareEmptyXDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
-  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{1.0f, 2.0f, 3.0f}}).valid());
+  REQUIRE(imageGeomPtr->setSpacing(FloatVec3Type{std::array<float32, 3>{5.0f, 2.0f, 3.0f}}).valid());
   REQUIRE(imageGeomPtr->setOrigin(FloatVec3Type{std::array<float32, 3>{0.0f, 0.0f, 0.0f}}).valid());
   imageGeomPtr->setDimensions(SizeVec3Type{std::array<usize, 3>{1, 3, 2}});
-  // A Z-normal boundary face has area `spacing[0] * spacing[1]`, which is 2.
+  // The features share an edge along Y, so each cell contributes `spacing[1]`, which is 2.
   FillNonSquare2DFeatures(dataStructure, ShapeType{1, 3, 2}, 2.0f);
   return dataStructure;
 }
@@ -678,6 +687,85 @@ void ExecuteFilter(DataStructure& dataStructure, bool testBoundaryCells, bool te
   CheckNeighborIdsAndAreas(dataStructure, k_ExemplarNeighborsListPath, k_NeighborsListPath, k_SSAListPath, k_ExemplarSSAListPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+/**
+ * @brief Creates an ImageGeom with the given Feature Ids and an empty Feature Attribute Matrix.
+ * @param dims Image dimensions (XYZ).
+ * @param spacing Cell spacing (XYZ).
+ * @param featureIds One Feature Id per cell, with X fastest.
+ * @param featureTupleCount Number of Feature tuples, including feature 0.
+ * @return The populated DataStructure.
+ */
+DataStructure CreateLinearFeatureIds(const std::array<usize, 3>& dims, const std::array<float32, 3>& spacing, const std::vector<int32>& featureIds, usize featureTupleCount)
+{
+  DataStructure dataStructure = {};
+  ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
+  Result<> spacingResult = imageGeomPtr->setSpacing(FloatVec3Type{spacing});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+  imageGeomPtr->setDimensions(SizeVec3Type{dims});
+
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  imageGeomPtr->setCellData(*cellDataPtr);
+  Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
+  REQUIRE(featureIdsPtr->getNumberOfTuples() == featureIds.size());
+  for(usize i = 0; i < featureIds.size(); i++)
+  {
+    featureIdsPtr->setValue(i, featureIds[i]);
+  }
+
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{featureTupleCount}, imageGeomPtr->getId());
+  return dataStructure;
+}
+
+/**
+ * @brief Executes ComputeFeatureNeighbors with both optional outputs disabled.
+ * @param dataStructure Contains the fixture and receives the outputs.
+ */
+void ExecuteWithoutOptionalOutputs(DataStructure& dataStructure)
+{
+  const ComputeFeatureNeighborsFilter filter;
+  Arguments args;
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(k_ImageGeomPath));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_FeatureIdsPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_CellFeaturesPath_Key, std::make_any<DataPath>(k_FeatureAMPath));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_StoreBoundary_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_StoreSurface_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_NumNeighborsName_Key, std::make_any<std::string>(k_NumNeighborsName));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_NeighborListName_Key, std::make_any<std::string>(k_NeighborsListName));
+  args.insertOrAssign(ComputeFeatureNeighborsFilter::k_SharedSurfaceAreaName_Key, std::make_any<std::string>(k_SSAListName));
+
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+}
+
+/**
+ * @brief Checks the neighbors of one feature and the boundary measure stored in the slot of each neighbor.
+ * @param dataStructure Contains the filter outputs.
+ * @param featureId Selects the feature.
+ * @param expected Neighbor Feature Id and boundary measure pairs, in ascending Feature Id order.
+ */
+void CheckNeighborRow(const DataStructure& dataStructure, usize featureId, const std::vector<std::pair<int32, float32>>& expected)
+{
+  CAPTURE(featureId);
+  const auto* numNeighborsPtr = dataStructure.getDataAs<Int32ArrayType>(k_NumNeighborsPath);
+  const auto* neighborsPtr = dataStructure.getDataAs<Int32NeighborListType>(k_NeighborsListPath);
+  const auto* measuresPtr = dataStructure.getDataAs<Float32NeighborListType>(k_SSAListPath);
+  REQUIRE(numNeighborsPtr != nullptr);
+  REQUIRE(neighborsPtr != nullptr);
+  REQUIRE(measuresPtr != nullptr);
+
+  const auto neighbors = neighborsPtr->at(featureId);
+  const auto measures = measuresPtr->at(featureId);
+  REQUIRE(numNeighborsPtr->getValue(featureId) == static_cast<int32>(expected.size()));
+  REQUIRE(neighbors.size() == expected.size());
+  REQUIRE(measures.size() == expected.size());
+  for(usize i = 0; i < expected.size(); i++)
+  {
+    CAPTURE(i);
+    CHECK(neighbors[i] == expected[i].first);
+    CHECK(measures[i] == Approx(expected[i].second));
+  }
 }
 } // namespace
 
@@ -1188,6 +1276,26 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Case 2.2.4: 2D Empty X - 
   unit_test::AlgorithmTestScope scope(scenario);
   DataStructure dataStructure = Create2DNonSquareEmptyXDataStructure();
   scope.execute([&] { ExecuteFilter(dataStructure, true, true); });
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Shared boundary of a 1D image counts contacts", "[SimplnxCore][ComputeFeatureNeighborsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const usize activeAxis = GENERATE(0, 1, 2);
+  CAPTURE(scenario, activeAxis);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Features 1 and 2 meet at three contacts, and features 2 and 3 at one.
+  const std::vector<int32> featureIds = {1, 2, 1, 2, 3};
+  std::array<usize, 3> dims = {1, 1, 1};
+  dims[activeAxis] = featureIds.size();
+
+  DataStructure dataStructure = CreateLinearFeatureIds(dims, {2.0f, 3.0f, 5.0f}, featureIds, 4);
+  scope.execute([&] { ExecuteWithoutOptionalOutputs(dataStructure); });
+
+  CheckNeighborRow(dataStructure, 1, {{2, 3.0f}});
+  CheckNeighborRow(dataStructure, 2, {{1, 3.0f}, {3, 1.0f}});
+  CheckNeighborRow(dataStructure, 3, {{2, 1.0f}});
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Legacy: SmallIn100", "[SimplnxCore][ComputeFeatureNeighborsFilter]")

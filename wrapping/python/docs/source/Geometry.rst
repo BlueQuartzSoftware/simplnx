@@ -34,25 +34,37 @@ using 3 real length unit values that will locate the first voxel of the grid. Th
 Z to the fastest moving dimension X in a positive direction.
 Each origin coordinate must be finite. Spacing must be finite and greater than zero on every axis.
 
-The dimensionality of images is defined exclusively by the dimensions array. If a "1" appears in the dimensions array that
-dimension is considered empty. Thus the general case of a 2D image is represented by a "1" and 2 numbers greater than "1" in
-the dimensions array. This handling extends to lower dimensions as well where 2 "1"s in dimension array signifies a 1D (line).
-Algorithms that are dimensional dependent may fork if a 1 is present, think about volume versus surface area.
+The dimensionality of images is defined exclusively by the dimensions array. An axis with a dimension of "1" is a *flat*
+axis, and an axis with a larger dimension is an *active* axis. A 2D image has exactly one flat axis, which can be X, Y or Z.
+A 1D image (a line) has two flat axes.
 
-Compute Feature Sizes and Compute Shapes ignore the spacing of an empty dimension: the area of one cell of a 2D image is
-the product of the other two spacings. Other filters can still use the spacing of an empty dimension as a thickness. The
-shared surface area in the example below is one such case.
+Filters that measure size ignore the spacing of a flat axis:
+
+- The size of a feature is a volume in a 3D image and an area in a 2D image. The area of one cell of a 2D image is the
+  product of the two active spacings.
+- The boundary that two cells share is the product of the spacings of the active axes other than the axis along which the
+  cells are neighbors. That is a face area in a 3D image and the length of the shared edge in a 2D image. In a 1D image no
+  spacing is left, and each contact counts as 1.0.
+
+The spacing of a flat axis still positions the image in space, and it is still written to files. It is not a thickness in
+these filters, so changing it does not change their results. It must still be finite and greater than zero.
+
+The element sizes that Compute Feature Sizes can store (*Generate Missing Element Sizes*) do not follow this rule. They are
+always the 3D cell volume, which is the product of all three spacings, for a 2D image too.
 
 To illustrate the 2D image handling consider the following example:
-A digital representation of a piece of paper. Say we want each voxel (cell) to be defined in half inches. This makes our length
-measurement unit inches. The set dimensions would be {17, 22, 1}. The set spacing would be {0.5, 0.5, 0.004}. For the sake of 
-simplicity, origin is irrelevant. Now assume we want to find the shared surface area between 2 neighboring voxels, 
-index 0 and index 1. The shared face in this case is the positive X face so the calculation would be Y spacing times Z spacing,
-giving us 0.002 inches. Now assume we want to evaluate the image printed on said paper, rather than the paper itself. In this case,
-the dimensions remain the same, but the spacing becomes {0.5, 0.5, 1.0}. This may seem counter-intuitive initially, as the empty
-dimension is larger than the "real" dimensions, but the same shared surface area calculation gives us 0.5 inches. Logically this
-is no longer shared surface area, but instead shared edge length. Thus it is left up to the user to determine what analysis is
-required and supply the appropriate spacing accordingly.
+A digital representation of a sheet of paper that is 8.5 by 11 inches and 0.004 inches thick, with square cells of half an inch.
+The dimensions are {17, 22, 1} and the spacing is {0.5, 0.5, 0.004}. For the sake of simplicity, origin is irrelevant. The Z
+axis is flat, so this is a 2D image:
+
+- The cells at index 0 and index 1 are neighbors along X. The boundary that they share is an edge along Y, so its size is the
+  Y spacing: 0.5 inches.
+- The area of one cell is the X spacing times the Y spacing: 0.25 square inches. A feature that covers the whole sheet has an
+  area of 17 * 22 * 0.25 = 93.5 square inches.
+- The stored element size of each cell is 0.5 * 0.5 * 0.004 = 0.001 cubic inches.
+
+If the Z spacing is changed to 1.0, the edge length and the areas stay the same. Only the 3D cell volume changes, to 0.25 cubic
+inches. To measure the paper as a solid with a thickness, use more than one cell along Z.
 
 For a 3D example, if you set the dimensions at 10,10,10 and the origin of -10, -10, -10 and the spacing of 2.0, 2.0, 2.0 then the
 physical length of each side of the Image Geometry will be 20, 20, 20 units and have a physical bounds of (-10 to 10) length 

@@ -20,8 +20,8 @@ struct ComputeFeatureNeighborsInputValues;
  *
  * Three Feature ID slices resolve all face neighbors with sequential bulk reads. BoundaryCells uses
  * one matching output slice. This requires 12 bytes per XY cell, plus 1 byte when BoundaryCells is
- * selected. Feature-neighbor maps retain all observed relationships in memory. Per-face physical
- * areas preserve anisotropic ImageGeom surface area.
+ * selected. Feature-neighbor maps retain all observed relationships in memory. The shared boundary
+ * measures follow the ImageGeom dimensionality and the direction of each contact.
  *
  * Dispatch uses Feature IDs only. Optional surface flags use direct feature-level writes. Current
  * bulk-I/O Result values are not inspected. A storage failure can leave partial BoundaryCells output
