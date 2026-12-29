@@ -127,6 +127,13 @@ class StorageContractTest(unittest.TestCase):
         self.assertEqual(list(array.tdims), [3])
         self.assertEqual(array.values, ["first", "second", ""])
 
+    def test_overflow_is_reported_when_constructing_an_action(self):
+        shape = [MAX_TUPLE_COUNT, 3]
+        with self.assertRaises(OverflowError):
+            nx.CreateArrayAction(nx.DataType.int32, shape, [1], data_path("Values"))
+        with self.assertRaises(OverflowError):
+            nx.CreateStringArrayAction(shape, data_path("Names"))
+
     def test_known_tuple_metadata_and_action_keywords(self):
         for mode in (nx.IDataAction.Mode.Preflight, nx.IDataAction.Mode.Execute):
             for shape, expected_count in (([0], 0), ([1], 1), ([2, 3], 6)):

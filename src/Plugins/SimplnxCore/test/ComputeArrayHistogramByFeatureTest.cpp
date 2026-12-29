@@ -513,6 +513,30 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Reports out-of-range cou
   CHECK_THAT(overflowMessages[1], Catch::Matchers::StartsWith("1 ") && Catch::Matchers::EndsWith(" Second"));
 }
 
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: check input counts before the enabled mask", "[SimplnxCore][ComputeArrayHistogramByFeature]")
+{
+  DataStructure data;
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Ids", {3}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "First", {3}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Second", {4}, {1}) != nullptr);
+  REQUIRE(UInt8ArrayType::CreateWithStore<DataStore<uint8>>(data, "Mask", {4}, {1}) != nullptr);
+  const ComputeArrayHistogramByFeatureFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, DataPath({"Ids"}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NewDataGroupPath_Key, DataPath({"Histograms"}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_UseMask_Key, true);
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_MaskArrayPath_Key, DataPath({"Mask"}));
+  const bool emptySelection = GENERATE(false, true);
+  if(!emptySelection)
+  {
+    args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::vector<DataPath>{DataPath({"First"}), DataPath({"Second"})});
+  }
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == (emptySelection ? -57207 : -57209));
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Pending feature IDs preserve known input mismatches", "[SimplnxCore][ComputeArrayHistogramByFeature]")
 {
   DataStructure data;
