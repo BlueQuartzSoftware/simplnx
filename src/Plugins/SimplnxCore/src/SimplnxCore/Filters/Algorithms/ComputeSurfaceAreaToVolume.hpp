@@ -2,9 +2,13 @@
 
 #include "SimplnxCore/SimplnxCore_export.hpp"
 
+#include "simplnx/Common/Constants.hpp"
+#include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+
+#include <cmath>
 
 namespace nx::core
 {
@@ -22,6 +26,20 @@ struct SIMPLNXCORE_EXPORT ComputeSurfaceAreaToVolumeInputValues
   DataPath sphericity_array_name;
   DataPath input_image_geometry;
 };
+
+/**
+ * @brief Computes the circularity of a feature in a 2D image: 2 * sqrt(pi * area) / perimeter.
+ *
+ * This is the circumference of the circle of equal area divided by the perimeter, so a circle has circularity 1.
+ * The result is not finite when the perimeter is zero or the area is negative.
+ * @param area Feature area.
+ * @param perimeter Counted boundary length of the feature.
+ * @return Dimensionless circularity.
+ */
+inline float64 ComputeCircularity(float64 area, float64 perimeter)
+{
+  return 2.0 * std::sqrt(constants::k_PiD * area) / perimeter;
+}
 
 /**
  * @class ComputeSurfaceAreaToVolume

@@ -1,5 +1,6 @@
 #include "ComputeSurfaceAreaToVolumeDirect.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/NeighborUtilities.hpp"
 
 #include <fmt/format.h>
 
@@ -48,14 +50,15 @@ Result<> ComputeSurfaceAreaToVolumeDirect::operator()()
   auto yPoints = static_cast<int64>(dims[1]);
   auto zPoints = static_cast<int64>(dims[2]);
 
-  const float64 voxelVol = static_cast<float64>(spacing[0]) * spacing[1] * spacing[2];
-  const float64 xyFaceArea = static_cast<float64>(spacing[0]) * spacing[1];
-  const float64 yzFaceArea = static_cast<float64>(spacing[1]) * spacing[2];
-  const float64 zxFaceArea = static_cast<float64>(spacing[2]) * spacing[0];
+  // A 3D image uses face areas and cell volume. A 2D image uses edge lengths and cell area, without the flat spacing.
+  const std::array<bool, 3> activeAxes = imageGeom.getActiveAxes();
+  const bool is2DImage = std::ranges::count(activeAxes, true) == 2;
+  const float64 cellMeasure = imageGeom.getCellMeasure();
+  const auto [xBoundaryMeasure, yBoundaryMeasure, zBoundaryMeasure] = ComputeSharedBoundaryMeasures(activeAxes, {spacing[0], spacing[1], spacing[2]});
 
   // Multiple cells contribute to one feature, so accumulation stays local until
   // the cell scan is complete.
-  std::vector<float64> featureSurfaceArea(numFeatures, 0.0);
+  std::vector<float64> featureBoundary(numFeatures, 0.0);
 
   // Flat offsets avoid repeated coordinate-to-index conversion for in-memory
   // six-neighbor reads.
@@ -120,27 +123,27 @@ Result<> ComputeSurfaceAreaToVolumeDirect::operator()()
           {
             if(neighborOffsetIndex == 0 || neighborOffsetIndex == 5)
             {
-              onSurface += xyFaceArea;
+              onSurface += zBoundaryMeasure;
             }
             if(neighborOffsetIndex == 1 || neighborOffsetIndex == 4)
             {
-              onSurface += zxFaceArea;
+              onSurface += yBoundaryMeasure;
             }
             if(neighborOffsetIndex == 2 || neighborOffsetIndex == 3)
             {
-              onSurface += yzFaceArea;
+              onSurface += xBoundaryMeasure;
             }
           }
         }
-        featureSurfaceArea[currentFeatureId] += onSurface;
+        featureBoundary[currentFeatureId] += onSurface;
       }
     }
   }
 
   for(usize i = 1; i < numFeatures; i++)
   {
-    const float64 featureVolume = voxelVol * numCells[i];
-    surfaceAreaVolumeRatio[i] = static_cast<float32>(featureSurfaceArea[i] / featureVolume);
+    const float64 featureSize = cellMeasure * numCells[i];
+    surfaceAreaVolumeRatio[i] = static_cast<float32>(featureBoundary[i] / featureSize);
   }
 
   if(m_InputValues->calculate_sphericity)
@@ -150,11 +153,12 @@ Result<> ComputeSurfaceAreaToVolumeDirect::operator()()
     const float64 thirdRootPi = std::cbrt(nx::core::constants::k_PiD);
 
     auto& sphericity = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->sphericity_array_name)->getDataStoreRef();
-    // Sphericity is one for a sphere and decreases as the surface becomes less compact.
+    // The value is one for a sphere (3D) or a circle (2D) and decreases as the boundary becomes less compact.
     for(usize i = 1; i < numFeatures; i++)
     {
-      const float64 featureVolume = voxelVol * numCells[i];
-      sphericity[i] = static_cast<float32>((thirdRootPi * std::pow((6.0 * featureVolume), 2.0 / 3.0)) / featureSurfaceArea[i]);
+      const float64 featureSize = cellMeasure * numCells[i];
+      const float64 sphericityValue = is2DImage ? ComputeCircularity(featureSize, featureBoundary[i]) : (thirdRootPi * std::pow((6.0 * featureSize), 2.0 / 3.0)) / featureBoundary[i];
+      sphericity[i] = static_cast<float32>(sphericityValue);
     }
   }
 

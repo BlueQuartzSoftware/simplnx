@@ -259,9 +259,9 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
   // Independent rectangular-box oracle: the pair doubles one physical side.
   std::array<double, 3> sides = {spacing[0], spacing[1], spacing[2]};
   sides.at(pairAxis) *= 2.0;
-  // Exterior Z faces are excluded for a single slice, as in the production boundary policy.
-  const double area = 2.0 * ((singleSlice ? 0.0 : sides[0] * sides[1]) + (sides[0] * sides[2]) + (sides[1] * sides[2]));
-  const double voxelVolume = static_cast<double>(spacing[0]) * spacing[1] * spacing[2];
+  // A single slice is a 2D image: the pair is a rectangle with a perimeter and an area, and the Z spacing is not used.
+  const double area = singleSlice ? 2.0 * (sides[0] + sides[1]) : 2.0 * ((sides[0] * sides[1]) + (sides[0] * sides[2]) + (sides[1] * sides[2]));
+  const double voxelVolume = singleSlice ? static_cast<double>(spacing[0]) * spacing[1] : static_cast<double>(spacing[0]) * spacing[1] * spacing[2];
   std::array<double, 3> volumes = {0.0, 0.0, 0.0};
   volumes[k_PairFeature] = suppliedPairCount * voxelVolume;
   volumes[k_EnclosingFeature] = (singleSlice ? 23.0 : 123.0) * voxelVolume;
@@ -314,10 +314,12 @@ std::array<nx::core::float32, 3> CheckInteriorPairSurfaceMetrics(ScopeT& scope, 
       }
       else
       {
-        // Derive the equal-volume sphere's area from its radius independently of the implementation formula.
+        // Derive the equal-volume sphere's area, or the equal-area circle's circumference for a single slice, from its
+        // radius independently of the implementation formula.
         const double piValue = std::acos(-1.0);
         const double sphereRadius = std::cbrt(3.0 * volumes.at(feature) / (4.0 * piValue));
-        const double expected = 4.0 * piValue * sphereRadius * sphereRadius / area;
+        const double circleRadius = std::sqrt(volumes.at(feature) / piValue);
+        const double expected = (singleSlice ? 2.0 * piValue * circleRadius : 4.0 * piValue * sphereRadius * sphereRadius) / area;
         CHECK(sphericityValues.at(feature) == Approx(expected).epsilon(1.0e-6));
       }
     }
