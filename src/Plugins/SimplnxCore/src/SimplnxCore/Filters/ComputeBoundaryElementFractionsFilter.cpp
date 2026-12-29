@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -88,6 +89,15 @@ IFilter::PreflightResult ComputeBoundaryElementFractionsFilter::preflightImpl(co
 {
   auto pFeatureDataAMPathValue = filterArgs.value<DataPath>(k_FeatureDataAMPath_Key);
   auto pBoundaryCellFractionsArrayPathValue = filterArgs.value<std::string>(k_BoundaryCellFractionsArrayName_Key);
+
+  constexpr int32 k_SurfaceElementTupleCountMismatch = -95800;
+  auto tupleResult = ValidateSameTupleCount(
+      dataStructure, {{"Cell Feature Ids", filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key)}, {"Surface Elements", filterArgs.value<DataPath>(k_BoundaryCellsArrayPath_Key)}},
+      k_SurfaceElementTupleCountMismatch);
+  if(tupleResult.invalid())
+  {
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+  }
 
   PreflightResult preflightResult;
   nx::core::Result<OutputActions> resultOutputActions;

@@ -93,7 +93,7 @@ Logical phases: (a) `operator()` setup + parallel dispatch, (b) per-cell `conver
 | 14 | (c) Finalize | `m_PhaseWarningCount == 0` → return success `{}`                                               | every passing test                                                        |
 | 15 | (d) Filter   | `Color Key` switch 0/1/2 → TSL/PUCM/Nolze-Hielscher                                            | `ColorKey choice reaches algorithm`                                       |
 | 16 | (d) Filter   | `Color Key` `default` → error `-23510`                                                        | *Not directly tested. Unreachable via preflight — `ChoicesParameter` constrains the value to [0,2].* |
-| 17 | (d) Filter   | `validateNumberOfTuples` fails → error `-651`                                                 | `Preflight Error - Cell array tuple count mismatch (-651)`                |
+| 17 | (d) Filter   | `ValidateSameTupleCount` fails → error `-651`                                                 | `Preflight Error - Cell array tuple count mismatch (-651)`                |
 | 18 | (d) Filter   | preflight creates the 3-component uint8 output array                                          | every passing test (preflight is `REQUIRE`-valid)                         |
 | 19 | Scanline | A 65,536-cell block and one-cell tail, Bool/UInt8 masks | `real HDF5 65536-block color oracle` — exact black, cubic red, and hex green RGB tuples |
 

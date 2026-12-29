@@ -115,8 +115,6 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  std::vector<DataPath> dataArrayPaths;
-
   const auto& inputVertexGeom = dataStructure.getDataRefAs<VertexGeom>(vertexGeomPath);
   auto verticesId = inputVertexGeom.getSharedVertexDataArrayId();
 
@@ -127,12 +125,6 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
   auto reduced = std::make_unique<CreateVertexGeometryAction>(reducedVertexPath, numVertices, vertexAttrMatName, VertexGeom::k_SharedVertexListName, inputVertexGeom.getUnits());
   const DataPath reducedVertexDataPath = reduced->getVertexDataPath();
   resultOutputActions.value().appendAction(std::move(reduced));
-
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
-  {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
-  }
 
   std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
 
@@ -221,7 +213,7 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
     {
       message += "\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after removing vertices.";
     }
-    preflightUpdatedValues.push_back({"Cleared Feature Data", std::move(message)});
+    preflightUpdatedValues.emplace_back("Cleared Feature Data", std::move(message));
   }
   else
   {

@@ -903,8 +903,8 @@ TEST_CASE("SimplnxCore::DBSCAN: Reject short mask in preflight", "[SimplnxCore][
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
   REQUIRE(preflightResult.output_actions.errors()[0].code == -7587);
   const auto& message = preflightResult.output_actions.errors()[0].message;
-  REQUIRE_THAT(message, Catch::Matchers::Contains("DataArray 'Points' has 4 tuples"));
-  REQUIRE_THAT(message, Catch::Matchers::Contains("DataArray 'Mask' has 3 tuples"));
+  REQUIRE_THAT(message, Catch::Matchers::Contains("**Attribute Array to Cluster** 'Points' has 4 tuples"));
+  REQUIRE_THAT(message, Catch::Matchers::Contains("**Cell Mask Array** 'Mask' has 3 tuples"));
 }
 
 TEST_CASE("SimplnxCore::DBSCAN: Reject StringArray mask before checking tuple counts", "[SimplnxCore][DBSCAN][ComponentShape]")

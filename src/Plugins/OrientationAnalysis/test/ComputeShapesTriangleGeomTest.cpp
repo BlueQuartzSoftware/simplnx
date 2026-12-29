@@ -8,6 +8,7 @@
 #include <EbsdLib/Orientation/Euler.hpp>
 #include <Eigen/Geometry>
 #include <catch2/catch.hpp>
+#include <fmt/format.h>
 
 #include <algorithm>
 #include <array>
@@ -192,6 +193,38 @@ std::array<float64, 3> RayLengths(const DataStructure& data, const FrameType& fr
   return {lengths.x_length, lengths.y_length, lengths.z_length};
 }
 } // namespace
+
+TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeomFilter: Centroid tuple counts", "[OrientationAnalysis][ComputeShapesTriangleGeomFilter][TupleCount]")
+{
+  using FilterType = ComputeShapesTriangleGeomFilter;
+  const usize centroidCount = GENERATE(1, 2, 3);
+  CAPTURE(centroidCount);
+  auto dataStructure = MeshData(Frustum(), {0, 0, 17.0 / 28.0});
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Features", {centroidCount});
+  REQUIRE(otherPtr != nullptr);
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {centroidCount}, {3}, otherPtr->getId());
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_TriGeometryDataPath_Key, std::make_any<DataPath>(DataPath({"Triangles"})));
+  args.insertOrAssign(FilterType::k_FaceLabelsArrayPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Face Data", "Face Labels"})));
+  args.insertOrAssign(FilterType::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Feature Data"})));
+  args.insertOrAssign(FilterType::k_CentroidsArrayPath_Key, std::make_any<DataPath>(DataPath({"Other Features", "Centroids"})));
+
+  const auto result = filter.preflight(dataStructure, args);
+  if(centroidCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -12904);
+    CHECK(error.message.find(fmt::format("'Other Features/Centroids' has {} tuples", centroidCount)) != std::string::npos);
+    CHECK(error.message.find("'Triangles/Feature Data' has 2 tuples") != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+}
 
 TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Rigid rotation preserves lengths and ratios", "[OrientationAnalysis][ComputeShapesTriangleGeom]")
 {

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <memory>
 
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -91,6 +92,39 @@ void BuildBenchmarkInput(DataStructure& dataStructure)
   REQUIRE(featureDataPtr != nullptr);
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Surface element tuple counts", "[SimplnxCore][ComputeBoundaryElementFractionsFilter][TupleCount]")
+{
+  using FilterType = ComputeBoundaryElementFractionsFilter;
+  const usize surfaceCount = GENERATE(1, 2, 3);
+  CAPTURE(surfaceCount);
+  DataStructure dataStructure;
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  REQUIRE(cellsPtr != nullptr);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1, 2}, {1}, cellsPtr->getId());
+  const auto surfacePath = unit_test::CreateCellTupleCountInput<int8>(dataStructure, {surfaceCount}, 0);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Features", {3}) != nullptr);
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "FeatureIds"})));
+  args.insertOrAssign(FilterType::k_BoundaryCellsArrayPath_Key, std::make_any<DataPath>(surfacePath));
+  args.insertOrAssign(FilterType::k_FeatureDataAMPath_Key, std::make_any<DataPath>(DataPath({"Features"})));
+
+  const auto result = filter.preflight(dataStructure, args);
+  if(surfaceCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -95800);
+    CHECK(error.message == fmt::format("**Cell Feature Ids** 'Cells/FeatureIds' has 2 tuples and **Surface Elements** '{}' has {} tuples. Select arrays with the same number of tuples.",
+                                       surfacePath.toString(), surfaceCount));
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+}
 
 TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Valid Filter Execution", "[SimplnxCore][ComputeBoundaryElementFractionsFilter]")
 {

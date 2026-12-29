@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
@@ -155,11 +156,9 @@ IFilter::PreflightResult ComputeNeighborhoodsFilter::preflightImpl(const DataStr
     {
       return {.output_actions = MakeErrorResult<OutputActions>(-5732, "'Multiples of Equivalent Diameter' must be greater than zero.")};
     }
-    auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pEquivalentDiametersArrayPathValue, pCentroidsArrayPathValue});
-    if(!tupleValidityCheck)
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Equivalent Diameters", pEquivalentDiametersArrayPathValue}, {"Centroids", pCentroidsArrayPathValue}}, -5730); tupleResult.invalid())
     {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-5730, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
   else if(pSearchRadiusTypeValue == k_SearchRadiusIndex)

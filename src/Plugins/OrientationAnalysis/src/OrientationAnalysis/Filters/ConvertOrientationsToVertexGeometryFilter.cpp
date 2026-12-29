@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 using namespace nx::core;
 
@@ -137,12 +138,23 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
 
   if(convertToFundamentalZone)
   {
-    const auto& phaseData = dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesArrayPath);
-    if(phaseData.getNumberOfTuples() != inputOrientationsArray.getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Orientations", inputOrientationsArrayPath}, {"Input Phases", cellPhasesArrayPath}}, -49001); tupleResult.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -49001, fmt::format("Orientation and Phase Arrays must have the same number of tuples. '{} != {}'", inputOrientationsArray.getNumberOfTuples(), phaseData.getNumberOfTuples()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
+  }
+
+  // The copied arrays are read with the same tuple index as the orientations, so they must have the same tuple count.
+  std::vector<NamedArrayPath> copiedArrays;
+  copiedArrays.reserve(sourceDataPaths.size() + 1);
+  copiedArrays.emplace_back("Input Orientations", inputOrientationsArrayPath);
+  for(const auto& sourceDataPath : sourceDataPaths)
+  {
+    copiedArrays.emplace_back("Copy Vertex Arrays", sourceDataPath);
+  }
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -1004); tupleResult.invalid())
+  {
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Create the Vertex Geometry
@@ -159,12 +171,6 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     DataPath destinationDataPath = vertexAttrMatrixPath.createChildPath(sourceDataArray.getName());
     auto numTuples = sourceDataArray.getNumberOfTuples();
     auto components = sourceDataArray.getComponentShape();
-    if(numTuples != inputOrientationsArray.getNumberOfTuples())
-    {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-1004, fmt::format("Array at path {} only has {} tuples, but it MUST have {} tuples to be copied into output vertex attribute matrix at path {}!",
-                                                                    sourceDataPath.toString(), numTuples, inputOrientationsArray.getNumberOfTuples(), vertexAttrMatrixPath.toString()))};
-    }
 
     // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
     // Copying the source array directly would preserve its tuple shape.

@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/NeighborListSelectionParameter.hpp"
@@ -122,19 +123,17 @@ IFilter::PreflightResult ComputeFeatureNeighborMisorientationsFilter::preflightI
 
   PreflightResult preflightResult;
 
-  std::vector<DataPath> dataArrayPaths;
+  std::vector<NamedArrayPath> dataArrayPaths;
 
   const auto& avgQuats = dataStructure.getDataRefAs<IDataArray>(pAvgQuatsArrayPathValue);
 
-  dataArrayPaths.push_back(pAvgQuatsArrayPathValue);
-  dataArrayPaths.push_back(pFeaturePhasesArrayPathValue);
-  dataArrayPaths.push_back(pNeighborListArrayPathValue);
+  dataArrayPaths.emplace_back("Feature Average Quaternions", pAvgQuatsArrayPathValue);
+  dataArrayPaths.emplace_back("Feature Phases", pFeaturePhasesArrayPathValue);
+  dataArrayPaths.emplace_back("Feature Neighbor List", pNeighborListArrayPathValue);
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -34501); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-34501, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   nx::core::Result<OutputActions> resultOutputActions;

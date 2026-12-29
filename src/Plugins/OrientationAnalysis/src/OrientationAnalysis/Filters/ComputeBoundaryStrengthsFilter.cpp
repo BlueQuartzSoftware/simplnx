@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/VectorParameter.hpp"
@@ -105,10 +106,12 @@ IFilter::PreflightResult ComputeBoundaryStrengthsFilter::preflightImpl(const Dat
                                                                        const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
-  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
-     !tupleCountResult)
+  if(auto tupleResult =
+         ValidateSameTupleCount(dataStructure, {{"Average Quaternions", filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key)}, {"Phases", filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)}},
+                                k_FeatureTupleCountMismatch);
+     tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   auto pSurfaceMeshFaceLabelsArrayPathValue = filterArgs.value<DataPath>(k_SurfaceMeshFaceLabelsArrayPath_Key);

@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -161,18 +162,16 @@ IFilter::PreflightResult ComputeAvgOrientationsFilter::preflightImpl(const DataS
 
   Result<OutputActions> resultOutputActions;
 
-  std::vector<DataPath> dataPaths;
+  std::vector<NamedArrayPath> dataPaths;
 
-  dataPaths.push_back(pCellQuatsArrayPathValue);
-  dataPaths.push_back(pCellPhasesArrayPathValue);
-  dataPaths.push_back(pCellFeatureIdsArrayPathValue);
+  dataPaths.emplace_back("Cell Quaternions", pCellQuatsArrayPathValue);
+  dataPaths.emplace_back("Cell Phases", pCellPhasesArrayPathValue);
+  dataPaths.emplace_back("Cell Feature Ids", pCellFeatureIdsArrayPathValue);
 
   // Make sure all the arrays have the same number of Tuples
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   const auto& cellFeatAttMatrix = dataStructure.getDataRefAs<AttributeMatrix>(pCellFeatureAttributeMatrixPathValue);

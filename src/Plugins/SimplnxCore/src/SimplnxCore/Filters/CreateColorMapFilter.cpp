@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -112,20 +113,18 @@ IFilter::PreflightResult CreateColorMapFilter::preflightImpl(const DataStructure
   auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::uint8, dataArray.getTupleShape(), std::vector<usize>{3}, pRgbArrayPathValue);
   resultOutputActions.value().appendAction(std::move(createArrayAction));
 
-  std::vector<DataPath> dataPaths;
-  dataPaths.push_back(pSelectedDataArrayPathValue);
+  std::vector<NamedArrayPath> dataPaths;
+  dataPaths.emplace_back("Data Array", pSelectedDataArrayPathValue);
 
   // Validate the GoodVoxels/Mask Array combination
   if(pUseGoodVoxelsValue)
   {
-    dataPaths.push_back(pGoodVoxelsArrayPathValue);
+    dataPaths.emplace_back("Mask Array", pGoodVoxelsArrayPathValue);
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

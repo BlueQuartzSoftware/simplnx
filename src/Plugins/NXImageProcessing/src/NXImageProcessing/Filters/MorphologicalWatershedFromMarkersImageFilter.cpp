@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
@@ -97,10 +98,9 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
 
   const auto& markerArray = dataStructure.getDataRefAs<IDataArray>(markerArrayPath);
   const DataType markerType = markerArray.getDataType();
-  if(markerArray.getNumberOfTuples() != inputArray.getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Cell Data", selectedInputArray}, {"Marker Cell Data", markerArrayPath}}, -8602); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -8602, fmt::format("Marker array tuple count ({}) does not match input array tuple count ({}).", markerArray.getNumberOfTuples(), inputArray.getNumberOfTuples()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Check that the grayscale array matches the geometry. The actual output action below uses the marker element type.

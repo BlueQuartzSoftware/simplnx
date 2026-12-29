@@ -16,6 +16,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -135,23 +136,21 @@ IFilter::PreflightResult CAxisSegmentFeaturesFilter::preflightImpl(const DataStr
   auto cellFeatureAMPath = gridGeomPath.createChildPath(filterArgs.value<std::string>(k_CellFeatureAttributeMatrixName_Key));
   auto activeArrayPath = cellFeatureAMPath.createChildPath(filterArgs.value<std::string>(k_ActiveArrayName_Key));
 
-  std::vector<DataPath> dataPaths;
+  std::vector<NamedArrayPath> dataPaths;
 
-  dataPaths.push_back(pQuatsArrayPathValue);
-  dataPaths.push_back(pCellPhasesArrayPathValue);
+  dataPaths.emplace_back("Cell Quaternions", pQuatsArrayPathValue);
+  dataPaths.emplace_back("Cell Phases", pCellPhasesArrayPathValue);
 
   // The Mask array only participates in the tuple validation when it is in use
   bool useMask = filterArgs.value<bool>(k_UseMask_Key);
   if(useMask)
   {
-    dataPaths.push_back(filterArgs.value<DataPath>(k_MaskArrayPath_Key));
+    dataPaths.emplace_back("Cell Mask Array", filterArgs.value<DataPath>(k_MaskArrayPath_Key));
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // The cell arrays must have one tuple per geometry cell.

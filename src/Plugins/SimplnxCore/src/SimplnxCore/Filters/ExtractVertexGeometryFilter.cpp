@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 using namespace nx::core;
 namespace
@@ -126,27 +127,27 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
       std::make_unique<CreateVertexGeometryAction>(pVertexGeometryPathValue, geomElementCount, pVertexAttrMatrixNameValue, pSharedVertexListNameValue, geometry.getUnits());
   resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
 
-  std::vector<DataPath> dataPaths = pIncludedDataArrayPathsValue;
-
-  // Validate the GoodVoxels/Mask Array combination
+  // Validate the number of tuples for each of the DataArrays that are to be moved/copied
+  std::vector<NamedArrayPath> tupleCountArrays;
+  tupleCountArrays.reserve(pIncludedDataArrayPathsValue.size() + 1);
+  for(const auto& includedPath : pIncludedDataArrayPathsValue)
+  {
+    tupleCountArrays.emplace_back("Included Attribute Arrays", includedPath);
+  }
   if(pUseGoodVoxelsValue)
   {
-    dataPaths.push_back(pMaskArrayPathValue);
+    tupleCountArrays.emplace_back("Mask Array", pMaskArrayPathValue);
   }
-
-  // Validate the number of tuples for each of the DataArrays that are to be moved/copied
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, tupleCountArrays, -651); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Validate the number of tuples in the arrays (if any) and the number of tuples in the input grid geometry (which is also the same
   // as the output Vertex Geometry
-  if(!dataPaths.empty())
+  if(!tupleCountArrays.empty())
   {
-    const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPaths.front());
+    const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(tupleCountArrays.front().path);
     if(dataArray.getNumberOfTuples() != geomElementCount)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
