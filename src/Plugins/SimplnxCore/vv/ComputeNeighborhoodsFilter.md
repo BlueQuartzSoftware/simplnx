@@ -56,7 +56,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `C
 
 17 of 21 paths exercised. Each uncovered row states the required fixture or signal. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeNeighborhoods.cpp` (322 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeNeighborhoodsFilter.cpp` (269 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeNeighborhoods.cpp` (322 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeNeighborhoodsFilter.cpp` (271 lines).
 
 Test names below omit the `SimplnxCore::` prefix. The two analytical cases are `ComputeNeighborhoods_SyntheticOracle` and `ComputeNeighborhoods_MultiplesAnalyticalOracle`.
 

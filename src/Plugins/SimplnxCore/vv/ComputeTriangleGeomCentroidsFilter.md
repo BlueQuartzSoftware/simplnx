@@ -59,7 +59,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 14 of 26 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered row states the missing input or the guard that prevents entry.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeTriangleGeomCentroids.cpp` (126 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeTriangleGeomCentroidsFilter.cpp` (147 lines), and `src/simplnx/Utilities/GeometryHelpers.cpp` (351 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeTriangleGeomCentroids.cpp` (126 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeTriangleGeomCentroidsFilter.cpp` (147 lines), and `src/simplnx/Utilities/GeometryHelpers.cpp` (286 lines).
 
 `Oracle` below means `SimplnxCore::ComputeTriangleGeomCentroids: Periodic Minimum-Image Oracle`. `Exemplar` means `SimplnxCore::ComputeTriangleGeomCentroids`.
 

@@ -58,7 +58,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains all four fixes.
 
 15 of 25 paths exercised. The algorithm has no separate out-of-core branch. The uncovered rows identify the remaining gaps.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CreateFeatureArrayFromElementArray.cpp` (213 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CreateFeatureArrayFromElementArrayFilter.cpp` (151 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CreateFeatureArrayFromElementArray.cpp` (213 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CreateFeatureArrayFromElementArrayFilter.cpp` (150 lines).
 
 Test names omit the common `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: ` prefix. AF numbers refer to the full names in Test inventory.
 

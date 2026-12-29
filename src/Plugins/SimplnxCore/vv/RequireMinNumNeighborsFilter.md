@@ -57,7 +57,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 24 of 33 paths exercised. The algorithm and its shared fill helper have no separate out-of-core branch.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RequireMinNumNeighbors.cpp` (227 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadVoxels.cpp` (470 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RequireMinNumNeighborsFilter.cpp` (252 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RequireMinNumNeighbors.cpp` (227 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadVoxels.cpp` (470 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RequireMinNumNeighborsFilter.cpp` (249 lines).
 
 Test names below omit the common `SimplnxCore::RequireMinNumNeighborsFilter: ` prefix. `Small IN100 regression` means `SimplnxCore::RequireMinNumNeighborsFilter`.
 

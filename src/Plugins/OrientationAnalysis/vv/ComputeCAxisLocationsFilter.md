@@ -55,7 +55,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 14 of 21 paths exercised. The algorithm has no separate out-of-core branch. Both storage modes use the same chunk loop.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeCAxisLocations.cpp` (146 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeCAxisLocationsFilter.cpp` (149 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeCAxisLocations.cpp` (146 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeCAxisLocationsFilter.cpp` (148 lines).
 
 Test names below omit the common `OrientationAnalysis::ComputeCAxisLocationsFilter:` prefix.
 

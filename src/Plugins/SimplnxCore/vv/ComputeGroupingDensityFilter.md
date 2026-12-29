@@ -51,7 +51,7 @@ None.
 
 20 of 25 paths exercised. The four option combinations use the same algorithm for in-core and out-of-core stores.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeGroupingDensity.cpp` (238 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeGroupingDensityFilter.cpp` (290 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeGroupingDensity.cpp` (238 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeGroupingDensityFilter.cpp` (284 lines).
 
 Test names below omit the common `SimplnxCore::ComputeGroupingDensityFilter: ` prefix. NC means Use Non-Contiguous Neighbors; CF means Find Checked Features.
 

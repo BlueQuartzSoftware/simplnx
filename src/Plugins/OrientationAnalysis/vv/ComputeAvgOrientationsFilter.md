@@ -60,7 +60,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 31 of 45 paths exercised. The Direct and Scanline paths have separate rows. Three tests in the SimplnxOoc repository also exercise disk-backed storage and the external sorter.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` (1499 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgOrientationsFilter.cpp` (299 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` (1504 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgOrientationsFilter.cpp` (298 lines).
 
 Test names below omit the common `OrientationAnalysis::ComputeAvgOrientations:` prefix.
 

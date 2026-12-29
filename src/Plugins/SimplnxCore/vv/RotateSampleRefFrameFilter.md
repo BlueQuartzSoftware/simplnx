@@ -59,7 +59,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Rot
 
 32 of 47 paths exercised. Each uncovered row states the gap.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RotateSampleRefFrameFilter.cpp` (464 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RotateSampleRefFrame.cpp` (110 lines); `src/simplnx/Utilities/ImageRotationUtilities.hpp` (1376 lines); `src/simplnx/Utilities/ImageRotationUtilities.cpp` (383 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RotateSampleRefFrameFilter.cpp` (467 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RotateSampleRefFrame.cpp` (110 lines); `src/simplnx/Utilities/ImageRotationUtilities.hpp` (1386 lines); `src/simplnx/Utilities/ImageRotationUtilities.cpp` (386 lines).
 
 Test names below omit the `SimplnxCore::RotateSampleRefFrame: ` and `SimplnxCore::RotateSampleRefFrameFilter: ` prefixes. Rows 18, 19 and 47 distinguish the resident slab path, the disk-backed page path and forced page access on resident arrays.
 

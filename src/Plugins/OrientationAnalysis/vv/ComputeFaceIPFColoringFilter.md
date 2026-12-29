@@ -56,7 +56,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 21 of 32 paths exercised. Each uncovered path has a reason below.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFaceIPFColoring.cpp` (490 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFaceIPFColoringFilter.cpp` (216 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFaceIPFColoring.cpp` (495 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFaceIPFColoringFilter.cpp` (213 lines).
 
 The resident path uses direct array access with parallelization disabled. The out-of-core path reads at most 262,144 faces per block and uses a smaller block when the working-memory grant requires it. Both paths use the same per-face color calculation. Validation reads Face Labels in blocks of 65,536 and copies the complete Feature Phases array.
 

@@ -58,7 +58,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 20 of 27 paths exercised. The rolling-slice algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ErodeDilateMask.cpp` (254 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ErodeDilateMaskFilter.cpp` (172 lines), and `src/simplnx/Utilities/NeighborUtilities.hpp` (632 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ErodeDilateMask.cpp` (252 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ErodeDilateMaskFilter.cpp` (172 lines), and `src/simplnx/Utilities/NeighborUtilities.hpp` (632 lines).
 
 Test names below omit the common `SimplnxCore::ErodeDilateMaskFilter` prefix. The phases are setup, scan, I/O and preflight.
 

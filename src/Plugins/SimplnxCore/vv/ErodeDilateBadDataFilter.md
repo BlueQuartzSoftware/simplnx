@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Ero
 
 24 of 34 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered row states the missing fixture.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ErodeDilateBadData.cpp` (312 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ErodeDilateBadDataFilter.cpp` (212 lines), `src/simplnx/Utilities/NeighborUtilities.hpp` (632 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ErodeDilateBadData.cpp` (312 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ErodeDilateBadDataFilter.cpp` (211 lines), `src/simplnx/Utilities/NeighborUtilities.hpp` (632 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
 
 Test names below omit the common `SimplnxCore::ErodeDilateBadDataFilter` prefix. The algorithm scans FeatureIds, selects source cells, then transfers completed slices.
 

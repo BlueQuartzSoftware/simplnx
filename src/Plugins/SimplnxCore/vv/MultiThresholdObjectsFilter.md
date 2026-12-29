@@ -58,7 +58,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `M
 
 36 of 51 paths exercised. Each uncovered row states the missing fixture or injection point.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjects.cpp` (36 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjectsDirect.cpp` (238 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjectsScanline.cpp` (322 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/MultiThresholdObjectsFilter.cpp` (284 lines); `src/simplnx/Parameters/ArrayThresholdsParameter.cpp` (287 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjects.cpp` (36 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjectsDirect.cpp` (238 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/MultiThresholdObjectsScanline.cpp` (322 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/MultiThresholdObjectsFilter.cpp` (279 lines); `src/simplnx/Parameters/ArrayThresholdsParameter.cpp` (287 lines).
 
 Test names below omit their common namespace prefix. `V&V:` identifies cases in `MultiThresholdObjectsVvTest.cpp`; other names refer to `MultiThresholdObjectsTest.cpp`. The scenario harness selects Direct and Scanline on arrays in memory.
 

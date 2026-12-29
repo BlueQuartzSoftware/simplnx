@@ -62,7 +62,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `F
 
 28 of 44 paths exercised. Each uncovered row states the missing fixture.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadData.cpp` (48 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadDataBFS.cpp` (379 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadDataCCL.cpp` (937 lines), and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/FillBadDataFilter.cpp` (197 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadData.cpp` (48 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadDataBFS.cpp` (379 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadDataCCL.cpp` (938 lines), and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/FillBadDataFilter.cpp` (197 lines).
 
 Test names below omit the common plugin and filter prefixes. BFS visits connected cells in memory; CCL labels slices and resolves component sizes before filling.
 

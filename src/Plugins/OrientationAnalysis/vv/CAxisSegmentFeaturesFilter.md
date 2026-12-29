@@ -61,7 +61,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 32 of 44 paths exercised. Each uncovered row states the missing trigger.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/CAxisSegmentFeatures.cpp` (421 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/CAxisSegmentFeaturesFilter.cpp` (256 lines), `src/simplnx/Utilities/SegmentFeatures.cpp` (1159 lines), and `src/simplnx/Utilities/ClusteringUtilities.cpp` (126 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/CAxisSegmentFeatures.cpp` (422 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/CAxisSegmentFeaturesFilter.cpp` (260 lines), `src/simplnx/Utilities/SegmentFeatures.cpp` (1128 lines), and `src/simplnx/Utilities/ClusteringUtilities.cpp` (130 lines).
 
 Test names below omit their `OrientationAnalysis::CAxisSegmentFeaturesFilter: ` or `OrientationAnalysis::CAxisSegmentFeatures: ` prefix. The scan assigns temporary labels, merges equivalent labels and writes dense final IDs.
 

@@ -56,7 +56,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Com
 
 28 of 35 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeatureCentroids.cpp` (473 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureCentroidsFilter.cpp` (173 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (731 lines; shared FeatureIds and cell tuple-count validation).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeatureCentroids.cpp` (473 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureCentroidsFilter.cpp` (173 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (806 lines; shared FeatureIds and cell tuple-count validation).
 
 | # | Phase | Path | Test case |
 |---|-------|------|-----------|

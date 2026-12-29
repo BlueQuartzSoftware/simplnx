@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Com
 
 17 of 24 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeaturePhases.cpp` (143 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeaturePhasesFilter.cpp` (149 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (731 lines, shared FeatureId validator).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeaturePhases.cpp` (143 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeaturePhasesFilter.cpp` (148 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (806 lines, shared FeatureId validator).
 
 Test names below omit the common `SimplnxCore::ComputeFeaturePhasesFilter: ` prefix.
 

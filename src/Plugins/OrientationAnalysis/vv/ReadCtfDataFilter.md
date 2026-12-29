@@ -62,7 +62,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 24 of 38 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadCtfData.cpp` (294 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadCtfDataFilter.cpp` (302 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (749 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadCtfData.cpp` (294 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadCtfDataFilter.cpp` (302 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (783 lines).
 
 Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` prefix. The two header-validation tests use the prefix `OrientationAnalysis::ReadCtfData: `.
 

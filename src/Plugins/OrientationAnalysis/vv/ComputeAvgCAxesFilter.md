@@ -59,7 +59,7 @@ DREAM3D-NX v7.4.1 contains the fix for D5 and v7.4.2 contains the fix for D4. Th
 
 18 of 31 paths exercised. Both storage modes use the same algorithm.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgCAxes.cpp` (219 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp` (178 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgCAxes.cpp` (219 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp` (177 lines).
 
 The algorithm scans the ensemble, accumulates cell contributions, and finalizes feature values. Test names below omit the common `OrientationAnalysis::ComputeAvgCAxesFilter:` prefix.
 

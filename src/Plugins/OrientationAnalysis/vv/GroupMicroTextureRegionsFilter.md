@@ -57,7 +57,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `G
 
 20 of 35 paths exercised. Each uncovered path and its test gap are listed below.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/GroupMicroTextureRegions.cpp` (423 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/GroupMicroTextureRegionsFilter.cpp` (244 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/GroupMicroTextureRegions.cpp` (416 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/GroupMicroTextureRegionsFilter.cpp` (248 lines).
 
 Short test names below refer to the full names in Test inventory.
 

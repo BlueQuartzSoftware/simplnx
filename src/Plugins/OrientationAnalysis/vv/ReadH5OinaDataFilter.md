@@ -76,7 +76,7 @@ See `vv/deviations/ReadH5OinaDataFilter.md`, Part 2, for the causes and migratio
 
 33 of 50 paths exercised. The algorithm uses the same bounded I/O operations for both storage types. Each uncovered row states the missing fixture or the earlier guard that prevents direct coverage.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadH5OinaData.cpp` (380 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadH5OinaDataFilter.cpp` (394 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/IEbsdOemReader.hpp` (379 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (749 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadH5OinaData.cpp` (385 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadH5OinaDataFilter.cpp` (394 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/IEbsdOemReader.hpp` (379 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (783 lines).
 
 Test names omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix. The two header-validation tests use the prefix `OrientationAnalysis::ReadH5OinaData: `.
 

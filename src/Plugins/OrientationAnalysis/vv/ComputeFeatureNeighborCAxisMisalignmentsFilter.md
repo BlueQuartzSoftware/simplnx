@@ -56,7 +56,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 11 of 24 paths exercised. Each uncovered row states the missing fixture or assertion.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureNeighborCAxisMisalignments.cpp` (190 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureNeighborCAxisMisalignmentsFilter.cpp` (185 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureNeighborCAxisMisalignments.cpp` (188 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureNeighborCAxisMisalignmentsFilter.cpp` (189 lines).
 
 Test names below omit the `OrientationAnalysis::ComputeFeatureNeighborCAxisMisalignmentsFilter: ` prefix. The crystal-structure checks run during execution, after preflight.
 

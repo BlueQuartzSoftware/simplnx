@@ -62,7 +62,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 33 of 51 paths exercised. Each gap is listed below. The parity tests in this repository use in-memory stores. The SimplnxOoc case `HDF5 fill sibling dispatch and parity` also exercises Scanline with disk-backed sibling arrays.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeatures.cpp` (48 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesDirect.cpp` (566 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesScanline.cpp` (839 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesCommon.hpp` (191 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.cpp` (244 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeatures.cpp` (48 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesDirect.cpp` (566 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesScanline.cpp` (840 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesCommon.hpp` (196 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.cpp` (244 lines).
 
 Test names below omit the `SimplnxCore::RemoveFlaggedFeaturesFilter:` or `SimplnxCore::RemoveFlaggedFeatures:` prefix.
 

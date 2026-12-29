@@ -61,7 +61,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `W
 
 28 of 65 paths exercised. The algorithm has no separate out-of-core branch. Coverage includes the hidden HDF5 cases in the out-of-core build.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` (534 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/WritePoleFigureFilter.cpp` (378 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` (534 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/WritePoleFigureFilter.cpp` (348 lines).
 
 Test names omit the common `OrientationAnalysis::WritePoleFigureFilter: ` prefix. The algorithm has no cancellation check.
 

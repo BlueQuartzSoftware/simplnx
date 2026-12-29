@@ -56,7 +56,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 18 of 27 paths exercised. The count includes the resident and forced out-of-core algorithms on the curated fixture. The two hidden SimplnxOoc cases passed. Row 24 has partial coverage and is excluded from the count.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureFaceMisorientation.cpp` (381 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureFaceMisorientationFilter.cpp` (179 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureFaceMisorientation.cpp` (386 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureFaceMisorientationFilter.cpp` (178 lines).
 
 The resident path uses direct array access with parallelization disabled. The out-of-core path reads at most 262,144 faces per block and uses a smaller block when the working-memory grant requires it. Both paths use the same per-face angle calculation. Validation reads Face Labels in blocks of 65,536 and copies the complete Feature Phases array.
 

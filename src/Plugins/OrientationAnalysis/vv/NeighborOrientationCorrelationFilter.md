@@ -74,7 +74,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for D2
 
 27 of 41 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered path states its missing fixture below.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/NeighborOrientationCorrelation.cpp` (359 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/NeighborOrientationCorrelationFilter.cpp` (253 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/NeighborOrientationCorrelation.cpp` (359 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/NeighborOrientationCorrelationFilter.cpp` (249 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
 
 Test names below omit the common `OrientationAnalysis::NeighborOrientationCorrelationFilter: ` prefix. Each pass scans and transfers one Z slice at a time.
 
