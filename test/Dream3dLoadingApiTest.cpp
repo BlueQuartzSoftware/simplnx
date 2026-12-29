@@ -1561,7 +1561,13 @@ TEST_CASE("Dream3dLoadingApi: empty packed values preserve every neighbor list r
   REQUIRE(valuesPtr != nullptr);
   (*valuesPtr)[0] = 42;
   (*valuesPtr)[1] = 99;
-  const ScopedTempFile file(WriteTestFile(source, "AllEmptyLists.dream3d"));
+  const int32 level = GENERATE(0, 5);
+  CAPTURE(level);
+  const ScopedTempFile file(GetTestOutputDir() / "AllEmptyLists.dream3d");
+  hdf5::DataStructureWriter::WriteOptions options;
+  options.compression_level = level;
+  const auto written = dream3d::WriteFile(file.path, source, Pipeline{}, false, options);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
 
   auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {listsPath, control}) : dream3d::ImportDataStructureFromFile(file.path, false);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);

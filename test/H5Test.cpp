@@ -1267,6 +1267,33 @@ TEST_CASE("H5DatasetIO: writeSpan bypasses chunking for small arrays even with c
   REQUIRE(info.has_deflate == false);
 }
 
+TEST_CASE("simplnx::H5DatasetIO: zero extents bypass compression", "[simplnx][H5DatasetIO][Compression]")
+{
+  const bool writeSpan = GENERATE(false, true);
+  CAPTURE(writeSpan);
+  const fs::path path = GetDataDir() / "empty_compressed.h5";
+  DatatypeFixtureFile cleanup{path};
+  const ShapeType dims{3, 0, 2};
+  {
+    auto file = hdf5::H5FileIO::WriteFile(path);
+    REQUIRE(file.isValid());
+    auto dataset = file.createDataset("Values");
+    dataset.setCompressionLevel(5);
+    const auto result = writeSpan ? dataset.writeSpan<int32>(dims, {}) : dataset.createEmptyDataset<int32>(dims);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    const auto closed = dataset.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(closed);
+    const auto fileClosed = file.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(fileClosed);
+  }
+  const auto info = unit_test::RequireValue(unit_test::ProbeHdf5Dataset(path, "Values"));
+  CHECK(info.layout == unit_test::DatasetLayout::Contiguous);
+  CHECK_FALSE(info.has_deflate);
+  const auto file = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(file.isValid());
+  CHECK(file.openDataset("Values").getDimensions() == dims);
+}
+
 TEST_CASE("H5ContainerIO: lazy dataset writers retain the destination file path", "[simplnx][HDF5][H5ContainerIO]")
 {
   const fs::path path = GetDataDir() / "dataset_writer_path.h5";
