@@ -109,7 +109,7 @@ Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` pref
 
 ## Test inventory
 
-All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` (754 lines). On 2026-12-07 all 14 ordinary cases then present passed in both builds. The hidden block-boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`. On 2026-12-15 all 15 ordinary cases passed in the in-core Release build. The new phase-line case has only been run in-core.
+All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` (754 lines). On 2026-12-07 all 14 ordinary cases then present passed in both builds. The hidden block-boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`. On 2026-12-29 all 15 ordinary cases, including the new phase-line case, passed in both builds, and the hidden block-boundary case passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
