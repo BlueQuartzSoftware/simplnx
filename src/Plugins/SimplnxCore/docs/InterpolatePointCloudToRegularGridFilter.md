@@ -81,6 +81,8 @@ Median is not supported because it requires storing every vertex's contribution,
 
 An optional boolean or uint8 mask array may be provided. Vertices where the mask value is *false* or *0* are skipped entirely during interpolation – they do not contribute to any voxel's accumulated value or statistics.
 
+Preflight checks that the total voxel count fits the supported range. If the product of the three grid dimensions is too large, reduce the grid dimensions.
+
 ### Memory Usage
 
 This filter uses flat arrays rather than variable-length lists, so memory usage is proportional to the number of voxels in the **Image Geometry** (not the number of points times the kernel size). For each interpolated array, the filter temporarily allocates ~56 bytes per voxel for accumulation state. For each copied array, ~16 bytes per voxel is allocated. These temporary variables are freed after the finalization pass.

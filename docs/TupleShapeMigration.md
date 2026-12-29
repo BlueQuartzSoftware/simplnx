@@ -25,7 +25,7 @@ Use your IDE’s **Find in Files** on the plugin, including templates and tests.
 | `getTupleShape`, `getShape`, `ShapeType` | Can this code forward the shape, or does it need the actual extents? |
 | `CreateArrayAction`, `CreateStringArrayAction`, `CreateNeighborListAction`, `CreateAttributeMatrixAction` | Who determines the output layout? |
 | `AttributeMatrix::Create`, `AttributeMatrix::Import`, `resizeTuples` | Does this call take a typed shape or a concrete vector? |
-| `validateNumberOfTuples`, `CheckArraysHaveSameTupleCount`, `ValidateCellTupleCount` | What should happen when the comparison is undecided? |
+| `ValidateSameTupleCount`, `ValidateCellTupleCount` | What should happen when the comparison is undecided? |
 
 ## 2. Read the new types
 
@@ -49,7 +49,7 @@ Include `simplnx/Common/TupleShapeType.hpp` wherever you name the new types. The
 | `TupleShapeType({1})` | One extent of length one | 1, known |
 | `TupleShapeType::ExecutionDependent()` | Unavailable | No value |
 
-A storage scalar is a separate case. `TupleShapeType::Scalar()` has no axes and a count of one. `FromStorage(dims)` preserves that meaning when a storage interface uses an empty vector for a scalar. Use `Create` for dimensions supplied at runtime. An empty user-entered list is invalid.
+A storage scalar has no axes and one tuple. `TupleShapeType::Scalar()` and `FromStorage({})` preserve it. Runtime `Create` rejects an empty dimension list with `-79011` and product overflow with `-79001`.
 
 ### Read a count safely
 
@@ -63,7 +63,7 @@ if(count.has_value() && count->value == 0)
 
 **Watch for code that still compiles.** `if(count)` checks whether the optional contains a value. A known zero passes that test. `*count` is a `KnownTupleCount`. Its `value` data member is the integer. For an element count, the optional already contains a `usize`.
 
-For a numeric array, six tuples with three components contain eighteen elements. For a neighbor list, the tuple count counts lists. Use `getSize()` on a resolved neighbor list to count its stored entries.
+A neighbor list has one tuple per row. Its `getSize()` counts stored entries. Four empty rows have four tuples and zero entries.
 
 ## 3. Port the output actions
 
@@ -119,7 +119,7 @@ Continue to check required paths, data types, component counts, parameters and a
 
 ### Two inputs, two kinds of comparison
 
-Use `compareTupleCount` when the algorithm pairs rows by flat index. Use `compareShape` when it relies on the same axis order. Both return `ShapeComparison`.
+There is no shape `operator==`. Use `compareTupleCount` for flat indexing or `compareShape` for ordered axes. Both return `ShapeComparison`.
 
 | Inputs | Compare count | Compare shape |
 |---|---|---|
@@ -194,7 +194,9 @@ for(usize i = 0; i < rows; ++i)
 | Required count with an error result | `ResolveTupleCount(count, name)` |
 | Count already guaranteed by the caller | `RequireTupleCount(count)` throws `std::logic_error` if unresolved |
 | Text for a count | `FormatTupleCount(count)` shows a number or `Execution-dependent` |
-| Elements in a numeric array | `array.getElementCount()` returns an optional integer and checks multiplication overflow |
+| Elements in a numeric array | `getElementCount()` returns an optional integer and checks product overflow |
+| Concrete sizes | `getSize()`, `size()` and `empty()` can throw on pending input. `ResolveTupleCount` reports `-79012` instead. |
+| Memory in a preview | `getMemoryUsageEstimate()` returns an optional byte count. `memoryUsage()` throws when it is absent. |
 
 Do not use a numeric fallback to get code through the compiler. A missing tuple count gives no safe loop bound. A real empty array may still be a valid input.
 
@@ -258,7 +260,7 @@ Compiler wording varies. Use the operation in the left column to locate the fix.
 
 ### If the plugin implements its own stores
 
-Skip this section for filters that only consume arrays. Check each override against the matching installed base header.
+Synchronize metadata access with resize. Reacquire references and views after any storage change.
 
 - An `IArray` subclass returns `TupleShapeType` by value from `getTupleShape()` and `TupleCountType` from `getNumberOfTuples()`.
 - `IDataStore`, `IListStore` and `AbstractStringStore` return `const TupleShapeType&` from `getTupleShape()`. Keep the shape in the store. A reference to a temporary will dangle.

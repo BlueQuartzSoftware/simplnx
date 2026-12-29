@@ -274,7 +274,8 @@ in the example.
 .. py:class:: DataArray
 
    :ivar name: The name of the DataArray
-   :ivar tuple_shape: The dimensions of the DataArray from slowest to fastest (C Ordering)
+   :ivar tuple_shape: Ordered dimensions from slowest to fastest, or ``None`` while the tuple shape depends on execution.
+   :ivar tdims: The same optional tuple dimensions. A known empty array has a zero extent.
    :ivar component_shape: The dimensions of the components of the DataArray from slowest to fastest (C Ordering)
    :ivar store: The DataStore object.
    :ivar dtype: The type of data stored in the DataArray
@@ -375,9 +376,9 @@ NeighborList
 .. py:class:: NeighborList[T]
 
    .. py:property:: tuple_shape
-      :type: list[int]
+      :type: list[int] | None
 
-      The dimensions of the NeighborList from slowest to fastest (C Ordering)
+      Row dimensions from slowest to fastest. Empty rows still count. Unavailable dimensions return ``None``.
 
    .. py:property:: component_shape
       :type: list[int]
@@ -447,6 +448,10 @@ AttributeMatrix
 
    1) No :ref:`DataGroup` may be inserted into the AttributeMatrix
    2) All :ref:`DataArray` objects that are inserted into the AttributeMatrix **must** have the same number of *tuples*.
+
+The ``tuple_shape`` property returns the ordered dimensions and ``size`` returns the tuple count.
+Both return ``None`` if the shape depends on execution. Check for ``None`` explicitly before
+doing arithmetic. Zero is a known count. A preflight shape does not guarantee a readable NumPy view.
 
 The predominant use of an AttributeMatrix is to group together :ref:`DataArray` objects that represent DataArrays that
 all appear on a specific **Geometry**. For example if you have an :ref:`Image Geometry <ImageGeom>` that is 189 voxels wide (X) by 201

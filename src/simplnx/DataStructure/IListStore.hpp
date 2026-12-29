@@ -53,6 +53,10 @@ public:
     return {};
   }
 
+  /**
+   * @brief Returns a snapshot of the tuple count. A present zero denotes a known empty shape.
+   * @pre Synchronize metadata reads with resize or replacement of the store.
+   */
   [[nodiscard]] TupleCountType getNumberOfTuples() const
   {
     return getTupleShape().getNumberOfTuples();

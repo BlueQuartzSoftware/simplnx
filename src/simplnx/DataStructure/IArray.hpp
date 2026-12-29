@@ -39,20 +39,22 @@ public:
   virtual ArrayType getArrayType() const = 0;
 
   /**
-   * @brief Returns the number of elements.
-   * @return usize
+   * @brief Returns the concrete number of values. For a neighbor list this sums the lengths of all rows.
+   * @throws std::logic_error If the implementation requires an unresolved count.
+   * @throws std::overflow_error If a numeric array's element count exceeds the range of usize.
    */
   virtual usize getSize() const = 0;
 
   /**
-   * @brief Returns the number of elements.
-   * @return usize
+   * @brief Returns the concrete number of values. For a neighbor list this sums the lengths of all rows.
+   * @throws std::logic_error If the implementation requires an unresolved count.
+   * @throws std::overflow_error If a numeric array's element count exceeds the range of usize.
    */
   virtual usize size() const = 0;
 
   /**
-   * @brief Returns if there are any elements in the array object
-   * @return bool True if the array has a size() == 0, false otherwise
+   * @brief Tests whether the array is empty.
+   * @throws std::logic_error If the implementation requires an unresolved count.
    */
   virtual bool empty() const = 0;
 
@@ -82,6 +84,7 @@ public:
   /**
    * @brief Returns the tuple count times the component count, or nullopt when the tuple count depends on execution.
    * Each NeighborList tuple represents one list. Use getSize() to count the individual values stored in all lists.
+   * @throws std::overflow_error If the product exceeds the range of usize.
    */
   [[nodiscard]] std::optional<usize> getElementCount() const
   {

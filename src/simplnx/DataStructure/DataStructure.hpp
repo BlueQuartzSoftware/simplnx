@@ -674,6 +674,10 @@ public:
    */
   [[nodiscard]] Result<> flushChecked() const;
 
+  /**
+   * @brief Returns the estimated memory usage in bytes when all array counts are known.
+   * @throws std::logic_error If the estimate is unavailable. Use getMemoryUsageEstimate() for previews.
+   */
   uint64 memoryUsage() const;
 
   /** @brief Returns the current estimate, or nullopt if an array still has an unresolved tuple count. */

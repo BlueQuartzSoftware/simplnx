@@ -51,6 +51,10 @@ public:
    */
   virtual ~IDataStore() = default;
 
+  /**
+   * @brief Returns a snapshot of the tuple count. A present zero denotes a known empty shape.
+   * @pre Synchronize metadata reads with resize or replacement of the store.
+   */
   [[nodiscard]] TupleCountType getNumberOfTuples() const
   {
     return getTupleShape().getNumberOfTuples();
@@ -69,7 +73,10 @@ public:
    */
   virtual const ShapeType& getComponentShape() const = 0;
 
-  /** @brief Returns the element count, or nullopt while the tuple count depends on execution. */
+  /**
+   * @brief Returns the element count, or std::nullopt while the tuple count depends on execution.
+   * @throws std::overflow_error If the product exceeds the range of usize.
+   */
   [[nodiscard]] std::optional<usize> getElementCount() const
   {
     return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());
@@ -85,11 +92,16 @@ public:
     return detail::CheckedElementCount(RequireTupleCount(getNumberOfTuples()), getNumberOfComponents());
   }
 
+  /** @copydoc getSize() */
   usize size() const
   {
     return getSize();
   }
 
+  /**
+   * @brief Returns true for a store with zero tuples.
+   * @throws std::logic_error If the tuple count depends on execution.
+   */
   bool empty() const
   {
     return RequireTupleCount(getNumberOfTuples()) == 0;
