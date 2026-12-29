@@ -3648,6 +3648,27 @@ TEST_CASE("simplnx::TupleShape: missing list storage cannot publish a count", "[
   CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
 }
 
+TEST_CASE("simplnx::TupleShape: creation actions reject unresolved output dimensions", "[simplnx][DataStructure][TupleShape]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const DataPath path({"Pending"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const CreateAttributeMatrixAction matrix(path, pending);
+  const CreateArrayAction values(DataType::int32, pending, {2}, path);
+  const CreateStringArrayAction strings(pending, path);
+  const CreateNeighborListAction lists(DataType::int32, pending, path);
+  for(const auto* actionPtr : std::array<const IDataAction*, 4>{&matrix, &values, &strings, &lists})
+  {
+    DataStructure data;
+    const auto result = actionPtr->apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == -79012);
+    CHECK(result.errors().front().message.find("Pending") != std::string::npos);
+    CHECK_FALSE(data.containsData(path));
+  }
+}
+
 TEST_CASE("simplnx::TupleShape: ordinary insertion requires a resolved matrix", "[simplnx][DataStructure][TupleShape]")
 {
   const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
