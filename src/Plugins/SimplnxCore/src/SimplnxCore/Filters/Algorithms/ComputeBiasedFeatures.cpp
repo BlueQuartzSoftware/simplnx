@@ -34,11 +34,11 @@ Result<> ComputeBiasedFeatures::operator()()
 
   if(imageDimensions[0] > 1 && imageDimensions[1] > 1 && imageDimensions[2] > 1)
   {
-    findBoundingBoxFeatures();
+    return findBoundingBoxFeatures();
   }
   else if(imageDimensions[0] == 1 || imageDimensions[1] == 1 || imageDimensions[2] == 1)
   {
-    findBoundingBoxFeatures2D();
+    return findBoundingBoxFeatures2D();
   }
   return {};
 }
@@ -54,7 +54,6 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures()
     phasesStorePtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->phases_array_path)->getDataStore();
   }
   auto& biasedFeaturesStore = m_DataStructure.getDataAsUnsafe<BoolArrayType>(m_InputValues->biased_features_array_name)->getDataStoreRef();
-  biasedFeaturesStore.fill(false);
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> surfaceFeatures = nullptr;
   try
@@ -68,12 +67,17 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures()
     return MakeErrorResult(-54900, message);
   }
 
-  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), "centroids");
+  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), m_InputValues->centroids_array_path.toString());
   if(sizeResult.invalid())
   {
     return ConvertResult(std::move(sizeResult));
   }
   const usize size = sizeResult.value();
+  if(size == 0)
+  {
+    return {};
+  }
+  biasedFeaturesStore.fill(false);
   std::vector<float32> boundBox = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
   std::vector<float32> coords = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
@@ -208,7 +212,6 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
   const FloatVec3Type imageOrigin = imageGeometry.getOrigin();
   const auto& centroidsStore = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->centroids_array_path)->getDataStoreRef();
   auto& biasedFeaturesStore = m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->biased_features_array_name)->getDataStoreRef();
-  biasedFeaturesStore.fill(false);
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare = nullptr;
   try
@@ -222,12 +225,13 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
     return MakeErrorResult(-54900, message);
   }
 
-  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), "centroids");
+  auto sizeResult = ResolveTupleCount(centroidsStore.getNumberOfTuples(), m_InputValues->centroids_array_path.toString());
   if(sizeResult.invalid())
   {
     return ConvertResult(std::move(sizeResult));
   }
   const usize size = sizeResult.value();
+  biasedFeaturesStore.fill(false);
 
   std::vector<float32> coords = {0.0f, 0.0f, 0.0f, 0.0f};
 

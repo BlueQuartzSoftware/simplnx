@@ -5,8 +5,10 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include "SimplnxCore/Filters/Algorithms/ComputeBiasedFeatures.hpp"
 #include "SimplnxCore/Filters/ComputeBiasedFeaturesFilter.hpp"
 
 using namespace nx::core;
@@ -30,6 +32,32 @@ const DataPath k_ExemplarBiasedFeatures2DPath({constants::k_SmallIN1002, constan
 const DataPath k_ComputedBiasedFeatures2DPath({constants::k_SmallIN1002, constants::k_GrainDataWithSpaces, k_ComputedBiasedFeaturesName});
 const DataPath k_WrongSurfaceFeaturePath({constants::k_SmallIN100, constants::k_EbsdScanData, constants::k_FeatureIds});
 } // namespace
+
+TEST_CASE("SimplnxCore::ComputeBiasedFeatures: unresolved centroids leave prior values intact", "[SimplnxCore][ComputeBiasedFeaturesFilter][TupleShape]")
+{
+  const usize layers = GENERATE(as<usize>{}, 1, 2);
+  DataStructure data;
+  auto* gridPtr = ImageGeom::Create(data, "Image");
+  REQUIRE(gridPtr != nullptr);
+  gridPtr->setDimensions({2, 2, layers});
+  REQUIRE(Float32ArrayType::Create(data, "Points", std::make_shared<unit_test::PendingDataStore<float32>>(3)) != nullptr);
+  REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(data, "Surface", {2}, {1}) != nullptr);
+  auto* outputPtr = BoolArrayType::CreateWithStore<DataStore<bool>>(data, "Biased", {2}, {1});
+  REQUIRE(outputPtr != nullptr);
+  outputPtr->fill(true);
+  ComputeBiasedFeaturesInputValues inputs;
+  inputs.image_geometry_path = DataPath({"Image"});
+  inputs.centroids_array_path = DataPath({"Points"});
+  inputs.surface_features_array_path = DataPath({"Surface"});
+  inputs.biased_features_array_name = DataPath({"Biased"});
+  const auto result = ComputeBiasedFeatures(data, {}, false, &inputs)();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(result.errors().front().message.find("Points") != std::string::npos);
+  CHECK((*outputPtr)[0]);
+  CHECK((*outputPtr)[1]);
+}
 
 TEST_CASE("SimplnxCore::ComputeBiasedFeaturesFilter: Valid filter execution", "[ComputeBiasedFeaturesFilter]")
 {
