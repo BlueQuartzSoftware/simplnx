@@ -2,6 +2,7 @@
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include <type_traits>
 #include <utility>
 
@@ -19,6 +20,22 @@ static_assert(std::is_same_v<decltype(std::declval<const AbstractStringStore&>()
 static_assert(std::is_same_v<decltype(std::declval<const AbstractStringStore&>().getNumberOfTuples()), TupleCountType>);
 static_assert(std::is_same_v<decltype(std::declval<const IListStore&>().getTupleShape()), const TupleShapeType&>);
 static_assert(std::is_same_v<decltype(std::declval<const IListStore&>().getNumberOfTuples()), TupleCountType>);
+
+TEST_CASE("simplnx::DataStore: bounds checks distinguish pending, empty and overflowing sizes", "[simplnx][StoreResizeContracts][TupleShape]")
+{
+  const unit_test::PendingDataStore<uint8> pending;
+  CHECK_FALSE(pending.getElementCount().has_value());
+  CHECK_THROWS_AS(pending.getSize(), std::logic_error);
+  CHECK_THROWS_AS(pending.at(0), std::logic_error);
+
+  const DataStore<uint8> empty({0}, {2}, std::nullopt);
+  CHECK(empty.getSize() == 0);
+  CHECK_THROWS_AS(empty.at(0), std::out_of_range);
+
+  // Unchecked multiplication of the tuple and component counts would wrap to zero.
+  constexpr usize k_TooMany = std::numeric_limits<usize>::max() / 2 + 1;
+  CHECK_THROWS_AS(DataStore<uint8>({k_TooMany}, {2}, std::nullopt), std::overflow_error);
+}
 
 TEST_CASE("StringStore resize preserves initialized values and rejects impossible lengths", "[simplnx][StoreResizeContracts]")
 {

@@ -40,6 +40,19 @@ using TupleCountType = std::optional<KnownTupleCount>;
 /** @brief Formats known counts as decimal numbers and labels unresolved counts explicitly. */
 [[nodiscard]] SIMPLNX_EXPORT std::string FormatTupleCount(TupleCountType count);
 
+namespace detail
+{
+/** @brief Multiplies resolved counts without allowing an allocation size to wrap. */
+[[nodiscard]] inline usize CheckedElementCount(usize tuples, usize components)
+{
+  if(components != 0 && tuples > std::numeric_limits<usize>::max() / components)
+  {
+    throw std::overflow_error("The number of array elements exceeds the range of usize");
+  }
+  return tuples * components;
+}
+} // namespace detail
+
 /** @brief Returns the concrete element count, or nullopt while the tuple count is unknown.
  * @throws std::overflow_error If the element count exceeds the range of usize.
  */
@@ -49,11 +62,7 @@ using TupleCountType = std::optional<KnownTupleCount>;
   {
     return std::nullopt;
   }
-  if(components != 0 && count->value > std::numeric_limits<usize>::max() / components)
-  {
-    throw std::overflow_error("The number of array elements exceeds the range of usize");
-  }
-  return count->value * components;
+  return detail::CheckedElementCount(count->value, components);
 }
 
 enum class ShapeComparison

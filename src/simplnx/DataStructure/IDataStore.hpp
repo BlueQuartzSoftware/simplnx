@@ -75,14 +75,14 @@ public:
     return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());
   }
 
+  /**
+   * @brief Returns the concrete element count for bounds checks and allocation.
+   * @throws std::logic_error If the tuple count depends on execution.
+   * @throws std::overflow_error If the product exceeds the range of usize.
+   */
   usize getSize() const
   {
-    const auto count = getElementCount();
-    if(!count.has_value())
-    {
-      throw std::logic_error("The number of array elements is execution-dependent");
-    }
-    return *count;
+    return detail::CheckedElementCount(RequireTupleCount(getNumberOfTuples()), getNumberOfComponents());
   }
 
   usize size() const
