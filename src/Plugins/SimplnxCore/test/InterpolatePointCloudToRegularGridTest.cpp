@@ -130,6 +130,20 @@ Arguments GetBaseArgs(bool useMask, uint64 technique, const std::vector<float32>
 }
 } // namespace
 
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGrid: preflight reports an overflowing grid", "[SimplnxCore][InterpolatePointCloudToRegularGrid]")
+{
+  auto data = CreateTestDataStructure({0}, {1.0});
+  auto* gridPtr = data.getDataAs<ImageGeom>(k_ImageGeomPath);
+  REQUIRE(gridPtr != nullptr);
+  gridPtr->setDimensions({std::numeric_limits<usize>::max() / 2 + 1, 2, 1});
+  const auto args = GetBaseArgs(false, InterpolatePointCloudToRegularGrid::k_Uniform, {0.5F, 0.5F, 0.5F});
+  const auto result = InterpolatePointCloudToRegularGridFilter().preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -79001);
+  CHECK(result.output_actions.errors().front().message.find(k_ImageGeomPath.toString()) != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Uniform No Spreading With Statistics", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter]")
 {
   unit_test::LoadPlugins();

@@ -78,6 +78,29 @@ void SetupArgs(Arguments& args, bool useMask, bool isPeriodic, int tolerance, Ch
 }
 } // namespace
 
+TEST_CASE("SimplnxCore::ScalarSegmentFeatures: preflight reports an overflowing grid", "[SimplnxCore][ScalarSegmentFeatures]")
+{
+  DataStructure data;
+  auto* gridPtr = ImageGeom::Create(data, "Image");
+  REQUIRE(gridPtr != nullptr);
+  // The unchecked cell count wraps to zero, matching the selected array.
+  gridPtr->setDimensions({std::numeric_limits<usize>::max() / 2 + 1, 2, 1});
+  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", TupleShapeType({0}), gridPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  gridPtr->setCellData(*cellsPtr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Values", {0}, {1}, cellsPtr->getId()) != nullptr);
+  const ScalarSegmentFeaturesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_GridGeomPath_Key, DataPath({"Image"}));
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_InputArrayPathKey, DataPath({"Image", "Cells", "Values"}));
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_UseMask_Key, false);
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -79001);
+  CHECK(result.output_actions.errors().front().message.find("Image") != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::ScalarSegmentFeatures: FaceEdgeVertex Connectivity", "[SimplnxCore][ScalarSegmentFeatures]")
 {
   unit_test::LoadPlugins();
