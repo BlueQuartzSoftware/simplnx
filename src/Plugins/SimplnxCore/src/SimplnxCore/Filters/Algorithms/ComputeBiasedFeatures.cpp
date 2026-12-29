@@ -36,7 +36,7 @@ Result<> ComputeBiasedFeatures::operator()()
   {
     return findBoundingBoxFeatures();
   }
-  else if(imageDimensions[0] == 1 || imageDimensions[1] == 1 || imageDimensions[2] == 1)
+  if(imageDimensions[0] == 1 || imageDimensions[1] == 1 || imageDimensions[2] == 1)
   {
     return findBoundingBoxFeatures2D();
   }

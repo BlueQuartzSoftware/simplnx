@@ -42,6 +42,7 @@
 #include <H5Spublic.h>
 #include <H5Tpublic.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 
 #include <filesystem>
@@ -1604,8 +1605,8 @@ TEST_CASE("Dream3dLoadingApi: invalid neighbor counts cannot describe packed val
     REQUIRE(fileId.isValid());
     hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Lists_NumNeighbors", H5P_DEFAULT)};
     REQUIRE(datasetId.isValid());
-    const int32 counts[] = {firstCount, 0};
-    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts) >= 0);
+    const std::array<int32, 2> counts = {firstCount, 0};
+    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts.data()) >= 0);
     REQUIRE(datasetId.close() >= 0);
     REQUIRE(fileId.close() >= 0);
   }
