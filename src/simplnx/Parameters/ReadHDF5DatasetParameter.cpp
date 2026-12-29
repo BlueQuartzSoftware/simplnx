@@ -30,6 +30,7 @@
 
 #include "ReadHDF5DatasetParameter.hpp"
 
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <nlohmann/json.hpp>
@@ -123,8 +124,8 @@ IParameter::VersionType ReadHDF5DatasetParameter::getVersion() const
 std::any ReadHDF5DatasetParameter::construct(const Arguments& args, const ExecutionContext& executionContext) const
 {
   auto value = args.value<ValueType>(name());
-  std::filesystem::path absolutePath = executionContext.getAbsolutePath(value.input_file);
-  value.input_file = absolutePath.string();
+  std::filesystem::path absolutePath = executionContext.getAbsolutePath(file_utilities::PathFromUtf8(value.input_file));
+  value.input_file = file_utilities::PathToUtf8(absolutePath);
   return value;
 }
 

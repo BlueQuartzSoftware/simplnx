@@ -4,6 +4,7 @@
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Utilities/FileUtilities.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
@@ -30,12 +31,12 @@ Result<> ValidateInputFile(const FileSystemPathParameter::ValueType& path)
   {
     if(!fs::exists(path))
     {
-      return MakeErrorResult(-2, fmt::format("File System Path '{}' does not exist", path.string()));
+      return MakeErrorResult(-2, fmt::format("File System Path '{}' does not exist", file_utilities::PathToUtf8(path)));
     }
 
     if(!fs::is_regular_file(path))
     {
-      return MakeErrorResult(-3, fmt::format("File System Path '{}' is not a file", path.string()));
+      return MakeErrorResult(-3, fmt::format("File System Path '{}' is not a file", file_utilities::PathToUtf8(path)));
     }
   } catch(const fs::filesystem_error& exception)
   {
@@ -52,11 +53,11 @@ Result<> ValidateInputDir(const FileSystemPathParameter::ValueType& path)
   {
     if(!fs::exists(path))
     {
-      return MakeErrorResult(-4, fmt::format("File System Path '{}' does not exist", path.string()));
+      return MakeErrorResult(-4, fmt::format("File System Path '{}' does not exist", file_utilities::PathToUtf8(path)));
     }
     if(!fs::is_directory(path))
     {
-      return MakeErrorResult(-5, fmt::format("File System Path '{}' is not a file", path.string()));
+      return MakeErrorResult(-5, fmt::format("File System Path '{}' is not a file", file_utilities::PathToUtf8(path)));
     }
   } catch(const fs::filesystem_error& exception)
   {
@@ -73,7 +74,7 @@ Result<> ValidateOutputFile(const FileSystemPathParameter::ValueType& path)
   {
     if(fs::exists(path) && fs::is_directory(path))
     {
-      return MakeErrorResult(-8, fmt::format("File System Path '{}' exists AND is a directory. The Parameter is set to save a file.", path.string()));
+      return MakeErrorResult(-8, fmt::format("File System Path '{}' exists AND is a directory. The Parameter is set to save a file.", file_utilities::PathToUtf8(path)));
     }
 
     auto result = file_utilities::ValidateDirectoryWritePermission(path, true);
@@ -83,7 +84,7 @@ Result<> ValidateOutputFile(const FileSystemPathParameter::ValueType& path)
     }
     if(fs::exists(path))
     {
-      return MakeWarningVoidResult(-6, fmt::format("File System Path '{}' already exists. It will be OVERWRITTEN during execution.", path.string()));
+      return MakeWarningVoidResult(-6, fmt::format("File System Path '{}' already exists. It will be OVERWRITTEN during execution.", file_utilities::PathToUtf8(path)));
     }
   } catch(const fs::filesystem_error& exception)
   {
@@ -105,7 +106,7 @@ Result<> ValidateOutputDir(const FileSystemPathParameter::ValueType& path)
     }
     if(!fs::exists(path))
     {
-      return MakeWarningVoidResult(-17, fmt::format("File System Directory Path '{}' does not exist. It will be created during execution.", path.string()));
+      return MakeWarningVoidResult(-17, fmt::format("File System Directory Path '{}' does not exist. It will be created during execution.", file_utilities::PathToUtf8(path)));
     }
   } catch(const fs::filesystem_error& exception)
   {
@@ -173,7 +174,7 @@ bool FileSystemPathParameter::acceptAllExtensions() const
 nlohmann::json FileSystemPathParameter::toJsonImpl(const std::any& value) const
 {
   const auto& path = GetAnyRef<ValueType>(value);
-  nlohmann::json json = path.string();
+  nlohmann::json json = file_utilities::PathToUtf8(path);
   return json;
 }
 
@@ -187,7 +188,7 @@ Result<std::any> FileSystemPathParameter::fromJsonImpl(const nlohmann::json& jso
     return MakeErrorResult<std::any>(-2, fmt::format("{}JSON value for key '{}' is not a string", k_Prefix, name()));
   }
   auto pathString = json.get<std::string>();
-  std::filesystem::path path = pathString;
+  std::filesystem::path path = file_utilities::PathFromUtf8(pathString);
   return {{path}};
 }
 
@@ -279,11 +280,11 @@ Result<> FileSystemPathParameter::validatePath(const ValueType& path) const
     {
       if(!path.has_extension())
       {
-        return MakeErrorResult(-3002, fmt::format("{} File System Path must include a file extension.\n  FilePath: '{}'", prefix, path.string()));
+        return MakeErrorResult(-3002, fmt::format("{} File System Path must include a file extension.\n  FilePath: '{}'", prefix, file_utilities::PathToUtf8(path)));
       }
-      if(!m_AvailableExtensions.empty() && !MatchExtension(path.filename().string(), m_AvailableExtensions).has_value())
+      if(!m_AvailableExtensions.empty() && !MatchExtension(file_utilities::PathToUtf8(path.filename()), m_AvailableExtensions).has_value())
       {
-        return MakeErrorResult(-3003, fmt::format("{} File extension '{}' is not a valid file extension", prefix, path.extension().string()));
+        return MakeErrorResult(-3003, fmt::format("{} File extension '{}' is not a valid file extension", prefix, file_utilities::PathToUtf8(path.extension())));
       }
     }
 

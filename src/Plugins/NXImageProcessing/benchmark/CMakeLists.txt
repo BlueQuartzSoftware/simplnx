@@ -18,10 +18,12 @@ add_executable(NXImageProcessingBenchmark
   BenchmarkFilterRegistry.cpp
   BenchmarkRunner.cpp
 )
+simplnx_enable_utf8_code_page(NXImageProcessingBenchmark)
 
 add_executable(WriteImageBenchmark
   WriteImageBenchmark.cpp
 )
+simplnx_enable_utf8_code_page(WriteImageBenchmark)
 
 # NOTE: we deliberately do NOT link simplnx::UnitTestCommon. That INTERFACE target compiles its Catch2-using .cpp
 # sources into every consumer, whose Catch2 implementation is supplied by a CATCH_CONFIG_MAIN TU that unit-test

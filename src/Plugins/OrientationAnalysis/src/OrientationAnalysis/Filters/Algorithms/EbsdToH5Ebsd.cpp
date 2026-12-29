@@ -9,6 +9,7 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/IO/HKL/CtfFields.h>
@@ -69,7 +70,7 @@ Result<> EbsdToH5Ebsd::operator()()
   const auto closeFile = hdf5::MakeH5CloseGuard(file);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    file = hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::createFile(atomicFile.tempFilePath().string())};
+    file = hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(atomicFile.tempFilePath()))};
     if(!file.isValid())
     {
       return MakeErrorResult(-99501, fmt::format("The output HDF5 file could not be created. Check permissions or if the file is in use by another program"));

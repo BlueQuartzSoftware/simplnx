@@ -1,6 +1,7 @@
 #include "H5FileIO.hpp"
 
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <fmt/format.h>
 #include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
@@ -76,7 +77,7 @@ H5FileIO H5FileIO::ReadFile(const std::filesystem::path& filepath)
 {
   SReadOpenCount++;
   // Convert before allocating a property list. Name conversion can throw on Windows.
-  const std::string pathText = filepath.string();
+  const std::string pathText = file_utilities::PathToUtf8(filepath);
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
   H5FileIO file;
   file.setFilePath(filepath);
@@ -106,7 +107,7 @@ void H5FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
 
 H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 {
-  const std::string pathText = filepath.string();
+  const std::string pathText = file_utilities::PathToUtf8(filepath);
   H5FileIO file;
   file.setFilePath(filepath);
   {
@@ -120,7 +121,7 @@ H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 H5FileIO H5FileIO::AppendFile(const std::filesystem::path& filepath)
 {
   // Prepare the path before HDF5 acquires the file id.
-  const std::string pathText = filepath.string();
+  const std::string pathText = file_utilities::PathToUtf8(filepath);
   H5FileIO file;
   file.setFilePath(filepath);
   {
@@ -213,7 +214,7 @@ std::string H5FileIO::getName() const
   {
     return "";
   }
-  return getFilePath().filename().string();
+  return file_utilities::PathToUtf8(getFilePath().filename());
 }
 
 std::string H5FileIO::getNamePath() const

@@ -1,6 +1,7 @@
 #include "SIMPLConversion.hpp"
 
 #include "simplnx/Common/StringLiteralFormatting.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 namespace nx::core::simpl_conversion
 {
@@ -108,7 +109,7 @@ Result<FileSystemPathParameter::ValueType> ReadInputFilePath(const nlohmann::jso
 
   auto value = json.get<std::string>();
 
-  return {ParameterType::ValueType(value)};
+  return {file_utilities::PathFromUtf8(value)};
 }
 
 //------------------------------------------------------------------------------

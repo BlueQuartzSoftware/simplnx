@@ -14,6 +14,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
@@ -531,9 +532,9 @@ Result<> ReadGrainMapper3D::copyAbsorptionData(GrainMapperReader& /*reader*/, hi
 
 Result<> ReadGrainMapper3D::operator()()
 {
-  GrainMapperReader reader(m_InputValues->input_file.string(), m_InputValues->read_dct_data, m_InputValues->read_absorption_data);
+  GrainMapperReader reader(nx::core::file_utilities::PathToUtf8(m_InputValues->input_file), m_InputValues->read_dct_data, m_InputValues->read_absorption_data);
 
-  auto file = ebsd_reader_utilities::ReadWithH5Lock([&] { return hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::openFile(m_InputValues->input_file.string(), true)}; });
+  auto file = ebsd_reader_utilities::ReadWithH5Lock([&] { return hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(m_InputValues->input_file), true)}; });
   const auto closeFile = hdf5::MakeH5CloseGuard(file);
   if(!file.isValid())
   {

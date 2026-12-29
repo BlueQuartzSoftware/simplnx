@@ -11,6 +11,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5DataStore.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
@@ -92,11 +93,11 @@ IFilter::PreflightResult ReadHDF5DatasetFilter::preflightImpl(const DataStructur
     return MakePreflightErrorResult(-20001, "The HDF5 file path is empty.  Please select an HDF5 file.");
   }
 
-  fs::path inputFilePath(inputFile);
+  const fs::path inputFilePath = file_utilities::PathFromUtf8(inputFile);
 
   if(!fs::exists(inputFilePath))
   {
-    return MakePreflightErrorResult(-20003, fmt::format("The selected file '{}' does not exist.", inputFilePath.filename().string()));
+    return MakePreflightErrorResult(-20003, fmt::format("The selected file '{}' does not exist.", file_utilities::PathToUtf8(inputFilePath.filename())));
   }
 
   if(datasetImportInfoList.empty())

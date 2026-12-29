@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
@@ -31,7 +32,7 @@ struct OEMEbsdScanSelectionFilterParameterConverter
     }
 
     ValueType value;
-    value.input_file_path = json1.get<std::string>();
+    value.input_file_path = file_utilities::PathFromUtf8(json1.get<std::string>());
     value.scan_names = json2.get<std::list<std::string>>();
 
     return {std::move(value)};

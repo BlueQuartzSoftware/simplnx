@@ -6,6 +6,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5DataStore.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <filesystem>
 #include <map>
@@ -25,7 +26,7 @@ Result<> ReadHDF5Dataset::operator()()
 {
   auto pSelectedAttributeMatrixValue = m_InputValues->import_hdf5_object.parent;
   auto inputFile = m_InputValues->import_hdf5_object.input_file;
-  fs::path inputFilePath(inputFile);
+  const fs::path inputFilePath = file_utilities::PathFromUtf8(inputFile);
   auto datasetImportInfoList = m_InputValues->import_hdf5_object.datasets;
 
   auto h5FileReader = nx::core::hdf5::H5FileIO::ReadFile(inputFilePath);

@@ -79,6 +79,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <catch2/catch.hpp>
 
@@ -189,7 +190,7 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
 {
   const fs::path filePath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fileName;
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+  const hid_t fileId = H5Fcreate(nx::core::file_utilities::PathToUtf8(filePath).c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
   hdf5::FileIdHandle fileIdHandle{fileId};
   REQUIRE(fileId >= 0);
 
@@ -488,7 +489,7 @@ template <typename T>
 std::vector<T> ReadRawDataset(const fs::path& filePath, const std::string& datasetPath)
 {
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Utilities::openFile(filePath.string(), true);
+  const hid_t fileId = H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(filePath), true);
   hdf5::EbsdLibFileIdHandle fileHandle{fileId};
   REQUIRE(fileId >= 0);
   std::vector<T> data;
@@ -1524,7 +1525,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space 
   if(omit)
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t id = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(id >= 0);
     const hdf5::FileIdHandle idHandle{id};
     REQUIRE(H5Ldelete(id, "1/EBSD/Header/Phases/1/Space Group", H5P_DEFAULT) >= 0);

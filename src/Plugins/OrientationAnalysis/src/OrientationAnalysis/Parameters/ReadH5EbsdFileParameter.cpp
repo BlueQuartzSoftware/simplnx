@@ -4,6 +4,7 @@
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <EbsdLib/IO/H5EbsdVolumeInfo.h>
 #include <EbsdLib/IO/HKL/CtfFields.h>
@@ -202,8 +203,8 @@ std::any ReadH5EbsdFileParameter::defaultValue() const
 std::any ReadH5EbsdFileParameter::construct(const Arguments& args, const ExecutionContext& executionContext) const
 {
   auto value = args.value<ValueType>(name());
-  std::filesystem::path absolutePath = executionContext.getAbsolutePath(value.input_file_path);
-  value.input_file_path = absolutePath.string();
+  std::filesystem::path absolutePath = executionContext.getAbsolutePath(file_utilities::PathFromUtf8(value.input_file_path));
+  value.input_file_path = file_utilities::PathToUtf8(absolutePath);
   return value;
 }
 
@@ -219,7 +220,7 @@ Result<> ReadH5EbsdFileParameter::validate(const std::any& valueRef) const
     return {nonstd::make_unexpected(std::move(errors))};
   }
 
-  if(!fs::exists(value.input_file_path))
+  if(!fs::exists(file_utilities::PathFromUtf8(value.input_file_path)))
   {
     errors.push_back({-2001, fmt::format("Input file does not exist: '{}'", value.input_file_path)});
     return {nonstd::make_unexpected(std::move(errors))};

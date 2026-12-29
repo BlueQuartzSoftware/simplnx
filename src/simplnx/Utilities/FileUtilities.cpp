@@ -1,6 +1,7 @@
 #include "FileUtilities.hpp"
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <fmt/format.h>
@@ -36,12 +37,22 @@ constexpr int k_HasAccess = 0;
 
 namespace nx::core::file_utilities
 {
+std::string PathToUtf8(const fs::path& path)
+{
+  const auto bytes = path.u8string();
+  return {bytes.begin(), bytes.end()};
+}
+
+fs::path PathFromUtf8(std::string_view text)
+{
+  return {std::u8string(text.begin(), text.end())};
+}
+
 std::string detail::PathForDiagnostic(const fs::path& path)
 {
   try
   {
-    const std::u8string utf8Path = path.u8string();
-    return {utf8Path.begin(), utf8Path.end()};
+    return PathToUtf8(path);
   } catch(const std::system_error&)
   {
     // Keep the original filesystem error if the path conversion fails.
@@ -225,7 +236,7 @@ Result<> ValidateDirectoryWritePermission(const std::filesystem::path& path, boo
     {
       return MakeErrorResult(-15, fmt::format("ValidateDirectoryWritePermission() Error: Input Path '{}' was relative and trying to create an absolute path threw an exception with message '{}'. "
                                               "Further error code and message from the file system was: Code={} Message={}",
-                                              path.string(), error.what(), error.code().value(), error.code().message()));
+                                              detail::PathForDiagnostic(path), error.what(), error.code().value(), error.code().message()));
     }
   }
 

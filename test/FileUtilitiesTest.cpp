@@ -5,9 +5,14 @@
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
+#include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
+
 #include <catch2/catch.hpp>
+#include <nlohmann/json.hpp>
 
 #include <array>
 #include <filesystem>
@@ -289,4 +294,41 @@ TEST_CASE("simplnx::FileUtilities: CSV directory and open failure have distinct 
     REQUIRE(result.errors().front().code == -301);
   }
 #endif
+}
+
+TEST_CASE("simplnx::FileUtilities: UTF-8 paths in parameters and HDF5", "[simplnx][FileUtilities][FileSystemPathParameter][H5FileIO]")
+{
+  const PathFixture fixture;
+  constexpr std::u8string_view k_Name = u8"caf\u00e9-\u6676\u7c92.h5";
+  const std::string bytes(k_Name.begin(), k_Name.end());
+  const fs::path nativeName{k_Name};
+  const fs::path name = file_utilities::PathFromUtf8(bytes);
+  REQUIRE(name == nativeName);
+  REQUIRE(file_utilities::PathToUtf8(nativeName) == bytes);
+  const auto path = fixture.path() / name;
+
+  SECTION("Parameter validation and pipeline JSON")
+  {
+    const FileSystemPathParameter parameter("file", "File", "", {}, {".h5"}, FileSystemPathParameter::PathType::OutputFile);
+    const auto validation = parameter.validate(path);
+    SIMPLNX_RESULT_REQUIRE_VALID(validation);
+    const auto json = parameter.toJson(name);
+    REQUIRE(json.at("value").get<std::string>() == bytes);
+    const auto decoded = parameter.fromJson(json);
+    SIMPLNX_RESULT_REQUIRE_VALID(decoded);
+    REQUIRE(std::any_cast<fs::path>(decoded.value()) == nativeName);
+  }
+
+  SECTION("Create, read and append at the native path")
+  {
+    for(const auto factoryPtr : {hdf5::H5FileIO::WriteFile, hdf5::H5FileIO::ReadFile, hdf5::H5FileIO::AppendFile})
+    {
+      auto file = factoryPtr(path);
+      REQUIRE(file.isValid());
+      REQUIRE(fs::exists(fixture.path() / nativeName));
+      REQUIRE(file.getName() == bytes);
+      const auto closed = file.close();
+      SIMPLNX_RESULT_REQUIRE_VALID(closed);
+    }
+  }
 }

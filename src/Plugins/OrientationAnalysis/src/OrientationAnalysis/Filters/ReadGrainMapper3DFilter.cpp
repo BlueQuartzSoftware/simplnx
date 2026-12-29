@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <EbsdLib/LaueOps/LaueOps.h>
 
@@ -138,7 +139,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  GrainMapperReader reader(pInputFileValue.string(), pReadLabDCT, pReadAbsorptionCT);
+  GrainMapperReader reader(nx::core::file_utilities::PathToUtf8(pInputFileValue), pReadLabDCT, pReadAbsorptionCT);
   Result<> result = reader.readHeaderOnly();
   if(result.invalid())
   {

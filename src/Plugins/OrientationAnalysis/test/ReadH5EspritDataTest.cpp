@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <fmt/format.h>
 
@@ -50,7 +51,7 @@ void WriteEspritScans(const fs::path& path, int32 columns, int32 rows)
 {
   using namespace ebsdlib::H5Esprit;
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Support::H5Utilities::createFile(path.string());
+  const hid_t fileId = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(path));
   REQUIRE(fileId >= 0);
   const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
   std::vector<hdf5::GroupIdHandle> groups;
@@ -345,7 +346,7 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: HeaderValidation", "[Orientati
   {
     namespace H5Lite = H5Support::H5Lite;
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Support::H5Utilities::createFile(path.string());
+    const hid_t id = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(path));
     REQUIRE(id >= 0);
     const hdf5::EbsdLibFileIdHandle idHandle{id};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -451,7 +452,7 @@ void WriteStructuralEspritFixture(const fs::path& path, const std::string& field
 {
   namespace H5Lite = H5Support::H5Lite;
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t id = H5Support::H5Utilities::createFile(path.string());
+  const hid_t id = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(path));
   REQUIRE(id >= 0);
   const hdf5::EbsdLibFileIdHandle idHandle{id};
   const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -671,7 +672,7 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation valid pat
     if(stale == 3)
     {
       const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-      const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
+      const hid_t id = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(path), false);
       REQUIRE(id >= 0);
       const hdf5::EbsdLibFileIdHandle idHandle{id};
       const hdf5::H5ErrorPrintingGuard printingGuard;

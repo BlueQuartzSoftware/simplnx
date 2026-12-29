@@ -238,6 +238,7 @@ if(SIMPLNX_ENABLE_IDENTIFY_SAMPLE_YZ_RESIDENT_BENCHMARKS)
 endif()
 
 add_executable(${PLUGIN_NAME}ProcessOutputTestChild ExecuteProcessTestChild.cpp)
+simplnx_enable_utf8_code_page(${PLUGIN_NAME}ProcessOutputTestChild)
 set_target_properties(${PLUGIN_NAME}ProcessOutputTestChild PROPERTIES
   DEBUG_POSTFIX "${SIMPLNX_DEBUG_POSTFIX}"
   RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:simplnx>

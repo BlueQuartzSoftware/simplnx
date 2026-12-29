@@ -1,6 +1,7 @@
 #include "Dream3dImportParameter.hpp"
 
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
@@ -127,7 +128,7 @@ nlohmann::json Dream3dImportParameter::toJsonImpl(const std::any& value) const
   const auto& importData = GetAnyRef<ValueType>(value);
   nlohmann::json json;
   // File path
-  json[k_FilePathKey] = importData.file_path.string();
+  json[k_FilePathKey] = file_utilities::PathToUtf8(importData.file_path);
 
   // DataPaths
   nlohmann::json dataPathsJson = nlohmann::json::array();
@@ -170,7 +171,7 @@ Result<std::any> Dream3dImportParameter::fromJsonImpl(const nlohmann::json& json
   {
     return MakeErrorResult<std::any>(-5, fmt::format("{}JSON value for key '{} / {}' is not an string", k_Prefix, name(), k_FilePathKey));
   }
-  auto filePath = fs::path(jsonFilePath.get<std::string>());
+  auto filePath = file_utilities::PathFromUtf8(jsonFilePath.get<std::string>());
 
   const auto& jsonDataPaths = json[k_DataPathsKey];
   std::vector<DataPath> dataPaths;
@@ -298,12 +299,12 @@ Result<> Dream3dImportParameter::ValidatePath(const ValueType& importData)
     std::filesystem::path path = importData.file_path;
     if(!fs::exists(path))
     {
-      return MakeErrorResult(-2, fmt::format("Path '{}' does not exist", path.string()));
+      return MakeErrorResult(-2, fmt::format("Path '{}' does not exist", file_utilities::PathToUtf8(path)));
     }
 
     if(!fs::is_regular_file(path))
     {
-      return MakeErrorResult(-3, fmt::format("Path '{}' is not a file", path.string()));
+      return MakeErrorResult(-3, fmt::format("Path '{}' is not a file", file_utilities::PathToUtf8(path)));
     }
 
     // Opening the file to confirm it is readable HDF5 is left to the consuming
@@ -401,7 +402,7 @@ Result<DataContainerReaderFilterParameterConverter::ValueType> DataContainerRead
     return MakeErrorResult<ValueType>(-1, fmt::format("Provide the SIMPL reader's selection as an object in '{}'.", k_InputFileDataContainerArrayProxyKey));
   }
 
-  ValueType selection(fs::path(input->get<std::string>()));
+  ValueType selection(file_utilities::PathFromUtf8(input->get<std::string>()));
   auto result = ReadProxyChildren(*proxy, {}, true, selection);
   if(result.invalid())
   {

@@ -24,9 +24,7 @@ namespace nx::core::hdf5
  * operations on this wrapper cannot reopen the path, even if another file replaces it.
  * Static open methods serialize their HDF5 calls with support::ApiLock().
  * Different wrapper objects can operate on different threads, but concurrent
- * access to the same H5FileIO object is not supported. HDF5 receives the path's
- * narrow string, so on Windows a file name must use characters of the active
- * code page (simplnx#2117).
+ * access to the same H5FileIO object is not supported. HDF5 receives the file path encoded as UTF-8 on every platform.
  */
 class SIMPLNX_EXPORT H5FileIO : public H5ContainerIO
 {
@@ -114,7 +112,7 @@ public:
 
   /**
    * @brief Gets the file name.
-   * @return Final filesystem component, or an empty string for an invalid wrapper.
+   * @return UTF-8 final filesystem component, or an empty string for an invalid wrapper.
    */
   std::string getName() const override;
 

@@ -1,5 +1,7 @@
 #include "FilePathGenerator.hpp"
 
+#include "simplnx/Utilities/PathUtilities.hpp"
+
 #include <fmt/core.h>
 
 #include <filesystem>
@@ -16,7 +18,7 @@ std::pair<std::vector<std::string>, bool> GenerateAndValidateFileList(int32 star
   bool missingFiles = false;
   for(const auto& file : fileList)
   {
-    if(!std::filesystem::exists(file))
+    if(!std::filesystem::exists(file_utilities::PathFromUtf8(file)))
     {
       missingFiles = true;
       if(failFast)
@@ -33,7 +35,7 @@ std::vector<std::string> GenerateFileList(int32 start, int32 end, int32 incremen
                                           std::string_view fileExtension, uint32 paddingDigits)
 {
   std::vector<std::string> fileList;
-  if(!fs::exists(inputPath))
+  if(!fs::exists(file_utilities::PathFromUtf8(inputPath)))
   {
     return fileList;
   }

@@ -373,6 +373,7 @@ function(create_simplnx_plugin_unit_test)
   source_group("Generated" FILES ${SIMPLNX_TEST_DIRS_HEADER} )                                                
 
   include(${simplnx_SOURCE_DIR}/cmake/Utility.cmake)
+  simplnx_enable_utf8_code_page(${UNIT_TEST_TARGET})
   simplnx_enable_warnings(TARGET ${UNIT_TEST_TARGET})
 
   #------------------------------------------------------------------------------

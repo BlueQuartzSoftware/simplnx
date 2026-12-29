@@ -544,3 +544,10 @@ function(CreatePythonTests)
     )
   endforeach()
 endfunction()
+
+# Merge the UTF-8 process setting into the executable's Windows manifest.
+function(simplnx_enable_utf8_code_page target)
+  if(WIN32)
+    target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/utf8.manifest")
+  endif()
+endfunction()

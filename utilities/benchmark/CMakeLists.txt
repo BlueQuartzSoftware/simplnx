@@ -1,6 +1,7 @@
 find_package(benchmark CONFIG REQUIRED)
 
 add_executable(simplnx_benchmark)
+simplnx_enable_utf8_code_page(simplnx_benchmark)
 
 set_target_properties(simplnx_benchmark
   PROPERTIES
