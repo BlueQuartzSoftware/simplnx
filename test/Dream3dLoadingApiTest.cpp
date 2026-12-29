@@ -38,6 +38,7 @@
 #include <catch2/catch.hpp>
 
 #include <H5Dpublic.h>
+#include <H5Fpublic.h>
 #include <H5Spublic.h>
 #include <H5Tpublic.h>
 #include <algorithm>
@@ -1536,6 +1537,74 @@ TEST_CASE("Dream3dLoadingApi: selected StringArray preserves metadata and values
   CHECK_FALSE(executeDestination.containsData(k_NonnumericRecoverySiblingPath));
   CHECK_FALSE(executeDestination.containsData(k_NonnumericNeighborListPath));
   unit_test::CheckArraysInheritTupleDims(executeDestination);
+}
+
+TEST_CASE("Dream3dLoadingApi: empty packed values preserve every neighbor list row", "[simplnx][Dream3dLoadingApi][NeighborList]")
+{
+  const bool inMatrix = GENERATE(false, true);
+  const bool selective = GENERATE(false, true);
+  CAPTURE(inMatrix, selective);
+  const auto application = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure source;
+  const DataPath control({"Control"});
+  const DataPath listsPath = inMatrix ? DataPath({"Features", "Lists"}) : DataPath({"Lists"});
+  std::optional<DataObject::IdType> parent;
+  if(inMatrix)
+  {
+    const auto* matrixPtr = AttributeMatrix::Create(source, "Features", TupleShapeType({4}));
+    REQUIRE(matrixPtr != nullptr);
+    parent = matrixPtr->getId();
+  }
+  REQUIRE(NeighborList<int32>::Create(source, "Lists", ShapeType{4}, parent) != nullptr);
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(source, "Control", ShapeType{2}, ShapeType{1});
+  REQUIRE(valuesPtr != nullptr);
+  (*valuesPtr)[0] = 42;
+  (*valuesPtr)[1] = 99;
+  const ScopedTempFile file(WriteTestFile(source, "AllEmptyLists.dream3d"));
+
+  auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {listsPath, control}) : dream3d::ImportDataStructureFromFile(file.path, false);
+  SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+  const auto* listsPtr = loaded.value().getDataAs<NeighborList<int32>>(listsPath);
+  REQUIRE(listsPtr != nullptr);
+  REQUIRE(listsPtr->getIListStore() != nullptr);
+  CHECK(listsPtr->getTupleShape().compareShape(TupleShapeType({4})) == ShapeComparison::Equal);
+  for(int32 row = 0; row < 4; ++row)
+  {
+    CHECK(listsPtr->getList(row).empty());
+  }
+  const auto* controlPtr = loaded.value().getDataAs<Int32ArrayType>(control);
+  REQUIRE(controlPtr != nullptr);
+  REQUIRE(controlPtr->getSize() == 2);
+  CHECK((*controlPtr)[0] == 42);
+  CHECK((*controlPtr)[1] == 99);
+}
+
+TEST_CASE("Dream3dLoadingApi: invalid neighbor counts cannot describe packed values", "[simplnx][Dream3dLoadingApi][NeighborList]")
+{
+  const int32 firstCount = GENERATE(-1, 0, 2);
+  const bool selective = GENERATE(false, true);
+  CAPTURE(firstCount, selective);
+  const auto application = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure source;
+  auto* listsPtr = NeighborList<int32>::Create(source, "Lists", ShapeType{2});
+  REQUIRE(listsPtr != nullptr);
+  listsPtr->setList(0, std::vector<int32>{7});
+  const ScopedTempFile file(WriteTestFile(source, "InvalidListCounts.dream3d"));
+  {
+    const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(file.path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.isValid());
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Lists_NumNeighbors", H5P_DEFAULT)};
+    REQUIRE(datasetId.isValid());
+    const int32 counts[] = {firstCount, 0};
+    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts) >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
+  }
+  auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Lists"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
+  SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
 }
 
 TEST_CASE("Dream3dLoadingApi: selected NeighborList preserves metadata and values", "[simplnx][Dream3dLoadingApi][SelectiveImport]")
