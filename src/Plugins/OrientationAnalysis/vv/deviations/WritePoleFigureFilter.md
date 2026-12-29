@@ -112,7 +112,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 | **Filter UUID** | `00cbb97e-a5c2-43e6-9a35-17a0f9ce26ed` |
 | **Status** | active |
 
-**Symptom:** A converted legacy pipeline can load but fail preflight because a sampling value is outside the supported range. Image Size must be 128 to 8000 (`-680002`) for both modes. For Color Intensity only, Lambert Image Size must be 16 to 1024 (`-680004`) and Number of Colors must be 4 to 256 (`-680005`). All limits are included. Discrete does not use the Lambert and color values and does not check them. One preflight reports all invalid sampling values together.
+**Symptom:** A converted legacy pipeline can load but fail preflight because a sampling value is outside the supported range. Image Size must be 128 to 8000 for both modes. For Color Intensity only, Lambert Image Size must be 16 to 1024 and Number of Colors must be 4 to 256. All limits are included. A value below its range fails with `-86201` and a value above it with `-86202`. Discrete does not use the Lambert and color values and does not check them. One preflight reports all invalid sampling values together.
 
 **Root cause:** Algorithmic choice. SIMPLNX defines supported sampling ranges. DREAM.3D v6.5.171 did not check these three values; its defaults were 512, 64 and 32. SIMPL conversion keeps the supplied values, so preflight reports a converted value that is outside its range.
 
@@ -120,7 +120,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Trust SIMPLNX. Change each value that preflight reports to a value in its supported range, then run preflight again. The legacy defaults are in range.
 
-**Evidence:** Issue #1957 and PR #1973 (`d1cc4d618`) add the range checks in `WritePoleFigureFilter.cpp` preflight. Before this change, preflight rejected only an Image Size of 0 or less (D6). `supported sampling dimensions` checks each limit and one value past it, the Discrete exemption, the combined error report and execution at 128/16/4. Public legacy source: `BlueQuartzSoftware/DREAM3D`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/WritePoleFigure.cpp`, constructor, `setupFilterParameters()` and `dataCheck()`.
+**Evidence:** Issue #1957 and PR #1973 (`d1cc4d618`) add the range checks in `WritePoleFigureFilter.cpp` preflight. Before this change, preflight rejected only an Image Size of 0 or less (D6). PR #2134 moved the three ranges onto the parameters as number bounds; they had been reported with `-680002`, `-680004` and `-680005`. `supported sampling dimensions` checks each limit and one value past it with the bound error codes, the Discrete exemption, the combined error report and execution at 128/16/4. Public legacy source: `BlueQuartzSoftware/DREAM3D`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/WritePoleFigure.cpp`, constructor, `setupFilterParameters()` and `dataCheck()`.
 
 ---
 
@@ -142,9 +142,9 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Affected users:** Users who supply zero or negative image sizes. No released version exposed the missing marker-radius validation.
 
-**Recommendation:** Trust SIMPLNX in DREAM3D-NX v7.4.2 or later. Use a discrete marker radius of at least 1. Use an image size of at least 1 in v7.4.2, and from 128 to 8000 in later releases (`WritePoleFigureFilter-D10`).
+**Recommendation:** Trust SIMPLNX in DREAM3D-NX v7.4.2 or later. Use a discrete marker radius of at least 1. Use an image size of at least 1 in v7.4.2, and from 128 to 8000 in later releases (`WritePoleFigureFilter-D10`). In releases after v7.4.2, a value below either minimum fails with `-86201`.
 
-**Evidence:** PR #1647 (`64f5f27cb`) adds guards `-680002` and `-680003`. Direct inspection of `WritePoleFigureFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.1` finds no image-size guard; `upstream/release/v7.4.2` has both guards. The legacy `dataCheck()` has no image-size guard. `supported sampling dimensions` checks `-680002` for the current 128 to 8000 range. No current test directly checks `-680003`.
+**Evidence:** PR #1647 (`64f5f27cb`) adds guards `-680002` and `-680003`. Direct inspection of `WritePoleFigureFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.1` finds no image-size guard; `upstream/release/v7.4.2` has both guards. The legacy `dataCheck()` has no image-size guard. PR #2134 moved both lower bounds onto the parameters, so a value below them now fails with `-86201`. `supported sampling dimensions` checks Image Size 127 and Discrete Marker Radius 0 with `-86201`, and checks that Color Intensity ignores radius 0.
 
 ---
 

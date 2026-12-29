@@ -16,7 +16,7 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite of `WritePoleFigure` in DREAM.3D v6.5.171. SIMPLNX uses the EbsdLib compositor and adds image geometry and count-array outputs. |
 | Oracle (confirmed) | Class 4 output-change invariants are encoded in three tests in `test/WritePoleFigureTest.cpp`. All pass in CI. |
-| Code paths enumerated | 27 of 65 exercised. Other layouts, additional crystal classes, some invalid inputs and failure returns lack direct coverage in the cited CI tests. |
+| Code paths enumerated | 28 of 65 exercised. Other layouts, additional crystal classes, some invalid inputs and failure returns lack direct coverage in the cited CI tests. |
 | Tests today | Ten test cases: eight default test cases and two hidden HDF5 fixtures. The eight default test cases run in CI. |
 | Exemplar archive | `Pole_Figure_Exemplars_v6.tar.gz` supplies orientation, phase, mask and ensemble inputs. Tests derive expectations without a stored image baseline. |
 | Legacy comparison | On 2026-12-07 DREAM3D-NX ran the cubic and hexagonal pipelines again in-core and out-of-core. Both output folders are unchanged. All four Color and Discrete PNGs match the archived DREAM3D-NX images pixel for pixel. The visual comparison with the DREAM.3D v6.5.171 PDFs still applies (D1 through D5). |
@@ -49,7 +49,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `W
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
-| `WritePoleFigureFilter-D6` | Preflight accepted non-positive image sizes; the new marker-radius setting also lacked a lower bound during development. | DREAM3D-NX v7.0.0 through v7.4.1 lacked the image-size check. DREAM.3D v6.5.171 was affected by that omission. No release contained the marker-radius omission. | Reject image sizes below 1 with `-680002` and discrete marker radii below 1 with `-680003`. The release after v7.4.2 narrows Image Size to 128 to 8000 (`WritePoleFigureFilter-D10`). |
+| `WritePoleFigureFilter-D6` | Preflight accepted non-positive image sizes; the new marker-radius setting also lacked a lower bound during development. | DREAM3D-NX v7.0.0 through v7.4.1 lacked the image-size check. DREAM.3D v6.5.171 was affected by that omission. No release contained the marker-radius omission. | Reject image sizes below 1 with `-680002` and discrete marker radii below 1 with `-680003`. The release after v7.4.2 narrows Image Size to 128 to 8000 (`WritePoleFigureFilter-D10`) and checks both values as parameter bounds: `-86201` below the range and `-86202` above it. |
 | `WritePoleFigureFilter-D7` | SIMPL conversion reused an input container name for the new output geometry and could fail preflight. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Keep the default `PoleFigure` output geometry path. |
 | `WritePoleFigureFilter-D8` | PNG output had a TIFF example extension and TIFF error text during development. | No released version. DREAM.3D v6.5.171 was not affected. | The example extension and writer error text identify PNG. |
 | `WritePoleFigureFilter-D9` | A temporary default selected Discrete instead of Color Intensity. | No released version. DREAM.3D v6.5.171 was not affected. | Default to Color Intensity. |
@@ -59,7 +59,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `W
 
 ## Code path coverage
 
-27 of 65 paths exercised. The algorithm has no separate out-of-core branch. Coverage includes the hidden HDF5 cases in the out-of-core build.
+28 of 65 paths exercised. The algorithm has no separate out-of-core branch. Coverage includes the hidden HDF5 cases in the out-of-core build.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` (534 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/WritePoleFigureFilter.cpp` (378 lines).
 
@@ -104,8 +104,8 @@ Test names omit the common `OrientationAnalysis::WritePoleFigureFilter: ` prefix
 | 35 | Output | Disk output enabled; existing or newly created directory | *Not directly tested. Default fixtures disable disk output.* |
 | 36 | Output | Both composite outputs disabled | `two populated phases preserve count array tuple shape` |
 | 37 | Output | Compositor returns no image; skip | *Not directly tested. Requires a compositor failure fixture.* |
-| 38 | Validation | Image Size outside 128 to 8000, both limits included; error -680002 | `supported sampling dimensions` |
-| 39 | Validation | Discrete marker radius below 1; error -680003 | *Not directly tested. No invalid-radius fixture exists.* |
+| 38 | Validation | Image Size outside 128 to 8000, both limits included; parameter bound error -86201 below, -86202 above | `supported sampling dimensions` |
+| 39 | Validation | Discrete marker radius below 1; parameter bound error -86201 | `supported sampling dimensions` (radius 0 fails and 1 passes in Discrete mode) |
 | 40 | Validation | Material Name selection is a numeric DataArray; parameter error -211 | `Rejects a DataArray for Material Name` |
 | 41 | Validation | Mask instantiation fails; error -53900 | *Not directly tested. Requires a direct algorithm call that bypasses parameter validation.* |
 | 42 | Validation | Invalid hexagonal convention; error -680010 | *Not directly tested. Requires a value outside the two parameter choices.* |
@@ -126,9 +126,9 @@ Test names omit the common `OrientationAnalysis::WritePoleFigureFilter: ` prefix
 | 57 | Failure | Output directory creation fails; error -67020 | *Not directly tested. Requires a filesystem failure fixture.* |
 | 58 | Failure | PNG writing fails; error -53900 | *Not directly tested. Requires a filesystem or writer failure fixture.* |
 | 59 | Conversion | SIMPL JSON conversion; preserve default output geometry | `SIMPL Backwards Compatibility` |
-| 60 | Validation | Color Intensity with Lambert Image Size outside 16 to 1024; error -680004 | `supported sampling dimensions` |
-| 61 | Validation | Color Intensity with Number of Colors outside 4 to 256; error -680005 | `supported sampling dimensions` |
-| 62 | Validation | Discrete mode; skip the Lambert Image Size and Number of Colors checks | `supported sampling dimensions` |
+| 60 | Validation | Color Intensity with Lambert Image Size outside 16 to 1024; parameter bound error -86201 below, -86202 above | `supported sampling dimensions` |
+| 61 | Validation | Color Intensity with Number of Colors outside 4 to 256; parameter bound error -86201 below, -86202 above | `supported sampling dimensions` |
+| 62 | Validation | Mode-dependent checks: Discrete skips the Lambert Image Size and Number of Colors checks, and Color Intensity skips the marker-radius check | `supported sampling dimensions` |
 | 63 | Preflight | Size the composite image geometry from the EbsdLib compositor layout | `composite dimensions use the measured X width` |
 | 64 | Dispatch | Cubic_High RGB output | *Not directly tested. The cubic count fixture disables composite output.* |
 | 65 | Geometry | Set composite and intensity geometry units to Unspecified | `HexConvention choice reaches algorithm` checks both geometry units |
@@ -146,7 +146,7 @@ All ten `TEST_CASE` definitions are in `src/Plugins/OrientationAnalysis/test/Wri
 | `OrientationAnalysis::WritePoleFigureFilter: two populated phases preserve count array tuple shape` | kept | Added by #1919. Synthetic fixture with one identity orientation in each of two Cubic_High phases, Discrete counts, Image Size 128 and in-memory stores. Requires all six count arrays to have tuple shape `{1, 128, 128}`, 16,384 tuples and component shape `{1}`. Fails before the D11 correction. |
 | `OrientationAnalysis::WritePoleFigureFilter: real HDF5 two populated phases preserve count array tuple shape` | kept | Added by #1919. Hidden fixture. Same checks as the in-memory case. Requires `HDF5-OOC` stores for all three numeric inputs and all six count arrays. |
 | `OrientationAnalysis::WritePoleFigureFilter: composite dimensions use the measured X width` | kept | Added by #1973. Requires `{580, 176, 1}` at Image Size 128, Horizontal, in preflight and execution (D12). The expected width comes from the embedded Lato Bold font table. |
-| `OrientationAnalysis::WritePoleFigureFilter: supported sampling dimensions` | kept | Added by #1973. Checks each limit of Image Size, Lambert Image Size and Number of Colors, and one value past each limit. Checks that Discrete ignores the Lambert and color limits, that one preflight reports all three errors, and that Color Intensity executes at 128/16/4 (D10). |
+| `OrientationAnalysis::WritePoleFigureFilter: supported sampling dimensions` | kept | Added by #1973. Checks each limit of Image Size, Lambert Image Size and Number of Colors, and one value past each limit. Checks that a value below a range fails with `-86201` and a value above it with `-86202`, that Discrete ignores the Lambert and color limits, that one preflight reports all three errors, and that Color Intensity executes at 128/16/4 (D10). Also checks that Discrete Marker Radius 0 fails and 1 passes, and that Color Intensity ignores radius 0 (D6). |
 | `OrientationAnalysis::WritePoleFigureFilter: Rejects a DataArray for Material Name` | kept | Added by #2006. Selects a scalar numeric array for Material Name. Requires error `-211` for `material_name_array_path`. |
 | `OrientationAnalysis::WritePoleFigureFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 fixtures. Checks the converted rendering settings, input paths, disk output settings and default PoleFigure geometry path (D7). |
 
