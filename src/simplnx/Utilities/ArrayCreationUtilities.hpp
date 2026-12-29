@@ -223,10 +223,9 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     throw std::runtime_error("Invalid mode");
   }
   }
-  const usize numTuples = std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
   const std::string selectedDisplay = resolvedFormat.empty() ? Preferences::k_InMemoryFormat.str() : resolvedFormat;
-  if(nullptr == store || store->getDataType() != GetDataType<T>() || store->getTupleShape().requireDimensions() != tupleShape || store->getComponentShape() != compShape ||
-     RequireTupleCount(store->getNumberOfTuples()) != numTuples || store->getNumberOfComponents() != numComponents)
+  if(nullptr == store || store->getDataType() != GetDataType<T>() || !store->getNumberOfTuples().has_value() || store->getTupleShape().requireDimensions() != tupleShape ||
+     store->getComponentShape() != compShape || store->getNumberOfComponents() != numComponents)
   {
     return returnFailure(MakeErrorResult(-265, fmt::format("CreateArray: Factory returned an incompatible numeric store for array '{}' with selected format '{}'.", path.toString(), selectedDisplay)));
   }

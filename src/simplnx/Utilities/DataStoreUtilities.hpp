@@ -103,10 +103,9 @@ std::shared_ptr<AbstractDataStore<T>> CreateDataStore(const DataStructure& dataS
   const std::string& selectedFormat = formatResult.value();
   std::shared_ptr<IDataStore> baseStore = GetIOCollection().createDataStore(selectedFormat, GetDataType<T>(), tupleShape, componentShape);
   auto store = std::dynamic_pointer_cast<AbstractDataStore<T>>(baseStore);
-  const usize tupleCount = std::accumulate(tupleShape.begin(), tupleShape.end(), static_cast<usize>(1), std::multiplies<>());
   const usize componentCount = std::accumulate(componentShape.begin(), componentShape.end(), static_cast<usize>(1), std::multiplies<>());
-  if(store == nullptr || store->getDataType() != GetDataType<T>() || store->getTupleShape().requireDimensions() != tupleShape || store->getComponentShape() != componentShape ||
-     RequireTupleCount(store->getNumberOfTuples()) != tupleCount || store->getNumberOfComponents() != componentCount || store->getStoreType() == IDataStore::StoreType::Empty)
+  if(store == nullptr || store->getDataType() != GetDataType<T>() || !store->getNumberOfTuples().has_value() || store->getTupleShape().requireDimensions() != tupleShape ||
+     store->getComponentShape() != componentShape || store->getNumberOfComponents() != componentCount || store->getStoreType() == IDataStore::StoreType::Empty)
   {
     return nullptr;
   }
