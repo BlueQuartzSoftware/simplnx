@@ -121,22 +121,6 @@ std::vector<int32> CopyFeatureIds(const DataStructure& dataStructure)
   return {featureIds.cbegin(), featureIds.cend()};
 }
 
-uint64 ComputeFeatureIdsChecksum(const std::vector<int32>& featureIds)
-{
-  // Hash each int32 as four little-endian bytes so the checksum is independent of host byte order.
-  uint64 checksum = 14695981039346656037ULL;
-  for(const int32 featureId : featureIds)
-  {
-    const uint32 value = static_cast<uint32>(featureId);
-    for(uint32 shift = 0; shift < 32; shift += 8)
-    {
-      checksum ^= (value >> shift) & 0xFFU;
-      checksum *= 1099511628211ULL;
-    }
-  }
-  return checksum;
-}
-
 usize CountDistinctNonzeroIds(const std::vector<int32>& featureIds)
 {
   std::set<int32> distinctIds;
@@ -307,9 +291,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Deterministic Seed", "[SimplnxCore][Po
   const auto firstOutput = CopyFeatureIds(first.data_structure);
   REQUIRE(firstOutput == CopyFeatureIds(second.data_structure));
   REQUIRE(firstOutput != inputFeatureIds);
-  const uint64 checksum = ComputeFeatureIdsChecksum(firstOutput);
-  INFO("FeatureIds FNV-1a checksum: " << checksum);
-  REQUIRE(checksum == 11889281029680066244ULL);
   REQUIRE_NOTHROW(first.data_structure.getDataRefAs<UInt64ArrayType>(DataPath({k_SeedArrayName})));
   REQUIRE(first.data_structure.getDataRefAs<UInt64ArrayType>(DataPath({k_SeedArrayName}))[0] == 12345);
 }

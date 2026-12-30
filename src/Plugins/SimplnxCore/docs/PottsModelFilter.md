@@ -58,7 +58,7 @@ See `PottsModel-D1` for the recorded legacy difference.
 
 ### Random Seed
 
-Enable *Use Seed for Random Generation* and provide a fixed *Seed Value* to reproduce a run with the same input and parameters. The filter stores the seed used for every execution in the uint64 array named by *Stored Seed Value Array Name*. Seeded DREAM3D-NX runs do not bit-match legacy DREAM3D results because the legacy implementation used two clock-seeded random-number generators.
+Enable *Use Seed for Random Generation* and provide a fixed *Seed Value* to reproduce a run with the same input and parameters. The filter stores the seed used for every execution in the uint64 array named by *Stored Seed Value Array Name*. Seeded DREAM3D-NX runs do not bit-match legacy DREAM3D results because the legacy implementation used two clock-seeded random-number generators. A seeded run is repeatable on one platform, but the same seed can give different results on Windows, macOS and Linux because their C++ standard libraries draw random integers differently.
 
 ### Parameter Guidance and Performance
 
