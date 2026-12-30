@@ -8,6 +8,8 @@ IO (Output)
 
 This **Filter** writes the current `DataStructure` to disk as an HDF5 file with the `.dream3d` extension. The file contains every `DataArray`, geometry, attribute matrix, and group in the pipeline, along with the pipeline itself so the work can be re-run or inspected later.
 
+The filter saves the tuple dimensions of each **NeighborList**. For example, a list with shape `{2, 3}` keeps both axes and the order of all six rows, including rows with no values.
+
 ### Embedded Pipeline
 
 When this filter runs in a pipeline, the embedded copy includes the nodes up to and including this writer.

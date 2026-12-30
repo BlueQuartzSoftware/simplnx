@@ -11,7 +11,9 @@
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
+#include <utility>
 #include <vector>
 
 namespace nx::core::hdf5
@@ -31,6 +33,7 @@ public:
   using StoreType = typename DataObjectType::StoreType;
 
   using SharedVectorType = typename DataObjectType::SharedVectorType;
+  using StorePtrType = std::shared_ptr<StoreType>;
 
   NeighborListIO() = default;
 
@@ -41,85 +44,102 @@ public:
    * @param parentGroup HDF5 group that owns both datasets.
    * @param dataReader Packed neighbor-value dataset.
    * @param useEmptyDataStore True for metadata-only import.
-   * @param warnings Receives recovery-placeholder warnings.
-   * @return List store, or nullptr for a failure or recovery placeholder.
+   * @return The store, a null store with a recovery warning, or an error.
    *
-   * The NumNeighbors companion array maps flat values to ragged tuple vectors.
-   * Metadata import returns EmptyListStore until finishImportingData().
+   * The packed values and counts have independent flat extents. New multidimensional
+   * lists record their axes on the values dataset. Older files retain the shape
+   * recorded on the counts array. Metadata import reads no row values.
    */
-  static std::shared_ptr<StoreType> ReadHdf5Data(const nx::core::hdf5::H5ContainerIO& parentGroup, const nx::core::hdf5::H5DatasetIO& dataReader, bool useEmptyDataStore,
-                                                 std::vector<Warning>& warnings)
+  static Result<StorePtrType> ReadHdf5Data(const H5ContainerIO& parentGroup, const H5DatasetIO& dataReader, bool useEmptyDataStore)
   {
-    try
+    auto countsName = dataReader.readStringAttribute("Linked NumNeighbors Dataset");
+    if(countsName.invalid())
     {
-      std::string numNeighborsName;
-      auto numNeighborsNameResult = dataReader.readStringAttribute("Linked NumNeighbors Dataset");
-      if(numNeighborsNameResult.invalid())
-      {
-        return {};
-      }
-      numNeighborsName = std::move(numNeighborsNameResult.value());
-      auto numNeighborsReader = parentGroup.openDataset(numNeighborsName);
-
-      if(useEmptyDataStore)
-      {
-        auto tupleDimsResult = numNeighborsReader.readVectorAttribute<usize>("TupleDimensions");
-        if(tupleDimsResult.invalid())
-        {
-          return nullptr;
-        }
-
-        return std::make_shared<EmptyListStore<T>>(tupleDimsResult.value());
-      }
-
-      auto numNeighborsResult = data_store_io::ReadDataStoreIntoMemory<int32>(numNeighborsReader);
-      for(auto&& warning : numNeighborsResult.warnings())
-      {
-        warnings.push_back(std::move(warning));
-      }
-      if(numNeighborsResult.value() == nullptr)
-      {
-        // A placeholder count array cannot define ragged-list boundaries.
-        return nullptr;
-      }
-      auto& numNeighborsStore = *numNeighborsResult.value();
-
-      auto flatDataStorePtr = dataReader.template readAsDataStore<T>();
-      if(flatDataStorePtr == nullptr)
-      {
-        throw std::runtime_error(fmt::format("Error reading neighbor list from DataStore from HDF5 at '{}' called '{}'", dataReader.getFilePath().string(), dataReader.getName()));
-      }
-
-      const AbstractDataStore<T>& flatDataStore = *flatDataStorePtr.get();
-      if(flatDataStore.empty())
-      {
-        throw std::runtime_error(fmt::format("Error reading neighbor list from DataStore from HDF5 at '{}' called '{}'", dataReader.getFilePath().string(), dataReader.getName()));
-      }
-
-      usize offset = 0;
-      const auto numTuples = numNeighborsStore.getNumberOfTuples();
-      // The higher import layer selects out-of-core stores. This branch
-      // materializes an in-memory ListStore.
-      auto listStorePtr = std::make_shared<ListStore<T>>(numNeighborsStore.getTupleShape());
-      AbstractListStore<T>& listStore = *listStorePtr.get();
-      for(usize i = 0; i < numTuples; i++)
-      {
-        const auto numNeighbors = numNeighborsStore[i];
-        std::vector<T> vector(numNeighbors);
-
-        size_t neighborListStart = offset;
-        size_t neighborListEnd = offset + numNeighbors;
-        vector.assign(flatDataStore.begin() + neighborListStart, flatDataStore.begin() + neighborListEnd);
-        offset += numNeighbors;
-        listStore.setList(i, vector);
-      }
-
-      return listStorePtr;
-    } catch(const std::exception& e)
-    {
-      std::cout << "Cannot Read Neighborlist Dataset at path '" << dataReader.getObjectPath() << "' with error '" << e.what() << "'" << '\n';
-      return nullptr;
+      return ConvertInvalidResult<StorePtrType>(std::move(countsName));
     }
+    auto countsReader = parentGroup.openDataset(countsName.value());
+    const bool hasListShape = dataReader.hasAttribute(k_ListTupleShapeTag);
+    if(hasListShape && dataReader.getAttributeClass(k_ListTupleShapeTag) != H5T_INTEGER)
+    {
+      return MakeErrorResult<StorePtrType>(k_InvalidShapeType, fmt::format("NeighborList '{}' requires integer tuple dimensions.", dataReader.getObjectPath()));
+    }
+    auto tupleShape = hasListShape ? dataReader.readVectorAttribute<usize>(k_ListTupleShapeTag) : i_data_store_io::ReadTupleShape(countsReader);
+    if(tupleShape.invalid())
+    {
+      return ConvertInvalidResult<StorePtrType>(std::move(tupleShape));
+    }
+    if(tupleShape.value().empty())
+    {
+      return MakeErrorResult<StorePtrType>(k_EmptyShape, fmt::format("NeighborList '{}' requires at least one tuple dimension.", dataReader.getObjectPath()));
+    }
+    auto rowCount = ComputeDimensionProduct(tupleShape.value(), fmt::format("NeighborList '{}'", dataReader.getObjectPath()));
+    if(rowCount.invalid())
+    {
+      return ConvertInvalidResult<StorePtrType>(std::move(rowCount));
+    }
+
+    const usize rows = rowCount.value();
+    if(hasListShape)
+    {
+      auto countsShape = i_data_store_io::ReadTupleShape(countsReader);
+      if(countsShape.invalid())
+      {
+        return ConvertInvalidResult<StorePtrType>(std::move(countsShape));
+      }
+      const usize countSize = countsReader.getNumElements();
+      if(rows != countSize || countsShape.value() != ShapeType{rows})
+      {
+        return MakeErrorResult<StorePtrType>(
+            k_InconsistentRowCount, fmt::format("NeighborList '{}' declares {} rows. Check the shape of '{}' and its {} counts.", dataReader.getObjectPath(), rows, countsName.value(), countSize));
+      }
+    }
+
+    if(useEmptyDataStore)
+    {
+      return {std::make_shared<EmptyListStore<T>>(tupleShape.value())};
+    }
+
+    auto countsResult = data_store_io::ReadDataStoreIntoMemory<int32>(countsReader);
+    if(countsResult.invalid())
+    {
+      return ConvertInvalidResult<StorePtrType>(std::move(countsResult));
+    }
+    auto counts = std::move(countsResult.value());
+    auto result = ConvertResult(std::move(countsResult));
+    if(counts == nullptr)
+    {
+      // A recovery placeholder cannot supply row boundaries.
+      return ConvertResultTo<StorePtrType>(std::move(result), nullptr);
+    }
+
+    DataStore<T> values(dataReader.getNumElements(), std::nullopt);
+    if(values.empty())
+    {
+      return ConvertInvalidResult<StorePtrType>(
+          MergeResults(std::move(result), MakeErrorResult(-150201, fmt::format("Cannot read the packed values of NeighborList '{}'.", dataReader.getObjectPath()))));
+    }
+    result = MergeResults(std::move(result), values.readHdf5(dataReader));
+    if(result.invalid())
+    {
+      return ConvertInvalidResult<StorePtrType>(std::move(result));
+    }
+
+    auto store = std::make_shared<ListStore<T>>(tupleShape.value());
+    usize offset = 0;
+    for(usize row = 0; row < rows; ++row)
+    {
+      const int32 length = (*counts)[row];
+      if(length < 0 || static_cast<usize>(length) > values.getSize() - offset || !std::in_range<int32>(row))
+      {
+        return ConvertInvalidResult<StorePtrType>(
+            MergeResults(std::move(result),
+                         MakeErrorResult(k_InvalidRow, fmt::format("Cannot read row {} of NeighborList '{}'. Check the count ({}) and packed values.", row, dataReader.getObjectPath(), length))));
+      }
+      const usize end = offset + static_cast<usize>(length);
+      store->setList(static_cast<int32>(row), std::vector<T>(values.data() + offset, values.data() + end));
+      offset = end;
+    }
+    return ConvertResultTo<StorePtrType>(std::move(result), std::move(store));
   }
 
   /**
@@ -136,25 +156,17 @@ public:
                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false) const override
   {
     auto datasetReader = parentGroup.openDataset(objectName);
-    std::vector<Warning> warnings;
-    auto listStorePtr = ReadHdf5Data(parentGroup, datasetReader, useEmptyDataStore, warnings);
-
-    Result<> result;
-    result.m_warnings = std::move(warnings);
-
-    if(listStorePtr == nullptr && !result.m_warnings.empty())
+    auto store = ReadHdf5Data(parentGroup, datasetReader, useEmptyDataStore);
+    if(store.invalid() || store.value() == nullptr)
     {
-      // A recovery placeholder cannot materialize a NeighborList.
-      return result;
+      return ConvertResult(std::move(store));
     }
 
-    auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, importId, listStorePtr, parentId);
-    if(dataObjectPtr == nullptr)
+    if(DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, importId, store.value(), parentId) == nullptr)
     {
-      std::string ss = "Failed to import NeighborList from HDF5";
-      return MakeErrorResult(-505, ss);
+      return MergeResults(ConvertResult(std::move(store)), MakeErrorResult(-505, fmt::format("Failed to import NeighborList '{}' from HDF5.", objectName)));
     }
-    return result;
+    return ConvertResult(std::move(store));
   }
 
   /**
@@ -177,68 +189,18 @@ public:
     NeighborList<T>& neighborList = dataStructure.getDataRefAs<NeighborList<T>>(dataPath);
     auto dataReader = parentGroup.openDataset(dataPath.getTargetName());
 
-    std::string numNeighborsName;
-    auto numNeighborsNameResult = dataReader.readStringAttribute("Linked NumNeighbors Dataset");
-    if(numNeighborsNameResult.invalid())
+    auto store = ReadHdf5Data(parentGroup, dataReader, false);
+    if(store.valid() && store.value() != nullptr)
     {
-      return {};
+      neighborList.setStore(store.value());
     }
-    numNeighborsName = std::move(numNeighborsNameResult.value());
-
-    // The companion count array maps flat values to per-tuple list boundaries.
-    auto numNeighborsReader = parentGroup.openDataset(numNeighborsName);
-    auto numNeighborsResult = data_store_io::ReadDataStoreIntoMemory<int32>(numNeighborsReader);
-
-    Result<> result;
-    for(auto&& warning : numNeighborsResult.warnings())
-    {
-      result.m_warnings.push_back(std::move(warning));
-    }
-    if(numNeighborsResult.value() == nullptr)
-    {
-      // A placeholder count array cannot define ragged-list boundaries.
-      return result;
-    }
-    auto& numNeighborsStore = *numNeighborsResult.value();
-
-    const auto numTuples = numNeighborsStore.getNumberOfTuples();
-    const auto tupleShape = numNeighborsStore.getTupleShape();
-
-    // The higher import layer selects out-of-core stores. This branch reads the
-    // packed values and reconstructs an in-memory ListStore.
-    auto flatDataStorePtr = dataReader.template readAsDataStore<T>();
-    if(flatDataStorePtr == nullptr)
-    {
-      return MakeErrorResult(-150201, fmt::format("Imported DataStructure Object at path '{}' is not of the expected type.", dataPath.toString()));
-    }
-    AbstractDataStore<T>& flatDataStore = *(flatDataStorePtr.get());
-    if(flatDataStore.empty())
-    {
-      throw std::runtime_error(fmt::format("Error reading neighbor list from DataStore from HDF5 at '{}' called '{}'", dataReader.getFilePath().string(), dataReader.getName()));
-    }
-
-    usize offset = 0;
-    // This eager HDF5 path materializes an in-memory ListStore.
-    auto listStorePtr = std::make_shared<ListStore<T>>(tupleShape);
-    AbstractListStore<T>& listStore = *listStorePtr.get();
-    for(usize i = 0; i < numTuples; i++)
-    {
-      const auto numNeighbors = numNeighborsStore[i];
-      std::vector<T> vector(numNeighbors);
-
-      size_t neighborListStart = offset;
-      size_t neighborListEnd = offset + numNeighbors;
-      vector.assign(flatDataStore.begin() + neighborListStart, flatDataStore.begin() + neighborListEnd);
-      offset += numNeighbors;
-      listStore.setList(i, vector);
-    }
-
-    neighborList.setStore(listStorePtr);
-    return result;
+    return ConvertResult(std::move(store));
   }
 
   /**
    * @brief Writes packed neighbor values and their companion counts.
+   * @details Counts stay flat for row-range reads. Only multidimensional lists
+   * need an additional NeighborListTupleDimensions attribute to recover their axes.
    * @param dataStructureWriter Writer that supplies options.
    * @param neighborList Source NeighborList.
    * @param parentGroupWriter Destination HDF5 group.
@@ -295,6 +257,11 @@ public:
     {
       AppendWriteResult(result, datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName()));
     }
+    const auto tupleShape = neighborList.getTupleShape();
+    if(result.valid() && tupleShape.size() > 1)
+    {
+      AppendWriteResult(result, datasetWriter.writeVectorAttribute(k_ListTupleShapeTag, tupleShape));
+    }
     if(result.valid())
     {
       AppendWriteResult(result, dataStructureWriter.writeObjectAttributes(neighborList, datasetWriter, importable));
@@ -329,6 +296,13 @@ public:
   NeighborListIO(NeighborListIO&& other) = delete;
   NeighborListIO& operator=(const NeighborListIO& rhs) = delete;
   NeighborListIO& operator=(NeighborListIO&& rhs) = delete;
+
+private:
+  static constexpr StringLiteralType k_ListTupleShapeTag = "NeighborListTupleDimensions";
+  static constexpr int32 k_InvalidShapeType = -150203;
+  static constexpr int32 k_InconsistentRowCount = -150204;
+  static constexpr int32 k_InvalidRow = -150205;
+  static constexpr int32 k_EmptyShape = -150206;
 };
 
 using Int8NeighborIoType = NeighborListIO<int8>;

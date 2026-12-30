@@ -1212,25 +1212,17 @@ Result<> CreateLegacyNeighborList(DataStructure& dataStructure, DataObject ::IdT
                                   const ShapeType& /*tupleDims*/, bool preflight = false)
 {
   // Preflight reads shape metadata but no list values.
-  std::vector<Warning> warnings;
-  auto listStore = hdf5::NeighborListIO<T>::ReadHdf5Data(parentReader, datasetReader, preflight, warnings);
-
-  Result<> result;
-  result.m_warnings = std::move(warnings);
-
-  if(listStore == nullptr && !result.m_warnings.empty())
+  auto store = hdf5::NeighborListIO<T>::ReadHdf5Data(parentReader, datasetReader, preflight);
+  if(store.invalid() || store.value() == nullptr)
   {
-    // Propagate placeholder warnings without creating an unusable list.
-    return result;
+    return ConvertResult(std::move(store));
   }
 
-  auto* neighborListPtr = NeighborList<T>::Create(dataStructure, datasetReader.getName(), listStore, parentId);
-  if(neighborListPtr == nullptr)
+  if(NeighborList<T>::Create(dataStructure, datasetReader.getName(), store.value(), parentId) == nullptr)
   {
-    std::string ss = fmt::format("Failed to create NeighborList: '{}'", datasetReader.getName());
-    return MakeErrorResult(legacy::k_FailedCreatingNeighborListCode, ss);
+    return MergeResults(ConvertResult(std::move(store)), MakeErrorResult(legacy::k_FailedCreatingNeighborListCode, fmt::format("Failed to create NeighborList '{}'.", datasetReader.getName())));
   }
-  return result;
+  return ConvertResult(std::move(store));
 }
 
 Result<> ReadLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const nx::core::hdf5::H5DatasetIO& datasetReader, DataObject::IdType parentId,
@@ -1297,23 +1289,12 @@ Result<> FinishImportingLegacyNeighborListImpl(DataStructure& dataStructure, con
     return MakeErrorResult(-4210426, fmt::format("Failed to finish importing legacy NeighborList at path '{}'. Imported NeighborList not found.", dataPath.toString()));
   }
 
-  std::vector<Warning> warnings;
-  auto listStore = hdf5::NeighborListIO<T>::ReadHdf5Data(parentReader, datasetReader, false, warnings);
-
-  Result<> result;
-  result.m_warnings = std::move(warnings);
-
-  if(listStore == nullptr)
+  auto store = hdf5::NeighborListIO<T>::ReadHdf5Data(parentReader, datasetReader, false);
+  if(store.valid() && store.value() != nullptr)
   {
-    if(!result.m_warnings.empty())
-    {
-      // Propagate placeholder warnings without creating an unusable list.
-      return result;
-    }
-    return MakeErrorResult(-4210427, fmt::format("Failed to finish importing legacy NeighborList at path '{}'. Failed to import HDF5 data.", dataPath.toString()));
+    existingListPtr->setStore(store.value());
   }
-  existingListPtr->setStore(listStore);
-  return result;
+  return ConvertResult(std::move(store));
 }
 
 Result<> FinishImportingLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const hdf5::H5DatasetIO& datasetReader, const DataPath& dataPath)
