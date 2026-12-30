@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
@@ -130,9 +131,8 @@ void CheckGeometry(const DataStructure& outputDataStructure)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Pointwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
+TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Pointwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  unit_test::LoadPlugins();
   DataStructure dataStructure = CreateDataStructure();
   const fs::path outputDir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile";
   fs::create_directories(outputDir);
@@ -168,9 +168,8 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Pointwise Export
   unit_test::CheckArraysInheritTupleDims(outputDataStructure);
 }
 
-TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Grainwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
+TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Grainwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  unit_test::LoadPlugins();
   DataStructure dataStructure = CreateDataStructure();
   const fs::path outputDir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile";
   fs::create_directories(outputDir);
@@ -201,7 +200,6 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Grainwise Export
 
 TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  unit_test::LoadPlugins();
   const WriteDAMASKDREAM3DFileFilter filter;
   const fs::path outputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile" / "invalid.dream3d";
 
@@ -227,6 +225,22 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[Simpl
     REQUIRE(preflightResult.output_actions.errors()[0].code == -12103);
   }
 
+  SECTION("Empty Output Path")
+  {
+    DataStructure dataStructure = CreateDataStructure();
+    auto result = filter.preflight(dataStructure, CreateArguments({}, 0, false));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -3001);
+  }
+
+  SECTION("Invalid Representation")
+  {
+    DataStructure dataStructure = CreateDataStructure();
+    auto result = filter.preflight(dataStructure, CreateArguments(outputFile, 2, false));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == filter_parameter::constants::k_ValidateOutOfRangeError);
+  }
+
   SECTION("Compression Level")
   {
     DataStructure dataStructure = CreateDataStructure();
@@ -235,7 +249,10 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[Simpl
     args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_CompressionLevel_Key, std::make_any<int32>(0));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors()[0].code == -12101);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == k_NumberBelowLowerBound);
+    args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_UseCompression_Key, std::make_any<bool>(false));
+    auto uncompressedResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(uncompressedResult.output_actions);
   }
 
   SECTION("Unknown Units Scale")

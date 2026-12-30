@@ -6,13 +6,13 @@ IO (Output)
 
 ## Description
 
-This filter writes a minimal `.dream3d` file for the DREAM3D import functions in DAMASK 3.x and 4.x. The file contains one selected **Image Geometry** and only the arrays required for the selected material representation. The filter gives every exported object a canonical name so DAMASK scripts do not depend on the names used in the source pipeline.
+This filter writes a minimal `.dream3d` file for the DREAM3D import functions in DAMASK 3.x and 4.x. The file contains one selected **Image Geometry** and only the arrays required for the selected material representation. The filter gives every exported object the fixed name DAMASK expects so DAMASK scripts do not depend on the names used in the source pipeline.
 
 The filter does not create DAMASK `.vti` or `material.yaml` files. DAMASK remains responsible for that conversion through `damask.GeomGrid.load_DREAM3D` and `damask.ConfigMaterial.load_DREAM3D`.
 
 ### Pointwise Representation
 
-Pointwise output writes these canonical paths:
+Pointwise output writes these paths:
 
 ```text
 DataContainer/CellData/EulerAngles
@@ -35,7 +35,7 @@ material.save("material.yaml")
 
 ### Grainwise Representation
 
-Grainwise output writes these canonical paths:
+Grainwise output writes these paths:
 
 ```text
 DataContainer/CellData/FeatureIds

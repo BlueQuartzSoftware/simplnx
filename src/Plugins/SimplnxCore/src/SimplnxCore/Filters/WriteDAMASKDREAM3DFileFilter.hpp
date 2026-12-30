@@ -36,30 +36,38 @@ public:
   static constexpr StringLiteralType k_FeaturePhasesArrayPath_Key = "feature_phases_array_path";
   static constexpr StringLiteralType k_PhaseNamesArrayPath_Key = "phase_names_array_path";
 
+  /// Returns the filter name.
   std::string name() const override;
+  /// Returns the C++ class name.
   std::string className() const override;
+  /// Returns the filter UUID.
   Uuid uuid() const override;
+  /// Returns the display name.
   std::string humanName() const override;
+  /// Returns the default search tags.
   std::vector<std::string> defaultTags() const override;
+  /// Returns the export parameters.
   Parameters parameters() const override;
+  /// Returns the parameter version.
   VersionType parametersVersion() const override;
+  /// Creates another instance of this filter.
   UniquePointerType clone() const override;
 
 protected:
   /**
-   * @brief Validates the selected representation and canonical export inputs.
+   * @brief Validates the selected representation and export inputs.
    * @param dataStructure Contains the selected geometry and arrays.
    * @param filterArgs Contains the parameter values.
    * @param messageHandler Receives preflight messages.
    * @param shouldCancel Indicates that preflight must stop.
    * @param executionContext Resolves relative paths.
-   * @return Empty output actions or validation errors.
+   * @return Output actions and preflight values, or validation errors.
    */
   PreflightResult preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                 const ExecutionContext& executionContext) const override;
 
   /**
-   * @brief Writes the selected data to a canonical DREAM3D file.
+   * @brief Writes the selected data to a DREAM3D file with the fixed names DAMASK expects.
    * @param dataStructure Contains the selected geometry and arrays.
    * @param filterArgs Contains the parameter values.
    * @param pipelineNode Identifies the executing pipeline node.

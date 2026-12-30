@@ -11,7 +11,7 @@ namespace nx::core
 {
 /**
  * @struct WriteDAMASKDREAM3DFileInputValues
- * @brief Contains the canonical DAMASK DREAM3D export inputs.
+ * @brief Contains the DAMASK DREAM3D export inputs.
  */
 struct SIMPLNXCORE_EXPORT WriteDAMASKDREAM3DFileInputValues
 {
@@ -32,7 +32,7 @@ struct SIMPLNXCORE_EXPORT WriteDAMASKDREAM3DFileInputValues
 
 /**
  * @class WriteDAMASKDREAM3DFile
- * @brief Writes a minimal DREAM3D file that uses DAMASK's canonical object names.
+ * @brief Writes a minimal DREAM3D file that uses the fixed names DAMASK expects.
  */
 class SIMPLNXCORE_EXPORT WriteDAMASKDREAM3DFile
 {
@@ -44,7 +44,7 @@ public:
    * @param shouldCancel Indicates that execution must stop.
    * @param inputValues Contains the export parameters.
    */
-  WriteDAMASKDREAM3DFile(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, WriteDAMASKDREAM3DFileInputValues* inputValues);
+  WriteDAMASKDREAM3DFile(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const WriteDAMASKDREAM3DFileInputValues* inputValues);
 
   ~WriteDAMASKDREAM3DFile() noexcept = default;
 
@@ -54,7 +54,7 @@ public:
   WriteDAMASKDREAM3DFile& operator=(WriteDAMASKDREAM3DFile&&) noexcept = delete;
 
   /**
-   * @brief Writes the canonical DREAM3D bridge file.
+   * @brief Writes the DREAM3D file with the fixed names DAMASK expects.
    * @return Success, cancellation, or an export error.
    */
   Result<> operator()();

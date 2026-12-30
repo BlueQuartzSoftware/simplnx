@@ -150,7 +150,7 @@ Parameters WriteDAMASKDREAM3DFileFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Representation"});
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_Representation_Key, "Material Representation", "Write cell-level or segmented feature-level data.", 0,
                                                                     ChoicesParameter::ChoicesType{"Pointwise", "Grainwise"}));
-  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_WritePhaseNames_Key, "Write Phase Names", "Write the selected phase names with DAMASK's canonical name.", false));
+  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_WritePhaseNames_Key, "Write Phase Names", "Write the selected phase names with the fixed name DAMASK expects.", false));
 
   params.insertSeparator(Parameters::Separator{"Input Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_ImageGeometryPath_Key, "Input Image Geometry", "The Image Geometry to export.", DataPath{},
@@ -181,10 +181,11 @@ Parameters WriteDAMASKDREAM3DFileFilter::parameters() const
   params.linkParameters(k_WritePhaseNames_Key, k_PhaseNamesArrayPath_Key, true);
 
   params.insertSeparator(Parameters::Separator{"Output"});
-  params.insert(std::make_unique<FileSystemPathParameter>(k_OutputFile_Key, "Output DREAM3D File", "The canonical DREAM3D file for DAMASK's importer.", fs::path("damask.dream3d"),
+  params.insert(std::make_unique<FileSystemPathParameter>(k_OutputFile_Key, "Output DREAM3D File", "Write a DREAM3D file with the fixed names DAMASK expects.", fs::path("damask.dream3d"),
                                                           FileSystemPathParameter::ExtensionsType{".dream3d"}, FileSystemPathParameter::PathType::OutputFile, false));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseCompression_Key, "Use HDF5 Compression", "Apply gzip compression to numeric datasets.", true));
-  params.insert(std::make_unique<Int32ParameterType>(k_CompressionLevel_Key, "Compression Level (1-9)", "The gzip compression level.", 5));
+  params.insert(std::make_unique<Int32ParameterType>(k_CompressionLevel_Key, "Compression Level (1-9)", "The gzip compression level from 1 through 9.", 5,
+                                                     Int32ParameterType::BoundsType::AtLeast(1).andAtMost(9)));
   params.linkParameters(k_UseCompression_Key, k_CompressionLevel_Key, true);
 
   return params;
@@ -203,25 +204,7 @@ IFilter::UniquePointerType WriteDAMASKDREAM3DFileFilter::clone() const
 IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                      const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  const auto outputFile = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputFile_Key);
-  if(outputFile.empty())
-  {
-    return MakePreflightErrorResult(-12100, "The Output DREAM3D File path is empty. Select a .dream3d output file.");
-  }
-
-  const bool useCompression = filterArgs.value<bool>(k_UseCompression_Key);
-  const int32 compressionLevel = filterArgs.value<int32>(k_CompressionLevel_Key);
-  if(useCompression && (compressionLevel < 1 || compressionLevel > 9))
-  {
-    return MakePreflightErrorResult(-12101, fmt::format("Compression Level ({}) must be from 1 through 9 when HDF5 compression is enabled.", compressionLevel));
-  }
-
   const auto representation = filterArgs.value<ChoicesParameter::ValueType>(k_Representation_Key);
-  if(representation > 1)
-  {
-    return MakePreflightErrorResult(-12102, fmt::format("Material Representation index ({}) is invalid. Valid choices are [0: Pointwise, 1: Grainwise].", representation));
-  }
-
   const DataPath geometryPath = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geometryPath);
   auto scaleResult = ResolveScaleToMeters(imageGeom.getUnits(), filterArgs.value<float64>(k_ScaleToMeters_Key));
@@ -278,7 +261,7 @@ IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataS
   const FloatVec3Type origin = imageGeom.getOrigin() * scale;
   std::vector<PreflightValue> updatedValues;
   updatedValues.push_back(
-      {"Canonical Output", representation == 0 ? "DataContainer/CellData/{EulerAngles, Phases}" : "DataContainer/CellData/FeatureIds and DataContainer/CellFeatureData/{EulerAngles, Phases}"});
+      {"Output Paths", representation == 0 ? "DataContainer/CellData/{EulerAngles, Phases}" : "DataContainer/CellData/FeatureIds and DataContainer/CellFeatureData/{EulerAngles, Phases}"});
   updatedValues.push_back({"Output Geometry in Meters", geometry_helpers::description::GenerateGeometryInfo(imageGeom.getDimensions(), spacing, origin, IGeometry::LengthUnit::Meter)});
   return {.output_actions = Result<OutputActions>{}, .output_values = std::move(updatedValues)};
 }
