@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include <array>
 #include <catch2/catch.hpp>
 
 #include <EbsdLib/LaueOps/LaueOps.h>
@@ -257,8 +258,8 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   // not necessarily the raw accumulation index. The physically meaningful check is that the peak
   // bin, folded to the FZ and re-binned, equals the canonical bin EbsdLib assigns the input
   // misorientation.
-  double binCenterSeed[3] = {0.5, 0.5, 0.5};
-  ebsdlib::RodriguesDType peakRod = cubicOps->determineRodriguesVector(binCenterSeed, static_cast<int>(mdfArgMax));
+  std::array<double, 3> binCenterSeed = {0.5, 0.5, 0.5};
+  ebsdlib::RodriguesDType peakRod = cubicOps->determineRodriguesVector(binCenterSeed.data(), static_cast<int>(mdfArgMax));
   const int canonicalPeakBin = cubicOps->getMisoBin(peakRod);
   REQUIRE(canonicalPeakBin == expectedBin);
 
@@ -338,8 +339,8 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
       mdfArgMax = i;
     }
   }
-  double binCenterSeed[3] = {0.5, 0.5, 0.5};
-  ebsdlib::RodriguesDType peakRod = cubicOps->determineRodriguesVector(binCenterSeed, static_cast<int>(mdfArgMax));
+  std::array<double, 3> binCenterSeed = {0.5, 0.5, 0.5};
+  ebsdlib::RodriguesDType peakRod = cubicOps->determineRodriguesVector(binCenterSeed.data(), static_cast<int>(mdfArgMax));
   ebsdlib::AxisAngleDType peakAxisAngle = peakRod.toAxisAngle();
   const double peakAngleDeg = peakAxisAngle[3] * constants::k_180OverPiD;
   INFO("MDF peak angle (deg): " << peakAngleDeg << " axis (" << peakAxisAngle[0] << ", " << peakAxisAngle[1] << ", " << peakAxisAngle[2] << ")");

@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 using namespace nx::core;
 
@@ -120,10 +121,11 @@ IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& da
     return {.output_actions = MakeErrorResult<OutputActions>(-96502, "Crystal Structures array must contain at least one ensemble beyond index 0")};
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pCellEulerAnglesArrayPathValue, pCellPhasesArrayPathValue, pFeatureIdsArrayPathValue});
-  if(!tupleValidityCheck)
+  if(auto tupleResult =
+         ValidateSameTupleCount(dataStructure, {{"Euler Angles", pCellEulerAnglesArrayPathValue}, {"Phases", pCellPhasesArrayPathValue}, {"Feature Ids", pFeatureIdsArrayPathValue}}, -96503);
+     tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-96503, fmt::format("Cell input arrays must have equal tuple counts.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   Result<OutputActions> resultOutputActions;
