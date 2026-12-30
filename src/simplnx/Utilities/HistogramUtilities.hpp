@@ -10,11 +10,32 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <functional>
+#include <map>
+#include <type_traits>
 #include <vector>
 
 namespace nx::core::histogram_utilities
 {
+/**
+ * @brief Orders numeric samples for sorting and counting distinct values.
+ * @details Unordered floating-point values form a final equivalence class. This keeps the
+ * comparison a strict weak ordering for both ordered containers and sorting algorithms.
+ */
+struct StatisticsLess
+{
+  template <typename T>
+  bool operator()(T left, T right) const
+  {
+    if constexpr(std::is_floating_point_v<T>)
+    {
+      return left < right || (!std::isnan(left) && std::isnan(right));
+    }
+    return left < right;
+  }
+};
+
 namespace serial
 {
 template <typename Type>
@@ -384,7 +405,7 @@ private:
 };
 
 template <typename T>
-using FeatureHasDataStatsType = std::tuple<std::vector<uint64>, std::vector<T>, std::vector<T>, std::vector<float32>, std::vector<std::map<T, uint64>>>;
+using FeatureHasDataStatsType = std::tuple<std::vector<uint64>, std::vector<T>, std::vector<T>, std::vector<float32>, std::vector<std::map<T, uint64, StatisticsLess>>>;
 
 template <typename T>
 FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<T>& inputDataStore, const AbstractDataStore<int32>& featureIdsStore, usize startFeatureId, usize endFeatureId,
@@ -398,7 +419,7 @@ FeatureHasDataStatsType<T> CalculateFeatureHasDataStats(const AbstractDataStore<
   std::vector<T> min(numCurrentFeatures, std::numeric_limits<T>::max());
   std::vector<T> max(numCurrentFeatures, std::numeric_limits<T>::min());
   std::vector<float32> summation(numCurrentFeatures, 0);
-  std::vector<std::map<T, uint64>> modalMaps(numCurrentFeatures);
+  std::vector<std::map<T, uint64, StatisticsLess>> modalMaps(numCurrentFeatures);
   constexpr usize k_ProgressChunkSize = 4096;
 
   for(usize chunkStart = 0; chunkStart < numTuples; chunkStart += k_ProgressChunkSize)

@@ -65,11 +65,12 @@ struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsInputValues
  * deviation, summation, and unique count. Feature or ensemble IDs can group the
  * calculation.
  *
- * In-memory inputs use the original direct implementation. If any enabled
- * input or output is out-of-core, the algorithm uses bounded bulk reads and
- * writes. Exact median, mode, and unique-value calculations use the registered
- * external-sort capability, with an exact bounded multi-pass fallback when no
- * provider is available.
+ * Whole-array reductions use the same arithmetic for all stores. Resident values are read in place.
+ * Disk-backed inputs use pages sized from a working-memory grant. Workers count small integer and
+ * Boolean values in histograms or compute partial moments that merge in fixed block order.
+ * Wide values use a separate pass for median, mode or unique count. Mixed and disk-backed
+ * runs use an external sort when available and bounded repeated scans otherwise.
+ * Grouped requests keep separate resident and bounded implementations.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayStatistics
 {
@@ -141,5 +142,55 @@ private:
   mutable std::mutex m_ProgressMessageMutex;
   ThrottledMessageHandler m_Throttle;
 };
+
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+/**
+ * @struct ComputeArrayStatisticsScanWitness
+ * @brief Counts the parallel page dispatches of the whole-array bounded statistics engines.
+ *
+ * Each count increments once for each page that the calling thread gives to the parallel block loop.
+ * A test uses the counts to tell which engine ran. They count dispatches, not threads, so they do not show that
+ * blocks ran concurrently.
+ */
+struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness
+{
+  usize histogram_slots = 0;           ///< Independent value histograms used by the last histogram scan.
+  usize histogram_pages = 0;           ///< Pages reduced into value histograms (bool and 8/16-bit input).
+  usize moment_pages = 0;              ///< Pages reduced into count, extrema, and sum partials.
+  usize deviation_pages = 0;           ///< Pages reduced into squared-difference partials.
+  usize standardize_pages = 0;         ///< Pages transformed into standardized values.
+  usize largest_standardize_piece = 0; ///< Most tuples in one standardization piece.
+  bool has_statistics = false;         ///< The last reduction returned complete statistics rather than cancellation or failure.
+};
+
+/**
+ * @brief Overrides the page size of the whole-array bounded statistics engines.
+ * @param pageBytes Page byte budget over every buffer that one page reads, or 0 to restore the production size.
+ *
+ * This is a plugin `*ForTesting` seam. Its storage is in ComputeArrayStatistics.cpp, so the plugin library and
+ * its test executable share one value on every platform. A header-inline seam would give each module its own copy.
+ * A reduction page is never smaller than one block.
+ */
+SIMPLNXCORE_EXPORT void SetComputeArrayStatisticsPageBytesForTesting(usize pageBytes);
+
+/**
+ * @brief Overrides the block size of the whole-array bounded statistics engines.
+ * @param blockTuples Tuples in one parallel block, or 0 to restore the production size.
+ *
+ * This is a plugin `*ForTesting` seam with the storage rule of SetComputeArrayStatisticsPageBytesForTesting().
+ */
+SIMPLNXCORE_EXPORT void SetComputeArrayStatisticsBlockTuplesForTesting(usize blockTuples);
+
+/**
+ * @brief Returns the parallel page dispatch counts since the last reset.
+ * @return Current counts.
+ */
+SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness GetComputeArrayStatisticsScanWitnessForTesting();
+
+/**
+ * @brief Sets every parallel page dispatch count to 0.
+ */
+SIMPLNXCORE_EXPORT void ResetComputeArrayStatisticsScanWitnessForTesting();
+#endif
 
 } // namespace nx::core

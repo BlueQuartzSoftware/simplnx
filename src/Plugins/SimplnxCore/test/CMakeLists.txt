@@ -26,6 +26,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ComputeArrayHistogramByFeatureTest.cpp
   ComputeArrayHistogramTest.cpp
   ComputeArrayStatisticsTest.cpp
+  StatisticsResidentBenchmark.cpp
   ComputeBiasedFeaturesTest.cpp
   ComputeBoundaryCellsTest.cpp
   ComputeBoundaryElementFractionsTest.cpp
@@ -188,6 +189,9 @@ set(${PLUGIN_NAME}UnitTest_SRCS
 
 create_simplnx_plugin_unit_test(PLUGIN_NAME ${PLUGIN_NAME}
   FILTER_LIST ${${PLUGIN_NAME}UnitTest_SRCS})
+
+# ComputeArrayStatisticsTest.cpp exceeds MSVC's default object section limit (C1128); /bigobj raises the limit.
+target_compile_options(${PLUGIN_NAME}UnitTest PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
 
 add_test(NAME SimplnxCoreIdentifySampleBatchCorrectnessTests
   COMMAND ${PLUGIN_NAME}UnitTest "[.IdentifySampleBatchCorrectness]" --reporter compact)

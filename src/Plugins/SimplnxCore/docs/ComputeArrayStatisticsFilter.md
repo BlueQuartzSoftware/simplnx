@@ -6,30 +6,36 @@ Statistics
 
 ## Description
 
-***WARNING: The Histogram functionality has been moved to a new filter.***
+This filter computes statistics for a single-component array, either for the whole array or for each group of tuples with the same ID.
 
-This filter computes a variety of statistics for a given scalar array. The currently available statistics are array length, minimum, maximum, (arithmetic) mean, median, mode, standard deviation, and summation; any combination of these statistics may be computed. Any scalar array, of any primitive type, may be used as input. The type of each output array depends on the kind of statistic computed:
+Select one or more statistics. **Length** counts the selected values. **Number of Unique Values** counts distinct selected values. These counts are dimensionless. Minimum, maximum, mean, median, mode, summation and population standard deviation have the units of the input. For a frequency histogram, use [Compute Attribute Array Frequency Histogram](ComputeArrayHistogramFilter.md).
 
-| Statistic               | Primitive Type                      |
-|-------------------------|-------------------------------------|
-| Length                  | signed 64-bit integer               |
-| Minimum                 | same type as input                  |
-| Maximum                 | same type as input                  |
-| Mean                    | 32-bit float                        |
-| Median                  | 32-bit float                        |
-| Mode                    | same type as input                  |
-| Standard Deviation      | 32-bit float                        |
-| Summation               | 32-bit float                        |
-| Standardized            | 32-bit float                        |
-| Number of Unique Values | signed 32-bit integer               |
+### Selecting values and outputs
 
-A **Feature** is a contiguous region of the data (such as a grain) identified by a unique integer **Feature** Id; an **Ensemble** is a higher-level grouping of **Features** (such as a phase). The filter can compute statistics over the whole array, or per **Feature**/**Ensemble** when a **Feature** Ids array is supplied.
+- With **Use Mask Array**, supply a single-component Boolean or UInt8 mask with the same tuple count as the input. A true or nonzero mask value selects the corresponding tuple.
+- **Find Mode** accepts signed and unsigned integers. Boolean and floating-point arrays do not support this option. For a whole array, the mode list contains all values tied for the highest frequency in ascending order.
+- For Boolean input, the sum counts true values. The mean is the fraction `p` of selected values that are true. The population standard deviation is `sqrt(p * (1 - p))`.
+- **Length** uses UInt64. **Number of Unique Values** uses Int32. Minimum, maximum and mode retain the input type. The other statistics use Float32, so large values can lose precision.
+- For floating-point input, **Minimum** and **Maximum** skip NaN values. **Median** and **Number of Unique Values** sort all NaN values after every number and count them as one value. A selected NaN makes **Summation**, **Mean** and **Standard Deviation** NaN.
 
-The user may optionally use a mask to specify points to be ignored when computing the statistics; only points where the supplied mask is *true* are considered. Additionally, the user may compute the statistics per **Feature** or **Ensemble** by supplying a **Feature** Ids array. For example, if the user computes statistics per **Feature** and selects an array that has 10 unique **Feature** Ids, then the filter computes 10 sets of statistics (the mean of the supplied array for each **Feature**, the total number of points in each **Feature** (the length), and so on).
+### Standardizing the data
 
-The input array may also be *standardized*, meaning that the array values are adjusted so that they have a mean of 0 and unit variance. This *Standardize Data* option requires that both *Find Mean* and *Find Standard Deviation* are also selected. The standardized data is saved as a new array stored in the same **Attribute Matrix** as the input array. When *Standardize Data* is selected, the mean and standard deviation values created by this filter reflect the mean and standard deviation of the *original* array; the new standardized array has a mean of 0 and unit variance. The standardized array is computed in double precision. If statistics are computed per **Feature** or **Ensemble**, then the array values are standardized according to the mean and standard deviation *for each **Feature**/**Ensemble***. For example, with 5 unique **Features** and *Standardize Data* selected, the values for **Feature** 1 are standardized using the mean and standard deviation of **Feature** 1, the values for **Feature** 2 are standardized using those of **Feature** 2, and so on.
+Select **Find Mean** and **Find Standard Deviation** to use **Standardize Data**. The filter stores the result next to the input and leaves the input unchanged. For a whole array, it computes each result in Float64: the distance of the value from the mean, divided by the population standard deviation, rounded once to Float32. The result is dimensionless. When the standard deviation is zero, every selected value of that array or group is NaN in the output.
 
-Special operations occur for certain statistics if the supplied array is of type *bool* (for example, a mask array produced from threshold filters). The *length*, *minimum*, *maximum*, *median*, *mode*, and *summation* are computed as normal (although the resulting values may be platform dependent). For a boolean array, the *mean* is the fraction of selected values that are *true*. The population *standard deviation* is `sqrt(p * (1 - p))`, where `p` is that fraction. When statistics are grouped, each feature uses its own selected values. *Standardize Data* uses this mean and standard deviation to write a float output array. The input array stays unchanged. These operations for boolean inputs are chosen as a basic convention, and are not intended to be representative of true boolean logic.
+With grouping enabled, each selected value uses the statistics of its own group. The reported statistics describe the original values. Masked-out tuples keep their initial output values.
+
+### Precision
+
+For a whole array, the filter adds integer values exactly, at any count and magnitude, and computes the mean, the standard deviation and the standardized values in Float64. It converts each result from Float64 to Float32. A constant array has a standard deviation of exactly zero.
+
+With **Compute Statistics Per Feature/Ensemble**, the per-feature results use an older calculation that rounds the mean in Float32. The same values can therefore give a slightly different **Summation**, **Mean** and **Standard Deviation** with the option on and off.
+
+Whole-array results can differ slightly from those of earlier DREAM3D-NX versions:
+
+- **Summation** of integer input whose sum passes the 64-bit range no longer wraps.
+- **Mean** divides in Float64 instead of Float32.
+- **Standard Deviation** uses the Float64 mean and corrects for its rounding. It is exactly zero for a constant array.
+- Standardized values use the Float64 terms for every input type.
 
 ### Median
 
@@ -43,33 +49,44 @@ The filter uses 64-bit arithmetic to avoid overflow when averaging large values.
 **Median** array stores 32-bit floating-point values. Large integers and high-precision
 inputs can round, and a result beyond the output range can become infinity.
 
-## Destination Attribute Matrix
+### Destination Attribute Matrix
 
-The user must create a destination **Attribute Matrix** in which the computed statistics are stored. DREAM3D-NX enforces a rule that an **Attribute Matrix** cannot contain another **Attribute Matrix**. With this in mind, the user should select a destination that is not itself an **Attribute Matrix**, such as the top level of a **Geometry** or the top level of the Data Structure itself. The user could also have created a group (using a previous filter) and use that group as the destination.
+Choose a new **Destination Attribute Matrix** at the top level of the data structure, inside a geometry or inside a data group. An attribute matrix cannot contain another attribute matrix.
 
-![Images/Compute_Array_Statistics_1.png](Images/Compute_Array_Statistics_1.png)
-The user is creating the destination **Attribute Matrix** inside the `DataContainer` geometry.
+![Destination inside the DataContainer geometry](Images/Compute_Array_Statistics_1.png)
 
-![Images/Compute_Array_Statistics_2.png](Images/Compute_Array_Statistics_2.png)
-The user is creating the destination **Attribute Matrix** inside the `Statistics` group which was created by filter #2 in the pipeline.
+![Destination inside the Statistics group](Images/Compute_Array_Statistics_2.png)
 
 ### Feature Range Type
 
-When computing per-**Feature** statistics, the *Feature Range Type* parameter controls which **Feature** Ids are included and how the output is indexed (these are all dimensionless integer **Feature** Id selections):
+With **Compute Statistics Per Feature/Ensemble**, the filter groups the input by **Cell Feature Ids**. A **feature** can represent a grain. An **ensemble** can represent a phase. Use the ID array that identifies the groups you want to compare.
 
-- **None [0]**: No feature-based range is applied; statistics are computed for every **Feature** Id present.
-- **Ignore Feature 0 [1]**: Excludes **Feature** Id 0 (the invalid/background feature) from the calculations.
-- **Shrink To Fit [2]**: Automatically determines the minimum and maximum **Feature** Ids present and uses that as the range, removing empty entries.
-- **Padded Custom Range [3]**: Uses the user-specified *Feature Ids Min Max Range* and generates filled values for **Feature** Ids below the minimum and above the maximum actually present in the data.
-- **Minimum Size in Custom Range [4]**: Uses the user-specified range but clamps to the actual min/max **Feature** Ids if the specified bounds exceed them, avoiding padding.
+| Range type | IDs represented by the output rows |
+|---|---|
+| *None* | Zero through the largest observed ID |
+| *Ignore Feature 0* | One through the largest observed ID |
+| *Shrink To Fit* | The smallest through the largest observed ID |
+| *Padded Custom Range* | Every ID in the requested range, including IDs outside the observed range |
+| *Minimum Size in Custom Range* | The overlap of the requested range and the observed range |
 
-For any range selection other than *None*, the filter also creates a *Feature Ids Indexing Array* that records the **Feature** Id each row of statistics corresponds to. If the selected range already contains every **Feature**, this indexing array is redundant and may be removed; in that niche case selecting *None* is simpler.
-
-*Tip: If the maximum **Feature** Id in a custom range is unknown, supplying `-1` for the upper bound causes the filter to determine the maximum **Feature** Id at run time and use it as the upper bound.*
+The **Custom Feature ID Range** uses inclusive integer bounds. Set the upper bound to `-1` to use the largest observed ID. Otherwise, the upper bound must exceed the nonnegative lower bound. Except with *None*, an indexing array gives the source ID for each output row. Check **FeatureHasData** before using a row because an ID in the range can have no selected values.
 
 ### Required Input Sources
 
-- **Cell Feature Ids** -- required only when computing statistics per **Feature**/**Ensemble**; produced by a segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md).
+Select a scalar array from an earlier processing step or from imported data. When grouping is enabled, **Cell Feature Ids** must be a single-component Int32 array with the same tuple count as the input. A segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md) can create these IDs.
+
+## Algorithm
+
+For a whole array, the filter reads resident values in place and reads disk-backed values in pages. It processes independent blocks in parallel. The working-memory grant limits the size of disk-backed pages and the number of simultaneous histograms. When the grant cannot hold the minimum working set, the filter processes small pieces of at most a few MiB without a reservation, so it finishes with the same results.
+
+- For Boolean and 8-bit or 16-bit integer values, the filter counts each possible value. It combines the counts and computes statistics in value order.
+- For wider integers and floating-point values, it computes partial sums and extrema in fixed blocks of 1 MiB of input values. It combines the partial results in input order. When standard deviation is requested, a second pass sums the differences of each value from a first estimate of the mean, measured from the minimum, and corrects the estimate with them.
+- For wider types, median, mode and unique count require additional work. For resident input, the filter copies the selected values. When median is the only order statistic, it selects the middle value or values directly. For mode or unique count, it sorts the copy once. Disk-backed or mixed inputs use an external sort when available. Otherwise the filter can read the data repeatedly to find successive distinct values.
+- Standardization uses a separate pass after the reduction buffers are released.
+
+The block boundaries and the order of addition stay the same when storage, page size, thread count or requested order statistics change. Floating-point addition rounds intermediate results. Adding block sums can therefore give a different result from adding values one at a time, especially when positive and negative values nearly cancel.
+
+Grouped calculations keep separate accumulators for the requested IDs. The memory required for those accumulators grows with the number of output rows.
 
 % Auto generated parameter table will be inserted here
 

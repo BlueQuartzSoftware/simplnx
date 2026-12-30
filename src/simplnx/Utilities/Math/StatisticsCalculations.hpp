@@ -339,18 +339,6 @@ double FindSummation(const C<T, Ts...>& source)
 
 // -----------------------------------------------------------------------------
 template <template <typename, typename...> class C, typename T, typename... Ts>
-size_t FindNumUniqueValues(const C<T, Ts...>& source)
-{
-  if(source.empty())
-  {
-    return 0;
-  }
-  std::set<T> sourceSet(std::begin(source), std::end(source));
-  return sourceSet.size();
-}
-
-// -----------------------------------------------------------------------------
-template <template <typename, typename...> class C, typename T, typename... Ts>
 std::pair<T, T> FindHistogramRange(const C<T, Ts...>& source, T histmin, T histmax, bool histfullrange)
 {
   if(histfullrange)

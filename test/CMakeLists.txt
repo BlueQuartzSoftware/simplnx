@@ -35,6 +35,7 @@ set(SIMPLNX_TEST_SRCS
   AtomicFileTest.cpp
   BitTest.cpp
   CheckedFlushTest.cpp
+  ChunkAlignedTransferTest.cpp
   ChunkIndexTest.cpp
   ChunkShapePolicyTest.cpp
   ClusteringUtilitiesTest.cpp
@@ -85,6 +86,7 @@ set(SIMPLNX_TEST_SRCS
   IOFormat.cpp
   IParallelAlgorithmTest.cpp
   CacheMemoryBudgetManagerTest.cpp
+  WorkingMemoryPlanTest.cpp
   MemorySafetyTest.cpp
   MessageHandlerTest.cpp
   MontageTest.cpp
