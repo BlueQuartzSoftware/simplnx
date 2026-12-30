@@ -8,9 +8,9 @@
 #include "simplnx/Filter/Actions/CreateAttributeMatrixAction.hpp"
 #include "simplnx/Filter/Actions/CreateDataGroupAction.hpp"
 #include "simplnx/Filter/Actions/DeleteDataAction.hpp"
-#include "simplnx/Filter/Actions/EmptyAction.hpp"
 #include "simplnx/Filter/Actions/RenameDataAction.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Filter/Output.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -98,7 +98,7 @@ private:
   ExecuteType m_Execute;
 };
 
-class DeferredResultAction : public EmptyAction
+class DeferredResultAction : public IDataAction
 {
 public:
   explicit DeferredResultAction(std::atomic_bool& cancel, bool fail)
