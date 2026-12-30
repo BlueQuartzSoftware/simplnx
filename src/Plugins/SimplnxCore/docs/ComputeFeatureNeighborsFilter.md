@@ -23,7 +23,10 @@ The main feature-level outputs are:
 
 - **Neighbor List** -- for each feature, the list of *Feature Ids* of the features it touches.
 - **Number of Neighbors** -- for each feature, the integer count of its contiguous neighbors. Equivalent to the length of each *Neighbor List* entry.
-- **Shared Surface Area List** -- the total shared boundary area for each neighboring Feature pair, in squared geometry length units. The calculation uses the cell spacing and the face orientation.
+- **Shared Surface Area List** -- the total boundary shared by each neighboring Feature pair. The calculation uses the cell spacing and the direction of each contact. What the values measure depends on the dimensionality of the **Image Geometry**:
+  - **3D image:** the shared face area, in squared geometry length units.
+  - **2D image** (exactly one dimension equal to 1): the length of the shared in-plane edges, in geometry length units. The spacing of the dimension with one cell is not used.
+  - **1D image** (exactly two dimensions equal to 1): 1.0 for each contact between the two Features. No spacing is used.
 
 Two optional outputs can also be stored:
 
@@ -34,7 +37,7 @@ Two optional outputs can also be stored:
 
 - **Cell Feature Ids** -- produced by a segmentation filter such as [Segment Features (Misorientation)](../OrientationAnalysis/EBSDSegmentFeaturesFilter.md) or [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md).
 
-This filter handles Image Geometries of all dimensions (0D/1D/2D/3D). Thus, it is up to the user to ensure spacing is set inline with intended behavior, specifically for Shared Surface Area List calculation. For more details see the Image Geometry section of the Geometry documentation (currently in the python docs).
+This filter handles Image Geometries of all dimensions (0D/1D/2D/3D). A dimension of 1 is a flat axis, and its spacing does not change any output of this filter. For more details see the Image Geometry section of the Geometry documentation (currently in the python docs).
 
 **Cell Feature Ids** must have one tuple per cell of the selected geometry. It can be in any Attribute Matrix.
 
@@ -51,7 +54,7 @@ Processing is split into two stages:
 1. **Boundary cells** (corners, edges, faces): Each voxel's face neighbors are checked with validity guards since boundary voxels do not have all 6 neighbors.
 2. **Internal cells** (3D only): All 6 face neighbors are guaranteed to exist, so no validity checks are needed in the innermost loop.
 
-Surface area accumulation uses per-face area values computed from the geometry spacing, correctly handling non-cubic voxels. This fixes a bug present in DREAM3D 6.5 where all faces were assumed to have the same area.
+The shared boundary is accumulated from one value per contact direction, computed from the geometry spacing and dimensionality, correctly handling non-cubic voxels. The Scanline algorithm uses the same values. This fixes a bug present in DREAM3D 6.5 where all faces were assumed to have the same area.
 
 ### Out-of-Core Algorithm (Scanline)
 

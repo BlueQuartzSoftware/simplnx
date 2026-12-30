@@ -343,9 +343,9 @@ TEST_CASE("ImageGeom::findElementSizes 3D valid spacing")
 
 TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper example)", "[simplnx][ImageGeom]")
 {
-  // This mirrors the 'piece of paper' example in Geometry.rst: dims 17x22x1,
-  // spacing {0.5, 0.5, 0.004}. The element size is the product of all three
-  // spacings — the filter treats the empty-axis spacing as real thickness.
+  // A sheet of paper has dims 17x22x1 and spacing {0.5, 0.5, 0.004}. findElementSizes()
+  // stores the 3D cell volume for every grid, so the product includes the flat-axis spacing.
+  // getCellMeasure() gives the 2D cell area.
   DataStructure dataStructure;
   auto* geomPtr = ImageGeom::Create(dataStructure, "Paper");
   geomPtr->setDimensions(SizeVec3Type{17, 22, 1});
@@ -358,7 +358,7 @@ TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper e
   REQUIRE(voxelSizesPtr != nullptr);
   REQUIRE((*voxelSizesPtr)[0] == Approx(0.5f * 0.5f * 0.004f));
 
-  // Unit spacing explicitly represents a zero-thickness axis.
+  // With a flat-axis spacing of 1, the 3D cell volume has the same value as the cell area.
   REQUIRE(geomPtr->setSpacing(FloatVec3Type{0.5f, 0.5f, 1.0f}).valid());
   REQUIRE(geomPtr->findElementSizes(true).valid());
   const auto* voxelSizesFlatPtr = geomPtr->getElementSizes();
@@ -449,8 +449,8 @@ TEST_CASE("Image geometry actions reject invalid metadata", "[simplnx][CreateIma
 
 TEST_CASE("ImageGeom::findElementSizes 1D image computes length correctly")
 {
-  // One-dimensional images require unit spacing on their empty axes.
-  // Element size is the remaining-axis length scaled by the other spacings.
+  // The element size is the 3D cell volume, also for a 1D image. It has the same value as the
+  // cell length here because both flat-axis spacings are 1.
   DataStructure dataStructure;
   auto* geomPtr = ImageGeom::Create(dataStructure, "Line");
   geomPtr->setDimensions(SizeVec3Type{5, 1, 1});
@@ -1255,6 +1255,163 @@ TEST_CASE("RectGridGeom::setBounds is atomic — geometry unchanged on failure")
     REQUIRE(geomPtr->getYBounds() == y0Ptr);
     REQUIRE(geomPtr->getZBounds() == z0Ptr);
   }
+}
+
+TEST_CASE("ImageGeom and RectGridGeom getActiveAxes follows the current dimensions", "[simplnx][ImageGeom][RectGridGeom]")
+{
+  const auto [dims, expected] = GENERATE(table<SizeVec3Type, std::array<bool, 3>>({
+      {SizeVec3Type{2, 3, 4}, {true, true, true}},
+      {SizeVec3Type{1, 3, 4}, {false, true, true}},
+      {SizeVec3Type{2, 1, 4}, {true, false, true}},
+      {SizeVec3Type{2, 3, 1}, {true, true, false}},
+      {SizeVec3Type{2, 1, 1}, {true, false, false}},
+      {SizeVec3Type{1, 3, 1}, {false, true, false}},
+      {SizeVec3Type{1, 1, 4}, {false, false, true}},
+      {SizeVec3Type{1, 1, 1}, {false, false, false}},
+  }));
+  CAPTURE(dims[0], dims[1], dims[2]);
+
+  DataStructure dataStructure;
+  const std::array<IGridGeometry*, 2> geometries = {ImageGeom::Create(dataStructure, "Image"), RectGridGeom::Create(dataStructure, "RectGrid")};
+  for(IGridGeometry* geomPtr : geometries)
+  {
+    REQUIRE(geomPtr != nullptr);
+    // The result must come from the dimensions at the time of the call, not from an earlier value.
+    geomPtr->setDimensions(SizeVec3Type{5, 5, 5});
+    CHECK((geomPtr->getActiveAxes() == std::array<bool, 3>{true, true, true}));
+    geomPtr->setDimensions(dims);
+    CHECK((geomPtr->getActiveAxes() == expected));
+  }
+}
+
+TEST_CASE("ImageGeom::getCellMeasure multiplies the active spacings only", "[simplnx][ImageGeom]")
+{
+  // Spacings 2, 3 and 5 give a different product for each set of active axes.
+  const auto [dims, expected] = GENERATE(table<SizeVec3Type, float64>({
+      {SizeVec3Type{2, 3, 4}, 30.0}, // Volume 2*3*5.
+      {SizeVec3Type{1, 3, 4}, 15.0}, // Flat X: area 3*5.
+      {SizeVec3Type{2, 1, 4}, 10.0}, // Flat Y: area 2*5.
+      {SizeVec3Type{2, 3, 1}, 6.0},  // Flat Z: area 2*3.
+      {SizeVec3Type{2, 1, 1}, 2.0},  // Length along X.
+      {SizeVec3Type{1, 3, 1}, 3.0},  // Length along Y.
+      {SizeVec3Type{1, 1, 4}, 5.0},  // Length along Z.
+      {SizeVec3Type{1, 1, 1}, 1.0},  // Empty product.
+  }));
+  CAPTURE(dims[0], dims[1], dims[2]);
+
+  DataStructure dataStructure;
+  auto* geomPtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions(dims);
+  const auto spacingResult = geomPtr->setSpacing(FloatVec3Type{2.0f, 3.0f, 5.0f});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+
+  CHECK(geomPtr->getCellMeasure() == expected);
+  CHECK_FALSE(geomPtr->getElementSizesId().has_value());
+  CHECK(dataStructure.getSize() == 1);
+
+  // The stored element size stays the 3D cell volume 2*3*5 and does not affect the measure.
+  const auto sizesResult = geomPtr->findElementSizes(false);
+  SIMPLNX_RESULT_REQUIRE_VALID(sizesResult);
+  const Float32ArrayType* elementSizesPtr = geomPtr->getElementSizes();
+  REQUIRE(elementSizesPtr != nullptr);
+  auto* sizesPtr = dataStructure.getDataAs<Float32ArrayType>(elementSizesPtr->getId());
+  REQUIRE(sizesPtr != nullptr);
+  CHECK((*sizesPtr)[0] == 30.0f);
+  sizesPtr->fill(99.0f);
+  CHECK(geomPtr->getCellMeasure() == expected);
+}
+
+TEST_CASE("RectGridGeom::getCellMeasureFactors multiply to the active cell extents only", "[simplnx][RectGridGeom]")
+{
+  // Active extents are X = 2,3,6, Y = 1,7 and Z = 4,9. A flat axis has one cell with extent 13 (X), 17 (Y) or 19 (Z).
+  const auto [dims, cell, expected] = GENERATE(table<SizeVec3Type, SizeVec3Type, float64>({
+      {SizeVec3Type{3, 2, 2}, SizeVec3Type{2, 1, 1}, 378.0}, // Volume 6*7*9.
+      {SizeVec3Type{3, 2, 2}, SizeVec3Type{1, 0, 1}, 27.0},  // Volume 3*1*9.
+      {SizeVec3Type{1, 2, 2}, SizeVec3Type{0, 1, 1}, 63.0},  // Flat X: area 7*9.
+      {SizeVec3Type{1, 2, 2}, SizeVec3Type{0, 1, 0}, 28.0},  // Flat X: area 7*4.
+      {SizeVec3Type{3, 1, 2}, SizeVec3Type{2, 0, 1}, 54.0},  // Flat Y: area 6*9.
+      {SizeVec3Type{3, 1, 2}, SizeVec3Type{1, 0, 0}, 12.0},  // Flat Y: area 3*4.
+      {SizeVec3Type{3, 2, 1}, SizeVec3Type{2, 1, 0}, 42.0},  // Flat Z: area 6*7.
+      {SizeVec3Type{3, 2, 1}, SizeVec3Type{0, 1, 0}, 14.0},  // Flat Z: area 2*7.
+      {SizeVec3Type{3, 1, 1}, SizeVec3Type{2, 0, 0}, 6.0},   // Length along X.
+      {SizeVec3Type{1, 2, 1}, SizeVec3Type{0, 1, 0}, 7.0},   // Length along Y.
+      {SizeVec3Type{1, 1, 2}, SizeVec3Type{0, 0, 1}, 9.0},   // Length along Z.
+      {SizeVec3Type{1, 1, 1}, SizeVec3Type{0, 0, 0}, 1.0},   // Empty product.
+  }));
+  CAPTURE(dims[0], dims[1], dims[2], cell[0], cell[1], cell[2]);
+
+  DataStructure dataStructure;
+  auto* geomPtr = RectGridGeom::Create(dataStructure, "RectGrid");
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions(dims);
+  auto* xPtr = MakeBoundsAxis(dataStructure, geomPtr, "X", dims[0] == 1 ? std::vector<float32>{-1.0f, 12.0f} : std::vector<float32>{-2.0f, 0.0f, 3.0f, 9.0f});
+  auto* yPtr = MakeBoundsAxis(dataStructure, geomPtr, "Y", dims[1] == 1 ? std::vector<float32>{0.0f, 17.0f} : std::vector<float32>{10.0f, 11.0f, 18.0f});
+  auto* zPtr = MakeBoundsAxis(dataStructure, geomPtr, "Z", dims[2] == 1 ? std::vector<float32>{1.0f, 20.0f} : std::vector<float32>{-4.0f, 0.0f, 9.0f});
+  const auto boundsResult = geomPtr->setBounds(xPtr, yPtr, zPtr);
+  SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
+  const usize objectCount = dataStructure.getSize();
+
+  const auto factorsResult = geomPtr->getCellMeasureFactors();
+  SIMPLNX_RESULT_REQUIRE_VALID(factorsResult);
+  const auto& factors = factorsResult.value();
+  for(usize axis = 0; axis < 3; axis++)
+  {
+    CAPTURE(axis);
+    REQUIRE(factors[axis].size() == dims[axis]);
+  }
+  CHECK(factors[0][cell[0]] * factors[1][cell[1]] * factors[2][cell[2]] == expected);
+
+  CHECK_FALSE(geomPtr->getElementSizesId().has_value());
+  CHECK(dataStructure.getSize() == objectCount);
+}
+
+TEST_CASE("RectGridGeom::getCellMeasureFactors needs the bounds of the active axes only", "[simplnx][RectGridGeom]")
+{
+  const usize missingAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  const bool missingAxisIsFlat = GENERATE(false, true);
+  CAPTURE(missingAxis, missingAxisIsFlat);
+
+  DataStructure dataStructure;
+  auto* geomPtr = RectGridGeom::Create(dataStructure, "RectGrid");
+  REQUIRE(geomPtr != nullptr);
+  SizeVec3Type dims{2, 2, 2};
+  if(missingAxisIsFlat)
+  {
+    dims[missingAxis] = 1;
+  }
+  geomPtr->setDimensions(dims);
+  // Every cell of the two available axes has extent 3.
+  std::array<Float32ArrayType*, 3> bounds = {};
+  const std::array<std::string, 3> names = {"X", "Y", "Z"};
+  for(usize axis = 0; axis < 3; axis++)
+  {
+    if(axis != missingAxis)
+    {
+      bounds[axis] = MakeBoundsAxis(dataStructure, geomPtr, names[axis], {0.0f, 3.0f, 6.0f});
+    }
+  }
+  const auto boundsResult = geomPtr->setBounds(bounds[0], bounds[1], bounds[2]);
+  SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
+
+  const auto factorsResult = geomPtr->getCellMeasureFactors();
+  if(missingAxisIsFlat)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(factorsResult);
+    const auto& factors = factorsResult.value();
+    for(usize axis = 0; axis < 3; axis++)
+    {
+      CAPTURE(axis);
+      CHECK(factors[axis] == (axis == missingAxis ? std::vector<float64>{1.0} : std::vector<float64>{3.0, 3.0}));
+    }
+    return;
+  }
+
+  const std::array<int32, 3> expectedCodes = {-1830, -1831, -1832};
+  SIMPLNX_RESULT_REQUIRE_INVALID(factorsResult);
+  REQUIRE(factorsResult.errors().size() == 1);
+  CHECK(factorsResult.errors().front().code == expectedCodes[missingAxis]);
+  CHECK(factorsResult.errors().front().message.find(fmt::format("No valid {} Bounds Array", names[missingAxis])) != std::string::npos);
 }
 
 TEST_CASE("ImageGeom getBoundingBox handles a negative origin")

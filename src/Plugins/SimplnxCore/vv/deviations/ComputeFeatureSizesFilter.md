@@ -6,19 +6,18 @@ Entries are referenced by stable ID (`ComputeFeatureSizes-D<N>`) from the V&V re
 
 ---
 
-## ImageGeom path — one open divergence (2D area, pending design decision)
+## ImageGeom path — no formula deviations
 
-Source-inspection comparison of `ProcessImageGeom` against DREAM3D 6.5.171 `FindSizes::findSizesImage()` confirmed identical algorithmic structure for 3D and for voxel counting:
+Source-inspection comparison of `ProcessImageGeom` against DREAM3D 6.5.171 `FindSizes::findSizesImage()` confirmed identical algorithmic structure:
 
 - Per-feature voxel count: same accumulation logic (SIMPLNX parallelizes it via TBB; legacy is serial — the reduction is exact integer addition either way).
 - 3D volume formula: `volume = voxelCount × voxelVolume`; ESD: `2·∛(volume / (4π/3))` — both use the standard sphere formula.
-
-> **OPEN — 2D area formula (exactly one dim == 1), pending design decision:** SIMPLNX multiplies **all three** spacings for the 2D per-voxel size (`spacing[0]·spacing[1]·spacing[2]`), following the PR #1590 "slab" convention that standardized 2D Image Geometry handling NX-wide (matching `ImageGeom::findElementSizes`). Legacy 6.5.171 uses only the **two non-flat** resolutions (a true area). The outputs therefore diverge whenever the flat dimension's spacing is not 1.0: `Volumes` scale by the flat spacing and `EquivalentDiameters` (circle-ECD from that value) by its square root. Note the current 2D branch feeds this three-spacing product into the circle-ECD formula `2·√(x/π)`, which is dimensionally inconsistent (a volume into an area formula). A legacy-matching fix was applied and then deliberately reverted (see PR #1638 discussion) because it conflicted with the #1590 convention without a team decision; the divergence is characterized by the `2D area excludes the flat-dimension spacing` test (tagged `[!shouldfail]`, flat X/Y/Z orientations, flat spacing 5.0), which asserts the legacy value and fails-as-expected until the convention is settled. Resolution options: (A) adopt legacy true-2D semantics here and in `findElementSizes`, or (B) keep the slab convention, switch the 2D branch to ESD for dimensional coherence, and promote this entry to a numbered deviation.
+- 2D area formula (exactly one dim == 1): `area = voxelCount × voxelArea`, where `voxelArea` is the product of the two non-flat spacings; ECD: `2·√(area / π)`. The flat spacing is ignored in both. The `2D area excludes the flat-dimension spacing` test checks this for flat X, Y and Z.
 
 **Precision notes (verified against 6.5.171 source, not flagged as deviations):**
 
 - *3D `Volumes`: bit-identical.* Both implementations compute the voxel volume as a float32 product of the three float32 spacings (SIMPLNX widens the float32 result to float64 afterward; legacy casts it to double) and multiply by the voxel count in double before storing as float32 — the same roundings in the same order.
-- *2D `Areas`: potential ≤1 float32 ULP difference even when the flat spacing is 1.0.* Setting aside the open three-vs-two-spacing divergence above (which dominates whenever the flat spacing ≠ 1.0), the evaluation precision also differs: SIMPLNX computes the spacing product in float64; legacy `findSizesImage` rounds the two-resolution product to float32 first (`res_scalar = xRes * yRes`). When that product is inexact in float32, the stored per-feature area can differ by one ULP. Not observable in the current fixtures and non-material for downstream statistics; no A/B run has been performed for the ImageGeom path.
+- *2D `Areas`: potential ≤1 float32 ULP difference.* The evaluation precision differs: SIMPLNX computes the spacing product in float64; legacy `findSizesImage` rounds the two-resolution product to float32 first (`res_scalar = xRes * yRes`). When that product is inexact in float32, the stored per-feature area can differ by one ULP. Not observable in the current fixtures and non-material for downstream statistics; no A/B run has been performed for the ImageGeom path.
 - *ESD/ECD evaluation:* legacy uses float32 `powf`/`sqrtf` on the float32-rounded stored value, SIMPLNX uses float64 `std::cbrt`/`std::sqrt` on the unrounded float64 value — this is the same evaluation-precision pattern documented (and A/B-verified on RectGrid) as `ComputeFeatureSizes-D2`.
 
 ---
@@ -77,4 +76,23 @@ So even with identical `Volumes`, the ESD differs because the legacy path rounds
 
 ---
 
-*If a future comparison run against DREAM3D 6.5.171 output reveals additional deviations, add them here as `ComputeFeatureSizes-D3` etc.*
+## ComputeFeatureSizes-D3
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ComputeFeatureSizes-D3` |
+| **Filter UUID** | `c666ee17-ca58-4969-80d0-819986c72485` |
+| **Affected array** | `Volumes`, `EquivalentDiameters` (RectGridGeom with exactly one dimension equal to 1) |
+| **Status** | Active — intentional. Based on source inspection; no A/B run has been performed. |
+
+**Symptom:** For a single-layer `RectGridGeom`, `Volumes` holds areas and `EquivalentDiameters` holds equivalent circular diameters. DREAM3D 6.5.171 writes volumes and equivalent spherical diameters. The `Volumes` values differ by the factor of the flat extent. The `EquivalentDiameters` values differ also when the flat extent is 1.
+
+**Root cause:** Design decision (issue #1857). A grid with exactly one flat axis is a 2D image for both grid geometry types, and a filter that measures size does true 2D calculations on it. Legacy `FindSizes::findSizesUnstructured()` has no 2D branch: it always sums `Δx·Δy·Δz` and applies the sphere formula. SIMPLNX sums the cell areas over the two non-flat axes and applies `2·√(area / π)`. A grid with two or more dimensions equal to 1 is a preflight error (`-74770`), as for an `ImageGeom`; legacy accepts it.
+
+**Affected users:** Any workflow that runs `ComputeFeatureSizes` on a single-layer `RectGridGeom` and compares the result with DREAM3D 6.5.171 output or with earlier SIMPLNX output.
+
+**Recommendation:** Trust SIMPLNX for 2D data. To get the legacy volume, multiply the area by the flat extent.
+
+---
+
+*If a future comparison run against DREAM3D 6.5.171 output reveals additional deviations, add them here as `ComputeFeatureSizes-D4` etc.*

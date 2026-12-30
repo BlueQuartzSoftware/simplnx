@@ -198,6 +198,16 @@ public:
   Result<> findElementSizes(bool recalculate) override;
 
   /**
+   * @brief Calculates the measure of one cell: the product of the spacings of the active axes.
+   *
+   * The measure is the cell volume for a 3D image, the cell area for a 2D image, and the cell length for a 1D image.
+   * The spacing of an axis with only one cell is ignored. Use findElementSizes() for the 3D cell volume of every grid.
+   * The function stores nothing and does not use the element sizes array.
+   * @return Measure of one cell, or 1.0 (the empty product) when no axis is active.
+   */
+  float64 getCellMeasure() const;
+
+  /**
    * @brief Returns the parametric center of the image geometry.
    * @return Vec3<float64> representing the parametric center coordinates
    */

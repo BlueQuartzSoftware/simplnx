@@ -77,8 +77,11 @@ Parameters ComputeFeatureNeighborsFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Output Feature Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_NumNeighborsName_Key, "Number of Neighbors", "Number of contiguous neighboring Features for a given Feature", "NumNeighbors"));
   params.insert(std::make_unique<DataObjectNameParameter>(k_NeighborListName_Key, "Neighbor List", "List of the contiguous neighboring Features for a given Feature", "NeighborList"));
-  params.insert(std::make_unique<DataObjectNameParameter>(k_SharedSurfaceAreaName_Key, "Shared Surface Area List",
-                                                          "List of the shared surface area for each of the contiguous neighboring Features for a given Feature", "SharedSurfaceAreaList"));
+  params.insert(
+      std::make_unique<DataObjectNameParameter>(k_SharedSurfaceAreaName_Key, "Shared Surface Area List",
+                                                "List of the boundary shared with each of the contiguous neighboring Features for a given Feature: the area for a 3D image, the edge length for a 2D "
+                                                "image and 1.0 for each contact for a 1D image",
+                                                "SharedSurfaceAreaList"));
   params.insert(std::make_unique<DataObjectNameParameter>(k_SurfaceFeaturesName_Key, "Surface Features",
                                                           "The name of the surface features data array. Flag equal to 1 if the Feature touches an outer surface of the sample and equal to 0 if it "
                                                           "does not. Only created if Store Surface Features Array is checked",

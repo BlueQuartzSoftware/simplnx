@@ -19,7 +19,8 @@ struct ComputeFeatureSizesInputValues;
  * @brief Computes feature sizes with sequential bulk transfers.
  *
  * Feature IDs use 262,144-tuple chunks. Three matching output buffers require about three MiB.
- * RectGrid execution also reads a matching element-size chunk. Feature accumulators remain
+ * 3D RectGrid execution also reads a matching element-size chunk. 2D RectGrid execution (one flat axis)
+ * fills a matching two MiB cell-area chunk from in-memory axis factors. Feature accumulators remain
  * feature-sized.
  *
  * The scanline traversal retains global raster order. This preserves the serial Kahan accumulation

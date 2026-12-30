@@ -10,6 +10,8 @@ This **Filter** calculates the ratio of surface area to volume for each **Featur
 
 This filter also optionally calculates the [Sphericity](https://en.wikipedia.org/wiki/Sphericity) of each feature. Sphericity is a *dimensionless* (unitless) measure of how closely a **Feature**'s shape approaches that of a perfect sphere.
 
+For a 2D image, the two outputs hold the ratio of boundary length to area and the circularity instead. See [2D Image Geometry results](#2d-image-geometry-results).
+
 ![Equation for Sphericity used in the filter](Images/Sphericity_Equation.png)
 
 Use [Compute Surface Features](ComputeSurfaceFeaturesFilter.md) when you need a separate flag that identifies features touching the sample surface.
@@ -22,6 +24,8 @@ Use [Compute Surface Features](ComputeSurfaceFeaturesFilter.md) when you need a 
 The label array must have one tuple per cell in the selected geometry. The array can be stored separately from that geometry. Its tuple count, cell ordering, and feature labels must describe the selected image. You are responsible for checking that the cell ordering and feature labels match the selected image. The tuple-count check cannot verify this correspondence. Each Feature Id must index a tuple in the selected feature data; the filter checks these index bounds.
 
 ## Algorithm
+
+This section describes a 3D image. [2D Image Geometry results](#2d-image-geometry-results) gives the measures for a 2D image, which the same neighbor scan accumulates.
 
 For each cell with a positive Feature Id, the filter examines its six face-sharing neighbors within the image. A face contributes area to the current feature when the neighbor has a different Feature Id, including Feature Id 0. An interface between two positive features contributes to each feature's area. Faces outside the image are omitted. Feature Id 0 is the background; its output tuple remains zero.
 
@@ -73,17 +77,26 @@ The surface area will be the surface area of the **Cells** in contact with the n
 
 ### WARNING - Incomplete surfaces and nonfinite results
 
-Image-exterior faces are omitted, so a feature touching the image boundary can have an incomplete measured surface. This can reduce its surface-area-to-volume ratio and increase its sphericity, even above 1. In-image faces against Feature Id 0 are included.
+Image-exterior faces (edges in a 2D image) are omitted, so a feature touching the image boundary can have an incomplete measured surface. This can reduce its surface-area-to-volume ratio and increase its sphericity, even above 1. In-image faces against Feature Id 0 are included.
 
-The filter does not reject zero or negative supplied cell counts or replace nonfinite results. For positive area and zero volume, the ratio is infinite and sphericity is zero. For positive volume and zero measured area, the ratio is zero and sphericity is infinite. Zero area with zero volume produces NaN (not a number). A negative volume can produce a negative ratio and NaN sphericity.
+The filter does not reject zero or negative supplied cell counts or replace nonfinite results. For positive area and zero volume, the ratio is infinite and sphericity is zero. For positive volume and zero measured area, the ratio is zero and sphericity is infinite. Zero area with zero volume produces NaN (not a number). A negative volume can produce a negative ratio and NaN sphericity. The same rules apply to a 2D image, with the feature area in place of the volume, the counted boundary length in place of the surface area, and circularity in place of sphericity.
 
 Zero or negative supplied counts do not give a positive feature volume. Check **Number of Cells** against the feature labels before interpreting either metric. A zero measured area does not support a finite sphericity value, but it can result from omitted image-exterior faces even when the labels and counts are correct.
 
-### Warning - 2D Image Geometry Results
+### 2D Image Geometry results
 
-For a single XY slice, each cell still has thickness `dz`, and the filter uses three-dimensional cell volumes. Both Z-normal faces lie outside the image and are omitted. The counted side-face area equals the counted in-plane boundary length times `dz`.
+An **Image Geometry** with exactly one dimension equal to 1 is a 2D image. The dimension of 1 is a flat axis, which can be X, Y or Z. The filter ignores its spacing, so changing that spacing does not change either output. The output arrays keep their names, but they hold two-dimensional measures:
 
-When the supplied counts match the labels, thickness cancels in the ratio. The result then equals counted in-plane boundary length divided by feature area, with units of inverse length. Image-exterior edges remain omitted, so this need not be the feature's full perimeter-to-area ratio. Optional sphericity still uses the three-dimensional formula and depends on the slice thickness; it is not a two-dimensional circularity measure.
+- **Surface Area to Volume Ratio** holds `P / A`, with units of inverse length. `P` is the counted in-plane boundary length of the feature. Each cell edge shared with a different Feature Id, including Feature Id 0, adds its length: the spacing of the other in-plane axis. `A` is the feature area: **Number of Cells** times the product of the two in-plane spacings.
+- **Sphericity** holds the circularity, `2 * sqrt(pi * A) / P`. It is dimensionless and is 1 for a circle. It is the circumference of the circle with the same area as the feature, divided by `P`.
+
+Edges on the outside of the image are not counted, so `P` can be less than the full perimeter of a feature that touches the image boundary. This can increase its circularity, even above 1. The aliasing described above also applies: the stair-stepped boundary of a cell grid is longer than a smooth boundary.
+
+Earlier versions used the spacing of the flat axis as a thickness and wrote the three-dimensional sphericity for a 2D image. That thickness cancels in the ratio, so only the sphericity output changes.
+
+### Images with two or more dimensions equal to 1
+
+The filter stops with error -12808 when two or more dimensions of the **Image Geometry** are equal to 1. Such an image has no area, so neither output is defined. Select a 3D image, or a 2D image that has only one dimension equal to 1.
 
 % Auto generated parameter table will be inserted here
 

@@ -335,17 +335,56 @@ inline void AdjustValidNeighbors(std::array<bool, VoxelNeighbors<Image3DType>::k
 }
 
 /**
- * @brief Returns the surface area of each face of the voxel corresponding to the
- * initializeFaceNeighborInternalIdx() ordering
- * @param spacing The spacing of each voxel
- * @return
+ * @brief Returns the measure of the boundary that two neighboring cells share across each axis of an image.
+ *
+ * The measure across an axis is the product of the spacings of the other active axes. An axis with only one
+ * cell is flat, and its spacing is not used. The measure is:
+ * - 3D image: the area of the shared face.
+ * - 2D image: the length of the shared in-plane edge.
+ * - 1D image: 1.0 for each contact (the empty product).
+ *
+ * Use this function when the image dimensionality is known only at run time. ComputeFaceSurfaceAreas()
+ * uses it for a compile-time dimensionality. No cells share a boundary across a flat axis, so the value
+ * for a flat axis has no use.
+ * @param activeAxes True for each axis (XYZ) that has more than one cell, as IGridGeometry::getActiveAxes() returns.
+ * @param spacing Cell spacing (XYZ).
+ * @return Measure of the boundary shared across the X, Y and Z axes, in that order.
+ */
+constexpr std::array<float64, 3> ComputeSharedBoundaryMeasures(const std::array<bool, 3>& activeAxes, const std::array<float64, 3>& spacing)
+{
+  std::array<float64, 3> measures = {1.0, 1.0, 1.0};
+  for(usize crossedAxis = 0; crossedAxis < 3; crossedAxis++)
+  {
+    for(usize axis = 0; axis < 3; axis++)
+    {
+      if(axis != crossedAxis && activeAxes[axis])
+      {
+        measures[crossedAxis] *= spacing[axis];
+      }
+    }
+  }
+  return measures;
+}
+
+/**
+ * @brief Returns the measure of the boundary shared with each face neighbor, in the
+ * InitializeFaceNeighborInternalIdx() order.
+ *
+ * The spacing of a flat axis (an axis with exactly one cell) is not used. The values are:
+ * - 3D image: the area of the shared face.
+ * - 2D image: the length of the shared in-plane edge.
+ * - 1D image: 1.0 for each contact.
+ * - Single voxel: an empty array, because the voxel has no neighbors.
+ *
+ * ComputeSharedBoundaryMeasures() supplies the values and also serves a run-time dimensionality.
+ * @tparam ImageDimensionStateT Specifies which axes are flat.
+ * @param spacing Cell spacing (XYZ).
+ * @return Boundary measure for each face neighbor.
  */
 template <detail::ImageDimensionality ImageDimensionStateT = Image3DType>
 std::array<float64, VoxelNeighbors<ImageDimensionStateT>::k_FaceNeighborCount> ComputeFaceSurfaceAreas(const std::array<float64, 3>& spacing)
 {
-  const auto zFace = spacing[0] * spacing[1];
-  const auto yFace = spacing[0] * spacing[2];
-  const auto xFace = spacing[1] * spacing[2];
+  const auto [xFace, yFace, zFace] = ComputeSharedBoundaryMeasures({!ImageDimensionStateT::k_HasEmptyXDim, !ImageDimensionStateT::k_HasEmptyYDim, !ImageDimensionStateT::k_HasEmptyZDim}, spacing);
 
   if constexpr(std::is_same_v<ImageDimensionStateT, Image3DType>)
   {

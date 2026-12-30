@@ -15,14 +15,21 @@
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <utility>
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_TooFewActiveAxes = -12808;
+} // namespace
 
 namespace nx::core
 {
@@ -63,7 +70,8 @@ Parameters ComputeSurfaceAreaToVolumeFilter::parameters() const
 
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_CalculateSphericity_Key, "Calculate Sphericity", "Whether or not to calculate the sphericity of each Feature", false));
+  params.insertLinkableParameter(
+      std::make_unique<BoolParameter>(k_CalculateSphericity_Key, "Calculate Sphericity", "Whether or not to calculate the sphericity (3D image) or circularity (2D image) of each Feature", false));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedImageGeometryPath_Key, "Selected Image Geometry", "The target geometry", DataPath{},
@@ -78,8 +86,10 @@ Parameters ComputeSurfaceAreaToVolumeFilter::parameters() const
                                                           ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.insertSeparator(Parameters::Separator{"Output Feature Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_SurfaceAreaVolumeRatioArrayName_Key, "Surface Area to Volume Ratio",
-                                                          "Ratio of surface area to volume for each Feature. The units are inverse length", "SurfaceAreaVolumeRatio"));
-  params.insert(std::make_unique<DataObjectNameParameter>(k_SphericityArrayName_Key, "Sphericity Array Name", "The sphericity of each feature", "Sphericity"));
+                                                          "Ratio of surface area to volume (3D image) or of boundary length to area (2D image) for each Feature. The units are inverse length",
+                                                          "SurfaceAreaVolumeRatio"));
+  params.insert(
+      std::make_unique<DataObjectNameParameter>(k_SphericityArrayName_Key, "Sphericity Array Name", "The sphericity of each Feature for a 3D image, or its circularity for a 2D image", "Sphericity"));
   // Associate the Linkable Parameter(s) to the children parameters that they control
   params.linkParameters(k_CalculateSphericity_Key, k_SphericityArrayName_Key, true);
 
@@ -114,6 +124,13 @@ IFilter::PreflightResult ComputeSurfaceAreaToVolumeFilter::preflightImpl(const D
   if(tupleCountResult.invalid())
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleCountResult))};
+  }
+
+  if(std::ranges::count(imageGeom.getActiveAxes(), true) < 2)
+  {
+    return MakePreflightErrorResult(k_TooFewActiveAxes, fmt::format("Image Geometry '{}' has dimensions ({}), but this filter needs more than one cell along at least two axes. Select a 3D image or "
+                                                                    "a 2D image that has only one dimension equal to 1.",
+                                                                    pImageGeometryPathValue.toString(), string_utilities::FormatDimensions3D(imageGeom.getDimensions())));
   }
 
   PreflightResult preflightResult;

@@ -18,11 +18,11 @@ struct ComputeFeatureNeighborsInputValues;
  * @class ComputeFeatureNeighborsDirect
  * @brief Computes feature neighbors with direct resident-store access.
  *
- * Boundary cells validate present faces. The 3D interior avoids that validity branch. Each face uses
- * its physical area instead of a uniform area. Float64 map values accumulate shared area without
- * Kahan compensators, which would add state for every neighbor relationship. The normal dispatcher
- * selects this path for resident Feature IDs. A forced direct out-of-core run can perform per-element
- * store access.
+ * Boundary cells validate present faces. The 3D interior avoids that validity branch. Each contact adds
+ * the measure of its shared boundary: a face area in 3D, an edge length in 2D and 1.0 in 1D. Float64 map
+ * values accumulate these measures without Kahan compensators, which would add state for every neighbor
+ * relationship. The normal dispatcher selects this path for resident Feature IDs. A forced direct
+ * out-of-core run can perform per-element store access.
  *
  * @see ComputeFeatureNeighborsScanline.
  */

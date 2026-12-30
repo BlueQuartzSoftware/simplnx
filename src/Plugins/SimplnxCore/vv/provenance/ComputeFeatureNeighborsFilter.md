@@ -21,7 +21,10 @@ All 33 structured test cases (Cases 0–3) use inline expected values embedded d
 - **BoundaryCells[v]**: count of face contacts where the neighboring voxel has a distinct, non-zero feature ID.
 - **SurfaceFeatures[f]**: `true` for any feature with at least one voxel on the image boundary in the active dimensions.
 - **NumNeighbors[f] / NeighborList[f]**: count and sorted (ascending) list of distinct features sharing at least one face with feature `f`.
-- **SharedSurfaceAreaList (SSA)[f]**: total shared face area per neighbor. Face area is the product of the two spacings perpendicular to the face normal: Z-normal → `sx·sy`; Y-normal → `sx·sz`; X-normal → `sy·sz`.
+- **SharedSurfaceAreaList (SSA)[f]**: total shared boundary per neighbor. Each contact adds the product of the spacings of the active axes (more than one cell) other than the axis that it crosses:
+  - 3D image: the face area. Z-normal → `sx·sy`; Y-normal → `sx·sz`; X-normal → `sy·sz`.
+  - 2D image: the length of the shared in-plane edge, which is the spacing of the other active axis. The flat spacing is not used.
+  - 1D image: 1.0.
 
 ---
 
@@ -45,9 +48,9 @@ All 33 structured test cases (Cases 0–3) use inline expected values embedded d
 
 | Variant | Dimensions | Spacing (x,y,z) |
 |---|---|---|
-| 1D Z | 1×1×7 | (1.0, 1.0, 2.2) |
-| 1D Y | 1×7×1 | (1.0, 2.2, 1.0) |
-| 1D X | 7×1×1 | (2.2, 1.0, 1.0) |
+| 1D Z | 1×1×7 | (3.0, 5.0, 2.2) |
+| 1D Y | 1×7×1 | (3.0, 2.2, 5.0) |
+| 1D X | 7×1×1 | (2.2, 3.0, 5.0) |
 
 FeatureIds (linear): `[1, 2, 2, 2, 3, 0, 4]`
 
@@ -70,7 +73,7 @@ FeatureIds (linear): `[1, 2, 2, 2, 3, 0, 4]`
 | 3 | false | 1 | {2} | {1.0} |
 | 4 | true (at dim-end boundary) | 0 | {} | {} |
 
-**SSA note:** The 2.2 spacing is along the active axis and does not contribute to face area. The two inactive dimensions both have spacing 1.0 in all three variants, so each boundary contact contributes 1.0×1.0 = 1.0. All three variants produce identical expected values.
+**SSA note:** A 1D image has no active axis other than the one that a contact crosses, so each contact contributes 1.0. The flat spacings of 3.0 and 5.0 are not used: a filter that used them would give 15.0. All three variants produce identical expected values.
 
 **SurfaceFeatures note — D2 regression:** Legacy DREAM3D 6.5.171 marks all features as `true` for any 1D image because `column==0` or `row==0` is always satisfied when that axis has size 1 (see `vv/deviations/ComputeFeatureNeighborsFilter.md`, D2). SIMPLNX correctly marks only features that touch the actual active-dimension boundary.
 
@@ -80,13 +83,13 @@ FeatureIds (linear): `[1, 2, 2, 2, 3, 0, 4]`
 
 **Source:** `Create2DEmptyZDataStructure()`, `Create2DEmptyYDataStructure()`, `Create2DEmptyXDataStructure()`
 
-| Variant | Dimensions | Spacing (x,y,z) | X-normal face area | Y-normal face area |
+| Variant | Dimensions | Spacing (x,y,z) | Edge between cells in one row | Edge between cells in adjacent rows |
 |---|---|---|---|---|
-| EmptyZ | 5×5×1 | (2.2, 1.2, 1.0) | sy·sz = 1.2 | sx·sz = 2.2 |
-| EmptyY | 5×1×5 | (2.2, 1.0, 1.2) | sy·sz = 1.2 | sx·sz = 2.2 |
-| EmptyX | 1×5×5 | (1.0, 2.2, 1.2) | sy·sz = 2.64 (not used) | sx·sz = 1.2 |
+| EmptyZ | 5×5×1 | (2.2, 1.2, 3.7) | across X: sy = 1.2 | across Y: sx = 2.2 |
+| EmptyY | 5×1×5 | (2.2, 3.7, 1.2) | across X: sz = 1.2 | across Z: sx = 2.2 |
+| EmptyX | 1×5×5 | (3.7, 2.2, 1.2) | across Y: sz = 1.2 | across Z: sy = 2.2 |
 
-All three variants use the same feature layout mapped to the appropriate active plane; expected output values are identical by symmetry.
+All three variants use the same feature layout mapped to the appropriate active plane; expected output values are identical by symmetry. The flat spacing of 3.7 is not used.
 
 **FeatureIds (EmptyZ, row=y outer, col=x inner):**
 
@@ -108,11 +111,11 @@ y=4: [1, 2, 1, 0, 5]
 | 4 | false | 1 | {2} | {23.8} |
 | 5 | true | 0 | {} | {} |
 
-**SSA derivations (EmptyZ, face areas: X-normal=1.2, Y-normal=2.2):**
+**SSA derivations (EmptyZ, edge lengths: across X = 1.2, across Y = 2.2):**
 
-- **F2–F3 = 6.8:** F3 occupies only (x=2,y=2). Its four face neighbors are all F2: two X-normal contacts (1.2×2=2.4) + two Y-normal contacts (2.2×2=4.4) = 6.8.
+- **F2–F3 = 6.8:** F3 occupies only (x=2,y=2). Its four face neighbors are all F2: two contacts across X (1.2×2=2.4) + two contacts across Y (2.2×2=4.4) = 6.8.
 - **F2–F4 = 23.8:** F4 occupies (1,1), (3,1), (1,3), (3,3). Each of the first three F4 voxels has all four face neighbors as F2 → 6.8 each. F4 at (3,3) has only two F2 contacts (right neighbor (4,3)=0 and down (3,4)=0 are background) → 1.2+2.2=3.4. Total: 3×6.8 + 3.4 = 23.8.
-- **F1–F2 = 22.6:** F1 occupies (0,0), (4,0), (0,2), (4,2), (0,4), (2,4). Tracing F2-adjacent contacts per F1 voxel: (0,0)→3.4, (4,0)→3.4, (0,2)→5.6 [two Y-normal + one X-normal], (4,2)→3.4, (0,4)→3.4, (2,4)→3.4. Total: 22.6.
+- **F1–F2 = 22.6:** F1 occupies (0,0), (4,0), (0,2), (4,2), (0,4), (2,4). Tracing F2-adjacent contacts per F1 voxel: (0,0)→3.4, (4,0)→3.4, (0,2)→5.6 [two across Y + one across X], (4,2)→3.4, (0,4)→3.4, (2,4)→3.4. Total: 22.6.
 
 **SurfaceFeatures:** F3 and F4 are fully interior (no voxel touches any image edge) → false. F1, F2, F5 have boundary voxels → true.
 
@@ -124,17 +127,25 @@ y=4: [1, 2, 1, 0, 5]
 
 **Source:** `Create2DNonSquareEmpty{Z,Y,X}DataStructure()`
 
-These fixtures specifically guard the row-stride bug fixed in PR #1590. A square 5×5 layout (dims[0]==dims[1]) masks a stride error in `initializeFaceNeighborOffsets` because either dimension produces the same offset. A non-square 3×2 layout exposes it: the wrong stride misses one boundary face, yielding SSA = 2×area instead of 3×area.
+These fixtures specifically guard the row-stride bug fixed in PR #1590. A square 5×5 layout (dims[0]==dims[1]) masks a stride error in `initializeFaceNeighborOffsets` because either dimension produces the same offset. A non-square 3×2 layout exposes it: the wrong stride misses one boundary face, yielding SSA = 2×edge length instead of 3×edge length.
 
-| Variant | Dimensions | Spacing (x,y,z) | Boundary face normal | Face area | Expected SSA |
+| Variant | Dimensions | Spacing (x,y,z) | Axis that the boundary crosses | Edge length | Expected SSA |
 |---|---|---|---|---|---|
-| EmptyZ | 3×2×1 | (2.0, 3.0, 1.0) | Y-normal | sx·sz = 2.0 | 3×2.0 = 6.0 |
-| EmptyY | 3×1×2 | (2.0, 1.0, 3.0) | Z-normal | sx·sy = 2.0 | 3×2.0 = 6.0 |
-| EmptyX | 1×3×2 | (1.0, 2.0, 3.0) | Z-normal | sx·sy = 2.0 | 3×2.0 = 6.0 |
+| EmptyZ | 3×2×1 | (2.0, 3.0, 5.0) | Y | sx = 2.0 | 3×2.0 = 6.0 |
+| EmptyY | 3×1×2 | (2.0, 5.0, 3.0) | Z | sx = 2.0 | 3×2.0 = 6.0 |
+| EmptyX | 1×3×2 | (5.0, 2.0, 3.0) | Z | sy = 2.0 | 3×2.0 = 6.0 |
 
 **Layout (all three variants):** 6 total voxels; linear indices 0–2 = feature 1 (first "row"), indices 3–5 = feature 2 (second "row"). Both features touch the image boundary → SurfaceFeatures[1]=SurfaceFeatures[2]=true. Each voxel has exactly one cross-feature face contact → BoundaryCells=1 for all 6 voxels. F1 and F2 are mutual single neighbors: NumNeighbors=1, NeighborList={2} and {1}, SSA[1]={6.0}, SSA[2]={6.0}.
 
 **Bug behavior (pre-PR #1590):** Wrong stride uses dims[1]=2 instead of dims[0]=3, stepping the wrong number of indices, finding only 2 of 3 boundary faces → SSA = 4.0 instead of 6.0.
+
+---
+
+### Fixture 3b: Shared boundary of a 1D image
+
+**Source:** `CreateLinearFeatureIds()`, used by the `Shared boundary of a 1D image counts contacts` case. It checks the neighbor id and the value in the same slot.
+
+- Five cells `[1, 2, 1, 2, 3]` along X, Y or Z, spacing (2, 3, 5). F1–F2 has three contacts → 3.0. F2–F3 has one contact → 1.0.
 
 ---
 

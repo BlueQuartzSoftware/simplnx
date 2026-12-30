@@ -475,6 +475,44 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
   return {};
 }
 
+Result<std::array<std::vector<float64>, 3>> RectGridGeom::getCellMeasureFactors() const
+{
+  using FactorsType = std::array<std::vector<float64>, 3>;
+  // These codes and messages match findElementSizes(), which reports the same condition.
+  constexpr std::array<int32, 3> k_MissingBoundsCodes = {-1830, -1831, -1832};
+  constexpr std::array<char, 3> k_AxisNames = {'X', 'Y', 'Z'};
+
+  const std::array<bool, 3> activeAxes = getActiveAxes();
+  const std::array<const Float32ArrayType*, 3> boundsPtrs = {getXBounds(), getYBounds(), getZBounds()};
+  Result<> result;
+  FactorsType factors;
+  for(usize axis = 0; axis < activeAxes.size(); axis++)
+  {
+    if(!activeAxes[axis])
+    {
+      factors[axis] = {1.0};
+      continue;
+    }
+    if(boundsPtrs[axis] == nullptr)
+    {
+      return MakeErrorResult<FactorsType>(k_MissingBoundsCodes[axis], fmt::format("RectGridGeom Error: No valid {} Bounds Array", k_AxisNames[axis]));
+    }
+
+    std::vector<float32> bounds(m_Dimensions[axis] + 1);
+    result = MergeResults(std::move(result), boundsPtrs[axis]->getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(bounds.data(), bounds.size())));
+    if(result.invalid())
+    {
+      return ConvertInvalidResult<FactorsType>(std::move(result));
+    }
+    factors[axis].resize(m_Dimensions[axis]);
+    for(usize i = 0; i < factors[axis].size(); i++)
+    {
+      factors[axis][i] = static_cast<float64>(bounds[i + 1]) - static_cast<float64>(bounds[i]);
+    }
+  }
+  return ConvertResultTo<FactorsType>(std::move(result), std::move(factors));
+}
+
 Vec3<float64> RectGridGeom::getParametricCenter() const
 {
   return {0.5, 0.5, 0.5};

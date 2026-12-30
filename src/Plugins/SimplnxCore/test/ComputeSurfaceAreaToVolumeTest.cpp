@@ -23,6 +23,7 @@
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
@@ -543,9 +544,10 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: nonpositive supplied p
   unit_test::LoadPlugins();
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const auto suppliedPairCount = GENERATE(int32{0}, int32{-2});
-  CAPTURE(scenario, suppliedPairCount);
+  const bool singleSlice = GENERATE(false, true);
+  CAPTURE(scenario, suppliedPairCount, singleSlice);
   unit_test::AlgorithmTestScope scope(scenario);
-  surface_area_to_volume_test::CheckInteriorPairSurfaceMetrics(scope, 0, FloatVec3Type{2.0f, 3.0f, 5.0f}, true, false, suppliedPairCount);
+  surface_area_to_volume_test::CheckInteriorPairSurfaceMetrics(scope, 0, FloatVec3Type{2.0f, 3.0f, 5.0f}, true, singleSlice, suppliedPairCount);
 }
 
 TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolume", "[SimplnxCore][ComputeSurfaceAreaToVolume]")
@@ -683,20 +685,22 @@ const DataPath k_MetricCountsPath = k_MetricFeaturePath.createChildPath("Cell Co
 const DataPath k_MetricRatioPath = k_MetricFeaturePath.createChildPath("Analytical Ratio");
 const DataPath k_MetricSphericityPath = k_MetricFeaturePath.createChildPath("Analytical Sphericity");
 
-Arguments BuildSurfaceMetricFixture(DataStructure& dataStructure, const FloatVec3Type& spacing, const std::vector<int32>& featureIds, const std::vector<int32>& counts, bool calculateSphericity)
+Arguments BuildSurfaceMetricFixture(DataStructure& dataStructure, const SizeVec3Type& dimensions, const FloatVec3Type& spacing, const std::vector<int32>& featureIds, const std::vector<int32>& counts,
+                                    bool calculateSphericity)
 {
-  REQUIRE(featureIds.size() == 125);
+  REQUIRE(featureIds.size() == dimensions[0] * dimensions[1] * dimensions[2]);
+  const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_MetricGeometryPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({5, 5, 5});
+  imageGeomPtr->setDimensions(dimensions);
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MetricCellPath.getTargetName(), {5, 5, 5}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MetricCellPath.getTargetName(), cellShape, imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_MetricFeaturePath.getTargetName(), {counts.size()}, imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto idsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_MetricIdsPath, {5, 5, 5}, {1});
+  auto idsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_MetricIdsPath, cellShape, {1});
   auto countsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_MetricCountsPath, {counts.size()}, {1});
   REQUIRE(idsStore != nullptr);
   REQUIRE(countsStore != nullptr);
@@ -779,7 +783,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: analytical interior fe
     featureIds[92] = 3;
     featureIds[93] = 3;
     const std::vector<int32> counts{0, 122, 1, 2};
-    const auto args = BuildSurfaceMetricFixture(dataStructure, spacing, featureIds, counts, calculateSphericity);
+    const auto args = BuildSurfaceMetricFixture(dataStructure, {5, 5, 5}, spacing, featureIds, counts, calculateSphericity);
     const ImageGeom* imageGeomPtr = nullptr;
     REQUIRE_NOTHROW(imageGeomPtr = &dataStructure.getDataRefAs<ImageGeom>(k_MetricGeometryPath));
     REQUIRE(imageGeomPtr->getIndex(1.5f, 1.5f, 1.5f) == std::optional<usize>{31});
@@ -828,4 +832,126 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: analytical interior fe
     RequireSurfaceMetricGeometry(dataStructure, *imageGeomPtr, spacing, counts.size());
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
+}
+
+TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: 2D image ratio and circularity", "[SimplnxCore][ComputeSurfaceAreaToVolumeFilter]")
+{
+  // Each row of the label pattern runs along the first active axis.
+  // clang-format off
+  const std::vector<int32> featureIds = {
+    0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 2, 0,
+    0, 1, 0, 0, 2, 0,
+    0, 0, 0, 0, 2, 0,
+    0, 0, 0, 0, 0, 3
+  };
+  // clang-format on
+  // Feature 4 has no cells.
+  const std::vector<int32> counts = {22, 4, 3, 1, 0};
+
+  // Contacts within a row, then between rows: feature 1 has 4 and 6, feature 2 has 6 and 2, and feature 3 has 1 and 1.
+  // Feature 3 is in the image corner, and its two edges on the outside of the image are not counted.
+  // A contact within a row has the length of the spacing between rows, and the other way around.
+  struct Fixture
+  {
+    usize flat_axis;
+    SizeVec3Type dimensions;
+    std::array<float64, 4> perimeters;
+    std::array<float64, 4> areas;
+  };
+  // Spacing is 2 along X, 3 along Y and 5 along Z, except on the flat axis.
+  const auto fixture = GENERATE(Fixture{2, {6, 5, 1}, {0.0, 24.0, 22.0, 5.0}, {0.0, 24.0, 18.0, 6.0}}, Fixture{1, {6, 1, 5}, {0.0, 32.0, 34.0, 7.0}, {0.0, 40.0, 30.0, 10.0}},
+                                Fixture{0, {1, 6, 5}, {0.0, 38.0, 36.0, 8.0}, {0.0, 60.0, 45.0, 15.0}});
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool calculateSphericity = GENERATE(false, true);
+  CAPTURE(scenario, fixture.flat_axis, calculateSphericity);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  std::vector<std::vector<float32>> ratiosByFlatSpacing;
+  std::vector<std::vector<float32>> circularitiesByFlatSpacing;
+  for(const float32 flatSpacing : {0.25f, 7.0f})
+  {
+    CAPTURE(flatSpacing);
+    FloatVec3Type spacing{2.0f, 3.0f, 5.0f};
+    spacing[fixture.flat_axis] = flatSpacing;
+    DataStructure dataStructure;
+    const auto args = BuildSurfaceMetricFixture(dataStructure, fixture.dimensions, spacing, featureIds, counts, calculateSphericity);
+    const ComputeSurfaceAreaToVolumeFilter filter;
+    const auto executeResult = scope.executeFilter(filter, dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+    const auto ratios = ReadSurfaceMetricArray<float32>(dataStructure, k_MetricRatioPath, {counts.size()}, scope);
+    CHECK(ratios[0] == 0.0f);
+    CHECK(std::isnan(ratios[4]));
+    for(usize feature = 1; feature < 4; feature++)
+    {
+      CAPTURE(feature);
+      CHECK(ratios[feature] == Approx(fixture.perimeters[feature] / fixture.areas[feature]).epsilon(1.0e-6));
+    }
+    ratiosByFlatSpacing.emplace_back(ratios.begin(), ratios.begin() + 4);
+
+    if(calculateSphericity)
+    {
+      const auto circularities = ReadSurfaceMetricArray<float32>(dataStructure, k_MetricSphericityPath, {counts.size()}, scope);
+      CHECK(circularities[0] == 0.0f);
+      CHECK(std::isnan(circularities[4]));
+      for(usize feature = 1; feature < 4; feature++)
+      {
+        CAPTURE(feature);
+        // The oracle is the circumference of the circle of equal area, from its radius.
+        const float64 radius = std::sqrt(fixture.areas[feature] / std::numbers::pi_v<float64>);
+        CHECK(circularities[feature] == Approx(2.0 * std::numbers::pi_v<float64> * radius / fixture.perimeters[feature]).epsilon(1.0e-6));
+      }
+      circularitiesByFlatSpacing.emplace_back(circularities.begin(), circularities.begin() + 4);
+    }
+    else
+    {
+      CHECK(dataStructure.getData(k_MetricSphericityPath) == nullptr);
+    }
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+  }
+  // The flat spacing does not change a single bit of the outputs.
+  CHECK(ratiosByFlatSpacing[0] == ratiosByFlatSpacing[1]);
+  if(calculateSphericity)
+  {
+    CHECK(circularitiesByFlatSpacing[0] == circularitiesByFlatSpacing[1]);
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: 2D image without a counted boundary", "[SimplnxCore][ComputeSurfaceAreaToVolumeFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const ComputeSurfaceAreaToVolumeFilter filter;
+  const FloatVec3Type spacing{2.0f, 3.0f, 7.0f};
+
+  DataStructure dataStructure;
+  const auto args = BuildSurfaceMetricFixture(dataStructure, {2, 2, 1}, spacing, {1, 1, 1, 1}, {0, 4}, true);
+  const auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  const auto ratios = ReadSurfaceMetricArray<float32>(dataStructure, k_MetricRatioPath, {2}, scope);
+  const auto circularities = ReadSurfaceMetricArray<float32>(dataStructure, k_MetricSphericityPath, {2}, scope);
+  CHECK(ratios[1] == 0.0f);
+  CHECK(std::isinf(circularities[1]));
+  CHECK(circularities[1] > 0.0f);
+}
+
+TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: rejects an image with two or more flat axes", "[SimplnxCore][ComputeSurfaceAreaToVolumeFilter]")
+{
+  const auto dimensions = GENERATE(SizeVec3Type{4, 1, 1}, SizeVec3Type{1, 4, 1}, SizeVec3Type{1, 1, 4}, SizeVec3Type{1, 1, 1});
+  const usize numCells = dimensions[0] * dimensions[1] * dimensions[2];
+  const std::string dimensionText = fmt::format("({})", string_utilities::FormatDimensions3D(dimensions));
+  CAPTURE(dimensionText);
+
+  DataStructure dataStructure;
+  const auto args = BuildSurfaceMetricFixture(dataStructure, dimensions, {2.0f, 3.0f, 5.0f}, std::vector<int32>(numCells, 1), {0, static_cast<int32>(numCells)}, true);
+  const ComputeSurfaceAreaToVolumeFilter filter;
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors().size() == 1);
+  const auto& error = preflightResult.output_actions.errors().front();
+  CHECK(error.code == -12808);
+  CHECK(error.message.find(fmt::format("'{}'", k_MetricGeometryPath.toString())) != std::string::npos);
+  CHECK(error.message.find(dimensionText) != std::string::npos);
 }

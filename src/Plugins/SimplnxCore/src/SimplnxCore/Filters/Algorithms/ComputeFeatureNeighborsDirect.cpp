@@ -31,7 +31,7 @@ struct ComputeFeatureNeighborsFunctor
    * @tparam ImageDimensionStateT Specifies ImageGeom dimensionality behavior.
    * @param surfaceFeatures Receives optional surface-feature flags.
    * @param boundaryCells Receives optional boundary-cell counts.
-   * @param sharedSurfaceAreaList Receives shared surface areas.
+   * @param sharedSurfaceAreaList Receives shared boundary measures: face area (3D), edge length (2D) or contact count (1D).
    * @param neighborsList Receives neighboring Feature IDs.
    * @param numNeighbors Receives neighbor counts.
    * @param featureIds Supplies Feature IDs.
@@ -69,7 +69,8 @@ struct ComputeFeatureNeighborsFunctor
     }
     const std::array<int64, k_NeighborCount> neighborVoxelIndexOffsets = InitializeFaceNeighborOffsets<ImageDimensionStateT>(dims);
 
-    const std::array<float64, k_NeighborCount> precomputedFaceAreas = ComputeFaceSurfaceAreas<ImageDimensionStateT>(spacing);
+    // A shared boundary is a face area in 3D, an edge length in 2D and 1.0 for each contact in 1D.
+    const std::array<float64, k_NeighborCount> boundaryMeasures = ComputeFaceSurfaceAreas<ImageDimensionStateT>(spacing);
     std::vector<std::map<usize, float64>> neighborSurfaceAreas(totalFeatures);
 
     // Boundary cells validate only faces that exist before the 3D interior sweep.
@@ -103,7 +104,7 @@ struct ComputeFeatureNeighborsFunctor
             if(neighborFeatureId != feature && neighborFeatureId > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeatureId] += precomputedFaceAreas[faceIndex];
+              neighborSurfaceAreas[feature][neighborFeatureId] += boundaryMeasures[faceIndex];
             }
           }
         }
@@ -145,7 +146,7 @@ struct ComputeFeatureNeighborsFunctor
             if(neighborFeatureId != feature && neighborFeatureId > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeatureId] += precomputedFaceAreas[faceIndex];
+              neighborSurfaceAreas[feature][neighborFeatureId] += boundaryMeasures[faceIndex];
             }
           }
         }
@@ -181,7 +182,7 @@ struct ComputeFeatureNeighborsFunctor
             if(neighborFeatureId != feature && neighborFeatureId > 0)
             {
               numDiffNeighbors++;
-              neighborSurfaceAreas[feature][neighborFeatureId] += precomputedFaceAreas[faceIndex];
+              neighborSurfaceAreas[feature][neighborFeatureId] += boundaryMeasures[faceIndex];
             }
           }
         }
@@ -227,7 +228,7 @@ struct ComputeFeatureNeighborsFunctor
                 if(neighborFeatureId != feature && neighborFeatureId > 0)
                 {
                   numDiffNeighbors++;
-                  neighborSurfaceAreas[feature][neighborFeatureId] += precomputedFaceAreas[faceIndex];
+                  neighborSurfaceAreas[feature][neighborFeatureId] += boundaryMeasures[faceIndex];
                 }
               }
             }

@@ -4,16 +4,25 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 
+#include <algorithm>
+
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_TooFewActiveAxes = -12807;
+} // namespace
 
 namespace nx::core
 {
@@ -74,7 +83,7 @@ Parameters ComputeShapesFilter::parameters() const
       "Euler angles (in radians) necessary to rotate the sample reference frame to the reference frame of the Feature, where the principal axes of the best-fit ellipsoid are (X, Y, Z)",
       "AxisEulerAngles"));
   params.insert(std::make_unique<DataObjectNameParameter>(k_AspectRatiosArrayName_Key, "Aspect Ratios", "Ratio of semi-axis lengths (b/a and c/a) for best-fit ellipsoid to Feature", "AspectRatios"));
-  params.insert(std::make_unique<DataObjectNameParameter>(k_VolumesArrayName_Key, "Volumes", "The volume of each Feature", "Shape Volumes"));
+  params.insert(std::make_unique<DataObjectNameParameter>(k_VolumesArrayName_Key, "Volumes", "The volume (3D image) or area (2D image) of each Feature", "Shape Volumes"));
 
   return params;
 }
@@ -102,10 +111,19 @@ IFilter::PreflightResult ComputeShapesFilter::preflightImpl(const DataStructure&
   auto pAxisEulerAnglesArrayName = filterArgs.value<std::string>(k_AxisEulerAnglesArrayName_Key);
   auto pAspectRatiosArrayName = filterArgs.value<std::string>(k_AspectRatiosArrayName_Key);
   auto pVolumesArrayName = filterArgs.value<std::string>(k_VolumesArrayName_Key);
-  auto tupleCountResult = ValidateCellTupleCount(dataStructure, filterArgs.value<DataPath>(k_SelectedImageGeometryPath_Key), {pFeatureIdsArrayPath}, -12806);
+  const auto geometryPath = filterArgs.value<DataPath>(k_SelectedImageGeometryPath_Key);
+  auto tupleCountResult = ValidateCellTupleCount(dataStructure, geometryPath, {pFeatureIdsArrayPath}, -12806);
   if(tupleCountResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleCountResult), {})};
+  }
+
+  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geometryPath);
+  if(std::ranges::count(imageGeom.getActiveAxes(), true) < 2)
+  {
+    return MakePreflightErrorResult(k_TooFewActiveAxes, fmt::format("Image Geometry '{}' has dimensions ({}), but this filter needs more than one cell along at least two axes. Select a 3D image or "
+                                                                    "a 2D image that has only one dimension equal to 1.",
+                                                                    geometryPath.toString(), string_utilities::FormatDimensions3D(imageGeom.getDimensions())));
   }
 
   auto featureAttrMatrixPath = pCentroidsArrayPath.getParent();

@@ -1,6 +1,7 @@
 #include "ComputeSurfaceAreaToVolumeScanline.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/NeighborUtilities.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -54,15 +56,15 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
   auto yPoints = static_cast<int64>(dims[1]);
   auto zPoints = static_cast<int64>(dims[2]);
 
-  const float64 voxelVol = static_cast<float64>(spacing[0]) * spacing[1] * spacing[2];
+  // A 3D image uses face areas and cell volume. A 2D image uses edge lengths and cell area, without the flat spacing.
+  const std::array<bool, 3> activeAxes = imageGeom.getActiveAxes();
+  const bool is2DImage = std::ranges::count(activeAxes, true) == 2;
+  const float64 cellMeasure = imageGeom.getCellMeasure();
+  const auto [xBoundaryMeasure, yBoundaryMeasure, zBoundaryMeasure] = ComputeSharedBoundaryMeasures(activeAxes, {spacing[0], spacing[1], spacing[2]});
 
   // Multiple cells contribute to one feature, so accumulation stays local until
   // the cell scan is complete.
-  std::vector<float64> featureSurfaceArea(numFeatures, 0.0);
-
-  const float64 xyFaceArea = static_cast<float64>(spacing[0]) * spacing[1];
-  const float64 yzFaceArea = static_cast<float64>(spacing[1]) * spacing[2];
-  const float64 zxFaceArea = static_cast<float64>(spacing[2]) * spacing[0];
+  std::vector<float64> featureBoundary(numFeatures, 0.0);
 
   const usize sliceSize = static_cast<usize>(yPoints) * static_cast<usize>(xPoints);
 
@@ -111,7 +113,7 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(prevSlice[inSlice] != currentFeatureId)
             {
-              onSurface += xyFaceArea;
+              onSurface += zBoundaryMeasure;
             }
           }
 
@@ -119,7 +121,7 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(nextSlice[inSlice] != currentFeatureId)
             {
-              onSurface += xyFaceArea;
+              onSurface += zBoundaryMeasure;
             }
           }
 
@@ -127,7 +129,7 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(curSlice[inSlice - static_cast<usize>(xPoints)] != currentFeatureId)
             {
-              onSurface += zxFaceArea;
+              onSurface += yBoundaryMeasure;
             }
           }
 
@@ -135,7 +137,7 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(curSlice[inSlice + static_cast<usize>(xPoints)] != currentFeatureId)
             {
-              onSurface += zxFaceArea;
+              onSurface += yBoundaryMeasure;
             }
           }
 
@@ -143,7 +145,7 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(curSlice[inSlice - 1] != currentFeatureId)
             {
-              onSurface += yzFaceArea;
+              onSurface += xBoundaryMeasure;
             }
           }
 
@@ -151,11 +153,11 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
           {
             if(curSlice[inSlice + 1] != currentFeatureId)
             {
-              onSurface += yzFaceArea;
+              onSurface += xBoundaryMeasure;
             }
           }
 
-          featureSurfaceArea[currentFeatureId] += onSurface;
+          featureBoundary[currentFeatureId] += onSurface;
         }
       }
 
@@ -202,8 +204,8 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
     localMetrics[0] = 0.0f;
     for(usize batchIndex = firstFeature; batchIndex < batchSize; batchIndex++)
     {
-      const float64 featureVolume = voxelVol * localNumCells[batchIndex];
-      localMetrics[batchIndex] = static_cast<float32>(featureSurfaceArea[offset + batchIndex] / featureVolume);
+      const float64 featureSize = cellMeasure * localNumCells[batchIndex];
+      localMetrics[batchIndex] = static_cast<float32>(featureBoundary[offset + batchIndex] / featureSize);
     }
     ioResult = surfaceAreaVolumeRatio.copyFromBuffer(offset, nonstd::span<const float32>(localMetrics.data(), batchSize));
     if(ioResult.invalid())
@@ -216,8 +218,10 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
       // Reuse the ratio buffer after its write; no second output buffer is needed.
       for(usize batchIndex = firstFeature; batchIndex < batchSize; batchIndex++)
       {
-        const float64 featureVolume = voxelVol * localNumCells[batchIndex];
-        localMetrics[batchIndex] = static_cast<float32>((thirdRootPi * std::pow((6.0 * featureVolume), 2.0 / 3.0)) / featureSurfaceArea[offset + batchIndex]);
+        const float64 featureSize = cellMeasure * localNumCells[batchIndex];
+        const float64 sphericityValue =
+            is2DImage ? ComputeCircularity(featureSize, featureBoundary[offset + batchIndex]) : (thirdRootPi * std::pow((6.0 * featureSize), 2.0 / 3.0)) / featureBoundary[offset + batchIndex];
+        localMetrics[batchIndex] = static_cast<float32>(sphericityValue);
       }
       ioResult = sphericityPtr->copyFromBuffer(offset, nonstd::span<const float32>(localMetrics.data(), batchSize));
       if(ioResult.invalid())

@@ -223,6 +223,20 @@ Result<> ImageGeom::findElementSizes(bool recalculate)
   return {};
 }
 
+float64 ImageGeom::getCellMeasure() const
+{
+  const std::array<bool, 3> activeAxes = getActiveAxes();
+  float64 measure = 1.0;
+  for(usize axis = 0; axis < activeAxes.size(); axis++)
+  {
+    if(activeAxes[axis])
+    {
+      measure *= static_cast<float64>(m_Spacing[axis]);
+    }
+  }
+  return measure;
+}
+
 Vec3<float64> ImageGeom::getParametricCenter() const
 {
   return {0.5, 0.5, 0.5};
