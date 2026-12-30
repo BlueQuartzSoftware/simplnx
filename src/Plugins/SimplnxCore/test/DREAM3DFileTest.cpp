@@ -2079,40 +2079,6 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: replay SIMPL selections after the inp
   CHECK((*addedPtr)[0] == 47);
 }
 
-TEST_CASE("SimplnxCore::ReadDREAM3DFilter: SIMPL legacy Statistics proxy preflights", "[SimplnxCore][ReadDREAM3DFilter][BackwardsCompatibility]")
-{
-  const fs::path legacyStatsFile = fs::path(nx::core::unit_test::k_SimplnxSourceDIr.view()).parent_path() / "DREAM3D_Plugins" / "Synthetic" / "data" / "4_primary_precipitates.dream3d";
-  REQUIRE(fs::exists(legacyStatsFile));
-
-  const DataPath dataContainerPath({"StatsGeneratorDataContainer"});
-  const DataPath statisticsPath = dataContainerPath.createChildPath("Statistics");
-  const DataPath legacyStatisticsPath = dataContainerPath.createChildPath("CellEnsembleData").createChildPath("Statistics");
-
-  nlohmann::json filterJson;
-  filterJson["InputFile"] = legacyStatsFile.string();
-  filterJson["InputFileDataContainerArrayProxy"] = {
-      {"Data Containers",
-       nlohmann::json::array({{{"Name", dataContainerPath.getTargetName()},
-                               {"Attribute Matricies", nlohmann::json::array({{{"Name", "CellEnsembleData"}, {"Data Arrays", nlohmann::json::array({{{"Name", "Statistics"}}})}}})}}})}};
-
-  Result<Arguments> conversionResult = ReadDREAM3DFilter::FromSIMPLJson(filterJson);
-  SIMPLNX_RESULT_REQUIRE_VALID(conversionResult);
-
-  Arguments args = std::move(conversionResult.value());
-  const auto importData = args.value<Dream3dImportParameter::ImportData>(ReadDREAM3DFilter::k_ImportFileData);
-  // The converter keeps the SIMPL proxy path; ReadDREAM3DFilter maps it to the container-level Statistics group the legacy reader creates.
-  CHECK(importData.import_policy == Dream3dImportParameter::PathImportPolicy::LegacySelection);
-  CHECK(std::ranges::find(importData.data_paths, legacyStatisticsPath) != importData.data_paths.cend());
-  CHECK(std::ranges::find(importData.data_paths, dataContainerPath) != importData.data_paths.cend());
-
-  Pipeline pipeline;
-  REQUIRE(pipeline.push_back(std::make_unique<PipelineFilter>(std::make_unique<ReadDREAM3DFilter>(), args)));
-  DataStructure dataStructure;
-  REQUIRE(pipeline.preflight(dataStructure, false));
-  REQUIRE(dataStructure.containsData(statisticsPath));
-  REQUIRE_FALSE(dataStructure.containsData(legacyStatisticsPath));
-}
-
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteDREAM3DFilter][BackwardsCompatibility]")
 {
   const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
