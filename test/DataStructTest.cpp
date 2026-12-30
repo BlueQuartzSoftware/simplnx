@@ -3648,7 +3648,7 @@ TEST_CASE("simplnx::TupleShape: missing list storage cannot publish a count", "[
   CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
 }
 
-TEST_CASE("simplnx::TupleShape: creation actions reject unresolved output dimensions", "[simplnx][DataStructure][TupleShape]")
+TEST_CASE("simplnx::TupleShape: creation actions preserve unresolved root dimensions", "[simplnx][DataStructure][TupleShape]")
 {
   const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
   const DataPath path({"Pending"});
@@ -3661,11 +3661,15 @@ TEST_CASE("simplnx::TupleShape: creation actions reject unresolved output dimens
   {
     DataStructure data;
     const auto result = actionPtr->apply(data, mode);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors().size() == 1);
-    CHECK(result.errors().front().code == -79012);
-    CHECK(result.errors().front().message.find("Pending") != std::string::npos);
-    CHECK_FALSE(data.containsData(path));
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    if(actionPtr == &matrix)
+    {
+      CHECK_FALSE(data.getDataRefAs<AttributeMatrix>(path).getNumberOfTuples().has_value());
+    }
+    else
+    {
+      CHECK_FALSE(data.getDataRefAs<IArray>(path).getNumberOfTuples().has_value());
+    }
   }
 }
 
