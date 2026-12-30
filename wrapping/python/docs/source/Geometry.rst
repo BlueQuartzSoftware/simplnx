@@ -39,12 +39,9 @@ dimension is considered empty. Thus the general case of a 2D image is represente
 the dimensions array. This handling extends to lower dimensions as well where 2 "1"s in dimension array signifies a 1D (line).
 Algorithms that are dimensional dependent may fork if a 1 is present, think about volume versus surface area.
 
-There exists cases where proper output is use case dependent, and rather than enforce an opinionated solution, we leave it up to
-the user. Image spacing is one such case, specifically images with one or more "empty" dimensions. Since 2D and 3D images share 
-the same image container, we know some users may want "2D" images to have depth, like a piece of paper, and others may want a 
-2D analysis that could not be replicated in a 3D space by ignoring depth. In order to accommodate both cases, we do NOT treat
-the empty dimension's spacing as "empty" for any calculations, thus for a 2D calculation to ignore depth the user must simply 
-set the empty dimension's spacing to "1.0".
+Compute Feature Sizes and Compute Shapes ignore the spacing of an empty dimension: the area of one cell of a 2D image is
+the product of the other two spacings. Other filters can still use the spacing of an empty dimension as a thickness. The
+shared surface area in the example below is one such case.
 
 To illustrate the 2D image handling consider the following example:
 A digital representation of a piece of paper. Say we want each voxel (cell) to be defined in half inches. This makes our length

@@ -5,7 +5,9 @@
 
 #include "simplnx/Common/Array.hpp"
 
+#include <array>
 #include <optional>
+#include <vector>
 
 namespace nx::core
 {
@@ -270,6 +272,21 @@ public:
    * @return Result<>
    */
   Result<> findElementSizes(bool recalculate) override;
+
+  /**
+   * @brief Calculates the measure of every cell as one factor for each axis.
+   *
+   * The measure of a cell is the product of its extents along the active axes: the cell volume for a 3D grid, the cell
+   * area for a 2D grid, and the cell length for a 1D grid. The measure of cell (x, y, z) is
+   * factors[0][x] * factors[1][y] * factors[2][z]. Use findElementSizes() for the 3D cell volume of every grid.
+   *
+   * An active axis has one factor for each of its cells: the cell extent. Its bounds array is read once. The bounds of
+   * an axis with only one cell are ignored, and its single factor is 1.0. With no active axis, the measure is thus 1.0
+   * (the empty product). The function stores nothing on the geometry and does not use the element sizes array.
+   * @return Factors in X, Y, and Z order.
+   * Error -1830, -1831 or -1832 indicates an active X, Y or Z axis with no bounds array. Store read errors also propagate.
+   */
+  Result<std::array<std::vector<float64>, 3>> getCellMeasureFactors() const;
 
   /**
    * @brief Returns the parametric center of a grid cell.

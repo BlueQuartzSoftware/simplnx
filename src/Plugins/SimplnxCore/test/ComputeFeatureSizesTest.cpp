@@ -462,13 +462,15 @@ void ValidateFeatureOutputFixture(const DataStructure& dataStructure, FeatureOut
     CHECK(numElements[2] == 0);
     CHECK(numElements[blockFeatureId] == 1);
     CHECK(numElements[finalFeatureId] == 2);
-    CHECK(volumes[1] == Approx(60.0f));
+    // The cell area is 2*3 = 6. The flat Z spacing of 5 is ignored.
+    CHECK(volumes[1] == Approx(12.0f));
     CHECK(volumes[2] == Approx(0.0f));
-    CHECK(volumes[blockFeatureId] == Approx(30.0f));
-    CHECK(volumes[finalFeatureId] == Approx(60.0f));
-    CHECK(equivalentDiameters[1] == Approx(8.7403879f).epsilon(k_RelativeTolerance));
-    CHECK(equivalentDiameters[blockFeatureId] == Approx(6.1803870f).epsilon(k_RelativeTolerance));
-    CHECK(equivalentDiameters[finalFeatureId] == Approx(8.7403879f).epsilon(k_RelativeTolerance));
+    CHECK(volumes[blockFeatureId] == Approx(6.0f));
+    CHECK(volumes[finalFeatureId] == Approx(12.0f));
+    // 2*sqrt(12/pi) = 3.9088201 and 2*sqrt(6/pi) = 2.7639532.
+    CHECK(equivalentDiameters[1] == Approx(3.9088201f).epsilon(k_RelativeTolerance));
+    CHECK(equivalentDiameters[blockFeatureId] == Approx(2.7639532f).epsilon(k_RelativeTolerance));
+    CHECK(equivalentDiameters[finalFeatureId] == Approx(3.9088201f).epsilon(k_RelativeTolerance));
   }
   else if(geometryKind == FeatureOutputGeometry::Image3D)
   {
@@ -760,6 +762,69 @@ void ValidateRectGridDataStructure(const DataStructure& dataStructure)
   REQUIRE(equivalentDiameters.getValue(2) == Approx(8.7640428f).epsilon(k_RelativeTolerance));
   REQUIRE(equivalentDiameters.getValue(3) == Approx(3.0668866f).epsilon(k_RelativeTolerance));
 }
+
+/**
+ * @brief Creates a RectGridGeom fixture with bounds that start at zero.
+ * @param extents Cell extents along X, Y, and Z.
+ * @param featureIdsValues Feature ID of each cell in raster order.
+ * @param numFeatures Number of feature tuples.
+ * @return The populated DataStructure.
+ */
+DataStructure CreateRectGridFromExtents(const std::array<std::vector<float32>, 3>& extents, const std::vector<int32>& featureIdsValues, usize numFeatures)
+{
+  DataStructure dataStructure;
+  auto* rectGridGeomPtr = RectGridGeom::Create(dataStructure, k_ImageGeomName);
+  REQUIRE(rectGridGeomPtr != nullptr);
+  const SizeVec3Type dims{extents[0].size(), extents[1].size(), extents[2].size()};
+  rectGridGeomPtr->setDimensions(dims);
+
+  const std::array<std::string, 3> boundsNames = {"xBounds", "yBounds", "zBounds"};
+  std::array<Float32ArrayType*, 3> boundsPtrs = {};
+  for(usize axis = 0; axis < 3; axis++)
+  {
+    boundsPtrs[axis] = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, boundsNames[axis], {extents[axis].size() + 1}, {1}, rectGridGeomPtr->getId());
+    REQUIRE(boundsPtrs[axis] != nullptr);
+    float32 bound = 0.0f;
+    boundsPtrs[axis]->setValue(0, bound);
+    for(usize i = 0; i < extents[axis].size(); i++)
+    {
+      bound += extents[axis][i];
+      boundsPtrs[axis]->setValue(i + 1, bound);
+    }
+  }
+  const auto boundsResult = rectGridGeomPtr->setBounds(boundsPtrs[0], boundsPtrs[1], boundsPtrs[2]);
+  SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
+
+  const ShapeType cellShape = {dims[2], dims[1], dims[0]};
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, cellShape, rectGridGeomPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  rectGridGeomPtr->setCellData(*cellDataPtr);
+  auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellShape, {1}, cellDataPtr->getId());
+  REQUIRE(featureIdsPtr != nullptr);
+  REQUIRE(featureIdsPtr->getNumberOfTuples() == featureIdsValues.size());
+  const auto writeResult = featureIdsPtr->getDataStoreRef().copyFromBuffer(0, featureIdsValues);
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  REQUIRE(AttributeMatrix::Create(dataStructure, k_FeatureAMName, {numFeatures}, rectGridGeomPtr->getId()) != nullptr);
+  return dataStructure;
+}
+
+/**
+ * @brief Creates the filter arguments for the generated fixtures.
+ * @param saveElementSizes True to retain the element sizes.
+ * @return The filter arguments.
+ */
+Arguments CreateFeatureSizesArguments(bool saveElementSizes)
+{
+  Arguments args;
+  args.insert(ComputeFeatureSizesFilter::k_GeometryPath_Key, std::make_any<DataPath>(k_ImageGeomPath));
+  args.insert(ComputeFeatureSizesFilter::k_SaveElementSizes_Key, std::make_any<bool>(saveElementSizes));
+  args.insert(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  args.insert(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(k_FeatureAMPath));
+  args.insert(ComputeFeatureSizesFilter::k_VolumesName_Key, std::make_any<std::string>(k_VolumesName));
+  args.insert(ComputeFeatureSizesFilter::k_EquivalentDiametersName_Key, std::make_any<std::string>(k_EquivalentDiametersName));
+  args.insert(ComputeFeatureSizesFilter::k_NumElementsName_Key, std::make_any<std::string>(k_NumElementsName));
+  return args;
+}
 } // namespace
 } // namespace test
 
@@ -996,14 +1061,11 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: Valid: Image 2D", "[SimplnxCore][Co
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-// DREAM3D 6.5.171 calculates two-dimensional area from only the two nonflat spacings.
+// A 2D image has true 2D areas: the product of the two nonflat spacings, as in DREAM3D 6.5.171.
 // Thus, four cells with nonflat spacings 2 and 3 have area 24.
-// The current ImageGeom convention multiplies all three spacings and produces area 120.
-// A flat spacing of 1 hides this difference, so this fixture uses flat spacing 5.
+// A flat spacing of 1 would hide a product of all three spacings, so this fixture uses flat spacing 5.
 // It also rotates the flat axis to prevent an axis-specific implementation from passing.
-// The `[!shouldfail]` tag records this known formula difference.
-// An unexpected pass fails the test and requires review of the selected area contract.
-TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension spacing", "[SimplnxCore][ComputeFeatureSizes][2DFlatSpacing][!shouldfail]")
+TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension spacing", "[SimplnxCore][ComputeFeatureSizes][2DFlatSpacing]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -1016,7 +1078,10 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension
   {
     // All four cells belong to feature 1. The two nonflat spacings are always 2 and 3.
     // Each cell therefore has area 6, and the feature has area 24.
-    // The flat-axis spacing is 5 and does not belong in the legacy area product.
+    // The flat-axis spacing is 5 and does not belong in the area product.
+    // The saved element sizes are always the 3D cell volume 2*3*5 = 30.
+    const bool saveElementSizes = GENERATE(false, true);
+    CAPTURE(saveElementSizes);
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, test::k_ImageGeomName);
     REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
@@ -1033,7 +1098,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension
     ComputeFeatureSizesFilter filter;
     Arguments args;
     args.insert(ComputeFeatureSizesFilter::k_GeometryPath_Key, std::make_any<DataPath>(test::k_ImageGeomPath));
-    args.insert(ComputeFeatureSizesFilter::k_SaveElementSizes_Key, std::make_any<bool>(false));
+    args.insert(ComputeFeatureSizesFilter::k_SaveElementSizes_Key, std::make_any<bool>(saveElementSizes));
     args.insert(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(test::k_FeatureIdsPath));
     args.insert(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(test::k_FeatureAMPath));
     args.insert(ComputeFeatureSizesFilter::k_VolumesName_Key, std::make_any<std::string>(test::k_VolumesName));
@@ -1046,11 +1111,173 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: 2D area excludes the flat-dimension
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
     const auto& areas = dataStructure.getDataRefAs<Float32ArrayType>(test::k_VolumesPath);
-    // The legacy oracle expects 24. The current slab calculation produces 120.
     REQUIRE(areas.getValue(1) == Approx(24.0f));
+    // The equivalent circular diameter is 2*sqrt(24/pi) = 5.5279064.
+    const auto& equivalentDiameters = dataStructure.getDataRefAs<Float32ArrayType>(test::k_EquivalentDiametersPath);
+    REQUIRE(equivalentDiameters.getValue(1) == Approx(5.5279064f).epsilon(test::k_RelativeTolerance));
+    const auto& numElements = dataStructure.getDataRefAs<Int32ArrayType>(test::k_NumElementsPath);
+    REQUIRE(numElements.getValue(1) == 4);
+
+    const auto* elementSizesPtr = imageGeomPtr->getElementSizes();
+    REQUIRE((elementSizesPtr != nullptr) == saveElementSizes);
+    if(saveElementSizes)
+    {
+      REQUIRE(elementSizesPtr->getNumberOfTuples() == 4);
+      for(usize i = 0; i < elementSizesPtr->getNumberOfTuples(); i++)
+      {
+        CAPTURE(i);
+        CHECK(elementSizesPtr->getValue(i) == 30.0f);
+      }
+    }
 
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureSizes: Rectilinear Grid 2D area excludes the flat extent", "[SimplnxCore][ComputeFeatureSizes][2DFlatSpacing]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // The first active axis has cell extents 1, 2 and 4. The second has 3 and 5. The flat axis has extent 7.
+  const std::vector<float32> first = {1.0f, 2.0f, 4.0f};
+  const std::vector<float32> second = {3.0f, 5.0f};
+  const std::vector<float32> flat = {7.0f};
+  const usize flatAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  const bool saveElementSizes = GENERATE(false, true);
+  const bool hasStoredSizes = GENERATE(false, true);
+  CAPTURE(flatAxis, saveElementSizes, hasStoredSizes);
+  const std::array<std::array<std::vector<float32>, 3>, 3> extents = {{{flat, first, second}, {first, flat, second}, {first, second, flat}}};
+
+  // Cell areas in raster order are 1*3, 2*3, 4*3, 1*5, 2*5, 4*5 = 3, 6, 12, 5, 10, 20.
+  // Feature 1 has areas 3 + 12 + 20 = 35. Feature 2 has 6 + 5 + 10 = 21. Feature 3 is empty.
+  DataStructure dataStructure = test::CreateRectGridFromExtents(extents[flatAxis], {1, 2, 1, 2, 2, 1}, 4);
+  auto& rectGridGeom = test::GetRequiredDataRef<RectGridGeom>(dataStructure, test::k_ImageGeomPath);
+  if(hasStoredSizes)
+  {
+    // An element sizes array that existed before the filter must not affect the areas.
+    const auto sizesResult = rectGridGeom.findElementSizes(false);
+    SIMPLNX_RESULT_REQUIRE_VALID(sizesResult);
+    const Float32ArrayType* elementSizesPtr = rectGridGeom.getElementSizes();
+    REQUIRE(elementSizesPtr != nullptr);
+    auto* storedSizesPtr = dataStructure.getDataAs<Float32ArrayType>(elementSizesPtr->getId());
+    REQUIRE(storedSizesPtr != nullptr);
+    storedSizesPtr->fill(999.0f);
+  }
+
+  const ComputeFeatureSizesFilter filter;
+  const auto executeResult = scope.executeFilter(filter, dataStructure, test::CreateFeatureSizesArguments(saveElementSizes));
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  const auto& numElements = test::GetRequiredDataRef<Int32ArrayType>(dataStructure, test::k_NumElementsPath);
+  CHECK(numElements[1] == 3);
+  CHECK(numElements[2] == 3);
+  CHECK(numElements[3] == 0);
+  const auto& areas = test::GetRequiredDataRef<Float32ArrayType>(dataStructure, test::k_VolumesPath);
+  CHECK(areas[1] == 35.0f);
+  CHECK(areas[2] == 21.0f);
+  CHECK(areas[3] == 0.0f);
+  // 2*sqrt(35/pi) = 6.6755812 and 2*sqrt(21/pi) = 5.1708829.
+  const auto& equivalentDiameters = test::GetRequiredDataRef<Float32ArrayType>(dataStructure, test::k_EquivalentDiametersPath);
+  CHECK(equivalentDiameters[1] == Approx(6.6755812f).epsilon(test::k_RelativeTolerance));
+  CHECK(equivalentDiameters[2] == Approx(5.1708829f).epsilon(test::k_RelativeTolerance));
+  CHECK(equivalentDiameters[3] == 0.0f);
+
+  const auto* elementSizesPtr = rectGridGeom.getElementSizes();
+  REQUIRE((elementSizesPtr != nullptr) == (saveElementSizes || hasStoredSizes));
+  if(hasStoredSizes)
+  {
+    CHECK(elementSizesPtr->getValue(0) == 999.0f);
+  }
+  else if(saveElementSizes)
+  {
+    // The saved sizes are the 3D cell volumes: each area times the flat extent 7.
+    constexpr std::array<float32, 6> k_CellVolumes = {21.0f, 42.0f, 84.0f, 35.0f, 70.0f, 140.0f};
+    REQUIRE(elementSizesPtr->getNumberOfTuples() == k_CellVolumes.size());
+    for(usize i = 0; i < k_CellVolumes.size(); i++)
+    {
+      CAPTURE(i);
+      CHECK(elementSizesPtr->getValue(i) == k_CellVolumes[i]);
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureSizes: Rectilinear Grid 2D area across read chunks", "[SimplnxCore][ComputeFeatureSizes]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // The scanline algorithm reads 262144 cells at a time. In this 600 x 500 grid, the second read starts inside a row.
+  // The first active extents repeat 1, 2, 3, 4 and the second repeat 1, 2.
+  constexpr usize k_NumFirst = 600;
+  constexpr usize k_NumSecond = 500;
+  std::vector<float32> first(k_NumFirst);
+  for(usize i = 0; i < k_NumFirst; i++)
+  {
+    first[i] = static_cast<float32>(i % 4 + 1);
+  }
+  std::vector<float32> second(k_NumSecond);
+  for(usize i = 0; i < k_NumSecond; i++)
+  {
+    second[i] = static_cast<float32>(i % 2 + 1);
+  }
+  // Feature 1 has the first 100 columns. Features 2 and 3 have the other columns in the odd and even rows.
+  std::vector<int32> featureIds(k_NumFirst * k_NumSecond);
+  for(usize row = 0; row < k_NumSecond; row++)
+  {
+    for(usize column = 0; column < k_NumFirst; column++)
+    {
+      int32 featureId = 1;
+      if(column >= 100)
+      {
+        featureId = row % 2 == 1 ? 2 : 3;
+      }
+      featureIds[row * k_NumFirst + column] = featureId;
+    }
+  }
+  const std::vector<float32> flat = {7.0f};
+  const usize flatAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  CAPTURE(flatAxis);
+  const std::array<std::array<std::vector<float32>, 3>, 3> extents = {{{flat, first, second}, {first, flat, second}, {first, second, flat}}};
+  DataStructure dataStructure = test::CreateRectGridFromExtents(extents[flatAxis], featureIds, 4);
+
+  const ComputeFeatureSizesFilter filter;
+  const auto executeResult = scope.executeFilter(filter, dataStructure, test::CreateFeatureSizesArguments(false));
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // The first 100 columns are 25*(1+2+3+4) = 250 wide and the other 500 are 1250 wide.
+  // The 250 odd rows are 500 high in total, the 250 even rows 250, and all rows 750.
+  const auto& areas = test::GetRequiredDataRef<Float32ArrayType>(dataStructure, test::k_VolumesPath);
+  CHECK(areas[1] == 187500.0f); // 250*750.
+  CHECK(areas[2] == 625000.0f); // 1250*500.
+  CHECK(areas[3] == 312500.0f); // 1250*250.
+  const auto& numElements = test::GetRequiredDataRef<Int32ArrayType>(dataStructure, test::k_NumElementsPath);
+  CHECK(numElements[1] == 50000);
+  CHECK(numElements[2] == 125000);
+  CHECK(numElements[3] == 125000);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureSizes: Rectilinear Grid needs two active axes", "[SimplnxCore][ComputeFeatureSizes]")
+{
+  const std::vector<float32> active = {1.0f, 2.0f, 4.0f};
+  const std::vector<float32> flat = {7.0f};
+  const usize activeAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  CAPTURE(activeAxis);
+  std::array<std::vector<float32>, 3> extents = {flat, flat, flat};
+  extents[activeAxis] = active;
+  const DataStructure dataStructure = test::CreateRectGridFromExtents(extents, {1, 1, 1}, 2);
+
+  const ComputeFeatureSizesFilter filter;
+  const auto preflightResult = filter.preflight(dataStructure, test::CreateFeatureSizesArguments(false));
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors().size() == 1);
+  const Error& error = preflightResult.output_actions.errors().front();
+  CHECK(error.code == -74770);
+  CHECK(error.message.find("Rectilinear Grid Geometry 'Image'") != std::string::npos);
+  CHECK(error.message.find("Image Geometry") == std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureSizes: Valid: Image 2D with Element Sizes", "[SimplnxCore][ComputeFeatureSizes]")

@@ -38,7 +38,8 @@ struct SIMPLNXCORE_EXPORT ComputeFeatureSizesInputValues
  * @class ComputeFeatureSizes
  * @brief Dispatches ImageGeom and RectGrid feature-size calculation.
  *
- * Each feature receives a voxel count, an area or volume, and an equivalent diameter.
+ * Each feature receives a voxel count, an area or volume, and an equivalent diameter. A grid with exactly
+ * one flat axis (one cell) is 2D: its sizes are areas, and the extent of the flat axis is ignored.
  *
  * Dispatch uses FeatureIdsPath only. Direct execution uses parallel per-element access. Scanline
  * execution uses sequential bulk transfers. Output and RectGrid element-size storage do not select
