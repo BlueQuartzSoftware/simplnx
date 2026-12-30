@@ -451,3 +451,19 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Face Label range", "[
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors()[0].code == -5351);
 }
+
+TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeomFilter: Zero faces", "[OrientationAnalysis][ComputeShapesTriangleGeomFilter]")
+{
+  auto ds = MeshData({}, PointType::Zero());
+  ComputeShapesTriangleGeomFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(DataPath({"Triangles"})));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_FaceLabelsArrayPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Face Data", "Face Labels"})));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Feature Data"})));
+  args.insertOrAssign(ComputeShapesTriangleGeomFilter::k_CentroidsArrayPath_Key, std::make_any<DataPath>(DataPath({"Triangles", "Feature Data", "Centroids"})));
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -12905);
+}

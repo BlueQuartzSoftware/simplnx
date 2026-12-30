@@ -818,3 +818,25 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
     }
   }
 }
+
+TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter: Empty split dimension", "[SimplnxCore][SplitDataArrayByTupleFilter]")
+{
+  const auto container = GENERATE(SplitDataArrayByTuple::OutputContainer::NewAttrMatrix, SplitDataArrayByTuple::OutputContainer::ExistingAttrMatrix);
+  CAPTURE(container);
+  SplitDataArrayByTupleFilter filter;
+  Arguments args;
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(k_InputArrayPath));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer, std::make_any<ChoicesParameter::ValueType>(static_cast<ChoicesParameter::ValueType>(container)));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_NewAttributeMatrixPath, std::make_any<DataPath>(DataPath({k_NewAMName})));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_ExistingAttributeMatrixPath, std::make_any<DataPath>(DataPath({k_ExistingAMName})));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_AttrMatrixTupleShape_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{1}}));
+
+  auto ds = CreateDataStructure<uint8>({0}, {1});
+  AttributeMatrix::Create(ds, k_ExistingAMName, TupleShapeType({1}));
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  CHECK(preflight.output_actions.errors().front().code == -65410);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -65410);
+}

@@ -1222,3 +1222,46 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Execute - Feature AM
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Empty feature ids", "[SimplnxCore][ComputeFeatureBoundsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  ForceOocAlgorithmGuard pathGuard(scenario == unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  DataStructure dataStructure;
+
+  const std::string kGeomName = "TriangleGeom";
+  const DataPath kGeomPath({kGeomName});
+  const std::string kFeatureAmName = "Feature Data";
+  const DataPath kFeatureAmPath = kGeomPath.createChildPath(kFeatureAmName);
+
+  auto* geomPtr = TriangleGeom::Create(dataStructure, kGeomName);
+  auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {6}, {3}, geomPtr->getId());
+  geomPtr->setVertices(*vertexArrayPtr);
+
+  auto* facesArrayPtr = IGeometry::MeshIndexArrayType::CreateWithStore<DataStore<IGeometry::MeshIndexType>>(dataStructure, "faces", {0}, {3}, geomPtr->getId());
+  geomPtr->setFaceList(*facesArrayPtr);
+
+  const std::string kFaceAmName = "Face Data";
+  const DataPath kFaceAmPath = kGeomPath.createChildPath(kFaceAmName);
+  auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, TupleShapeType({0}), geomPtr->getId());
+  geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
+
+  REQUIRE(Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {0}, {1}, faceAttributeMatrixPtr->getId()) != nullptr);
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, TupleShapeType({3}), geomPtr->getId());
+  ComputeFeatureBoundsFilter filter;
+  Arguments args;
+
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_OutputType_Key, std::make_any<ChoicesParameter::ValueType>(to_underlying(ComputeFeatureBounds::OutputDataType::Split)));
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_SelectedGeometryPath_Key, std::make_any<DataPath>(kGeomPath));
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(kFaceAmPath.createChildPath("feature_ids")));
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_FeatureAMPath_Key, std::make_any<DataPath>(kFeatureAmPath));
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_MinArrayName_Key, std::make_any<std::string>("min"));
+  args.insertOrAssign(ComputeFeatureBoundsFilter::k_MaxArrayName_Key, std::make_any<std::string>("max"));
+
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -89475);
+}

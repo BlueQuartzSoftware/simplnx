@@ -31,6 +31,8 @@ To add filters to an existing Python plugin:
 3. Enter the `Filter Names` to add, separated by commas.
 4. Execute the filter. It will update the existing plugin with the new filters.
 
+The filter returns an error if the existing `__init__.py` or `Plugin.py` file is empty or cannot be read. It does not change the plugin in that case.
+
 #### Manual Plugin Creation
 
 If your plugin was not generated using the provided filter but was instead created manually, you may need to perform additional steps to ensure proper integration:

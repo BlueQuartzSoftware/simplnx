@@ -20,6 +20,8 @@ Enter **Sampling Spacing** in the input geometry's length unit. For example, on 
 
 Select an **Input Edge Geometry**, such as the output of [Slice Triangle Geometry](SliceTriangleGeometryFilter.md) or [Create AM Scan Paths](CreateAMScanPathsFilter.md).
 
+The filter returns an error if the **Input Edge Geometry** has no edges to sample.
+
 ### Valid Parameter Values
 
 **Sampling Spacing** must be finite and greater than zero.

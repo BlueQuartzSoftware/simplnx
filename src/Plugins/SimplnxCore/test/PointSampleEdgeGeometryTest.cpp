@@ -426,3 +426,19 @@ TEST_CASE("SimplnxCore::PointSampleEdgeGeometryFilter: Sample size arithmetic", 
     SIMPLNX_RESULT_REQUIRE_VALID(size);
   }
 }
+
+TEST_CASE("SimplnxCore::PointSampleEdgeGeometryFilter: Empty edges", "[SimplnxCore][PointSampleEdgeGeometryFilter]")
+{
+  DataStructure ds;
+  auto created = CreateEdgeGeometryActionType(DataPath({"Edges"}), 0, 0, "Vertex Data", "Edge Data", "Vertices", "Edges").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  PointSampleEdgeGeometryFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(PointSampleEdgeGeometryFilter::k_ScanVectorGeometryPath_Key, DataPath({"Edges"}));
+  args.insertOrAssign(PointSampleEdgeGeometryFilter::k_CalculateCumulativeSampleDistance_Key, false);
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -86224);
+}

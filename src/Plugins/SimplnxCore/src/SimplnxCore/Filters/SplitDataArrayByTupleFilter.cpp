@@ -267,6 +267,11 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
                                        ValuesToString(tupleShape), inputArrayPath.toString(), ValuesToString(inputArrayTupleShape), splitDimension, result.errors()[0].message));
   }
   usize numOfAttrMatrixSplitArrays = result.value();
+  if(numOfAttrMatrixSplitArrays == 0)
+  {
+    return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::EmptySplitDimension),
+                           fmt::format("Input array '{}' has extent 0 on split dimension {}. Check the input shape and split dimension.", inputArrayPath.toString(), splitDimension));
+  }
 
   arrayPaths.reserve(numOfAttrMatrixSplitArrays);
   tupleShapes.reserve(numOfAttrMatrixSplitArrays);

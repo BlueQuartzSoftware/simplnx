@@ -38,6 +38,8 @@ This filter handles Image Geometries of all dimensions (0D/1D/2D/3D). Thus, it i
 
 **Cell Feature Ids** must have one tuple per cell of the selected geometry. It can be in any Attribute Matrix.
 
+The filter returns an error if **Cell Feature Ids** has no tuples.
+
 ## Algorithm
 
 This filter has two algorithm implementations that are automatically selected at runtime based on how the input data is stored. The user does not need to choose between them.

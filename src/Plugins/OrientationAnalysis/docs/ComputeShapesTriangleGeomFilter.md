@@ -31,6 +31,8 @@ The moment integration treats each feature surface as an enclosed region. Holes,
 - **Triangle Geometry** with **Face Labels** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md).
 - **Feature Centroids** -- produced by [Compute Feature Centroids](../SimplnxCore/ComputeFeatureCentroidsFilter.md), typically on the voxelized feature data before meshing.
 
+The filter returns an error if the **Face Labels** array of the **Triangle Geometry** has no tuples.
+
 ## Algorithm
 
 1. Construct a signed tetrahedron from each feature boundary triangle and the supplied feature centroid. Use the face label side to select the triangle orientation without changing the mesh winding.

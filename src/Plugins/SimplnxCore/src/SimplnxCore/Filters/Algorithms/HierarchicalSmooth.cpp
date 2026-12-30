@@ -830,6 +830,12 @@ Result<> HierarchicalSmooth::operator()()
 {
   // Get the triangle geometry
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_data_path);
+  if(triangleGeom.getNumberOfFaces() == 0)
+  {
+    constexpr int32 k_EmptyTriangleGeometry = -19461;
+    return MakeErrorResult(k_EmptyTriangleGeometry,
+                           fmt::format("Triangle Geometry '{}' has 0 faces. Check the filter that creates this geometry.", m_InputValues->triangle_geometry_data_path.toString()));
+  }
 
   // Get data arrays
   const auto& nodeTypeArray = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->node_type_array_path);

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <catch2/catch.hpp>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 #include "SimplnxCore/Filters/CreatePythonSkeletonFilter.hpp"
@@ -372,4 +373,38 @@ TEST_CASE("SimplnxCore::CreatePythonSkeletonFilter: Preserves template tokens in
   const auto text = GeneratePythonPlugin("LabChecks", "Lab #PLUGIN_DESCRIPTION# #PLUGIN_FILTER_LIST# #PLUGIN_IMPORT_CODE#", "Description", {"CheckFeatureTable"});
   CHECK(text.find("    return 'Lab #PLUGIN_DESCRIPTION# #PLUGIN_FILTER_LIST# #PLUGIN_IMPORT_CODE#'") != std::string::npos);
   CHECK(text.find("from .CheckFeatureTable import CheckFeatureTable\n") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::CreatePythonSkeletonFilter: Empty existing plugin file", "[SimplnxCore][CreatePythonSkeletonFilter]")
+{
+  DataStructure ds;
+  CreatePythonSkeletonFilter filter;
+  const ScopedOutputDirectory outputDir("EmptyPluginFiles");
+  const auto plugin = outputDir.path() / "Sample";
+  const auto source = plugin / "src" / "Sample";
+  fs::create_directories(source);
+  const bool emptyInit = GENERATE(true, false);
+  std::ofstream(source / "__init__.py") << (emptyInit ? "" : "def get_plugin():");
+  std::ofstream(source / "Plugin.py") << (emptyInit ? "import simplnx as nx" : "");
+  auto snapshot = [&plugin]() {
+    std::map<fs::path, std::string> files;
+    for(const auto& entry : fs::recursive_directory_iterator(plugin))
+    {
+      if(entry.is_regular_file())
+      {
+        std::ifstream stream(entry.path(), std::ios::binary);
+        files[entry.path()] = std::string(std::istreambuf_iterator<char>(stream), {});
+      }
+    }
+    return files;
+  };
+  const auto before = snapshot();
+  Arguments args;
+  args.insertOrAssign(CreatePythonSkeletonFilter::k_UseExistingPlugin_Key, true);
+  args.insertOrAssign(CreatePythonSkeletonFilter::k_PluginInputDirectory_Key, plugin);
+  args.insertOrAssign(CreatePythonSkeletonFilter::k_PluginFilterNames, std::string("NewFilter"));
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -105151);
+  CHECK(snapshot() == before);
 }

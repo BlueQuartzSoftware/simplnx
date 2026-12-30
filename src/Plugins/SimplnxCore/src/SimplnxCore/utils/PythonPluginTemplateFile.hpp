@@ -248,15 +248,28 @@ inline Result<> AtomicallyWriteFile(const std::string& content, const std::files
 }
 
 /**
- *
- * @param outputPath
- * @param filterName
- * @param humanName
- * @param uuidString
- * @return
+ * @brief Writes a Python filter skeleton and its documentation stub.
+ * @param outputPath Directory for the filter module.
+ * @param filterName Python class and module name.
+ * @param humanName Display name of the filter.
+ * @param updatePluginFiles Whether to register the filter in the existing plugin.
+ * @return Result of writing the files and registering the filter when requested.
  */
 inline Result<> WritePythonFilterToPlugin(const std::filesystem::path& outputPath, const std::string& filterName, const std::string& humanName, bool updatePluginFiles)
 {
+  if(updatePluginFiles)
+  {
+    for(const auto* fileNamePtr : {"__init__.py", "Plugin.py"})
+    {
+      const auto path = outputPath / fileNamePtr;
+      if(fs::exists(path) && std::ifstream(path).peek() == std::ifstream::traits_type::eof())
+      {
+        constexpr int32 k_EmptyPluginFile = -105151;
+        return MakeErrorResult(k_EmptyPluginFile, fmt::format("Plugin file '{}' is empty or cannot be read. Restore the file or select another plugin folder.", path.string()));
+      }
+    }
+  }
+
   Result<> result;
 
   // **************************************************************************

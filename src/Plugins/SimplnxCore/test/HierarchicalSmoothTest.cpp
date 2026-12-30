@@ -861,3 +861,16 @@ TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: stop when bisection cannot adv
   CHECK(vertices[3] == Approx(k_Scale).margin(1.0e-6));
   CHECK(vertices[7] == Approx(2.0 * k_Scale).margin(1.0e-6));
 }
+
+TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Empty mesh", "[SimplnxCore][HierarchicalSmoothFilter]")
+{
+  DataStructure ds;
+  const auto paths = BuildInlineMesh(ds, {}, {}, {});
+  HierarchicalSmoothFilter filter;
+  auto args = MakeSmoothArguments(paths, 1);
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -19461);
+}
