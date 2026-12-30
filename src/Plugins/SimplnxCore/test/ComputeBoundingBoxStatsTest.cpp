@@ -13,9 +13,13 @@
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
+#include <numbers>
+#include <vector>
 
 using namespace nx::core;
 using namespace nx::core::constants;
@@ -1173,6 +1177,240 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Geometry cell tuple count
   {
     unit_test::RequireCellTupleCountError(result.output_actions, -59204, inputPath, tuples, "'Image' has 12 cells");
   }
+}
+
+namespace
+{
+template <typename T>
+void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, float32 sum, float32 mean, float32 deviation, unit_test::AlgorithmTestScope* scope)
+{
+  DataStructure data;
+  const ShapeType shape = {1, 1, values.size()};
+  auto* geomPtr = ImageGeom::Create(data, k_GeomName);
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions({values.size(), 1, 1});
+  auto* cellsPtr = AttributeMatrix::Create(data, k_CellAMName, shape, geomPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geomPtr->setCellData(*cellsPtr);
+  auto* featuresPtr = AttributeMatrix::Create(data, k_FeatureAMName, {1}, geomPtr->getId());
+  REQUIRE(featuresPtr != nullptr);
+  auto input = data_store_utilities::CreateDataStore<T>(data, k_InputArrayPath, shape, {1});
+  auto bounds = data_store_utilities::CreateDataStore<float32>(data, k_UnifiedBoundsPath, {1}, {6});
+  auto* inputPtr = DataArray<T>::Create(data, k_InputArrayName, input, cellsPtr->getId());
+  auto* boundsPtr = Float32ArrayType::Create(data, k_UnifiedBoundsName, bounds, featuresPtr->getId());
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(boundsPtr != nullptr);
+  const auto writeInput = input->copyFromBuffer(0, nonstd::span<const T>(values));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeInput);
+  const std::array<float32, 6> box = {0, 0, 0, static_cast<float32>(values.size()), 1, 1};
+  const auto writeBounds = bounds->copyFromBuffer(0, nonstd::span<const float32>(box));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeBounds);
+
+  ComputeBoundingBoxStatsFilter filter;
+  if(scope == nullptr)
+  {
+    unit_test::RequireDiskBackedStore(*inputPtr);
+    unit_test::RequireDiskBackedStore(*boundsPtr);
+  }
+  const auto result = scope == nullptr ? filter.execute(data, args) : scope->executeFilter(filter, data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CHECK(result.result.warnings().empty());
+  const auto checkOutput = [&](StringLiteralType name, float32 expected) {
+    CAPTURE(name.str());
+    const auto& output = unit_test::GetRequiredData<Float32ArrayType>(data, k_FeatureAMPath.createChildPath(name));
+    REQUIRE(output.getNumberOfTuples() == 1);
+    REQUIRE(output.getNumberOfComponents() == 1);
+    if(scope == nullptr)
+    {
+      unit_test::RequireDiskBackedStore(output);
+    }
+    if(std::isnan(expected))
+    {
+      CHECK(std::isnan(output[0]));
+    }
+    else
+    {
+      CHECK(output[0] == expected);
+    }
+  };
+  if(args.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateSummation_Key))
+  {
+    checkOutput(k_Sum, sum);
+  }
+  if(args.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateMean_Key))
+  {
+    checkOutput(k_Mean, mean);
+  }
+  checkOutput(k_StdDev, deviation);
+}
+
+template <typename T>
+void CheckUnsignedDeviation(const Arguments& args, unit_test::AlgorithmTestScope* scope)
+{
+  CAPTURE(sizeof(T));
+  // The sum exceeds 2^53, but the exact mean is representable in Float64 for both input types.
+  constexpr usize k_Count = usize{1} << 22;
+  constexpr usize k_Stride = 4096;
+  constexpr uint32 k_High = std::numeric_limits<uint32>::max();
+  std::vector<T> values(k_Count, k_High);
+  for(usize i = 0; i < k_Count; i += k_Stride)
+  {
+    --values[i];
+  }
+
+  // A fraction p of the cells are one below the rest, so the population variance is p(1 - p).
+  constexpr float64 k_Fraction = 1.0 / k_Stride;
+  constexpr float64 k_MeanValue = k_High - k_Fraction;
+  CheckBoxStatistics<T>(values, args, static_cast<float32>(k_MeanValue * k_Count), static_cast<float32>(k_MeanValue), static_cast<float32>(std::sqrt(k_Fraction * (1.0 - k_Fraction))), scope);
+}
+
+void CheckInt64Cancellation(const Arguments& args, unit_test::AlgorithmTestScope* scope)
+{
+  // Four cells of magnitude 2^52 dominate the Float32 deviation. The middle unit must survive cancellation.
+  constexpr int64 k_Value = int64{1} << 52;
+  CheckBoxStatistics<int64>({k_Value, k_Value, 1, -k_Value, -k_Value, 0, 0, 0}, args, 1, 0.125F, static_cast<float32>(k_Value / std::numbers::sqrt2), scope);
+
+  // The partial sums reach each Int64 limit exactly. Converting the cells separately loses the unit.
+  constexpr int64 k_Int64Max = std::numeric_limits<int64>::max();
+  constexpr int64 k_Int64Min = std::numeric_limits<int64>::min();
+  const auto deviation = static_cast<float32>(0x1p63 * std::sqrt(2.0 / 3.0));
+  CheckBoxStatistics<int64>({k_Int64Max - 1, 1, -k_Int64Max}, args, 0, 0, deviation, scope);
+  CheckBoxStatistics<int64>({k_Int64Min + 2, -2, k_Int64Max}, args, -1, -1.0F / 3, deviation, scope);
+
+  // The second addition exceeds the upper or lower limit. Keep the subtotal and count every later term once.
+  CheckBoxStatistics<int64>({k_Int64Max, 1, k_Int64Min, 3}, args, 3, 0.75F, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  // A small subtotal has a zero high part. Keep its remainder when the next large cell triggers fallback.
+  CheckBoxStatistics<int64>({1, k_Int64Max, k_Int64Min, 3}, args, 3, 0.75F, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  CheckBoxStatistics<int64>({k_Int64Min, -1, k_Int64Max, 2}, args, 0, 0, static_cast<float32>(0x1p63 / std::numbers::sqrt2), scope);
+  // The running sum first exceeds Int64 on the fourth cell. Include both the small prefix and the triggering cell.
+  CheckBoxStatistics<int64>({1, 2, k_Int64Max - 3, 2, k_Int64Min}, args, 1, 0.2F, static_cast<float32>(0x1p63 * std::sqrt(2.0 / 5.0)), scope);
+  // The second group needs compensation after the first three cells force fallback and cancel.
+  const auto fallbackDeviation = static_cast<float32>(std::sqrt((2.0 * 0x1p126 + 4.0 * 0x1p104) / 8.0));
+  CheckBoxStatistics<int64>({k_Int64Max, 1, k_Int64Min, k_Value, k_Value, 1, -k_Value, -k_Value}, args, 1, 0.125F, fallbackDeviation, scope);
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation precision", "[SimplnxCore][ComputeBoundingBoxStatsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  Arguments args;
+  k_FillBaseArgs(args);
+  SECTION("Integer sums exceed the input range with and without frequency statistics")
+  {
+    const auto selection = GENERATE(0, 1, 2);
+    CAPTURE(selection);
+    if(selection == 1)
+    {
+      k_FillAllExceptModeArgs(args);
+    }
+    if(selection == 2)
+    {
+      k_FillAllArgs(args);
+    }
+    CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, &scope);
+  }
+  SECTION("Wide integers do not wrap near the unsigned limit")
+  {
+    constexpr uint64 k_High = uint64{1} << 63;
+    CheckBoxStatistics<uint64>({k_High, k_High}, args, 0x1p64F, 0x1p63F, 0, &scope);
+  }
+  SECTION("Unsigned sums above 2^53 preserve small deviations")
+  {
+    CheckUnsignedDeviation<uint32>(args, &scope);
+    CheckUnsignedDeviation<uint64>(args, &scope);
+  }
+  SECTION("Int64 cancellation preserves small terms at and beyond the integer limits")
+  {
+    CheckInt64Cancellation(args, &scope);
+  }
+  SECTION("Int64 totals outside the signed range do not wrap")
+  {
+    constexpr int64 k_Int64Min = std::numeric_limits<int64>::min();
+    constexpr int64 k_Int64Max = std::numeric_limits<int64>::max();
+    CheckBoxStatistics<int64>({k_Int64Max, k_Int64Max}, args, 0x1p64F, 0x1p63F, 0, &scope);
+    CheckBoxStatistics<int64>({k_Int64Min, k_Int64Min}, args, -0x1p64F, -0x1p63F, 0, &scope);
+  }
+  SECTION("Int32 cancellation preserves a unit after a partial sum above 2^53")
+  {
+    constexpr usize k_Half = (usize{1} << 22) + 1;
+    constexpr int32 k_Value = std::numeric_limits<int32>::max() - 1;
+    std::vector<int32> values(2 * k_Half + 1, -k_Value);
+    std::fill_n(values.begin(), k_Half, k_Value);
+    values[k_Half] = 1;
+    // The positive and negative groups cancel. The middle cell contributes one to the sum and sum of squares.
+    const auto count = static_cast<float64>(values.size());
+    const float64 mean = 1.0 / count;
+    const float64 meanSquare = (2.0 * k_Half * k_Value * k_Value + 1.0) / count;
+    CheckBoxStatistics<int32>(values, args, 1, static_cast<float32>(mean), static_cast<float32>(std::sqrt(meanSquare - mean * mean)), &scope);
+  }
+  SECTION("A rounded mean does not create variation in a uniform box")
+  {
+    // Three identical cells sum to 2^53 + 1, which rounds down in Float64.
+    constexpr int64 k_Value = 3002399751580331LL;
+    CheckBoxStatistics<int64>({k_Value, k_Value, k_Value}, args, 0x1p53F, static_cast<float32>(k_Value), 0, &scope);
+    CheckBoxStatistics<float64>({0.1, 0.1, 0.1}, args, 0.3F, 0.1F, 0, &scope);
+  }
+  SECTION("A uniform Float32 field has zero population deviation")
+  {
+    CheckBoxStatistics<float32>(std::vector<float32>(65537, 0.1F), args, static_cast<float32>(65537.0 * 0.1F), 0.1F, 0, &scope);
+  }
+  SECTION("Standard deviation uses the Float64 mean without sum, mean or extrema outputs")
+  {
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMin_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMax_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMean_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateSummation_Key, false);
+    CheckBoxStatistics<int32>({2000000000, 2000000001}, args, 0, 0, 0.5F, &scope);
+    CheckBoxStatistics<int16>({-3, -3, -3}, args, 0, 0, 0, &scope);
+    CheckBoxStatistics<int16>({-3, -3, 0}, args, 0, 0, std::numbers::sqrt2_v<float32>, &scope);
+  }
+  SECTION("Equal finite extrema do not hide a nonfinite sample")
+  {
+    constexpr auto k_NaN = std::numeric_limits<float32>::quiet_NaN();
+    CheckBoxStatistics<float64>({2, k_NaN, 2}, args, k_NaN, k_NaN, k_NaN, &scope);
+    constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
+    CheckBoxStatistics<float32>({k_Inf, k_Inf}, args, k_Inf, k_Inf, k_NaN, &scope);
+  }
+  SECTION("Cancellation retains the small middle term")
+  {
+    k_FillAllExceptModeArgs(args);
+    CheckBoxStatistics<float64>({1.0e16, 1.0, -1.0e16}, args, 1, 1.0F / 3, static_cast<float32>(1.0e16 * std::sqrt(2.0 / 3.0)), &scope);
+  }
+  SECTION("Only the overflowing Float32 sum becomes infinite")
+  {
+    const float32 value = GENERATE(2.0e38F, -2.0e38F);
+    CheckBoxStatistics<float32>({value, value}, args, std::copysign(std::numeric_limits<float32>::infinity(), value), value, 0, &scope);
+  }
+  SECTION("Squaring large finite differences does not overflow Float32 intermediates")
+  {
+    CheckBoxStatistics<float32>({-2.0e38F, 2.0e38F}, args, 0, 0, 2.0e38F, &scope);
+  }
+  SECTION("A nonfinite term does not turn a one-sided infinity into a NaN sum")
+  {
+    constexpr auto k_Inf = std::numeric_limits<float64>::infinity();
+    CheckBoxStatistics<float64>({1, k_Inf, 2}, args, std::numeric_limits<float32>::infinity(), std::numeric_limits<float32>::infinity(), std::numeric_limits<float32>::quiet_NaN(), &scope);
+    constexpr auto k_NaN = std::numeric_limits<float32>::quiet_NaN();
+    CheckBoxStatistics<float32>({1, k_NaN, 2}, args, k_NaN, k_NaN, k_NaN, &scope);
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation on disk-backed arrays", "[SimplnxCore][ComputeBoundingBoxStatsFilter][.OocStoreContract]")
+{
+  REQUIRE(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"));
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  Arguments args;
+  k_FillBaseArgs(args);
+  CheckBoxStatistics<float64>({1.0e16, 1.0, -1.0e16}, args, 1, 1.0F / 3, static_cast<float32>(1.0e16 * std::sqrt(2.0 / 3.0)), nullptr);
+  CheckBoxStatistics<uint16>({0, 0, 3}, args, 3, 1, std::numbers::sqrt2_v<float32>, nullptr);
+  CheckBoxStatistics<float32>({0.1F, 0.1F}, args, 0.2F, 0.1F, 0, nullptr);
+  CheckInt64Cancellation(args, nullptr);
+  CheckUnsignedDeviation<uint32>(args, nullptr);
+  CheckUnsignedDeviation<uint64>(args, nullptr);
+  CheckBoxStatistics<float64>({0.1, 0.1, 0.1}, args, 0.3F, 0.1F, 0, nullptr);
+  k_FillAllArgs(args);
+  CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, nullptr);
 }
 
 TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median ranks", "[SimplnxCore][ComputeBoundingBoxStatsFilter]")
