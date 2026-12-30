@@ -6,9 +6,13 @@ IO (Output)
 
 ## Description
 
-This filter writes a minimal `.dream3d` file for the DREAM3D import functions in DAMASK 3.x and 4.x. The file contains one selected **Image Geometry** and only the arrays required for the selected material representation. The filter gives every exported object the fixed name DAMASK expects so DAMASK scripts do not depend on the names used in the source pipeline.
+This filter writes a minimal `.dream3d` file for the DREAM3D import functions in DAMASK 3.1.0 or later. The file contains one selected **Image Geometry** and only the arrays required for the selected material representation. The filter gives every exported object the fixed name DAMASK expects so DAMASK scripts do not depend on the names used in the source pipeline.
 
 The filter does not create DAMASK `.vti` or `material.yaml` files. DAMASK remains responsible for that conversion through `damask.GeomGrid.load_DREAM3D` and `damask.ConfigMaterial.load_DREAM3D`.
+
+### Required DAMASK Version
+
+The output uses the DREAM3D-NX file layout (file version 8.0), which DAMASK reads from version 3.1.0 on. DAMASK 3.0.2 and earlier read only the DREAM3D 6.5 layout (file version 7.0) and stop with the message `could not determine base group in file`. Upgrade DAMASK if this message appears.
 
 ### Pointwise Representation
 
