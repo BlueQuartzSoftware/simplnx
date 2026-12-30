@@ -27,26 +27,6 @@ using namespace nx::core;
 
 namespace
 {
-DataStructure CreateDataStructure()
-{
-  DataStructure dataStructure;
-
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
-  imageGeomPtr->setDimensions({4, 4, 1});
-
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {16}, imageGeomPtr->getId());
-  unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {16}, {3}, cellAMPtr->getId());
-  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {16}, {1}, cellAMPtr->getId());
-  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {16}, {1}, cellAMPtr->getId());
-
-  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeomPtr->getId());
-  auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAMPtr->getId());
-  (*crystalStructuresPtr)[0] = 999;
-  (*crystalStructuresPtr)[1] = 1;
-
-  return dataStructure;
-}
-
 // Builds an 8x8x1 single-slice ImageGeom. When splitFeatures is true the left half (x < 4) is
 // feature 1 with Euler {0,0,0} and the right half (x >= 4) is feature 2 with Euler {45deg,0,0}
 // (a 45 degree rotation about the sample Z axis). When false every cell is a single feature with
@@ -142,7 +122,7 @@ DataStructure CreateSigma3TwinDataStructure()
   return dataStructure;
 }
 
-// Fills the given Arguments with the standard set of paths for the bicrystal DataStructure.
+// Returns arguments with the standard set of paths for the bicrystal DataStructure.
 Arguments CreateBicrystalArgs(float32 halfwidth, int32 numCurvePoints)
 {
   DataPath imageGeomPath({"ImageGeom"});
@@ -164,50 +144,8 @@ Arguments CreateBicrystalArgs(float32 halfwidth, int32 numCurvePoints)
 }
 } // namespace
 
-TEST_CASE("OrientationAnalysis::ComputeMDF: Preflight", "[OrientationAnalysis][ComputeMDF]")
-{
-  unit_test::LoadPlugins();
-
-  DataStructure dataStructure = CreateDataStructure();
-
-  DataPath imageGeomPath({"ImageGeom"});
-  DataPath eulerAnglesPath = imageGeomPath.createChildPath("Cell Data").createChildPath("EulerAngles");
-  DataPath phasesPath = imageGeomPath.createChildPath("Cell Data").createChildPath("Phases");
-  DataPath featureIdsPath = imageGeomPath.createChildPath("Cell Data").createChildPath("FeatureIds");
-  DataPath crystalStructuresPath = imageGeomPath.createChildPath("Cell Ensemble Data").createChildPath("CrystalStructures");
-  DataPath outputGroupPath({"MDF Data"});
-
-  ComputeMDFFilter filter;
-  Arguments args;
-
-  args.insertOrAssign(ComputeMDFFilter::k_ImageGeometryPath_Key, std::make_any<GeometrySelectionParameter::ValueType>(imageGeomPath));
-  args.insertOrAssign(ComputeMDFFilter::k_CellEulerAnglesArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(eulerAnglesPath));
-  args.insertOrAssign(ComputeMDFFilter::k_CellPhasesArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(phasesPath));
-  args.insertOrAssign(ComputeMDFFilter::k_FeatureIdsArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(featureIdsPath));
-  args.insertOrAssign(ComputeMDFFilter::k_CrystalStructuresArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(crystalStructuresPath));
-  args.insertOrAssign(ComputeMDFFilter::k_Halfwidth_Key, std::make_any<Float32ParameterType::ValueType>(5.0f));
-  args.insertOrAssign(ComputeMDFFilter::k_NumCurvePoints_Key, std::make_any<Int32ParameterType::ValueType>(13));
-  args.insertOrAssign(ComputeMDFFilter::k_UseAreaWeights_Key, std::make_any<BoolParameter::ValueType>(false));
-  args.insertOrAssign(ComputeMDFFilter::k_OutputGroupPath_Key, std::make_any<DataGroupCreationParameter::ValueType>(outputGroupPath));
-
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("MDF")));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("Angle Distribution").createChildPath("Angles")));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("Angle Distribution").createChildPath("MDF Density")));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("Angle Distribution").createChildPath("Random Density")));
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
-}
-
 TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnalysis][ComputeMDF]")
 {
-  unit_test::LoadPlugins();
-
   DataStructure dataStructure = CreateBicrystalDataStructure(true);
 
   ComputeMDFFilter filter;
@@ -306,8 +244,6 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
 // the angle curve peaks near 60, clearly distinct from the ~45 degree random-reference peak.
 TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[OrientationAnalysis][ComputeMDF]")
 {
-  unit_test::LoadPlugins();
-
   DataStructure dataStructure = CreateSigma3TwinDataStructure();
 
   ComputeMDFFilter filter;
@@ -377,28 +313,15 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-// Regression test for the crystal-structure guard seam: LaueOps::GetAllOrientationOps() returns
-// 12 entries, but only indices 0..10 correspond to named CrystalStructure Laue classes
-// (ebsdlib::CrystalStructure::Trigonal_High == 10); index 11 is a duplicate OrthoRhombicOps entry
-// with no corresponding CrystalStructure enumerator. The original guard `structure >=
-// orientationOps.size()` let a CrystalStructures value of 11 through, so ComputeMDF::operator()
-// would build a MisorientationKDE for it and MisorientationKDE::computeAngleCurve would call
-// random_angle_distribution::MaxMisorientationAngle(11), which hits `default: throw
-// std::invalid_argument` and escapes executeImpl uncaught. This test asserts that both an
-// out-of-range sentinel (999) and the index-11 seam value are rejected with a clean Result error
-// instead of a thrown exception.
 TEST_CASE("OrientationAnalysis::ComputeMDF: unsupported crystal structure returns clean error, not a throw", "[OrientationAnalysis][ComputeMDF]")
 {
-  unit_test::LoadPlugins();
-
-  DataStructure dataStructure = CreateDataStructure();
+  DataStructure dataStructure = CreateBicrystalDataStructure(true);
 
   DataPath crystalStructuresPath = DataPath({"ImageGeom"}).createChildPath("Cell Ensemble Data").createChildPath("CrystalStructures");
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath));
   auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath);
-  // Ensemble 0 stays 999 (the unused "invalid" phase, never dereferenced). Ensemble 1 is set to
-  // 11, the duplicate-OrthoRhombicOps seam value described above.
   REQUIRE(crystalStructuresRef[0] == 999);
+  // Execution must reject structure 11 in phase 1 with error -96510.
   crystalStructuresRef[1] = 11;
 
   ComputeMDFFilter filter;
@@ -417,8 +340,6 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: unsupported crystal structure return
 
 TEST_CASE("OrientationAnalysis::ComputeMDF: no boundaries warns and zero-fills", "[OrientationAnalysis][ComputeMDF]")
 {
-  unit_test::LoadPlugins();
-
   DataStructure dataStructure = CreateBicrystalDataStructure(false);
 
   ComputeMDFFilter filter;

@@ -53,9 +53,12 @@ Parameters ComputeMDFFilter::parameters() const
   Parameters params;
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float32ParameterType>(k_Halfwidth_Key, "Kernel Halfwidth (Degrees)",
-                                                       "Halfwidth of the de la Vallee Poussin kernel used for the density estimate. MTEX default is 10 degrees.", 10.0f));
-  params.insert(std::make_unique<Int32ParameterType>(k_NumCurvePoints_Key, "Number of Curve Points", "Number of points in the output angle-distribution curves", 200));
+  params.insert(std::make_unique<Float32ParameterType>(
+      k_Halfwidth_Key, "Kernel Halfwidth (Degrees)",
+      "Halfwidth of the de la Vallee Poussin kernel used for the density estimate. The halfwidth must be greater than 0 and at most 90 degrees. The default, 10 degrees, matches MTEX.", 10.0F,
+      Float32ParameterType::BoundsType::GreaterThan(0.0F).andAtMost(90.0F)));
+  params.insert(std::make_unique<Int32ParameterType>(k_NumCurvePoints_Key, "Number of Curve Points", "Number of points in the output angle-distribution curves. Use at least two points.", 200,
+                                                     Int32ParameterType::BoundsType::AtLeast(2)));
   params.insert(
       std::make_unique<BoolParameter>(k_UseAreaWeights_Key, "Weight by Boundary Face Area", "Weight each boundary segment by its face area instead of equally (MTEX default is equal weights)", false));
 
@@ -101,18 +104,8 @@ IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& da
   auto pCellPhasesArrayPathValue = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
   auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
   auto pCrystalStructuresArrayPathValue = filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key);
-  auto pHalfwidthValue = filterArgs.value<float32>(k_Halfwidth_Key);
   auto pNumCurvePointsValue = filterArgs.value<int32>(k_NumCurvePoints_Key);
   auto pOutputGroupPathValue = filterArgs.value<DataPath>(k_OutputGroupPath_Key);
-
-  if(pHalfwidthValue <= 0.0f || pHalfwidthValue > 90.0f)
-  {
-    return {.output_actions = MakeErrorResult<OutputActions>(-96500, fmt::format("Kernel halfwidth must be in (0, 90] degrees, got {}", pHalfwidthValue))};
-  }
-  if(pNumCurvePointsValue < 2)
-  {
-    return {.output_actions = MakeErrorResult<OutputActions>(-96501, fmt::format("Number of curve points must be at least 2, got {}", pNumCurvePointsValue))};
-  }
 
   const auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
   usize numEnsembles = crystalStructuresRef.getNumberOfTuples();

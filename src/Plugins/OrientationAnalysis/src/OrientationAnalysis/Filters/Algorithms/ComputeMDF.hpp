@@ -12,17 +12,24 @@
 
 namespace nx::core
 {
+/// Output name for the MDF data.
 inline constexpr StringLiteralType k_MDFArrayName = "MDF";
+/// Output name for the Angle Distribution data.
 inline constexpr StringLiteralType k_AngleDistributionAMName = "Angle Distribution";
+/// Output name for the Angles data.
 inline constexpr StringLiteralType k_AnglesArrayName = "Angles";
+/// Output name for the MDF Density data.
 inline constexpr StringLiteralType k_MDFDensityArrayName = "MDF Density";
+/// Output name for the Random Density data.
 inline constexpr StringLiteralType k_RandomDensityArrayName = "Random Density";
 
-inline std::string PhaseGroupName(int32 p)
+/// Returns the output group name for a phase.
+inline std::string PhaseGroupName(int32 phaseIndex)
 {
-  return fmt::format("Phase-{}", p);
+  return fmt::format("Phase-{}", phaseIndex);
 }
 
+/// Input array paths and density estimation settings.
 struct ORIENTATIONANALYSIS_EXPORT ComputeMDFInputValues
 {
   DataPath image_geometry_path;
@@ -44,7 +51,8 @@ struct ORIENTATIONANALYSIS_EXPORT ComputeMDFInputValues
 class ORIENTATIONANALYSIS_EXPORT ComputeMDF
 {
 public:
-  ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ComputeMDFInputValues* inputValues);
+  /// Constructs the MDF algorithm with the selected inputs.
+  ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const ComputeMDFInputValues* inputValues);
   ~ComputeMDF() noexcept = default;
 
   ComputeMDF(const ComputeMDF&) = delete;
@@ -52,6 +60,7 @@ public:
   ComputeMDF& operator=(const ComputeMDF&) = delete;
   ComputeMDF& operator=(ComputeMDF&&) noexcept = delete;
 
+  /// Computes the MDF and angle distributions for each phase.
   Result<> operator()();
 
 private:

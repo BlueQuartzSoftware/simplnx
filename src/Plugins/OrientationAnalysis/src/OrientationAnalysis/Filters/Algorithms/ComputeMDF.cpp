@@ -17,11 +17,11 @@
 using namespace nx::core;
 
 // -----------------------------------------------------------------------------
-ComputeMDF::ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ComputeMDFInputValues* inputValues)
+ComputeMDF::ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const ComputeMDFInputValues* inputValues)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
 , m_ShouldCancel(shouldCancel)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 {
 }
 
@@ -121,45 +121,36 @@ Result<> ComputeMDF::operator()()
     auto& mdfDensityRef = m_DataStructure.getDataRefAs<Float64ArrayType>(angleAMPath.createChildPath(k_MDFDensityArrayName)).getDataStoreRef();
     auto& randomDensityRef = m_DataStructure.getDataRefAs<Float64ArrayType>(angleAMPath.createChildPath(k_RandomDensityArrayName)).getDataStoreRef();
 
-    if(kde.totalWeight() <= 0.0)
+    const bool hasBoundaries = kde.totalWeight() > 0.0;
+    if(!hasBoundaries)
     {
       m_MessageHandler.sendWarningMessage(fmt::format("Phase {}: no same-phase feature boundaries found; MDF left as zeros", ensembleIndex));
       mdfArrayRef.fill(0.0);
-      // Still emit the angle axis and the Mackenzie (random) reference, with a zero measured density.
-      auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->num_curve_points));
-      for(usize i = 0; i < curve.Angles.size(); i++)
-      {
-        anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;
-        randomDensityRef[i] = curve.RandomDensity[i];
-        mdfDensityRef[i] = 0.0;
-      }
-      continue;
     }
-
-    m_MessageHandler.sendInfoMessage(fmt::format("Phase {}: evaluating MDF on {} bins", ensembleIndex, mdfSize));
-    // Evaluate the KDE at every bin center in parallel into a plain std::vector. KDE::evaluate() and
-    // binCenter() are const and safe to call concurrently; the DataStore is written serially below
-    // (DataArray/DataStore are NOT thread-safe).
-    std::vector<double> mdfValues(mdfSize, 0.0);
-    ParallelDataAlgorithm parallelAlgorithm;
-    parallelAlgorithm.setRange(0, mdfSize);
-    parallelAlgorithm.execute([&kde, &mdfValues](const Range& range) {
-      for(usize binIndex = range.min(); binIndex < range.max(); binIndex++)
-      {
-        mdfValues[binIndex] = kde.evaluate(kde.binCenter(static_cast<int>(binIndex)));
-      }
-    });
-    for(usize binIndex = 0; binIndex < mdfSize; binIndex++)
+    else
     {
-      mdfArrayRef[binIndex] = mdfValues[binIndex];
+      m_MessageHandler.sendInfoMessage(fmt::format("Phase {}: evaluating MDF on {} bins", ensembleIndex, mdfSize));
+      // Evaluate bins in parallel and write to the data store on the calling thread.
+      std::vector<double> mdfValues(mdfSize, 0.0);
+      ParallelDataAlgorithm parallelAlgorithm;
+      parallelAlgorithm.setRange(0, mdfSize);
+      parallelAlgorithm.execute([&kde, &mdfValues](const Range& range) {
+        for(usize binIndex = range.min(); binIndex < range.max(); binIndex++)
+        {
+          mdfValues[binIndex] = kde.evaluate(kde.binCenter(static_cast<int>(binIndex)));
+        }
+      });
+      for(usize binIndex = 0; binIndex < mdfSize; binIndex++)
+      {
+        mdfArrayRef[binIndex] = mdfValues[binIndex];
+      }
+      m_MessageHandler.sendInfoMessage(fmt::format("Phase {}: computing angle distribution curve", ensembleIndex));
     }
-
-    m_MessageHandler.sendInfoMessage(fmt::format("Phase {}: computing angle distribution curve", ensembleIndex));
     auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->num_curve_points));
     for(usize i = 0; i < curve.Angles.size(); i++)
     {
       anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;
-      mdfDensityRef[i] = curve.Density[i];
+      mdfDensityRef[i] = hasBoundaries ? curve.Density[i] : 0.0;
       randomDensityRef[i] = curve.RandomDensity[i];
     }
   }

@@ -37,51 +37,44 @@ public:
 
   /**
    * @brief Returns the name of the filter.
-   * @return
    */
   std::string name() const override;
 
   /**
    * @brief Returns the C++ classname of this filter.
-   * @return
    */
   std::string className() const override;
 
   /**
    * @brief Returns the uuid of the filter.
-   * @return
    */
   Uuid uuid() const override;
 
   /**
    * @brief Returns the human-readable name of the filter.
-   * @return
    */
   std::string humanName() const override;
 
   /**
    * @brief Returns the default tags for this filter.
-   * @return
    */
   std::vector<std::string> defaultTags() const override;
 
   /**
    * @brief Returns the parameters of the filter (i.e. its inputs)
-   * @return
    */
   Parameters parameters() const override;
 
   /**
    * @brief Returns parameters version integer.
    * The Initial version should always be 1.
-   * Should be incremented everytime the parameters change.
+   * Should be incremented every time the parameters change.
    * @return VersionType
    */
   VersionType parametersVersion() const override;
 
   /**
    * @brief Returns a copy of the filter.
-   * @return
    */
   UniquePointerType clone() const override;
 
