@@ -15,11 +15,6 @@ This filter simulates isotropic grain growth by applying a Monte Carlo Potts mod
 
 ### How This Filter Works
 
-1. Each iteration makes one attempted update per eligible **Cell**.
-2. The filter randomly selects an eligible cell and one valid neighboring positive spin.
-3. It accepts a non-increasing boundary-energy change and applies the Boltzmann probability to an increasing change.
-4. An accepted change copies the donor spin and all non-ignored sibling cell tuples.
-
 For each Monte Carlo iteration, the filter makes one attempted update per eligible lattice site. It randomly selects an eligible **Cell**, randomly selects a valid neighboring spin as the candidate, and evaluates the energy change
 
 $$
@@ -32,7 +27,7 @@ $$
 P = \exp\left(-\frac{\Delta E}{k_B T}\right),
 $$
 
-where $k_B = 1.38064852 \times 10^{-23}$ joules per kelvin (J/K) and *Temperature* $T$ is in kelvin (K). This is the legacy-faithful calculation: because the discrete energy difference is divided by the literal Boltzmann constant, thermal acceptance is effectively zero at ordinary temperatures. In practice, almost all accepted changes therefore have $\Delta E \le 0$.
+where $k_B = 1.38064852 \times 10^{-23}$ joules per kelvin (J/K) and *Temperature* $T$ is in kelvin (K). This calculation matches legacy DREAM3D. Because the discrete energy difference is divided by the literal Boltzmann constant, thermal acceptance is effectively zero at ordinary temperatures. In practice, almost all accepted changes therefore have $\Delta E \le 0$.
 
 ### Dimensionality and Boundaries
 
@@ -52,22 +47,19 @@ When a flip is accepted, the filter copies the tuple in every sibling **Cell Dat
 
 Use *Attribute Arrays to Ignore* to keep selected arrays unchanged when a cell changes spin. *Feature Ids* is excluded from tuple copying because the accepted spin updates it directly. When *Use Mask* is enabled, the mask array is also excluded automatically and remains unchanged.
 
-Legacy DREAM3D changed only *Feature Ids* and did not propagate sibling cell data. DREAM3D-NX intentionally corrects that behavior as deviation `PottsModel-D1`. Each deviation is described in the plugin repository's `docs/known_legacy_bugs.md`. To reproduce the legacy data effect, add every sibling cell array to *Attribute Arrays to Ignore*.
-
-See `PottsModel-D1` for the recorded legacy difference.
+Legacy DREAM3D changed only *Feature Ids*. DREAM3D-NX also moves the other cell arrays. To reproduce legacy data, add those arrays to *Attribute Arrays to Ignore*.
 
 ### Random Seed
 
-Enable *Use Seed for Random Generation* and provide a fixed *Seed Value* to reproduce a run with the same input and parameters. The filter stores the seed used for every execution in the uint64 array named by *Stored Seed Value Array Name*. Seeded DREAM3D-NX runs do not bit-match legacy DREAM3D results because the legacy implementation used two clock-seeded random-number generators. A seeded run is repeatable on one platform, but the same seed can give different results on Windows, macOS and Linux because their C++ standard libraries draw random integers differently.
+Enable *Use Seed for Random Generation* and provide a fixed *Seed Value* to reproduce a run with the same input and parameters. The filter stores the seed used for every execution in the uint64 array named by *Stored Seed Value Array Name*. Seeded DREAM3D-NX runs do not match legacy DREAM3D results exactly because the legacy implementation used two clock-seeded random-number generators. A seeded run is repeatable on one platform, but the same seed can give different results on Windows, macOS and Linux because their C++ standard libraries draw random integers differently.
 
 ### Parameter Guidance and Performance
 
-- *Iterations* is a positive, dimensionless Monte Carlo iteration count. Each iteration performs one attempted update per eligible cell.
+- *Iterations* is a positive Monte Carlo iteration count. Each iteration performs one attempted update per eligible cell.
 - *Temperature* is positive and uses kelvin. Because the literal Boltzmann constant is used with the dimensionless discrete energy, changing ordinary laboratory temperatures has almost no effect on uphill acceptance.
-- *Seed Value* is a dimensionless unsigned integer. It is used only when seeded generation is enabled; otherwise the filter uses a clock-derived seed and records it.
-- *Periodic Boundaries*, *Use Mask*, and the ignore-list choices are dimensionless controls.
+- *Seed Value* is an unsigned integer. It is used only when seeded generation is enabled; otherwise the filter uses a clock-derived seed and records it.
 
-Runtime scales approximately with `iterations × eligible cells × neighborhood size`. The unmasked 128 x 128 x 128 benchmark measured on 2026-09-15 took about *0.7 seconds per iteration* on the test system; use that value only as an order-of-magnitude planning estimate for other hardware.
+Runtime scales approximately with `iterations × eligible cells × neighborhood size`.
 
 ### Legacy DREAM3D
 
@@ -75,17 +67,13 @@ This filter was moved from the DREAM3DReview plugin's **Coarsening** subgroup. I
 
 ### Required Input Sources
 
-- **Feature Ids** -- produced by [Pack Primary Phases](../Synthetic/PackPrimaryPhasesFilter.md), [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md), or another segmentation filter.
-- **Mask** -- optional boolean or uint8 cell data, commonly produced by [Multi-Threshold Objects](MultiThresholdObjectsFilter.md) or [Establish Foam Morphology](../Synthetic/EstablishFoamMorphologyFilter.md).
+- **Feature Ids** -- produced by Pack Primary Phases, [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md), or another segmentation filter.
+- **Mask** -- optional boolean or uint8 cell data, commonly produced by [Multi-Threshold Objects](MultiThresholdObjectsFilter.md) or Establish Foam Morphology.
 - **Sibling Cell Data Arrays** -- phases, Euler angles, quaternions, colors, and other tuples should already correspond to the selected Feature Ids before coarsening.
 
 The selected arrays must belong to the cell **Attribute Matrix** of an **Image Geometry** with exactly two or three non-singleton dimensions.
 
 % Auto generated parameter table will be inserted here
-
-## Example Pipelines
-
-- `(13) Dual Zone Synthetic` in the Synthetic plugin pipeline matrix.
 
 ## References
 

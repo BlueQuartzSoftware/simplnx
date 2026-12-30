@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -14,11 +15,7 @@
 
 #include <algorithm>
 #include <chrono>
-#include <condition_variable>
-#include <cstring>
 #include <filesystem>
-#include <iostream>
-#include <mutex>
 #include <random>
 #include <set>
 #include <vector>
@@ -186,14 +183,12 @@ void RequirePreflightError(const DataStructure& dataStructure, const Arguments& 
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
-
   SECTION("Iterations must be positive")
   {
     auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 1));
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_Iterations_Key, std::make_any<int32>(0));
-    RequirePreflightError(testData.data_structure, args, -72000);
+    RequirePreflightError(testData.data_structure, args, k_NumberBelowLowerBound);
   }
 
   SECTION("Temperature must be positive")
@@ -201,7 +196,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
     auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 1));
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_Temperature_Key, std::make_any<float64>(0.0));
-    RequirePreflightError(testData.data_structure, args, -72001);
+    RequirePreflightError(testData.data_structure, args, k_NumberBelowLowerBound);
   }
 
   SECTION("Feature IDs must be in image cell data")
@@ -264,7 +259,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Execute Error With No Eligible Cells", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 0));
 
   PottsModelFilter filter;
@@ -275,7 +269,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Execute Error With No Eligible Cells",
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Deterministic Seed", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_CellCount = usize{32} * 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 89421);
   auto first = CreateTestData({32, 32, 1}, inputFeatureIds);
@@ -297,37 +290,25 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Deterministic Seed", "[SimplnxCore][Po
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Progress Feedback", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 64;
   constexpr usize k_CellCount = k_Dimension * k_Dimension * k_Dimension;
   constexpr int32 k_Iterations = 120;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 98461);
   auto testData = CreateTestData({k_Dimension, k_Dimension, k_Dimension}, inputFeatureIds);
 
-  std::mutex progressMutex;
-  std::condition_variable progressCondition;
   std::vector<std::string> progressMessages;
   std::vector<std::string> iterationMessages;
   IFilter::MessageHandler messageHandler{[&](const IFilter::Message& message) {
     const bool isProgressMessage = message.message.find("Coarsening: ") != std::string::npos;
     const bool isIterationMessage = message.message.starts_with("Iteration ");
-    if(!isProgressMessage && !isIterationMessage)
+    if(isProgressMessage)
     {
-      return;
+      progressMessages.push_back(message.message);
     }
-
+    if(isIterationMessage)
     {
-      std::lock_guard lock(progressMutex);
-      if(isProgressMessage)
-      {
-        progressMessages.push_back(message.message);
-      }
-      if(isIterationMessage)
-      {
-        iterationMessages.push_back(message.message);
-      }
+      iterationMessages.push_back(message.message);
     }
-    progressCondition.notify_one();
   }};
 
   PottsModelFilter filter;
@@ -338,22 +319,10 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Progress Feedback", "[SimplnxCore][Pot
   INFO("Execution duration: " << std::chrono::duration_cast<std::chrono::milliseconds>(executionDuration).count() << " ms");
   REQUIRE(executionDuration >= std::chrono::seconds(1));
 
-  std::string exampleProgressMessage;
-  std::string exampleIterationMessage;
-  {
-    std::unique_lock lock(progressMutex);
-    progressCondition.wait_for(lock, std::chrono::seconds(2), [&] { return !progressMessages.empty() && !iterationMessages.empty(); });
-    if(!progressMessages.empty())
-    {
-      exampleProgressMessage = progressMessages.front();
-    }
-    if(!iterationMessages.empty())
-    {
-      exampleIterationMessage = iterationMessages.front();
-    }
-  }
-
-  REQUIRE_FALSE(exampleProgressMessage.empty());
+  REQUIRE_FALSE(progressMessages.empty());
+  REQUIRE_FALSE(iterationMessages.empty());
+  const auto& exampleProgressMessage = progressMessages.front();
+  const auto& exampleIterationMessage = iterationMessages.front();
   INFO("Example progress message: " << exampleProgressMessage);
   REQUIRE(exampleProgressMessage.find("Coarsening: ") != std::string::npos);
   REQUIRE(exampleProgressMessage.ends_with("%"));
@@ -363,25 +332,8 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Progress Feedback", "[SimplnxCore][Pot
   unit_test::CheckArraysInheritTupleDims(testData.data_structure);
 }
 
-TEST_CASE("SimplnxCore::PottsModelFilter: Timing", "[.PottsTiming]")
-{
-  unit_test::LoadPlugins();
-  constexpr usize k_Dimension = 128;
-  constexpr usize k_CellCount = k_Dimension * k_Dimension * k_Dimension;
-  const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 2000, 57291);
-  auto testData = CreateTestData({k_Dimension, k_Dimension, k_Dimension}, inputFeatureIds);
-
-  PottsModelFilter filter;
-  const auto startTime = std::chrono::steady_clock::now();
-  auto executeResult = filter.execute(testData.data_structure, CreateArguments(3, 273.0, false, 12345));
-  const auto executionDuration = std::chrono::steady_clock::now() - startTime;
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  std::cout << "Potts execution time: " << std::chrono::duration_cast<std::chrono::milliseconds>(executionDuration).count() << " ms\n";
-}
-
 TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 16;
   const ShapeType tupleShape = {1, k_Dimension, k_Dimension};
   const auto inputFeatureIds = CreateRandomFeatureIds(k_Dimension * k_Dimension, 20, 61927);
@@ -419,7 +371,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[Si
     REQUIRE_NOTHROW(testData.data_structure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath));
     const auto& outputEulerAnglesArray = testData.data_structure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath);
     const std::vector<float32> outputEulerAngles(outputEulerAnglesArray.cbegin(), outputEulerAnglesArray.cend());
-    REQUIRE(std::memcmp(outputEulerAngles.data(), inputEulerAngles.data(), inputEulerAngles.size() * sizeof(float32)) == 0);
+    REQUIRE(outputEulerAngles == inputEulerAngles);
     unit_test::CheckArraysInheritTupleDims(testData.data_structure);
   }
 
@@ -451,7 +403,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[Si
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Coarsening", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_CellCount = usize{32} * 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 72631);
   auto testData = CreateTestData({32, 32, 1}, inputFeatureIds);
@@ -468,7 +419,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Coarsening", "[SimplnxCore][PottsModel
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Three-Dimensional Execution", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_CellCount = usize{16} * 16 * 16;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 65390);
 
@@ -493,7 +443,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Three-Dimensional Execution", "[Simpln
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Zero Feature IDs Remain Unchanged", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   auto inputFeatureIds = CreateRandomFeatureIds(usize{32} * 32, 100, 45190);
   for(usize index = 0; index < inputFeatureIds.size(); index += 17)
   {
@@ -516,7 +465,6 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Zero Feature IDs Remain Unchanged", "[
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Masked Cells Remain Unchanged", "[SimplnxCore][PottsModelFilter]")
 {
-  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_Dimension * k_Dimension, 100, 18274);
   std::vector<uint8> maskValues(inputFeatureIds.size(), 1);

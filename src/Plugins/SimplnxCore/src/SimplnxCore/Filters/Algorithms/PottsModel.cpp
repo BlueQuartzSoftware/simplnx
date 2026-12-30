@@ -21,15 +21,8 @@ namespace
 {
 constexpr float64 k_BoltzmannConstant = 1.38064852e-23;
 constexpr int32 k_NoEligibleCellsError = -72005;
-constexpr int32 k_InvalidDimensionalityError = -72006;
 
 using NeighborhoodType = std::vector<std::array<int8, 3>>;
-
-enum class Dimension : uint8
-{
-  Two,
-  Three
-};
 
 /**
  * @class SpinLattice
@@ -48,8 +41,7 @@ public:
    * @param generator Random generator shared with site selection.
    */
   SpinLattice(const ImageGeom& imageGeometry, float64 temperature, bool periodicBoundaries, DataArray<int32>& featureIds, const mask_compare_utilities::MaskCompare* mask, std::mt19937_64& generator)
-  : m_Temperature(temperature)
-  , m_KT(k_BoltzmannConstant * m_Temperature)
+  : m_KT(k_BoltzmannConstant * temperature)
   , m_PeriodicBoundaries(periodicBoundaries)
   , m_FeatureIds(featureIds)
   , m_Mask(mask)
@@ -112,32 +104,23 @@ private:
   void determineDimensionality(const ImageGeom& imageGeometry)
   {
     m_Dimensions = imageGeometry.getDimensions().toArray();
-    m_DimensionType = Dimension::Three;
-    if(std::ranges::find(m_Dimensions, 1) != m_Dimensions.cend())
+    // The remap preserves the flattened index and places the singleton axis last.
+    if(m_Dimensions[0] == 1)
     {
-      m_DimensionType = Dimension::Two;
+      m_Dimensions[0] = m_Dimensions[1];
+      m_Dimensions[1] = m_Dimensions[2];
+      m_Dimensions[2] = 1;
     }
-
-    if(m_DimensionType == Dimension::Two)
+    else if(m_Dimensions[1] == 1)
     {
-      // The remap preserves the flattened index and places the singleton axis last.
-      if(m_Dimensions[0] == 1)
-      {
-        m_Dimensions[0] = m_Dimensions[1];
-        m_Dimensions[1] = m_Dimensions[2];
-        m_Dimensions[2] = 1;
-      }
-      else if(m_Dimensions[1] == 1)
-      {
-        m_Dimensions[1] = m_Dimensions[2];
-        m_Dimensions[2] = 1;
-      }
+      m_Dimensions[1] = m_Dimensions[2];
+      m_Dimensions[2] = 1;
     }
   }
 
   void generateNeighborhood()
   {
-    if(m_DimensionType == Dimension::Two)
+    if(m_Dimensions[2] == 1)
     {
       m_Neighborhood = {{{1, 0, 0}}, {{-1, 0, 0}}, {{0, 1, 0}}, {{0, -1, 0}}, {{1, 1, 0}}, {{-1, 1, 0}}, {{1, -1, 0}}, {{-1, -1, 0}}};
       return;
@@ -160,9 +143,9 @@ private:
     {
       if(m_PeriodicBoundaries)
       {
-        const usize modifiedX = ApplyModularOperation(x, neighbor[0], m_Dimensions[0]);
-        const usize modifiedY = ApplyModularOperation(y, neighbor[1], m_Dimensions[1]);
-        const usize modifiedZ = ApplyModularOperation(z, neighbor[2], m_Dimensions[2]);
+        const usize modifiedX = (x + m_Dimensions[0] + neighbor[0]) % m_Dimensions[0];
+        const usize modifiedY = (y + m_Dimensions[1] + neighbor[1]) % m_Dimensions[1];
+        const usize modifiedZ = (z + m_Dimensions[2] + neighbor[2]) % m_Dimensions[2];
         appendNeighborIfSelected(neighborIndex(modifiedX, modifiedY, modifiedZ));
         continue;
       }
@@ -186,48 +169,11 @@ private:
     }
   }
 
-  static usize ModularSubtraction(usize value, usize offset, usize modulus)
-  {
-    if(value >= offset)
-    {
-      return value - offset;
-    }
-    return modulus - offset + value;
-  }
-
-  static usize ModularAddition(usize value, usize offset, usize modulus)
-  {
-    if(offset == 0)
-    {
-      return value;
-    }
-    offset = modulus - offset;
-    if(value >= offset)
-    {
-      return value - offset;
-    }
-    return modulus - offset + value;
-  }
-
-  static usize ApplyModularOperation(usize value, int8 offset, usize modulus)
-  {
-    if(offset < 0)
-    {
-      return ModularSubtraction(value, static_cast<usize>(-offset), modulus);
-    }
-    return ModularAddition(value, static_cast<usize>(offset), modulus);
-  }
-
   usize neighborIndex(usize x, usize y, usize z) const
   {
-    if(m_DimensionType == Dimension::Two)
-    {
-      return y * m_Dimensions[0] + x;
-    }
     return z * m_Dimensions[1] * m_Dimensions[0] + y * m_Dimensions[0] + x;
   }
 
-  float64 m_Temperature = 0.0;
   float64 m_KT = 0.0;
   bool m_PeriodicBoundaries = false;
   DataArray<int32>& m_FeatureIds;
@@ -237,7 +183,6 @@ private:
   NeighborhoodType m_Neighborhood;
   std::vector<usize> m_Neighbors;
   std::array<usize, 3> m_Dimensions = {};
-  Dimension m_DimensionType = Dimension::Three;
   usize m_TotalFlips = 0;
 };
 } // namespace
@@ -281,22 +226,14 @@ Result<> PottsModel::operator()()
     }
   }
 
-  usize attemptsPerIteration = totalCells;
+  const usize attemptsPerIteration = mask == nullptr ? totalCells : mask->countTrueValues();
   usize eligibleCellCount = 0;
-  if(mask != nullptr)
+  for(usize cellIndex = 0; cellIndex < totalCells; cellIndex++)
   {
-    attemptsPerIteration = mask->countTrueValues();
-    for(usize cellIndex = 0; cellIndex < totalCells; cellIndex++)
+    if(featureIds[cellIndex] != 0 && (mask == nullptr || mask->isTrue(cellIndex)))
     {
-      if(mask->isTrue(cellIndex) && featureIds[cellIndex] != 0)
-      {
-        eligibleCellCount++;
-      }
+      eligibleCellCount++;
     }
-  }
-  else
-  {
-    eligibleCellCount = std::count_if(featureIds.cbegin(), featureIds.cend(), [](int32 featureId) { return featureId != 0; });
   }
 
   if(eligibleCellCount == 0)
@@ -308,13 +245,6 @@ Result<> PottsModel::operator()()
 
   const DataPath imageGeometryPath = m_InputValues->feature_ids_array_path.getParent().getParent();
   const auto& imageGeometry = m_DataStructure.getDataRefAs<ImageGeom>(imageGeometryPath);
-  const auto imageDimensions = imageGeometry.getDimensions().toArray();
-  if(std::count(imageDimensions.cbegin(), imageDimensions.cend(), 1) > 1)
-  {
-    return MakeErrorResult(k_InvalidDimensionalityError, fmt::format("The image geometry at path '{}' must be two-dimensional or three-dimensional. Its dimensions are [{}, {}, {}].",
-                                                                     imageGeometryPath.toString(), imageDimensions[0], imageDimensions[1], imageDimensions[2]));
-  }
-
   std::mt19937_64 generator(m_InputValues->seed_value);
   std::uniform_int_distribution<usize> siteDistribution(0, totalCells - 1);
   SpinLattice lattice(imageGeometry, m_InputValues->temperature, m_InputValues->periodic_boundaries, featureIds, mask.get(), generator);

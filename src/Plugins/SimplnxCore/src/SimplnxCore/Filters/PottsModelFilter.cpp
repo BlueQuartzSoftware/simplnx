@@ -21,8 +21,6 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_InvalidIterationsError = -72000;
-constexpr int32 k_InvalidTemperatureError = -72001;
 constexpr int32 k_InvalidFeatureIdsLocationError = -72002;
 constexpr int32 k_InvalidMaskLocationError = -72003;
 constexpr int32 k_MaskTupleCountMismatchError = -72004;
@@ -68,14 +66,16 @@ Parameters PottsModelFilter::parameters() const
   Parameters params;
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Int32ParameterType>(k_Iterations_Key, "Iterations", "Number of Monte Carlo iterations. The value must be greater than zero.", 100));
-  params.insert(std::make_unique<Float64ParameterType>(k_Temperature_Key, "Temperature", "Simulation temperature in kelvin. The value must be greater than zero.", 273.0));
+  params.insert(
+      std::make_unique<Int32ParameterType>(k_Iterations_Key, "Iterations", "Number of Monte Carlo iterations. The value must be greater than zero.", 100, Int32ParameterType::BoundsType::AtLeast(1)));
+  params.insert(std::make_unique<Float64ParameterType>(k_Temperature_Key, "Temperature", "Simulation temperature in kelvin. The value must be greater than zero.", 273.0,
+                                                       Float64ParameterType::BoundsType::Positive()));
   params.insert(std::make_unique<BoolParameter>(k_PeriodicBoundaries_Key, "Periodic Boundaries", "Whether the image boundaries wrap to the opposite side.", false));
 
   params.insertSeparator(Parameters::Separator{"Random Number Seed Parameters"});
   params.insertLinkableParameter(std::make_unique<BoolParameter>(
       k_UseSeed_Key, "Use Seed for Random Generation",
-      "When true, the supplied seed initializes the random generator. A fixed seed makes the run reproducible on the same platform but does not bit-match legacy DREAM3D output.", false));
+      "When true, the supplied seed initializes the random generator. A fixed seed makes the run reproducible on the same platform but does not match legacy DREAM3D output exactly.", false));
   params.insert(std::make_unique<NumberParameter<uint64>>(k_SeedValue_Key, "Seed Value", "Seed that initializes the random generator.", std::mt19937::default_seed));
   params.insert(
       std::make_unique<DataObjectNameParameter>(k_SeedArrayName_Key, "Stored Seed Value Array Name", "Name of the array that stores the seed used by this execution.", "PottsModel SeedValue"));
@@ -118,22 +118,11 @@ IFilter::UniquePointerType PottsModelFilter::clone() const
 IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                          const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  const auto iterations = filterArgs.value<int32>(k_Iterations_Key);
-  const auto temperature = filterArgs.value<float64>(k_Temperature_Key);
   const auto useMask = filterArgs.value<bool>(k_UseMask_Key);
   const auto maskArrayPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
   const auto ignoredDataArrayPaths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_IgnoredDataArrayPaths_Key);
   const auto featureIdsArrayPath = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
   const auto seedArrayName = filterArgs.value<std::string>(k_SeedArrayName_Key);
-
-  if(iterations <= 0)
-  {
-    return MakePreflightErrorResult(k_InvalidIterationsError, fmt::format("The 'Iterations' parameter must be greater than zero. The current value is {}.", iterations));
-  }
-  if(temperature <= 0.0)
-  {
-    return MakePreflightErrorResult(k_InvalidTemperatureError, fmt::format("The 'Temperature' parameter must be greater than zero kelvin. The current value is {}.", temperature));
-  }
 
   const DataPath cellAttributeMatrixPath = featureIdsArrayPath.getParent();
   const DataPath imageGeometryPath = cellAttributeMatrixPath.getParent();
@@ -236,9 +225,6 @@ constexpr StringLiteralType k_FeatureIdsArrayPathKey = "FeatureIdsArrayPath";
 Result<Arguments> PottsModelFilter::FromSIMPLJson(const nlohmann::json& json)
 {
   Arguments args = PottsModelFilter().getDefaultArguments();
-
-  // Legacy Potts changed only FeatureIds. NX propagates cell data as documented by PottsModel-D1, so converted pipelines use the empty ignore list.
-  args.insertOrAssign(k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
 
   std::vector<Result<>> results;
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::IntFilterParameterConverter<int32>>(args, json, simpl::k_IterationsKey, k_Iterations_Key));
