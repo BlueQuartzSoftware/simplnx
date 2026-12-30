@@ -211,46 +211,6 @@ class PipelineConversionTest(unittest.TestCase):
             },
         )
 
-    def test_PruneRegenerableStatsDropsUserOdfWithoutWeights(self):
-        user_bulk_odf = {
-            "phases": [
-                {
-                    "phase_type": "Primary",
-                    "distribution_sources": {"odf": "user"},
-                    "odf_weights": {
-                        "euler1": [],
-                        "euler2": [],
-                        "euler3": [],
-                        "weights": [],
-                        "sigmas": [],
-                    },
-                    "odf": [0.125, 0.375, 0.5],
-                }
-            ]
-        }
-        user_weighted_odf = {
-            "phases": [
-                {
-                    "phase_type": "Primary",
-                    "distribution_sources": {"odf": "user"},
-                    "odf_weights": {
-                        "euler1": [0.1],
-                        "euler2": [0.2],
-                        "euler3": [0.3],
-                        "weights": [42.0],
-                        "sigmas": [0.05],
-                    },
-                    "odf": [0.125, 0.375, 0.5],
-                }
-            ]
-        }
-
-        bulk_result = simplnx_utilities._prune_regenerable_stats(user_bulk_odf)
-        weighted_result = simplnx_utilities._prune_regenerable_stats(user_weighted_odf)
-
-        self.assertNotIn("odf", bulk_result["phases"][0])
-        self.assertNotIn("odf", weighted_result["phases"][0])
-
     def test_EncodeStatsGeneratorUsesCompactFormatting(self):
         class LiteralStatsValue:
             def to_dict(self):

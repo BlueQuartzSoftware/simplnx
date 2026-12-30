@@ -65,20 +65,13 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
                                                                                path().toString(), string_utilities::FormatDimensions(m_Dims), totalTuples, capacity));
   }
 
-  // Distinguish failure modes BEFORE creating the array so the error message
-  // tells the caller exactly what's wrong instead of always blaming dim mismatch.
-  // Creation -> AttemptToAddObject -> parent->canInsert() returns false for
-  // multiple distinct reasons (name collision, dim mismatch, cycle); the previous
-  // implementation's catch-all "Mismatch of tuple dimensions" message reported
-  // identical dims when the actual problem was a duplicate name.
+  // Check name collisions and tuple counts first so each gets its own error.
   if(auto* parentGroupPtr = dynamic_cast<BaseGroup*>(parentObjectPtr); parentGroupPtr != nullptr)
   {
     if(parentGroupPtr->contains(name))
     {
-      return MakeErrorResult(-6005, fmt::format("{}A DataObject named '{}' already exists inside '{}'. Either remove the existing object first or use a different name. "
-                                                "(If you are running a multi-filter pipeline where an upstream filter already created this array, the downstream filter "
-                                                "should reuse it via a selection parameter rather than re-creating it.)",
-                                                k_Prefix, name, parentPath.toString()));
+      return MakeErrorResult(
+          -6005, fmt::format("{}A DataObject named '{}' already exists inside '{}'. Either remove the existing object first or use a different name.", k_Prefix, name, parentPath.toString()));
     }
   }
 
@@ -98,11 +91,8 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
                                                    StringArray::CreateWithValues(dataStructure, name, m_Dims, std::vector<std::string>(totalTuples, m_InitializeValue), dataObjectId);
   if(arrayPtr == nullptr)
   {
-    // The pre-checks above should have caught the common failure modes; if we
-    // get here it's an unexpected condition (e.g. cycle detection or a parent
-    // group type that does not accept arrays).
-    return MakeErrorResult(-6004,
-                           fmt::format("{}Unable to create StringArray at '{}'. The parent '{}' rejected the new object for an unexpected reason.", k_Prefix, path().toString(), parentPath.toString()));
+    return MakeErrorResult(
+        -6004, fmt::format("{}Unable to create StringArray at '{}'. The parent '{}' rejected the new object for an unexpected reason.", k_Prefix, path().toString(), parentPath.toString()));
   }
   return {};
 }

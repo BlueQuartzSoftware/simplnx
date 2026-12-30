@@ -9,6 +9,7 @@ Usage:
 """
 
 import copy
+import functools
 import importlib
 import importlib.machinery
 import math
@@ -40,9 +41,8 @@ MODULE_ALIASES: dict[str, str] = {
 # Canonical import ordering for generated scripts
 _MODULE_ORDER: tuple[str, ...] = ("simplnx", "orientationanalysis", "nximageprocessing")
 
-_PLUGIN_MODULES_IMPORTED = False
 
-
+@functools.cache
 def _ensure_plugin_modules_imported() -> None:
     """Import installed plugin modules once so they register Python conversions.
 
@@ -52,15 +52,10 @@ def _ensure_plugin_modules_imported() -> None:
     module load. Discovering extension modules next to ``simplnx`` defers that
     work until code generation is requested.
     """
-    global _PLUGIN_MODULES_IMPORTED
-    if _PLUGIN_MODULES_IMPORTED:
-        return
-    _PLUGIN_MODULES_IMPORTED = True
-
     module_dir = pathlib.Path(nx.__file__).parent
     extension_paths: set[pathlib.Path] = set()
-    for pattern in ("*.cpython-*.so", "*.pyd", "*.so"):
-        extension_paths.update(module_dir.glob(pattern))
+    for suffix in importlib.machinery.EXTENSION_SUFFIXES:
+        extension_paths.update(module_dir.glob(f"*{suffix}"))
 
     module_names: set[str] = set()
     for extension_path in extension_paths:
@@ -366,15 +361,10 @@ def _encode_crop_geometry(name: str, value: Any, context: CodeGenContext) -> lis
 
 
 def _prune_regenerable_stats(stats: dict) -> dict:
-    """Return a deep copy without arrays that StatsGenerator will regenerate.
+    """Return a deep copy without the arrays that StatsGenerator rebuilds.
 
-    ``odf``, ``misorientation_bins``, and ``axis_orientation`` are always
-    derived from their source weight tables. Empty weight tables represent the
-    deterministic default distributions; v1 has no bulk ODF file input.
-
-    See Synthetic ``PrimaryStatsData.cpp:558-599, 657-680`` and
-    ``StatsGeneratorFilter.cpp:403-408, 423-442``. Precipitate statistics use
-    the same common fields through ``PrecipitateStatsData.cpp:111-128``.
+    StatsGenerator rebuilds ``odf``, ``misorientation_bins`` and
+    ``axis_orientation`` from their weight tables.
     """
     pruned = copy.deepcopy(stats)
     for phase in pruned.get("phases", []):
@@ -398,7 +388,7 @@ def _encode_stats_generator(name: str, value: Any, context: CodeGenContext) -> l
 
 
 def _encode_shape_type_selection(name: str, value: Any, context: CodeGenContext) -> list[str]:
-    """Encode ShapeTypeSelectionParameter values as SyntheticShapeType enum members."""
+    """Encode ShapeTypeSelectionParameter values as enum members."""
     return [_encode_list(list(value))]
 
 
@@ -476,7 +466,6 @@ def _build_import_lines(needed_modules: set[str]) -> list[str]:
 
 def _generate_filter_block(pipeline_filter: nx.PipelineFilter, context: CodeGenContext) -> list[str]:
     """Generate code lines for a single PipelineFilter."""
-    _ensure_plugin_modules_imported()
     index = context.filter_index
     f = pipeline_filter.get_filter()
     _, alias, class_name = _resolve_filter_module(f)

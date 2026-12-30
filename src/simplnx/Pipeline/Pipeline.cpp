@@ -956,9 +956,7 @@ Result<Pipeline> Pipeline::FromSIMPLJson(const nlohmann::json& json, FilterList*
     }
   }
 
-  Result<Pipeline> result{std::move(pipeline)};
-  result.warnings() = std::move(warnings);
-  return result;
+  return {std::move(pipeline), std::move(warnings)};
 }
 
 Result<Pipeline> Pipeline::FromSIMPLJson(const nlohmann::json& json)
