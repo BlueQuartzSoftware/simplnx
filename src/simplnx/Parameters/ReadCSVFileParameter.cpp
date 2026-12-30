@@ -34,6 +34,7 @@
 #include <utility>
 
 #include "simplnx/Common/TypesUtility.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 namespace nx::core
@@ -93,8 +94,8 @@ std::any ReadCSVFileParameter::defaultValue() const
 std::any ReadCSVFileParameter::construct(const Arguments& args, const ExecutionContext& executionContext) const
 {
   auto value = args.value<ValueType>(name());
-  std::filesystem::path absolutePath = executionContext.getAbsolutePath(value.input_file_path);
-  value.input_file_path = absolutePath.string();
+  std::filesystem::path absolutePath = executionContext.getAbsolutePath(file_utilities::PathFromUtf8(value.input_file_path));
+  value.input_file_path = file_utilities::PathToUtf8(absolutePath);
   return value;
 }
 

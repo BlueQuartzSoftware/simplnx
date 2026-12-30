@@ -9,6 +9,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include "OrientationAnalysis/Filters/Algorithms/ReadGrainMapper3D.hpp"
 #include "OrientationAnalysis/Filters/ReadGrainMapper3DFilter.hpp"
@@ -193,7 +194,7 @@ fs::path WriteGrainMapperFixture(const std::string& fileName, const GrainMapperF
 {
   const fs::path filePath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fileName;
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+  const hid_t fileId = H5Fcreate(nx::core::file_utilities::PathToUtf8(filePath).c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
   REQUIRE(fileId >= 0);
 
   const hdf5::FileIdHandle fileIdHandle{fileId};
@@ -799,7 +800,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: HeaderValidation symmetry", "
   WriteGrainMapperFixture(path.filename().string(), {});
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t id = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(id >= 0);
     const hdf5::FileIdHandle idHandle{id};
     REQUIRE(H5Ldelete(id, "PhaseInfo/Phase01/SpaceGroup", H5P_DEFAULT) >= 0);
@@ -829,7 +830,7 @@ TEMPLATE_TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression mapp
   WriteGrainMapperFixture(path.filename().string(), spec);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t file = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hdf5::FileIdHandle fileHandle{file};
     WriteVector<TestType>(file, "LabDCT/Data/GrainId", {1, 1, 2}, {static_cast<TestType>(17), static_cast<TestType>(93)});
@@ -866,7 +867,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression finite header
   WriteGrainMapperFixture(path.filename().string(), {});
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t file = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hdf5::FileIdHandle fileHandle{file};
     if(group == "AbsorptionCT")
@@ -915,7 +916,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Header vector size", "[Orient
   WriteGrainMapperFixture(path.filename().string(), {});
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t file = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hdf5::FileIdHandle fileHandle{file};
     REQUIRE(H5Ldelete(file, ("LabDCT/" + key).c_str(), H5P_DEFAULT) >= 0);
@@ -941,7 +942,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Computed origin fits geometry
   WriteGrainMapperFixture(path.filename().string(), {});
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t file = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hdf5::FileIdHandle fileHandle{file};
     const hid_t gid = OpenOrCreateGroup(file, group);
@@ -978,7 +979,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Large finite headers can canc
   WriteGrainMapperFixture(path.filename().string(), {});
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t file = H5Fopen(nx::core::file_utilities::PathToUtf8(path).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hdf5::FileIdHandle fileHandle{file};
     const hid_t gid = OpenOrCreateGroup(file, group);

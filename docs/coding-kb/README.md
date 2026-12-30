@@ -49,6 +49,7 @@ Read when you add or change a parameter in a filter's `parameters()`, or code th
 - [Support every type and value that a parameter accepts](parameters.md#support-every-type-and-value-that-a-parameter-accepts)
 - [Declare numeric value bounds on the parameter](parameters.md#declare-numeric-value-bounds-on-the-parameter)
 - [Compare a choice with its named value](parameters.md#compare-a-choice-with-its-named-value)
+- [Convert filesystem paths to and from UTF-8](parameters.md#convert-filesystem-paths-to-and-from-utf-8)
 
 ### [Preflight](preflight.md)
 

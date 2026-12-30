@@ -111,3 +111,20 @@ it is choice index 27, so the cast gives the wrong unit.
 
 **Pattern to use:** `RemoveFlaggedFeaturesFilter` uses `to_underlying(...)` for a dense enum.
 For a length-unit choice, use `IGeometry::GetLengthUnitFromChoiceIndex()`.
+
+## Convert filesystem paths to and from UTF-8
+
+**Rule:** Use `file_utilities::PathToUtf8` for a filesystem path passed to JSON or HDF5. Use
+`file_utilities::PathFromUtf8` to construct a native path from JSON text.
+
+**Example of the broken rule:** FileSystemPathParameter serialized paths with `path.string()` (#2113).
+H5FileIO passed the same representation to HDF5 (#2117). FileUtilities needed a safe diagnostic conversion in #2125.
+
+**Why:** On Windows the narrow conversion uses the active code page. It can throw or supply bytes
+that JSON and HDF5 interpret as a different file name.
+
+**What to look for:** Check implicit path construction, assignments between paths and strings, and
+`path.string()` at serialization, validation and file-open boundaries.
+
+**Pattern to use:** Keep native paths for filesystem operations and UTF-8 strings for text APIs. Convert
+at the boundary with the functions declared in `simplnx/Utilities/PathUtilities.hpp`.

@@ -208,7 +208,9 @@ find_package(TIFF REQUIRED)
 # Find HDF5 and get the path to the DLL libraries and put that into a
 # global property for later install, debugging and packaging
 # -----------------------------------------------------------------------
-find_package(HDF5 1.14 MODULE REQUIRED)
+# HDF5 1.14.6 opens UTF-8 filenames with the wide Windows API. Every platform
+# requires the same version, so that all builds use one HDF5 release.
+find_package(HDF5 1.14.6 MODULE REQUIRED)
 find_package(ZLIB REQUIRED)
 get_target_property(hdf5_dll_path hdf5::hdf5 IMPORTED_LOCATION_RELEASE)
 get_filename_component(hdf5_dll_path "${hdf5_dll_path}" DIRECTORY)
@@ -613,6 +615,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Utilities/Fonts/LatoRegular.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/ScaleBarRenderer.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/FileUtilities.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/PathUtilities.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/AlgorithmDispatch.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/FilterUtilities.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/GeometryUtilities.hpp

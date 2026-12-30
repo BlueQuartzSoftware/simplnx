@@ -3,6 +3,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -259,7 +260,7 @@ std::string H5ObjectIO::getAttributeOwnerName() const
   auto path = getNamePath();
   if(path.empty())
   {
-    return getFilePath().string();
+    return file_utilities::PathToUtf8(getFilePath());
   }
   return path;
 }

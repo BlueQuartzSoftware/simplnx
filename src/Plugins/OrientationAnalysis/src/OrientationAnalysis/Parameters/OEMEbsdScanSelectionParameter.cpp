@@ -3,6 +3,7 @@
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <fmt/core.h>
@@ -53,7 +54,7 @@ std::any OEMEbsdScanSelectionParameter::construct(const Arguments& args, const E
 {
   auto value = args.value<ValueType>(name());
   std::filesystem::path absolutePath = executionContext.getAbsolutePath(value.input_file_path);
-  value.input_file_path = absolutePath.string();
+  value.input_file_path = absolutePath;
   return value;
 }
 
@@ -62,7 +63,7 @@ nlohmann::json OEMEbsdScanSelectionParameter::toJsonImpl(const std::any& value) 
 {
   const auto& data = GetAnyRef<ValueType>(value);
   nlohmann::json json;
-  json[k_InputFilePath] = data.input_file_path;
+  json[k_InputFilePath] = file_utilities::PathToUtf8(data.input_file_path);
   json[k_StackingOrder] = data.stacking_order;
 
   // scan names
@@ -128,7 +129,7 @@ Result<std::any> OEMEbsdScanSelectionParameter::fromJsonImpl(const nlohmann::jso
 
   ValueType value;
 
-  value.input_file_path = json[k_InputFilePath].get<std::string>();
+  value.input_file_path = file_utilities::PathFromUtf8(json[k_InputFilePath].get<std::string>());
   value.stacking_order = json[k_StackingOrder].get<int32>();
 
   const auto& jsonScanNames = json[k_ScanNames];
@@ -192,14 +193,14 @@ Result<> OEMEbsdScanSelectionParameter::validate(const std::any& valueRef) const
 
   if(!fs::exists(value.input_file_path))
   {
-    errors.push_back({-20031, fmt::format("Input file does not exist: '{}'", value.input_file_path.string())});
+    errors.push_back({-20031, fmt::format("Input file does not exist: '{}'", file_utilities::PathToUtf8(value.input_file_path))});
     return {nonstd::make_unexpected(std::move(errors))};
   }
 
-  const std::string lowerExtension = nx::core::string_utilities::ToLower(value.input_file_path.extension().string());
+  const std::string lowerExtension = nx::core::string_utilities::ToLower(file_utilities::PathToUtf8(value.input_file_path.extension()));
   if(value.input_file_path.has_extension() && !m_AvailableExtensions.empty() && m_AvailableExtensions.find(lowerExtension) == m_AvailableExtensions.end())
   {
-    return MakeErrorResult(-20032, fmt::format("File extension '{}' is not a valid file extension.", value.input_file_path.extension().string()));
+    return MakeErrorResult(-20032, fmt::format("File extension '{}' is not a valid file extension.", file_utilities::PathToUtf8(value.input_file_path.extension())));
   }
   return {};
 }

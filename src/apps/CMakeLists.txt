@@ -55,6 +55,7 @@ set(NXRUNNER_SRCS
 )
 
 add_executable(nxrunner)
+simplnx_enable_utf8_code_page(nxrunner)
 
 target_sources(nxrunner
   PRIVATE
@@ -73,6 +74,7 @@ simplnx_enable_warnings(TARGET nxrunner)
 
 if(BUILD_TESTING)
   add_executable(P1PreferencesDefaultsProbe test/PreferencesDefaultsProbe.cpp)
+  simplnx_enable_utf8_code_page(P1PreferencesDefaultsProbe)
   target_link_libraries(P1PreferencesDefaultsProbe PRIVATE simplnx::simplnx)
   simplnx_enable_warnings(TARGET P1PreferencesDefaultsProbe)
   add_test(NAME "nxrunner OOC threshold preferences"
@@ -129,6 +131,7 @@ target_link_libraries(nxinfo_core PRIVATE simplnx::simplnx)
 simplnx_enable_warnings(TARGET nxinfo_core)
 
 add_executable(nxinfo)
+simplnx_enable_utf8_code_page(nxinfo)
 
 target_sources(nxinfo
   PRIVATE

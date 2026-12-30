@@ -1,6 +1,7 @@
 #include "ReadH5EbsdFilter.hpp"
 
 #include "simplnx/Utilities/ImageIO/ReaderGeometryOverrides.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include "OrientationAnalysis/Filters/Algorithms/ReadH5Ebsd.hpp"
 #include "OrientationAnalysis/Parameters/ReadH5EbsdFileParameter.h"
@@ -269,7 +270,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   // Check which selected slices hold each selected array. An optional array that no selected slice holds is not
   // created. An array that only some of the selected slices hold is an error, because the other slices would be left
   // without data. The datasets that Euler Angles and Phases are read from are required in every selected slice.
-  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(file_utilities::PathFromUtf8(pReadH5EbsdFilterValue.input_file_path));
   if(!file.isValid())
   {
     return MakePreflightErrorResult(k_CannotOpenFileForArrayCheck, fmt::format("Could not open '{}' to check which selected slices hold the selected arrays.", pReadH5EbsdFilterValue.input_file_path));

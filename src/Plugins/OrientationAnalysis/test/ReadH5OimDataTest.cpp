@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <fmt/format.h>
 
@@ -50,7 +51,7 @@ const std::string k_ScanName3 = "Scan 3";
 void WriteOimScans(const fs::path& h5TestFile, int32 secondColumns, int32 secondRows)
 {
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Support::H5Utilities::createFile(h5TestFile.string());
+  const hid_t fileId = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(h5TestFile));
   REQUIRE(fileId >= 0);
   const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
   std::vector<hdf5::GroupIdHandle> groups;
@@ -195,7 +196,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
   constexpr usize k_TuplesPerScan = 186ULL * 151;
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const hid_t fileId = H5Fopen(nx::core::file_utilities::PathToUtf8(inputFile).c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(fileId >= 0);
     const hdf5::FileIdHandle fileIdHandle{fileId};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -480,7 +481,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
   {
     namespace H5Lite = H5Support::H5Lite;
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Support::H5Utilities::createFile(path.string());
+    const hid_t id = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(path));
     REQUIRE(id >= 0);
     const hdf5::EbsdLibFileIdHandle idHandle{id};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -571,7 +572,7 @@ void WriteStructuralOimFixture(const fs::path& path, const std::string& field)
 {
   namespace H5Lite = H5Support::H5Lite;
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t id = H5Support::H5Utilities::createFile(path.string());
+  const hid_t id = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(path));
   REQUIRE(id >= 0);
   const hdf5::EbsdLibFileIdHandle idHandle{id};
   const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -777,7 +778,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: StructuralValidation valid patter
     if(stale == 3)
     {
       const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-      const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
+      const hid_t id = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(path), false);
       REQUIRE(id >= 0);
       const hdf5::EbsdLibFileIdHandle idHandle{id};
       const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -902,7 +903,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal
   fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputFile).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const hdf5::H5ErrorPrintingGuard printingGuard;

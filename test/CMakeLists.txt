@@ -128,6 +128,7 @@ add_executable(simplnx_test
   ${SIMPLNX_TEST_DIRS_HEADER}
   ${SIMPLNX_TEST_SRCS}
 )
+simplnx_enable_utf8_code_page(simplnx_test)
 
 # Organize the unit-test sources into IDE folders, mirroring the plugin-test
 # convention in cmake/Plugin.cmake (source_group "test" + "Generated").
@@ -197,6 +198,7 @@ add_test(NAME "simplnx_test_profile_isolation"
 set_tests_properties("simplnx_test_profile_isolation" PROPERTIES RUN_SERIAL TRUE TIMEOUT 150)
 
 add_executable(ProfileIsolationLifecycleProbe ProfileIsolationLifecycleProbe.cpp)
+simplnx_enable_utf8_code_page(ProfileIsolationLifecycleProbe)
 target_link_libraries(ProfileIsolationLifecycleProbe PRIVATE simplnx::TestProfile)
 simplnx_enable_warnings(TARGET ProfileIsolationLifecycleProbe)
 add_test(NAME "simplnx_test_profile_lifecycle"
@@ -209,6 +211,7 @@ set_tests_properties("simplnx_test_profile_lifecycle" PROPERTIES RUN_SERIAL TRUE
 
 add_executable(P1BenchmarkPreferenceSnapshotTest
   ${simplnx_SOURCE_DIR}/src/Plugins/NXImageProcessing/benchmark/BenchmarkPreferenceSnapshotTest.cpp)
+simplnx_enable_utf8_code_page(P1BenchmarkPreferenceSnapshotTest)
 target_link_libraries(P1BenchmarkPreferenceSnapshotTest PRIVATE simplnx::simplnx Catch2::Catch2)
 simplnx_enable_warnings(TARGET P1BenchmarkPreferenceSnapshotTest)
 add_test(NAME "P1 benchmark preference snapshot"

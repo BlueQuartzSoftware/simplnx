@@ -2,6 +2,7 @@
 # Compile the executable that will generate the .rst files for each filter
 #------------------------------------------------------------------------------
 add_executable(generate_sphinx_docs)
+simplnx_enable_utf8_code_page(generate_sphinx_docs)
 
 set_target_properties(generate_sphinx_docs
   PROPERTIES

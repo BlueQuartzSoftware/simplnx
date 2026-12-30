@@ -22,6 +22,7 @@ add_executable(conversion_test
   ../ProfileIsolationContract.cpp
   SIMPLMapInventoryTest.cpp
 )
+simplnx_enable_utf8_code_page(conversion_test)
 
 target_link_libraries(conversion_test
   PRIVATE

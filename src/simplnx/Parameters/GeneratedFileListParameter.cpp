@@ -4,6 +4,7 @@
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Common/TypeTraits.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
@@ -153,8 +154,8 @@ std::any GeneratedFileListParameter::defaultValue() const
 std::any GeneratedFileListParameter::construct(const Arguments& args, const ExecutionContext& executionContext) const
 {
   auto value = args.value<ValueType>(name());
-  std::filesystem::path absolutePath = executionContext.getAbsolutePath(value.input_path);
-  value.input_path = absolutePath.string();
+  std::filesystem::path absolutePath = executionContext.getAbsolutePath(file_utilities::PathFromUtf8(value.input_path));
+  value.input_path = file_utilities::PathToUtf8(absolutePath);
   return value;
 }
 
@@ -182,7 +183,7 @@ Result<> GeneratedFileListParameter::validate(const std::any& valueRef) const
     std::vector<Error> errors;
     for(const auto& currentFilePath : fileList)
     {
-      if(!fs::exists(currentFilePath))
+      if(!fs::exists(file_utilities::PathFromUtf8(currentFilePath)))
       {
         errors.push_back({-4003, fmt::format("{}FILE DOES NOT EXIST: '{}'", prefix, currentFilePath)});
       }

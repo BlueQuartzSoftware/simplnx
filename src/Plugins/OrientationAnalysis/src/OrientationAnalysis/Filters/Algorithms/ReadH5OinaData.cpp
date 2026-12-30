@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 #include "simplnx/Utilities/ProgressEstimator.hpp"
 
 #include "H5Support/H5Lite.h"
@@ -51,7 +52,7 @@ const std::vector<std::pair<std::string, usize>> k_RequiredDataSets = {
 Result<> ValidateDataSetExtents(const std::filesystem::path& filePath, const std::string& scanName, usize totalPoints)
 {
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  hid_t fileId = H5Support::H5Utilities::openFile(filePath.string(), true);
+  hid_t fileId = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(filePath), true);
   if(fileId < 0)
   {
     return MakeErrorResult(

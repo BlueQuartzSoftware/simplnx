@@ -16,6 +16,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
@@ -73,7 +74,7 @@ fs::path WriteHexagonalH5EbsdFixture(bool ang = false, const std::string& fileSt
   }
   const auto h5Path = outputDir / (fileStem + ".h5ebsd");
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  const hid_t fileId = H5Support::H5Utilities::createFile(h5Path.string());
+  const hid_t fileId = H5Support::H5Utilities::createFile(nx::core::file_utilities::PathToUtf8(h5Path));
   REQUIRE(fileId >= 0);
   const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
   const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -622,7 +623,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HeaderValidation", "[OrientationAnal
   REQUIRE(WriteHexagonalH5EbsdFixture() == path);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
+    const hid_t id = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(path), false);
     REQUIRE(id >= 0);
     const hdf5::EbsdLibFileIdHandle idHandle{id};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -746,7 +747,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Float normalization axis", "[Orienta
   REQUIRE(WriteHexagonalH5EbsdFixture() == path);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
+    const hid_t id = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(path), false);
     REQUIRE(id >= 0);
     const hdf5::EbsdLibFileIdHandle idHandle{id};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -798,7 +799,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Child preflight errors", "[Orientati
   REQUIRE(fs::copy_file(input.input_file_path, inputPath, fs::copy_options::overwrite_existing));
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
+    const hid_t fileId = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(inputPath), false);
     REQUIRE(fileId >= 0);
     const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -844,7 +845,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   std::string expectedText;
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
+    const hid_t fileId = H5Support::H5Utilities::openFile(nx::core::file_utilities::PathToUtf8(inputPath), false);
     REQUIRE(fileId >= 0);
     const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
     SECTION("Fewer than six lattice constants")
@@ -903,7 +904,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Selected array missing from some or 
   });
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputFile).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -982,7 +983,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Euler and phase source datasets are 
   });
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputFile).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -1036,7 +1037,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL Euler Angles require the phase d
   });
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputPath).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -1082,7 +1083,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Slice at the largest int32 index", "
   });
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputFile).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -1134,7 +1135,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL cell Phase range", "[Orientation
   CAPTURE(invalidPhase, selection);
   {
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(nx::core::file_utilities::PathToUtf8(inputPath).c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileIdHandle.isValid());
     const hid_t fileId = fileIdHandle.get();
     const std::string datasetPath = fmt::format("/0/Data/{}", ebsdlib::Ctf::Phase);

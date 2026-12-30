@@ -10,6 +10,7 @@
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/Uuid.hpp"
+#include "simplnx/Utilities/PathUtilities.hpp"
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -1461,11 +1462,16 @@ TEST_CASE("DREAM3DFileTest:DREAM3D File IO Test", "[WriteDREAM3DFilter]")
   }
 }
 
-TEST_CASE("DREAM3DFileTest::StringArray", "[ReadDREAM3DFilter][WriteDREAM3DFilter]")
+TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Read back a string array through a UTF-8 filename", "[SimplnxCore][ReadDREAM3DFilter][WriteDREAM3DFilter]")
 {
   Application::GetOrCreateInstance();
 
-  fs::path path = GetDataDir() / "StringArray.dream3d";
+  constexpr std::u8string_view k_Name = u8"StringArray-\u00e9\u6676\u7c92.dream3d";
+  const fs::path path = GetDataDir() / file_utilities::PathFromUtf8(std::string(k_Name.begin(), k_Name.end()));
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    fs::remove(path, error);
+  });
 
   DataStructure exportDataStructure;
 
