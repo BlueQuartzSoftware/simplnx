@@ -1189,10 +1189,10 @@ void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, flo
   auto* geomPtr = ImageGeom::Create(data, k_GeomName);
   REQUIRE(geomPtr != nullptr);
   geomPtr->setDimensions({values.size(), 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(data, k_CellAMName, shape, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(data, k_CellAMName, TupleShapeType(shape), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
-  auto* featuresPtr = AttributeMatrix::Create(data, k_FeatureAMName, {1}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(data, k_FeatureAMName, TupleShapeType({1}), geomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   auto input = data_store_utilities::CreateDataStore<T>(data, k_InputArrayPath, shape, {1});
   auto bounds = data_store_utilities::CreateDataStore<float32>(data, k_UnifiedBoundsPath, {1}, {6});
@@ -1218,7 +1218,7 @@ void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, flo
   const auto checkOutput = [&](StringLiteralType name, float32 expected) {
     CAPTURE(name.str());
     const auto& output = unit_test::GetRequiredData<Float32ArrayType>(data, k_FeatureAMPath.createChildPath(name));
-    REQUIRE(output.getNumberOfTuples() == 1);
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 1);
     REQUIRE(output.getNumberOfComponents() == 1);
     if(scope == nullptr)
     {
