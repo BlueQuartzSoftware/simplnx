@@ -12,15 +12,7 @@ Result<> OutputActions::ApplyActions(nonstd::span<const AnyDataActionType> actio
   std::vector<Warning> warnings;
   for(const auto& action : actions)
   {
-    Result<> actionResult;
-    try
-    {
-      actionResult = action->apply(dataStructure, mode);
-    } catch(const StaleFileError& error)
-    {
-      // Copies read their sources inside actions, so a replaced source can surface here as well as in executeImpl().
-      actionResult = MakeErrorResult(error.code(), error.what());
-    }
+    auto actionResult = ConvertStaleFileError([&] { return action->apply(dataStructure, mode); });
     if(!ExtractResult(std::move(actionResult), errors, warnings))
     {
       break;

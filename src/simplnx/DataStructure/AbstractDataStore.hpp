@@ -1282,11 +1282,10 @@ public:
   {
     try
     {
-      flush();
-      return {};
-    } catch(const StaleFileError& error)
-    {
-      return MakeErrorResult(error.code(), error.what());
+      return ConvertStaleFileError([&]() -> Result<> {
+        flush();
+        return {};
+      });
     } catch(const std::bad_alloc& error)
     {
       return MakeErrorResult(-272, fmt::format("Cannot flush numeric storage: memory allocation failed: {}", error.what()));

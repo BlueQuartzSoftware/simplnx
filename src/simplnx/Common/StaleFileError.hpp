@@ -2,11 +2,12 @@
 
 #include "simplnx/simplnx_export.hpp"
 
-#include "simplnx/Common/Types.hpp"
+#include "simplnx/Common/Result.hpp"
 
 #include <filesystem>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace nx::core
 {
@@ -31,4 +32,22 @@ public:
 private:
   int32 m_Code;
 };
+/**
+ * @brief Runs a Result-returning operation and reports a stale source as its original error.
+ * @tparam Operation Callable that returns a Result.
+ * @param operation Performs the operation.
+ * @return The operation's result, or the stale file code and message.
+ * @throws Any exception other than StaleFileError raised by the operation.
+ */
+template <typename Operation>
+auto ConvertStaleFileError(Operation&& operation) -> decltype(std::forward<Operation>(operation)())
+{
+  try
+  {
+    return std::forward<Operation>(operation)();
+  } catch(const StaleFileError& error)
+  {
+    return {{nonstd::make_unexpected(ErrorCollectionType{{.code = error.code(), .message = error.what()}})}};
+  }
+}
 } // namespace nx::core

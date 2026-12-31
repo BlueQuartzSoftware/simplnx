@@ -310,15 +310,12 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
 
   Parameters params = parameters();
   // Preflight already reports argument-resolution warnings.
-  auto [resolvedArgs, warnings] = GetResolvedArgs(filterArgs, params, *this, executionContext);
+  auto resolved = GetResolvedArgs(filterArgs, params, *this, executionContext);
 
   Result<> executeImplResult;
   try
   {
-    executeImplResult = executeImpl(dataStructure, resolvedArgs, pipelineNode, messageHandler, shouldCancel, executionContext);
-  } catch(const StaleFileError& error)
-  {
-    executeImplResult = MakeErrorResult(error.code(), error.what());
+    executeImplResult = ConvertStaleFileError([&] { return executeImpl(dataStructure, resolved.first, pipelineNode, messageHandler, shouldCancel, executionContext); });
   } catch(const std::bad_alloc&)
   {
     // Convert catchable allocation failures to a pipeline error. Formatting the

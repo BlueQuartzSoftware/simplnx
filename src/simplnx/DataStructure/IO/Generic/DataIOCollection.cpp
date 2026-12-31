@@ -1,5 +1,7 @@
 #include "DataIOCollection.hpp"
 
+#include "simplnx/Common/StaleFileError.hpp"
+
 #include <fmt/format.h>
 #include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
@@ -253,7 +255,7 @@ std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataSt
   {
     if(ioManager->finalizesImport())
     {
-      return ioManager->onImportFinalize(dataStructure, paths, fileReader);
+      return ConvertStaleFileError([&, manager = ioManager] { return manager->onImportFinalize(dataStructure, paths, fileReader); });
     }
   }
   return std::nullopt;

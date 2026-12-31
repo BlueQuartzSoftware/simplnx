@@ -1427,10 +1427,7 @@ Result<> DataStructure::flushChecked() const
     Result<> objectResult;
     try
     {
-      objectResult = object->flushChecked();
-    } catch(const StaleFileError& error)
-    {
-      objectResult = MakeErrorResult(error.code(), error.what());
+      objectResult = ConvertStaleFileError([&] { return object->flushChecked(); });
     } catch(const std::bad_alloc& error)
     {
       objectResult = MakeErrorResult(-272, fmt::format("Memory allocation failed during checked flush: {}", error.what()));

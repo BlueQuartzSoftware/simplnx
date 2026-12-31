@@ -2562,6 +2562,32 @@ TEST_CASE("DataStructureWriter: standalone writes of one structure keep their ha
   CHECK(LinksNameSameObject(file.getId(), "/First/B", "/Second/B"));
 }
 
+TEST_CASE("DataStructureWriter: retrying a failed hard link keeps the first written object", "[simplnx][HDF5][DataStructureWriter]")
+{
+  DataStructure dataStructure;
+  auto& shared = CreateConnectivityFixtureArray<int32>(dataStructure, DataPath({"A"}), 1, 1, {22});
+  auto file = hdf5::H5FileIO::WriteFile(GetDataDir() / "RetriedHardLink.h5");
+  REQUIRE(file.isValid());
+  auto first = file.createGroup("First");
+  auto second = file.createGroup("Second");
+  REQUIRE(first.isValid());
+  REQUIRE(second.isValid());
+  hdf5::DataStructureWriter writer;
+
+  const auto firstWrite = writer.writeDataObject(&shared, first);
+  SIMPLNX_RESULT_REQUIRE_VALID(firstWrite);
+  const auto firstPaths = writer.getWrittenObjectPaths();
+  REQUIRE(firstPaths.at(shared.getId()) == "/First/A");
+  const auto duplicate = writer.writeDataObject(&shared, first);
+  SIMPLNX_RESULT_REQUIRE_INVALID(duplicate);
+  CHECK(writer.getWrittenObjectPaths() == firstPaths);
+
+  const auto retry = writer.writeDataObject(&shared, second);
+  SIMPLNX_RESULT_REQUIRE_VALID(retry);
+  CHECK(writer.getWrittenObjectPaths() == firstPaths);
+  CHECK(LinksNameSameObject(file.getId(), "/First/A", "/Second/A"));
+}
+
 TEST_CASE("DREAM3D::WriteFile passes every written path to the registered managers", "[simplnx][DataStructureWriter][DataIOCollection]")
 {
   class PathRecorder : public IDataIOManager

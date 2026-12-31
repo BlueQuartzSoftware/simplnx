@@ -2,6 +2,7 @@
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/Common/FileReplacement.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/PositionalFileIO.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
@@ -127,4 +128,25 @@ TEST_CASE("FileIdentity: Only a sec2 HDF5 file provides a descriptor", "[simplnx
     SIMPLNX_RESULT_REQUIRE_VALID(native);
     CHECK(identity.value().sameFileAndContents(native.value()));
   }
+}
+
+TEST_CASE("StaleFileError: Result conversion preserves diagnostics and other exceptions", "[simplnx][StaleFile]")
+{
+  const bool stable = GENERATE(false, true);
+  const StaleFileError stale("source.h5", "/array", stable);
+  const auto failed = ConvertStaleFileError([&]() -> Result<int32> { throw StaleFileError("source.h5", "/array", stable); });
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed)
+  REQUIRE(failed.errors().size() == 1);
+  CHECK(failed.errors().front().code == stale.code());
+  CHECK(failed.errors().front().message == stale.what());
+  const auto valid = ConvertStaleFileError([]() -> Result<int32> {
+    Result<int32> result{42};
+    result.warnings().push_back({.code = -1, .message = "retained"});
+    return result;
+  });
+  SIMPLNX_RESULT_REQUIRE_VALID(valid)
+  CHECK(valid.value() == 42);
+  REQUIRE(valid.warnings().size() == 1);
+  CHECK(valid.warnings().front().message == "retained");
+  CHECK_THROWS_AS(ConvertStaleFileError([]() -> Result<> { throw std::logic_error("other"); }), std::logic_error);
 }

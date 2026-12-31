@@ -344,11 +344,10 @@ Result<> DataObject::flushChecked() const
 {
   try
   {
-    flush();
-    return {};
-  } catch(const StaleFileError& error)
-  {
-    return MakeErrorResult(error.code(), error.what());
+    return ConvertStaleFileError([&]() -> Result<> {
+      flush();
+      return {};
+    });
   } catch(const std::bad_alloc& error)
   {
     return MakeErrorResult(-272, fmt::format("Cannot flush object '{}': memory allocation failed: {}", getName(), error.what()));

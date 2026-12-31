@@ -1,4 +1,5 @@
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -20,6 +21,7 @@
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataIOManager.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/ImportH5ObjectPathsAction.hpp"
@@ -2100,4 +2102,101 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta", "gamma"});
+}
+
+namespace
+{
+class StaleImportManager : public hdf5::DataIOManager
+{
+public:
+  bool stale = true;
+  bool finalizesImport() const override
+  {
+    return true;
+  }
+  Result<> onImportFinalize(DataStructure& /*data*/, const std::vector<DataPath>& /*paths*/, const hdf5::H5FileIO& /*file*/) override
+  {
+    if(stale)
+    {
+      throw StaleFileError("source.h5", "/array", true);
+    }
+    return MakeWarningVoidResult(-89201, "retained");
+  }
+};
+
+class StaleArrayWriter : public hdf5::Int32ArrayIoType
+{
+public:
+  mutable bool stale = true;
+  Result<> writeDataObject(hdf5::DataStructureWriter& writer, const DataObject* object, GroupWriterType& parent) const override
+  {
+    auto group = parent.createGroup(object->getName());
+    auto result = writer.writeObjectAttributes(*object, group, true);
+    if(result.invalid())
+    {
+      return result;
+    }
+    if(stale)
+    {
+      throw StaleFileError("source.h5", "/array", true);
+    }
+    return {};
+  }
+};
+} // namespace
+
+TEST_CASE("Dream3dLoadingApi: Every import manager returns stale errors", "[simplnx][StaleFile]")
+{
+  auto& collection = Application::GetOrCreateInstance()->getIOCollection();
+  const ScopedCoreImportManagers disableOtherFinalizers(collection);
+  const auto original = collection.getManager("HDF5");
+  const auto restore = MakeScopeGuard([&]() noexcept { (void)collection.addIOManager(original); });
+  auto manager = std::make_shared<StaleImportManager>();
+  const auto registered = collection.addIOManager(manager);
+  SIMPLNX_RESULT_REQUIRE_VALID(registered)
+  DataStructure data;
+  const hdf5::H5FileIO reader;
+  const auto failed = collection.onImportFinalize(data, {}, reader);
+  REQUIRE(failed.has_value());
+  if(failed.has_value())
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(*failed)
+    CHECK(failed->errors().front().code == StaleFileError::k_Replaced);
+  }
+  manager->stale = false;
+  const auto valid = collection.onImportFinalize(data, {}, reader);
+  REQUIRE(valid.has_value());
+  if(valid.has_value())
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(*valid)
+    REQUIRE(valid->warnings().size() == 1);
+    CHECK(valid->warnings().front().message == "retained");
+  }
+}
+
+TEST_CASE("Dream3dLoadingApi: Object writes convert stale errors and clear written IDs", "[simplnx][StaleFile]")
+{
+  auto& collection = Application::GetOrCreateInstance()->getIOCollection();
+  const auto original = collection.getManager("HDF5");
+  const auto restore = MakeScopeGuard([&]() noexcept { (void)collection.addIOManager(original); });
+  auto manager = std::make_shared<hdf5::DataIOManager>();
+  manager->addFactory<StaleArrayWriter>();
+  const auto registered = collection.addIOManager(manager);
+  SIMPLNX_RESULT_REQUIRE_VALID(registered)
+  DataStructure data;
+  auto* arrayPtr = DataArray<int32>::CreateWithStore<DataStore<int32>>(data, "Array", {1}, {1});
+  REQUIRE(arrayPtr != nullptr);
+  const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "stale_writer.h5";
+  auto file = hdf5::H5FileIO::WriteFile(path);
+  hdf5::DataStructureWriter writer;
+  const auto failed = writer.writeDataObject(arrayPtr, file);
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed)
+  CHECK(failed.errors().front().code == StaleFileError::k_Replaced);
+  CHECK_FALSE(writer.getWrittenObjectPaths().contains(arrayPtr->getId()));
+  manager->getFactoryAs<StaleArrayWriter>(arrayPtr->getTypeName())->stale = false;
+  // A different parent permits a retry without deleting the failed HDF5 object.
+  auto retry = file.createGroup("Retry");
+  const auto retried = writer.writeDataObject(arrayPtr, retry);
+  SIMPLNX_RESULT_REQUIRE_VALID(retried)
+  CHECK(writer.getWrittenObjectPaths().contains(arrayPtr->getId()));
 }
