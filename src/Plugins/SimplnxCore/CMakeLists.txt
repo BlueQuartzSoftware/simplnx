@@ -108,6 +108,7 @@ set(FilterList
   ExtractTripleLinesFilter
   PointSampleEdgeGeometryFilter
   PointSampleTriangleGeometryFilter
+  PottsModelFilter
   QuickSurfaceMeshFilter
   RandomizeFeatureIdsFilter
   ReadCSVFileFilter
@@ -155,6 +156,7 @@ set(FilterList
   WriteAvizoRectilinearCoordinateFilter
   WriteAvizoUniformCoordinateFilter
   WriteBinaryDataFilter
+  WriteDAMASKDREAM3DFileFilter
   WriteDREAM3DFilter
   WriteFeatureDataCSVFilter
   WriteLAMMPSFileFilter
@@ -313,6 +315,7 @@ set(AlgorithmList
   PointSampleEdgeGeometry
   ExtractFeatureBoundaries2D
   PointSampleTriangleGeometry
+  PottsModel
   QuickSurfaceMesh
   QuickSurfaceMeshDirect
   QuickSurfaceMeshScanline
@@ -368,6 +371,7 @@ set(AlgorithmList
   WriteAvizoUniformCoordinate
   WriteLAMMPSFile
   WriteBinaryData
+  WriteDAMASKDREAM3DFile
   WriteDREAM3D
   WriteFeatureDataCSV
   WriteLosAlamosFFT

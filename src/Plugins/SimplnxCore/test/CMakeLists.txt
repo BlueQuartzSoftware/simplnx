@@ -122,6 +122,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   PipelineTest.cpp
   PointSampleEdgeGeometryTest.cpp
   PointSampleTriangleGeometryFilterTest.cpp
+  PottsModelTest.cpp
   QuickSurfaceMeshFilterTest.cpp
   RandomizeFeatureIdsTest.cpp
   ReadCSVFileTest.cpp
@@ -174,6 +175,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   WriteAvizoRectilinearCoordinateTest.cpp
   WriteAvizoUniformCoordinateTest.cpp
   WriteBinaryDataTest.cpp
+  WriteDAMASKDREAM3DFileTest.cpp
   WriteFeatureDataCSVTest.cpp
   WriteLAMMPSFileTest.cpp
   WriteLosAlamosFFTTest.cpp

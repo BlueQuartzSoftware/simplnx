@@ -1,5 +1,7 @@
 #include "CreateStringArrayAction.hpp"
 
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
+#include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -7,6 +9,7 @@
 
 #include <fmt/core.h>
 
+#include <numeric>
 #include <utility>
 
 using namespace nx::core;
@@ -62,21 +65,34 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
                                                                                path().toString(), string_utilities::FormatDimensions(m_Dims), totalTuples, capacity));
   }
 
+  // Check name collisions and tuple counts first so each gets its own error.
+  if(auto* parentGroupPtr = dynamic_cast<BaseGroup*>(parentObjectPtr); parentGroupPtr != nullptr)
+  {
+    if(parentGroupPtr->contains(name))
+    {
+      return MakeErrorResult(
+          -6005, fmt::format("{}A DataObject named '{}' already exists inside '{}'. Either remove the existing object first or use a different name.", k_Prefix, name, parentPath.toString()));
+    }
+  }
+
+  if(auto* attrMatrixPtr = dynamic_cast<AttributeMatrix*>(parentObjectPtr); attrMatrixPtr != nullptr)
+  {
+    const auto& amShape = attrMatrixPtr->getShape();
+    const usize amTotalTuples = std::accumulate(amShape.cbegin(), amShape.cend(), static_cast<usize>(1), std::multiplies<>());
+    if(amTotalTuples != totalTuples)
+    {
+      return MakeErrorResult(-6003, fmt::format("{}Unable to create String Array '{}' inside Attribute matrix '{}'. Mismatch of tuple dimensions. The created String Array must have the same tuple "
+                                                "dimensions or the same total number of tuples.\nAttribute Matrix Tuple Dims: {}\nString Array Tuple Shape: {}",
+                                                k_Prefix, name, parentPath.toString(), fmt::join(amShape, " x "), fmt::join(m_Dims, " x ")));
+    }
+  }
+
   const auto* arrayPtr = mode == Mode::Preflight ? StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(m_Dims), std::nullopt, dataObjectId) :
                                                    StringArray::CreateWithValues(dataStructure, name, m_Dims, std::vector<std::string>(totalTuples, m_InitializeValue), dataObjectId);
   if(arrayPtr == nullptr)
   {
-    if(parentObjectPtr != nullptr && parentObjectPtr->getDataObjectType() == DataObject::Type::AttributeMatrix)
-    {
-      auto* attrMatrixPtr = dynamic_cast<AttributeMatrix*>(parentObjectPtr);
-      std::string amShape = fmt::format("Attribute Matrix Tuple Dims: {}", fmt::join(attrMatrixPtr->getShape(), " x "));
-      std::string arrayShape = fmt::format("String Array Tuple Shape: {}", fmt::join(m_Dims, " x "));
-      return MakeErrorResult(-6003, fmt::format("{}Unable to create String Array '{}' inside Attribute matrix '{}'. Mismatch of tuple dimensions. The created String Array must have the same tuple "
-                                                "dimensions or the same total number of tuples.\n{}\n{}",
-                                                k_Prefix, name, parentPath.toString(), amShape, arrayShape));
-    }
-
-    return MakeErrorResult(-6004, fmt::format("{}CreateStringArrayAction: Unable to create StringArray at '{}'", k_Prefix, path().toString()));
+    return MakeErrorResult(
+        -6004, fmt::format("{}Unable to create StringArray at '{}'. The parent '{}' rejected the new object for an unexpected reason.", k_Prefix, path().toString(), parentPath.toString()));
   }
   return {};
 }

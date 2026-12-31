@@ -8,9 +8,16 @@ Usage:
     print(generate_python_pipeline(pipeline))
 """
 
+import copy
+import functools
+import importlib
+import importlib.machinery
 import math
 import pathlib
+import pprint
 import struct
+import sys
+import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -33,6 +40,48 @@ MODULE_ALIASES: dict[str, str] = {
 
 # Canonical import ordering for generated scripts
 _MODULE_ORDER: tuple[str, ...] = ("simplnx", "orientationanalysis", "nximageprocessing")
+
+
+@functools.cache
+def _ensure_plugin_modules_imported() -> None:
+    """Import installed plugin modules once so they register Python conversions.
+
+    Plugin modules register their parameter conversions when imported. The
+    generator cannot determine a filter's plugin name from Python because that
+    relationship is not bound, and optional plugins must not be imported at
+    module load. Discovering extension modules next to ``simplnx`` defers that
+    work until code generation is requested.
+    """
+    module_dir = pathlib.Path(nx.__file__).parent
+    extension_paths: set[pathlib.Path] = set()
+    for suffix in importlib.machinery.EXTENSION_SUFFIXES:
+        extension_paths.update(module_dir.glob(f"*{suffix}"))
+
+    module_names: set[str] = set()
+    for extension_path in extension_paths:
+        for suffix in importlib.machinery.EXTENSION_SUFFIXES:
+            if extension_path.name.endswith(suffix):
+                module_name = extension_path.name[:-len(suffix)]
+                if module_name.isidentifier() and module_name != "simplnx":
+                    module_names.add(module_name)
+                break
+
+    failures: list[str] = []
+    for module_name in sorted(module_names):
+        if module_name in sys.modules:
+            continue
+        try:
+            importlib.import_module(module_name)
+        except Exception as exc:
+            failures.append(f"{module_name}: {exc}")
+
+    if failures:
+        warnings.warn(
+            "Unable to import one or more simplnx plugin modules; generated Python may use "
+            f"base filter types or lack parameter conversions: {'; '.join(failures)}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -311,6 +360,38 @@ def _encode_crop_geometry(name: str, value: Any, context: CodeGenContext) -> lis
     return lines
 
 
+def _prune_regenerable_stats(stats: dict) -> dict:
+    """Return a deep copy without the arrays that StatsGenerator rebuilds.
+
+    StatsGenerator rebuilds ``odf``, ``misorientation_bins`` and
+    ``axis_orientation`` from their weight tables.
+    """
+    pruned = copy.deepcopy(stats)
+    for phase in pruned.get("phases", []):
+        phase.pop("odf", None)
+        phase.pop("misorientation_bins", None)
+        phase.pop("axis_orientation", None)
+    return pruned
+
+
+def _encode_stats_generator(name: str, value: Any, context: CodeGenContext) -> list[str]:
+    """Encode StatsGenerator data after pruning execute-regenerated arrays.
+
+    The source weight tables remain so execute can rebuild each orientation
+    distribution.
+    """
+    var = context.unique_name("stats_generator_data")
+    stats_dict = pprint.pformat(_prune_regenerable_stats(value.to_dict()), width=100, sort_dicts=False, compact=True)
+    lines = [f"{var} = synthetic.StatsGeneratorParameter.ValueType.from_dict({stats_dict})"]
+    lines.append(var)
+    return lines
+
+
+def _encode_shape_type_selection(name: str, value: Any, context: CodeGenContext) -> list[str]:
+    """Encode ShapeTypeSelectionParameter values as enum members."""
+    return [_encode_list(list(value))]
+
+
 def _encode_dynamic_table(name: str, value: Any, context: CodeGenContext) -> list[str]:
     """Encode DynamicTableParameter values (2D list of floats)."""
     if len(value) == 1 and len(value[0]) <= 5:
@@ -337,6 +418,8 @@ _PARAMETER_CODECS: dict[nx.Uuid, Any] = {
     nx.Uuid("32e83e13-ee4c-494e-8bab-4e699df74a5a") : _encode_read_hdf5_dataset,       # ReadHDF5DatasetParameter
     nx.Uuid("3935c833-aa51-4a58-81e9-3a51972c05ea") : _encode_oem_ebsd_scan,           # OEMEbsdScanSelectionParameter
     nx.Uuid("32b03ebf-02a5-40c7-a41c-2380722caeb7") : _encode_crop_geometry,           # CropGeometryParameter
+    nx.Uuid("44709379-5e66-4dbd-b9f2-30d09b2fd8a9") : _encode_stats_generator,         # StatsGeneratorParameter
+    nx.Uuid("d771df80-af46-412a-85be-6c4ca0820940") : _encode_shape_type_selection,    # ShapeTypeSelectionParameter
     nx.Uuid("eea76f1a-fab9-4704-8da5-4c21057cf44e") : _encode_dynamic_table,           # DynamicTableParameter
 }
 
@@ -463,6 +546,7 @@ def generate_python_pipeline(pipeline: nx.Pipeline) -> str:
     Returns a string containing the complete script with imports,
     DataStructure creation, filter execution blocks, and footer.
     """
+    _ensure_plugin_modules_imported()
     filters = [pipeline[i] for i in range(len(pipeline))]
     return _generate_full(filters)
 
@@ -472,6 +556,7 @@ def generate_python_filters(filters: list[nx.PipelineFilter]) -> str:
 
     No imports, DataStructure creation, or footer — just the filter blocks.
     """
+    _ensure_plugin_modules_imported()
     context = CodeGenContext(filter_index=1)
     blocks: list[str] = []
     for pipeline_filter in filters:
