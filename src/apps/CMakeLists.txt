@@ -95,6 +95,31 @@ endif()
 if(SIMPLNX_EMBED_PYTHON)
   find_package(pybind11 2.10.0 CONFIG REQUIRED)
 
+  if(BUILD_TESTING)
+    add_executable(PythonHomeProbe test/PythonHomeProbe.cpp)
+    target_link_libraries(PythonHomeProbe PRIVATE NxPythonEmbed)
+    simplnx_enable_warnings(TARGET PythonHomeProbe)
+
+    # CTest applies the two environment changes only to the individual probe process.
+    function(add_python_home_test scenario home prefix)
+      set(test_name "nxrunner PYTHONHOME ${scenario}")
+      add_test(NAME "${test_name}" COMMAND PythonHomeProbe ${ARGN})
+      set_tests_properties("${test_name}" PROPERTIES ENVIRONMENT_MODIFICATION
+        "PYTHONHOME=${home};CONDA_PREFIX=${prefix}")
+    endfunction()
+
+    set(test_prefix "/synthetic/conda/prefix/long-enough-to-require-a-heap-allocation")
+    add_python_home_test("fallback" "unset:" "set:${test_prefix}" "${test_prefix}")
+    add_python_home_test("no callback" "unset:" "set:${test_prefix}" "${test_prefix}" --no-callback)
+    add_python_home_test("precedence" "set:/explicit/home" "set:${test_prefix}" "/explicit/home")
+    add_python_home_test("absent" "unset:" "unset:")
+    if(UNIX)
+      # The Windows CRT removes a variable when it is assigned an empty value.
+      add_python_home_test("empty home" "set:" "set:${test_prefix}" "${test_prefix}")
+      add_python_home_test("empty prefix" "unset:" "set:")
+    endif()
+  endif()
+
   target_link_libraries(nxrunner
     PRIVATE
       NxPythonEmbed
