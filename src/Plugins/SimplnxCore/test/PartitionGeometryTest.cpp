@@ -1846,3 +1846,40 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Bounding box at the float32 lim
   REQUIRE(result.result.errors().size() == 1);
   CHECK(result.result.errors()[0].code == ImageGeom::k_InvalidSpacing);
 }
+
+TEST_CASE("SimplnxCore::PartitionGeometryFilter: Planar vertices need only a grid that Basic mode does not compute", "[SimplnxCore][PartitionGeometryFilter]")
+{
+  const auto mode = GENERATE(PartitionGeometryFilter::PartitioningMode::Basic, PartitionGeometryFilter::PartitioningMode::Advanced, PartitionGeometryFilter::PartitioningMode::BoundingBox,
+                             PartitionGeometryFilter::PartitioningMode::ExistingPartitionGrid);
+  const usize flatAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  CAPTURE(mode, flatAxis);
+  DataStructure dataStructure;
+  CreateVertexTupleValidationInput(dataStructure, 8);
+  const DataPath coordinatesPath({"StoredGeometry", "Geometry", "Coordinates"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(coordinatesPath));
+  auto& coordinates = dataStructure.getDataRefAs<Float32ArrayType>(coordinatesPath);
+  for(usize i = 0; i < 8; i++)
+  {
+    coordinates[3 * i + flatAxis] = 0.0F;
+  }
+
+  const PartitionGeometryFilter filter;
+  const Arguments args = CreateVertexTupleValidationArguments(static_cast<ChoicesParameter::ValueType>(mode));
+  const auto result = filter.execute(dataStructure, args);
+  if(mode == PartitionGeometryFilter::PartitioningMode::Basic)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    CHECK(result.result.errors()[0].code == -3040 - static_cast<int32>(flatAxis));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const DataPath idsPath = k_SelectedVertexTupleMatrixPath.createChildPath("PartitionIds");
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(idsPath));
+  const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(idsPath);
+  // The 2x2x2 grid has unit cells from the origin, X varies fastest, and the first partition is 1.
+  for(usize i = 0; i < 8; i++)
+  {
+    CAPTURE(i);
+    CHECK(ids[i] == 1 + static_cast<int32>(coordinates[3 * i] + 2.0F * coordinates[3 * i + 1] + 4.0F * coordinates[3 * i + 2]));
+  }
+}
