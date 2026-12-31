@@ -65,7 +65,8 @@ Parameters FeatureFaceCurvatureFilter::parameters() const
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ComputeWeingartenMatrix_Key, "Compute Weingarten Matrix", "Compute the Weingarten Matrix values", true));
 
-  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseFaceNormals_Key, "Use Face Normals for Curve Fitting", "Use the face normals for curve fitting.", true));
+  params.insert(std::make_unique<BoolParameter>(k_UseFaceNormals_Key, "Use Face Normals for Curve Fitting",
+                                                "Selects the seven-coefficient fit instead of the three-coefficient fit. Both fits require the Face Normals array.", true));
 
   params.insertSeparator(Parameters::Separator{"Input Triangle Face Data"});
   params.insert(std::make_unique<AttributeMatrixSelectionParameter>(k_FaceAttribMatrixPath_Key, "Face Attribute Matrix", "The AttributeMatrix that holds the triangle face data.", DataPath()));
@@ -93,14 +94,11 @@ Parameters FeatureFaceCurvatureFilter::parameters() const
   params.insert(std::make_unique<ArrayCreationParameter>(k_WeingartenMatrixPath_Key, "Weingarten Matrix", "Output DataPath to hold the 'Weingarten Matrix' values", DataPath({"Weingarten Matrix"})));
 
   // Associate the Linkable Parameter(s) to the children parameters that they control
-  params.linkParameters(k_ComputePrincipalDirection_Key, k_PrincipalCurvature1Path_Key, true);
-  params.linkParameters(k_ComputePrincipalDirection_Key, k_PrincipalCurvature2Path_Key, true);
   params.linkParameters(k_ComputePrincipalDirection_Key, k_PrincipalDirection1Path_Key, true);
   params.linkParameters(k_ComputePrincipalDirection_Key, k_PrincipalDirection2Path_Key, true);
   params.linkParameters(k_ComputeGaussianCurvature_Key, k_GaussianCurvaturePath_Key, true);
   params.linkParameters(k_ComputeMeanCurvaturePath_Key, k_MeanCurvaturePath_Key, true);
   params.linkParameters(k_ComputeWeingartenMatrix_Key, k_WeingartenMatrixPath_Key, true);
-  params.linkParameters(k_UseFaceNormals_Key, k_FaceNormalsPath_Key, true);
 
   return params;
 }

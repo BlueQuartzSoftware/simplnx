@@ -1351,3 +1351,21 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Negative Feature Face Id", "
   // The check runs before the filter adds its temporary vertex incidence to the geometry.
   CHECK(dataStructure.getData(k_MeshGeomPath.createChildPath(TriangleGeom::k_EltsContainingVert)) == nullptr);
 }
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Always-used arrays are validated with every option off", "[SimplnxCore][FeatureFaceCurvatureFilter]")
+{
+  // The tangent plane needs the Face Normals, and the filter always writes both principal curvatures.
+  const auto requiredKey =
+      GENERATE(FeatureFaceCurvatureFilter::k_FaceNormalsPath_Key, FeatureFaceCurvatureFilter::k_PrincipalCurvature1Path_Key, FeatureFaceCurvatureFilter::k_PrincipalCurvature2Path_Key);
+  CAPTURE(requiredKey.view());
+
+  REQUIRE(Application::GetOrCreateInstance() != nullptr);
+  DataStructure dataStructure;
+  Arguments args = CreateCurvatureFixture(dataStructure, false, false);
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_UseFaceNormals_Key, std::make_any<bool>(false));
+  args.insertOrAssign(requiredKey, std::make_any<DataPath>());
+
+  auto preflightResult = FeatureFaceCurvatureFilter().preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors().front().code == filter_parameter::constants::k_ValidateEmptyValue);
+}
