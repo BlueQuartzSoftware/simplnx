@@ -63,6 +63,10 @@ When computing per-**Feature** statistics, the *Feature Range Type* parameter co
 - **Padded Custom Range [3]**: Uses the user-specified *Feature Ids Min Max Range* and generates filled values for **Feature** Ids below the minimum and above the maximum actually present in the data.
 - **Minimum Size in Custom Range [4]**: Uses the user-specified range but clamps to the actual min/max **Feature** Ids if the specified bounds exceed them, avoiding padding.
 
+With **Find Maximum** enabled, the maximum is the largest selected value in each feature. For example, if a mask excludes *9* and leaves *-5* and *-3*, the maximum is *-3*. If all selected values are zero, the maximum is zero.
+
+Check **FeatureHasData** before you use a maximum. A value of *false* means the feature is absent or the mask excluded all its values. When **Feature Range Type** is *None*, the maximum in an empty row is a placeholder. For floating-point arrays, this is the smallest positive normal value of the input type. For integer arrays, it is the lowest value of the input type. For unsigned integers, this is zero, which can also be a valid maximum.
+
 For any range selection other than *None*, the filter also creates a *Feature Ids Indexing Array* that records the **Feature** Id each row of statistics corresponds to. If the selected range already contains every **Feature**, this indexing array is redundant and may be removed; in that niche case selecting *None* is simpler.
 
 *Tip: If the maximum **Feature** Id in a custom range is unknown, supplying `-1` for the upper bound causes the filter to determine the maximum **Feature** Id at run time and use it as the upper bound.*

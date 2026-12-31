@@ -986,6 +986,58 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: bounded exact fallback wit
   REQUIRE(uniqueData.getDataRefAs<NeighborList<int32>>(DataPath({"Statistics", "Mode"})).getList(0) == expectedModes);
 }
 
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: nonpositive feature maxima with no range restriction", "[SimplnxCore][ComputeArrayStatisticsFilter]", float32, float64)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  DataStructure dataStructure;
+  auto* valuesPtr = DataArray<TestType>::template CreateWithStore<DataStore<TestType>>(dataStructure, "Values", {6}, {1});
+  auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {6}, {1});
+  auto* maskPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {6}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(featureIdsPtr != nullptr);
+  REQUIRE(maskPtr != nullptr);
+  const std::array<TestType, 6> input = {-5, -3, 9, 0, 7, 2};
+  const std::array<int32, 6> ids = {1, 1, 1, 2, 3, 4};
+  const std::array<uint8, 6> selected = {1, 1, 0, 1, 0, 1};
+  auto valuesResult = valuesPtr->getDataStoreRef().copyFromBuffer(0, input);
+  SIMPLNX_RESULT_REQUIRE_VALID(valuesResult);
+  auto idsResult = featureIdsPtr->getDataStoreRef().copyFromBuffer(0, ids);
+  SIMPLNX_RESULT_REQUIRE_VALID(idsResult);
+  auto maskResult = maskPtr->getDataStoreRef().copyFromBuffer(0, selected);
+  SIMPLNX_RESULT_REQUIRE_VALID(maskResult);
+
+  ComputeArrayStatisticsFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMax_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Values"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Statistics"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_ComputeByIndex_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_UseMask_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Mask"})));
+  auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const auto* maximumPtr = dataStructure.getDataAs<DataArray<TestType>>(DataPath({"Statistics", "Maximum"}));
+  const auto* hasDataPtr = dataStructure.getDataAs<BoolArrayType>(DataPath({"Statistics", "FeatureHasData"}));
+  REQUIRE(maximumPtr != nullptr);
+  REQUIRE(hasDataPtr != nullptr);
+  REQUIRE(maximumPtr->getNumberOfTuples() == 5);
+  REQUIRE(hasDataPtr->getNumberOfTuples() == 5);
+  // Feature 0 is absent and the mask excludes every value of feature 3.
+  const auto empty = std::numeric_limits<TestType>::min();
+  const std::array<TestType, 5> expected = {empty, -3, 0, empty, 2};
+  for(usize i = 0; i < expected.size(); ++i)
+  {
+    CAPTURE(i);
+    CHECK((*hasDataPtr)[i] == (i != 0 && i != 3));
+    CHECK((*maximumPtr)[i] == expected[i]);
+  }
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: sparse negative range and empty selection semantics", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
   unit_test::LoadPlugins();

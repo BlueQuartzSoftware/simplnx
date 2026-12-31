@@ -472,6 +472,38 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: All Histogram Calculatio
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Automatic bins separate two negative endpoints", "[SimplnxCore][ComputeArrayHistogramByFeature]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure data;
+  auto* valuesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(data, "Values", {2}, {1});
+  auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Ids", {2}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  (*valuesPtr)[0] = -5.0F;
+  (*valuesPtr)[1] = -3.0F;
+  idsPtr->fill(1);
+
+  const ComputeArrayHistogramByFeatureFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NumberOfBins_Key, int32{2});
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, MultiArraySelectionParameter::ValueType{DataPath({"Values"})});
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, DataPath({"Ids"}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NewDataGroupPath_Key, DataPath({"Histograms"}));
+  const auto result = scope.executeFilter(filter, data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const auto* countsPtr = data.getDataAs<UInt64ArrayType>(DataPath({"Histograms", "\"Values\" Histogram", "Bin Counts"}));
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(countsPtr->getNumberOfTuples() == 2);
+  REQUIRE(countsPtr->getNumberOfComponents() == 2);
+  // Feature 1 occupies the second row. A positive starting maximum puts both values in its first bin.
+  CHECK((*countsPtr)[2] == 1);
+  CHECK((*countsPtr)[3] == 1);
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Reports out-of-range counts per input array", "[SimplnxCore][ComputeArrayHistogramByFeature]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
