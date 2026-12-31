@@ -236,7 +236,7 @@ Result<> MergeTwins::operator()()
     return {};
   }
 
-  m_Generator = std::mt19937_64(std::mt19937::default_seed);
+  m_Generator = std::mt19937_64(m_InputValues->seed);
   m_Distribution = std::uniform_real_distribution<float32>(0.0f, 1.0f);
 
   /* Sanity check that each phase is Cubic High (m3m) Laue class. If not then warn the user.
@@ -294,6 +294,17 @@ Result<> MergeTwins::operator()()
         ConvertResult(MakeErrorResult<OutputActions>(-23501, "The number of grouped Features was 0 or 1 which means no grouped Features were detected. A grouping value may be set too high")));
   }
 
+  // Random parent Ids give neighboring grains different colors in a visualization.
+  // The cell parent Ids are copied from the feature parent Ids, so shuffle the feature parent Ids first.
+  if(m_InputValues->randomize_parent_ids)
+  {
+    m_MessageHandler.sendMessage({.type = IFilter::Message::Type::Info, .message = "Randomizing Parent Ids...."});
+    if(Result<> randomizeResult = cluster_utilities::RandomizeFeatureIds(featureParentIds, totalFeatures); randomizeResult.invalid())
+    {
+      return mergeWarnings(std::move(randomizeResult));
+    }
+  }
+
   // The local feature-parent cache avoids random OOC lookup in the cell loop.
   const usize numFeatures = featureParentIds.getNumberOfTuples();
   std::vector<int32> featureParentIdsCache(numFeatures);
@@ -303,7 +314,6 @@ Result<> MergeTwins::operator()()
   }
 
   // Chunked cells use the local feature-parent cache.
-  int32 numParents = 0;
   {
     constexpr usize k_ChunkSize = 65536;
     std::vector<int32> featureIdsBuf(k_ChunkSize);
@@ -326,7 +336,6 @@ Result<> MergeTwins::operator()()
       {
         int32 featureName = featureIdsBuf[i];
         cellParentIdsBuf[i] = featureParentIdsCache[featureName];
-        numParents = std::max(featureParentIdsCache[featureName], numParents);
       }
 
       if(Result<> ioResult = cellParentIdsStore.copyFromBuffer(offset, nonstd::span<const int32>(cellParentIdsBuf.data(), count)); ioResult.invalid())
@@ -335,19 +344,5 @@ Result<> MergeTwins::operator()()
       }
     }
   }
-  numParents += 1;
-
-  // Randomize the feature Ids for purely visual clarify. Having random Feature Ids
-  // allows users visualizing the data to better discern each grain otherwise the coloring
-  // would look like a smooth gradient. This is a user input parameter
-  if(m_InputValues->randomize_parent_ids)
-  { // Randomize Parent IDs
-    m_MessageHandler.sendMessage({.type = IFilter::Message::Type::Info, .message = "Randomizing Parent Ids...."});
-    if(Result<> randomizeResult = cluster_utilities::RandomizeFeatureIds(featureParentIds, numParents); randomizeResult.invalid())
-    {
-      return mergeWarnings(std::move(randomizeResult));
-    }
-  }
-
   return result;
 }

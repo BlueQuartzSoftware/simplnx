@@ -1,6 +1,9 @@
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <random>
+#include <vector>
 
 #include "OrientationAnalysis/Filters/ComputeAvgOrientationsFilter.hpp"
 #include "OrientationAnalysis/Filters/EBSDSegmentFeaturesFilter.hpp"
@@ -53,8 +56,9 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Valid Execution", "[Orientatio
     args.insertOrAssign(MergeTwinsFilter::k_FeatureParentIdsArrayName_Key, std::make_any<std::string>(kFeatureParentIdsName));
     args.insertOrAssign(MergeTwinsFilter::k_ActiveArrayName_Key, std::make_any<std::string>(kActiveArrayName));
 
+    // The exemplar was made with this seed.
     args.insertOrAssign(MergeTwinsFilter::k_UseSeed_Key, std::make_any<bool>(true));
-    args.insertOrAssign(MergeTwinsFilter::k_SeedValue_Key, std::make_any<uint64>(5349));
+    args.insertOrAssign(MergeTwinsFilter::k_SeedValue_Key, std::make_any<uint64>(std::mt19937::default_seed));
     args.insertOrAssign(MergeTwinsFilter::k_SeedArrayName_Key, std::make_any<std::string>("MergeTwins SeedValue"));
     args.insertOrAssign(MergeTwinsFilter::k_RandomizeParentIds_Key, std::make_any<bool>(false));
 
@@ -199,6 +203,64 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Seed and randomized parent Ids", "[OrientationAnalysis][MergeTwinsFilter]")
+{
+  unit_test::LoadPlugins();
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "6_5_MergeTwins.tar.gz", "6_5_MergeTwins/6_5_MergeTwins.dream3d");
+  const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "6_5_MergeTwins" / "6_5_MergeTwins.dream3d";
+  const DataPath featureDataPath = k_DataContainerPath.createChildPath(k_FeatureData);
+  const DataPath cellDataPath = k_DataContainerPath.createChildPath(k_CellData);
+
+  const auto run = [&](uint64 seed, bool randomize) {
+    DataStructure dataStructure = unit_test::LoadDataStructure(inputFile);
+    const MergeTwinsFilter filter;
+    Arguments args = filter.getDefaultArguments();
+    args.insertOrAssign(MergeTwinsFilter::k_ContiguousNeighborListArrayPath_Key, std::make_any<DataPath>(featureDataPath.createChildPath("NeighborList2")));
+    args.insertOrAssign(MergeTwinsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(featureDataPath.createChildPath(k_Phases)));
+    args.insertOrAssign(MergeTwinsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(featureDataPath.createChildPath(k_AvgQuats)));
+    args.insertOrAssign(MergeTwinsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cellDataPath.createChildPath(k_FeatureIds)));
+    args.insertOrAssign(MergeTwinsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresArrayPath));
+    args.insertOrAssign(MergeTwinsFilter::k_CellParentIdsArrayName_Key, std::make_any<std::string>("New ParentIds"));
+    args.insertOrAssign(MergeTwinsFilter::k_CreatedFeatureAttributeMatrixName_Key, std::make_any<std::string>("New Parent Data"));
+    args.insertOrAssign(MergeTwinsFilter::k_FeatureParentIdsArrayName_Key, std::make_any<std::string>("New ParentIds"));
+    args.insertOrAssign(MergeTwinsFilter::k_UseSeed_Key, std::make_any<bool>(true));
+    args.insertOrAssign(MergeTwinsFilter::k_SeedValue_Key, std::make_any<uint64>(seed));
+    args.insertOrAssign(MergeTwinsFilter::k_SeedArrayName_Key, std::make_any<std::string>("New Seed"));
+    args.insertOrAssign(MergeTwinsFilter::k_RandomizeParentIds_Key, std::make_any<bool>(randomize));
+    const auto result = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+    const auto& parentIds = dataStructure.getDataRefAs<Int32ArrayType>(featureDataPath.createChildPath("New ParentIds"));
+    const auto& cellParentIds = dataStructure.getDataRefAs<Int32ArrayType>(cellDataPath.createChildPath("New ParentIds"));
+    const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(cellDataPath.createChildPath(k_FeatureIds));
+    const std::vector<int32> parents(parentIds.begin(), parentIds.end());
+    // Each cell has the parent of its Feature.
+    usize mismatches = 0;
+    for(usize cell = 0; cell < featureIds.getNumberOfTuples(); cell++)
+    {
+      mismatches += cellParentIds[cell] == parents[featureIds[cell]] ? 0 : 1;
+    }
+    CHECK(mismatches == 0);
+    return parents;
+  };
+
+  const std::vector<int32> seedOne = run(1, false);
+  CHECK(run(1, false) == seedOne);
+  CHECK(run(2, false) != seedOne);
+
+  const std::vector<int32> randomized = run(1, true);
+  CHECK(randomized != seedOne);
+  // The shuffle renames the parents but keeps every group: each old parent has exactly one new parent, and the reverse.
+  std::map<int32, int32> oldToNew;
+  std::map<int32, int32> newToOld;
+  for(usize feature = 0; feature < seedOne.size(); feature++)
+  {
+    CAPTURE(feature);
+    REQUIRE(oldToNew.try_emplace(seedOne[feature], randomized[feature]).first->second == randomized[feature]);
+    REQUIRE(newToOld.try_emplace(randomized[feature], seedOne[feature]).first->second == seedOne[feature]);
+  }
 }
 
 TEST_CASE("OrientationAnalysis::MergeTwinsFilter: SIMPL Backwards Compatibility", "[OrientationAnalysis][MergeTwinsFilter][BackwardsCompatibility]")

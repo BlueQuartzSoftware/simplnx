@@ -63,7 +63,7 @@ This filter requires that several prior operations have already been run:
 
 ## Algorithm
 
-The algorithm uses a seed-and-grow approach analogous to feature segmentation. A random unassigned feature is selected as a seed and assigned a new parent ID. The seed's contiguous neighbors are examined: if the misorientation between the seed and a neighbor is within tolerance of the Sigma 3 twin relationship (60 degrees about <111>), the neighbor is added to the same parent group. This process repeats for newly grouped features until no more twins are found, then a new seed is selected. After grouping, cell-level parent IDs are assigned by looking up each cell's feature ID in the feature-to-parent map.
+The algorithm uses a seed-and-grow approach analogous to feature segmentation. A random unassigned feature is selected as a seed and assigned a new parent ID. The seed's contiguous neighbors are examined: if the misorientation between the seed and a neighbor is within tolerance of the Sigma 3 twin relationship (60 degrees about <111>), the neighbor is added to the same parent group. This process repeats for newly grouped features until no more twins are found, then a new seed is selected. The **Seed Value** sets the order in which features are selected, so it sets the parent ID numbers. The filter stores the value that it used. With **Randomize Parent Ids** on, the parent IDs are shuffled next. After that, cell-level parent IDs are assigned by looking up each cell's feature ID in the feature-to-parent map.
 
 ### In-Core Path
 
