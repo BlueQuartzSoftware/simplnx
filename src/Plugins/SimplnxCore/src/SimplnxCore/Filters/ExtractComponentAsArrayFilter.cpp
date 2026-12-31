@@ -174,6 +174,7 @@ constexpr StringLiteralType k_NewArrayArrayNameKey = "NewArrayArrayName";
 constexpr StringLiteralType k_ReducedArrayArrayNameKey = "ReducedArrayArrayName";
 constexpr StringLiteralType k_SaveRemovedComponentKey = "SaveRemovedComponent";
 } // namespace simpl
+constexpr int32 k_ReducedArrayNameNotConverted = -45632;
 } // namespace
 
 Result<Arguments> ExtractComponentAsArrayFilter::FromSIMPLJson(const nlohmann::json& json)
@@ -186,10 +187,21 @@ Result<Arguments> ExtractComponentAsArrayFilter::FromSIMPLJson(const nlohmann::j
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DataArraySelectionFilterParameterConverter>(args, json, simpl::k_SelectedArrayPathKey, k_SelectedArrayPath_Key));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedPathCreationFilterParameterConverter>(args, json, simpl::k_NewArrayArrayNameKey, k_NewArrayName_Key));
 
+  // Two legacy filters convert to this filter. Only RemoveComponentFromArray has a reduced array.
   if(json.contains(simpl::k_ReducedArrayArrayNameKey.str()))
   {
-    results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedPathCreationFilterParameterConverter>(args, json, simpl::k_ReducedArrayArrayNameKey, "@SIMPLNX_PARAMETER_KEY@"));
-    results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedBooleanFilterParameterConverter>(args, json, simpl::k_SaveRemovedComponentKey, "@SIMPLNX_PARAMETER_KEY@"));
+    results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedBooleanFilterParameterConverter>(args, json, simpl::k_SaveRemovedComponentKey, k_MoveComponentsToNewArray_Key));
+    args.insertOrAssign(k_RemoveComponentsFromArray_Key, std::make_any<bool>(true));
+    results.push_back(
+        MakeWarningVoidResult(k_ReducedArrayNameNotConverted,
+                              fmt::format("RemoveComponentFromArray stored the remaining components in a new array, '{}'. This filter stores them in the selected array instead. Update later "
+                                          "filters that use the new array or the original values.",
+                                          json[simpl::k_ReducedArrayArrayNameKey.str()].dump())));
+  }
+  else
+  {
+    // ExtractComponentAsArray copies the component and leaves the selected array unchanged.
+    args.insertOrAssign(k_MoveComponentsToNewArray_Key, std::make_any<bool>(true));
   }
 
   Result<> conversionResult = MergeResults(std::move(results));

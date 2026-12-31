@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <nonstd/span.hpp>
 
 namespace fs = std::filesystem;
@@ -134,4 +135,28 @@ TEST_CASE("SimplnxCore::ExtractComponentAsArrayFilter: SIMPL Backwards Compatibi
   CHECK(args.value<int32>(ExtractComponentAsArrayFilter::k_CompNumber_Key) == 5);
   CHECK(args.value<DataPath>(ExtractComponentAsArrayFilter::k_SelectedArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
   CHECK(args.value<std::string>(ExtractComponentAsArrayFilter::k_NewArrayName_Key) == "TestName");
+  // The legacy filter copied the component and left the source array unchanged.
+  CHECK(args.value<bool>(ExtractComponentAsArrayFilter::k_MoveComponentsToNewArray_Key) == true);
+  CHECK(args.value<bool>(ExtractComponentAsArrayFilter::k_RemoveComponentsFromArray_Key) == false);
+}
+
+TEST_CASE("SimplnxCore::ExtractComponentAsArrayFilter: Convert legacy RemoveComponentFromArray", "[SimplnxCore][ExtractComponentAsArrayFilter][BackwardsCompatibility]")
+{
+  const bool saveRemoved = GENERATE(false, true);
+  CAPTURE(saveRemoved);
+  const nlohmann::json json = {{"CompNumber", 1},
+                               {"SelectedArrayPath", {{"Data Container Name", "DataContainer"}, {"Attribute Matrix Name", "CellData"}, {"Data Array Name", "TestArray"}}},
+                               {"NewArrayArrayName", "Removed"},
+                               {"ReducedArrayArrayName", "Reduced"},
+                               {"SaveRemovedComponent", saveRemoved ? 1 : 0}};
+  const auto result = ExtractComponentAsArrayFilter::FromSIMPLJson(json);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& args = result.value();
+  CHECK(args.value<bool>(ExtractComponentAsArrayFilter::k_MoveComponentsToNewArray_Key) == saveRemoved);
+  CHECK(args.value<bool>(ExtractComponentAsArrayFilter::k_RemoveComponentsFromArray_Key) == true);
+  CHECK(args.value<std::string>(ExtractComponentAsArrayFilter::k_NewArrayName_Key) == "Removed");
+  // The reduced array takes the source array's name, so the conversion must report the legacy name.
+  REQUIRE(result.warnings().size() == 1);
+  CHECK(result.warnings()[0].code == -45632);
+  CHECK(result.warnings()[0].message.find("Reduced") != std::string::npos);
 }
