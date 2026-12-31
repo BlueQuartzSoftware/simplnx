@@ -9,6 +9,7 @@
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -236,4 +237,88 @@ TEST_CASE("SimplnxCore::AddBadDataFilter: Reject nonnumeric cell arrays", "[Simp
     CHECK(preflight.output_actions.errors()[0].code == -76239);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+namespace
+{
+// Creates a 1,000-cell image. Every Values cell is 1, so a zero marks a bad cell.
+void CreateNoiseInput(DataStructure& dataStructure)
+{
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setDimensions({10, 10, 10});
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{10, 10, 10}, imageGeomPtr->getId());
+  REQUIRE(cellAMPtr != nullptr);
+  imageGeomPtr->setCellData(*cellAMPtr);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Distances", {10, 10, 10}, {1}, cellAMPtr->getId())->fill(5);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Values", {10, 10, 10}, {1}, cellAMPtr->getId())->fill(1);
+}
+
+Arguments CreateNoiseArguments()
+{
+  Arguments args = AddBadDataFilter().getDefaultArguments();
+  args.insertOrAssign(AddBadDataFilter::k_ImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(AddBadDataFilter::k_GBEuclideanDistancesArrayPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cell Data", "Distances"})));
+  args.insertOrAssign(AddBadDataFilter::k_PoissonNoise_Key, std::make_any<bool>(true));
+  args.insertOrAssign(AddBadDataFilter::k_PoissonVolFraction_Key, std::make_any<float32>(0.5F));
+  args.insertOrAssign(AddBadDataFilter::k_SeedArrayName_Key, std::make_any<std::string>("Seed"));
+  return args;
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::AddBadDataFilter: The stored seed repeats an unseeded run", "[SimplnxCore][AddBadDataFilter]")
+{
+  const AddBadDataFilter filter;
+  Arguments args = CreateNoiseArguments();
+  args.insertOrAssign(AddBadDataFilter::k_UseSeed_Key, std::make_any<bool>(false));
+  DataStructure unseeded;
+  CreateNoiseInput(unseeded);
+  const auto unseededResult = filter.execute(unseeded, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(unseededResult.result);
+  REQUIRE_NOTHROW(unseeded.getDataRefAs<UInt64ArrayType>(DataPath({"Seed"})));
+  const uint64 storedSeed = unseeded.getDataRefAs<UInt64ArrayType>(DataPath({"Seed"}))[0];
+
+  args.insertOrAssign(AddBadDataFilter::k_UseSeed_Key, std::make_any<bool>(true));
+  args.insertOrAssign(AddBadDataFilter::k_SeedValue_Key, std::make_any<uint64>(storedSeed));
+  DataStructure seeded;
+  CreateNoiseInput(seeded);
+  const auto seededResult = filter.execute(seeded, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(seededResult.result);
+
+  const DataPath valuesPath({"Image", "Cell Data", "Values"});
+  const auto& unseededValues = unseeded.getDataRefAs<Int32ArrayType>(valuesPath);
+  const auto& seededValues = seeded.getDataRefAs<Int32ArrayType>(valuesPath);
+  const auto badCells = std::count(unseededValues.begin(), unseededValues.end(), 0);
+  REQUIRE(badCells > 0);
+  REQUIRE(badCells < 1000);
+  CHECK(std::vector<int32>(unseededValues.begin(), unseededValues.end()) == std::vector<int32>(seededValues.begin(), seededValues.end()));
+  unit_test::CheckArraysInheritTupleDims(unseeded);
+  unit_test::CheckArraysInheritTupleDims(seeded);
+}
+
+TEST_CASE("SimplnxCore::AddBadDataFilter: Only an active volume fraction is limited", "[SimplnxCore][AddBadDataFilter]")
+{
+  const bool randomNoise = GENERATE(false, true);
+  const bool badRandomFraction = GENERATE(false, true);
+  const float32 badFraction = GENERATE(-0.5F, 2.5F);
+  CAPTURE(randomNoise, badRandomFraction, badFraction);
+  DataStructure dataStructure;
+  CreateNoiseInput(dataStructure);
+  Arguments args = CreateNoiseArguments();
+  args.insertOrAssign(AddBadDataFilter::k_PoissonNoise_Key, std::make_any<bool>(randomNoise));
+  args.insertOrAssign(AddBadDataFilter::k_BoundaryNoise_Key, std::make_any<bool>(!randomNoise));
+  args.insertOrAssign(AddBadDataFilter::k_PoissonVolFraction_Key, std::make_any<float32>(badRandomFraction ? badFraction : 0.5F));
+  args.insertOrAssign(AddBadDataFilter::k_BoundaryVolFraction_Key, std::make_any<float32>(badRandomFraction ? 0.5F : badFraction));
+
+  const auto result = AddBadDataFilter().preflight(dataStructure, args);
+  if(badRandomFraction == randomNoise)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors()[0].code == (badFraction < 0.0F ? k_NumberBelowLowerBound : k_NumberAboveUpperBound));
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
 }
