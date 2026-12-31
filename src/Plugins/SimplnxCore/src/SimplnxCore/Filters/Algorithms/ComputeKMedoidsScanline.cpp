@@ -64,7 +64,7 @@ public:
     {
       return m_Array->getIDataStoreRefAs<AbstractDataStore<uint8>>().copyIntoBuffer(offset, values.subspan(0, count));
     }
-    return MakeErrorResult(-54070, "Mask array must have Bool or UInt8 data type.");
+    return MakeErrorResult(-21503, "Mask array must have Bool or UInt8 data type.");
   }
 
 private:
@@ -113,12 +113,12 @@ public:
     const usize dims = m_Input.getNumberOfComponents();
     if(tuples == 0)
     {
-      return MakeErrorResult(-54071, "Compute K Medoids requires at least one input tuple.");
+      return MakeErrorResult(-21504, "Compute K Medoids requires at least one input tuple.");
     }
     if(m_Clusters > static_cast<usize>(std::numeric_limits<int32>::max()) || m_Clusters == std::numeric_limits<usize>::max() || dims == 0 ||
        (m_Clusters + 1) > std::numeric_limits<usize>::max() / dims || k_TileTuples > std::numeric_limits<usize>::max() / dims)
     {
-      return MakeErrorResult(-54073, "Compute K Medoids input dimensions or cluster count overflow the supported address range.");
+      return MakeErrorResult(-21506, "Compute K Medoids input dimensions or cluster count overflow the supported address range.");
     }
 
     std::vector<usize> medoidIndices(m_Clusters);
@@ -214,7 +214,7 @@ private:
     }
     if(!hasEligible)
     {
-      return MakeErrorResult(-54072, "Compute K Medoids found no eligible tuples in the mask.");
+      return MakeErrorResult(-21505, "Compute K Medoids found no eligible tuples in the mask.");
     }
     std::mt19937_64 generator(m_Seed);
     std::uniform_int_distribution<usize> distribution(0, tuples - 1);
@@ -455,7 +455,7 @@ private:
     }
     if(std::any_of(found.cbegin(), found.cend(), [](uint8 value) { return value == 0; }))
     {
-      return MakeErrorResult(-54074, "Compute K Medoids could not recover one or more selected medoids from the input array.");
+      return MakeErrorResult(-21507, "Compute K Medoids could not recover one or more selected medoids from the input array.");
     }
     return m_Medoids.copyFromBuffer(0, nonstd::span<const T>(medoids.data(), medoids.size()));
   }
@@ -497,7 +497,7 @@ Result<> ComputeKMedoidsScanline::operator()()
   auto* maskPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
   if(m_InputValues->use_mask && (maskPtr == nullptr || (maskPtr->getDataType() != DataType::boolean && maskPtr->getDataType() != DataType::uint8)))
   {
-    return MakeErrorResult(-54070, "Mask array must exist and have Bool or UInt8 data type.");
+    return MakeErrorResult(-21503, "Mask array must exist and have Bool or UInt8 data type.");
   }
   return RunTemplateClass<KMedoidsTemplate, types::NoBooleanType>(clusteringPtr->getDataType(), this, clusteringPtr, medoidsPtr, maskPtr, m_InputValues->use_mask, m_InputValues->init_clusters,
                                                                   m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path)->getDataStoreRef(), m_InputValues->distance_metric,

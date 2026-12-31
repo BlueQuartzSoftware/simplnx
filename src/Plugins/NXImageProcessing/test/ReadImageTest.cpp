@@ -1852,7 +1852,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout_SinglePageOnly", 
     REQUIRE(array[i] == expected[i]);
   }
   const auto& warnings = result.result.warnings();
-  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.message.find("reading only the first page") != std::string::npos; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.code == -22604 && warning.message.find("reading only the first page") != std::string::npos; }));
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 

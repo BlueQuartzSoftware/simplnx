@@ -96,7 +96,7 @@ Result<> RemoveFlaggedEdges::operator()()
     // This really should NOT be happening as the path was verified during preflight BUT we may be calling this from
     // somewhere else that is NOT going through the normal nx::core::IFilter API of Preflight and Execute
     std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString());
-    return MakeErrorResult(-54070, message);
+    return MakeErrorResult(-67882, message);
   }
   auto& reducedEdgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->reduced_edge_geometry);
 

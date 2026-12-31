@@ -25,10 +25,7 @@ namespace
 
 // Error Code constants
 constexpr nx::core::int32 k_InputRepresentationTypeError = -68001;
-constexpr nx::core::int32 k_OutputRepresentationTypeError = -68002;
-constexpr nx::core::int32 k_InputComponentDimensionError = -68003;
 constexpr nx::core::int32 k_InconsistentTupleCount = -68063;
-constexpr nx::core::int32 k_OutputFilePathEmpty = -68063;
 
 } // namespace
 

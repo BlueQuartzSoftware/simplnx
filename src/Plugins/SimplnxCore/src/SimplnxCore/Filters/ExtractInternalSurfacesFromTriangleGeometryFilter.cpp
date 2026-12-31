@@ -169,7 +169,7 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     faceArrays.emplace_back("Triangle Geometry face list", triangleGeom.getFaces()->getDataPaths().front());
     faceArrays.emplace_back("Face Labels Array", faceLabelsArrayPath);
 
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, faceArrays, -2072); tupleResult.invalid())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, faceArrays, -2081); tupleResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }

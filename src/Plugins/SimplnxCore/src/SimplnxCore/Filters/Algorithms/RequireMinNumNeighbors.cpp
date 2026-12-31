@@ -58,7 +58,7 @@ Result<> RequireMinNumNeighbors::operator()()
     {
       std::string ss =
           fmt::format("The phase number ({}) is not available in the supplied Feature phases array with path ({})", m_InputValues->phase_number, m_InputValues->feature_phases_path.toString());
-      return MakeErrorResult(-5555, ss);
+      return MakeErrorResult(-59576, ss);
     }
   }
 

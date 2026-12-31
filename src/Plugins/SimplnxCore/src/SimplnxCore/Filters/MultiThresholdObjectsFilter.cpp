@@ -60,7 +60,7 @@ struct CheckCustomValueInBounds
     const float64 upperValue = std::is_integral_v<T> ? std::ceil(customValue) : customValue;
     if(ExceedsLowestOf<T>(customValue) || ExceedsMaxOf<T>(upperValue))
     {
-      return MakeErrorResult(-100, "Custom value is outside the bounds of the chosen data type!");
+      return MakeErrorResult(-4042, "Custom value is outside the bounds of the chosen data type!");
     }
 
     return {};

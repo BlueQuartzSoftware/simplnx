@@ -596,7 +596,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Scanline rejects an all-false mask", "[Si
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().at(0).code == -54063);
+  REQUIRE(executeResult.result.errors().at(0).code == -21403);
   REQUIRE(dataStructure.getData(DataPath({"temp_mask"})) == nullptr);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -637,7 +637,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: zero clusters fail before output actions"
 
   const auto preflightResult = filter.preflight(dataStructure, args);
   REQUIRE(preflightResult.output_actions.invalid());
-  REQUIRE(preflightResult.output_actions.errors().front().code == -54061);
+  REQUIRE(preflightResult.output_actions.errors().front().code == -21401);
   CHECK(preflightResult.output_actions.errors().front().message.find('0') != std::string::npos);
   CHECK(preflightResult.output_actions.errors().front().message.find(k_MaskParityInputPath.toString()) != std::string::npos);
   REQUIRE(dataStructure.getData(k_MaskParityIdsPath) == nullptr);
@@ -645,7 +645,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: zero clusters fail before output actions"
 
   const auto executeResult = filter.execute(dataStructure, args);
   REQUIRE(executeResult.result.invalid());
-  REQUIRE(executeResult.result.errors().front().code == -54061);
+  REQUIRE(executeResult.result.errors().front().code == -21401);
   CHECK(dataStructure.getData(k_MaskParityIdsPath) == nullptr);
   CHECK(dataStructure.getData(k_MaskParityFeatureDataPath) == nullptr);
   CHECK(dataStructure.getData(DataPath({args.value<std::string>(ComputeKMeansFilter::k_SeedArrayName_Key)})) == nullptr);
@@ -688,7 +688,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: zero clusters leave direct and scanline o
         const auto result = useScanline ? ComputeKMeansScanline(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)() :
                                           ComputeKMeansDirect(dataStructure, IFilter::MessageHandler{}, shouldCancel, &values)();
         REQUIRE(result.invalid());
-        REQUIRE(result.errors().front().code == -54061);
+        REQUIRE(result.errors().front().code == -21401);
         CHECK(result.errors().front().message.find('0') != std::string::npos);
         CHECK(result.errors().front().message.find(k_MaskParityInputPath.toString()) != std::string::npos);
         CHECK(ReadKMeansValues<int32>(dataStructure, k_MaskParityIdsPath) == std::vector<int32>{-77, -77, -77});

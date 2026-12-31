@@ -116,7 +116,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Data Array With Wrong Tuple Count
   auto preflightResult = filter.preflight(dataStructure, args);
   REQUIRE(preflightResult.output_actions.invalid());
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -2006);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -22201);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -142,7 +142,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Mask Array With Wrong Tuple Count
   auto preflightResult = filter.preflight(dataStructure, args);
   REQUIRE(preflightResult.output_actions.invalid());
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -651);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -22200);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

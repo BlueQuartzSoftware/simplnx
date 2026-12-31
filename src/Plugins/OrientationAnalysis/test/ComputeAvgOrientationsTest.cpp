@@ -1402,10 +1402,10 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: No Method Enabled Error"
   REQUIRE(algoResult.errors()[0].code == -54670);
 }
 
-// Preflight error — mismatched cell-array tuple counts => error -651.
+// Preflight error — mismatched cell-array tuple counts => error -54684.
 // (Covers the GCOV target from PR #1644; the duplicate TEST_CASE that #1644
 // added was removed in favor of this one — issue #1661.)
-TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Cell Array Tuple Mismatch Error (-651)", "[OrientationAnalysis][ComputeAvgOrientationsFilter]")
+TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Cell Array Tuple Mismatch Error (-54684)", "[OrientationAnalysis][ComputeAvgOrientationsFilter]")
 {
   unit_test::LoadPlugins();
 
@@ -1444,7 +1444,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Cell Array Tuple Mismatc
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -651);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -54684);
 }
 
 // SIMPL Backwards Compatibility (kept, unchanged) — validates UUID + parameter

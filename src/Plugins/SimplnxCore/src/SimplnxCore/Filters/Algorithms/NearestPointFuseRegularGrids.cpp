@@ -36,8 +36,8 @@ Result<> NearestPointFuseRegularGrids::operator()()
   bool resHasZero = std::ranges::find(sampleRes, 0.0f) != std::end(sampleRes);
   if(resHasZero)
   {
-    return MakeErrorResult(-5555, fmt::format("A component of the resolution for the Image Geometry associated with DataContainer '{}' is 0. This would result in a division by 0 operation",
-                                              m_InputValues->sampling_geometry_path.toString()));
+    return MakeErrorResult(-22400, fmt::format("A component of the resolution for the Image Geometry associated with DataContainer '{}' is 0. This would result in a division by 0 operation",
+                                               m_InputValues->sampling_geometry_path.toString()));
   }
 
   std::vector<const IArray*> targets;

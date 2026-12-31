@@ -33,7 +33,7 @@ Result<> ValidateNumberOfBins(int32 numberOfBins)
   return {};
 }
 
-constexpr int32 k_MaskTupleCountError = -57207;
+constexpr int32 k_MaskTupleCountError = -23777;
 
 ComputeArrayHistogramInputValues CreateInputValues(const Arguments& filterArgs)
 {

@@ -122,7 +122,7 @@ IFilter::PreflightResult CreateColorMapFilter::preflightImpl(const DataStructure
     dataPaths.emplace_back("Mask Array", pGoodVoxelsArrayPathValue);
   }
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -34383); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

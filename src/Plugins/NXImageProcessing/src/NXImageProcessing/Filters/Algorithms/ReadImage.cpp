@@ -30,6 +30,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InconsistentPageLayout = -22606;
+
 std::string DescribePageLayout(const IImageIO::PageMetadata& layout)
 {
   if(layout.num_components == 0)
@@ -272,8 +274,8 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
         const int64 voxelX = xMin >= srcOrigin[0] ? static_cast<int64>(std::floor((xMin - static_cast<float64>(srcOrigin[0])) / static_cast<float64>(srcSpacing[0]))) : 0;
         if(voxelX < 0 || static_cast<usize>(voxelX) >= stream.src_width)
         {
-          return MakeErrorResult(-2002, fmt::format("Physical crop X minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", xMin, srcOrigin[0],
-                                                    srcOrigin[0] + srcSpacing[0] * static_cast<float32>(stream.src_width), srcOrigin[0], srcSpacing[0]));
+          return MakeErrorResult(-22601, fmt::format("Physical crop X minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", xMin, srcOrigin[0],
+                                                     srcOrigin[0] + srcSpacing[0] * static_cast<float32>(stream.src_width), srcOrigin[0], srcSpacing[0]));
         }
         stream.x_start = static_cast<usize>(voxelX);
       }
@@ -283,8 +285,8 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
         const int64 voxelY = yMin >= srcOrigin[1] ? static_cast<int64>(std::floor((yMin - static_cast<float64>(srcOrigin[1])) / static_cast<float64>(srcSpacing[1]))) : 0;
         if(voxelY < 0 || static_cast<usize>(voxelY) >= stream.src_height)
         {
-          return MakeErrorResult(-2003, fmt::format("Physical crop Y minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", yMin, srcOrigin[1],
-                                                    srcOrigin[1] + srcSpacing[1] * static_cast<float32>(stream.src_height), srcOrigin[1], srcSpacing[1]));
+          return MakeErrorResult(-22602, fmt::format("Physical crop Y minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", yMin, srcOrigin[1],
+                                                     srcOrigin[1] + srcSpacing[1] * static_cast<float32>(stream.src_height), srcOrigin[1], srcSpacing[1]));
         }
         stream.y_start = static_cast<usize>(voxelY);
       }
@@ -294,8 +296,8 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
         const int64 voxelZ = zMin >= srcOrigin[2] ? static_cast<int64>(std::floor((zMin - static_cast<float64>(srcOrigin[2])) / static_cast<float64>(srcSpacing[2]))) : 0;
         if(voxelZ < 0 || static_cast<usize>(voxelZ) >= metadata.num_pages)
         {
-          return MakeErrorResult(-2004, fmt::format("Physical crop Z minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", zMin, srcOrigin[2],
-                                                    srcOrigin[2] + srcSpacing[2] * static_cast<float32>(metadata.num_pages), srcOrigin[2], srcSpacing[2]));
+          return MakeErrorResult(-22603, fmt::format("Physical crop Z minimum {} is outside the source image extent [{}, {}) given file origin {} and spacing {}", zMin, srcOrigin[2],
+                                                     srcOrigin[2] + srcSpacing[2] * static_cast<float32>(metadata.num_pages), srcOrigin[2], srcSpacing[2]));
         }
         stream.z_start = static_cast<usize>(voxelZ);
       }
@@ -304,8 +306,8 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
 
   if(stream.x_start + stream.dst_width > stream.src_width || stream.y_start + stream.dst_height > stream.src_height || stream.z_start + stream.dst_depth > metadata.num_pages)
   {
-    return MakeErrorResult(-2001, fmt::format("Crop window (start=[{},{},{}], size=[{},{},{}]) does not fit within the source image (size=[{},{},{}])", stream.x_start, stream.y_start, stream.z_start,
-                                              stream.dst_width, stream.dst_height, stream.dst_depth, stream.src_width, stream.src_height, metadata.num_pages));
+    return MakeErrorResult(-22600, fmt::format("Crop window (start=[{},{},{}], size=[{},{},{}]) does not fit within the source image (size=[{},{},{}])", stream.x_start, stream.y_start, stream.z_start,
+                                               stream.dst_width, stream.dst_height, stream.dst_depth, stream.src_width, stream.src_height, metadata.num_pages));
   }
   // Read-time check of the file: ReadImageFilter::preflightImpl() runs the same check, but the file can change after
   // preflight. Only the decoded pages are validated. Page 0 sets the output layout, so each decoded page is compared
@@ -360,7 +362,7 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
           if(shouldCancel)
           {
             cancelled = true;
-            return MakeErrorResult(-2006, "Image read cancelled.");
+            return MakeErrorResult(-22605, "Image read cancelled.");
           }
 
           // Decoder segments are synchronous and may arrive in tile order. Count
@@ -379,9 +381,10 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
           if(pixels.size() != pixelCount * bytesPerPixel)
           {
             // Reject an incompatible segment before forming a span with page 0's pixel stride.
-            return MakeErrorResult(-2007, fmt::format("Page {} of '{}' has a pixel byte count that differs from page 0. All pages must have the same dimensions, component count, and "
-                                                      "scalar type.",
-                                                      sourcePage, inputFilePath.string()));
+            return MakeErrorResult(k_InconsistentPageLayout,
+                                   fmt::format("Page {} of '{}' has a pixel byte count that differs from page 0. All pages must have the same dimensions, component count, and "
+                                               "scalar type.",
+                                               sourcePage, inputFilePath.string()));
           }
 
           // Y crop: skip rows outside the destination window.
@@ -429,9 +432,10 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
 
     if(observedRows != stream.src_height || observedColumns != stream.src_width)
     {
-      return MakeErrorResult(-2007, fmt::format("Page {} of '{}' has dimensions {}x{} that do not match page 0 ({}x{}). All pages must have the same dimensions, component count, and "
-                                                "scalar type.",
-                                                sourcePage, inputFilePath.string(), observedColumns, observedRows, stream.src_width, stream.src_height));
+      return MakeErrorResult(k_InconsistentPageLayout,
+                             fmt::format("Page {} of '{}' has dimensions {}x{} that do not match page 0 ({}x{}). All pages must have the same dimensions, component count, and "
+                                         "scalar type.",
+                                         sourcePage, inputFilePath.string(), observedColumns, observedRows, stream.src_width, stream.src_height));
     }
     if(singlePage)
     {
@@ -456,7 +460,7 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
   {
     std::string warningMessage = fmt::format("Image file '{}' has {} pages; reading only the first page (page 0).", inputFilePath.string(), metadata.num_pages);
     messageHandler.sendMessage(IFilter::Message::Type::Warning, warningMessage);
-    readResult.warnings().push_back(Warning{.code = -2005, .message = std::move(warningMessage)});
+    readResult.warnings().push_back(Warning{.code = -22604, .message = std::move(warningMessage)});
   }
 
   return readResult;

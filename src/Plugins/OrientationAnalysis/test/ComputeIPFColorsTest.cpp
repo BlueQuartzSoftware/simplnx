@@ -466,7 +466,7 @@ TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: ColorKey choice reaches 
   REQUIRE(!std::equal(tslColors.cbegin(), tslColors.cend(), nhColors.cbegin()));
 }
 
-TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell array tuple count mismatch (-651)", "[OrientationAnalysis][ComputeIPFColorsFilter][preflight]")
+TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell array tuple count mismatch (-48002)", "[OrientationAnalysis][ComputeIPFColorsFilter][preflight]")
 {
   unit_test::LoadPlugins();
 
@@ -499,7 +499,7 @@ TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell a
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -651);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -48002);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeIPFColorsFilter: SIMPL Backwards Compatibility", "[OrientationAnalysis][ComputeIPFColorsFilter][BackwardsCompatibility]")

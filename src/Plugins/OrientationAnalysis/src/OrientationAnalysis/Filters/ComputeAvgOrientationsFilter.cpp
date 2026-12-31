@@ -169,7 +169,7 @@ IFilter::PreflightResult ComputeAvgOrientationsFilter::preflightImpl(const DataS
   dataPaths.emplace_back("Cell Feature Ids", pCellFeatureIdsArrayPathValue);
 
   // Make sure all the arrays have the same number of Tuples
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -54684); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

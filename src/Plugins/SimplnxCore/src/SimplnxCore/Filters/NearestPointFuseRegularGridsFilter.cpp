@@ -109,8 +109,8 @@ IFilter::PreflightResult NearestPointFuseRegularGridsFilter::preflightImpl(const
     if(tupleCount != cellCount)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
-                  -5565, fmt::format("**{}** Attribute Matrix '{}' has {} tuples, but the selected geometry '{}' has {} cells. Select an Attribute Matrix with one tuple per cell.", parameterName,
-                                     matrixPath.toString(), tupleCount, geometryPath.toString(), cellCount))};
+                  -22401, fmt::format("**{}** Attribute Matrix '{}' has {} tuples, but the selected geometry '{}' has {} cells. Select an Attribute Matrix with one tuple per cell.", parameterName,
+                                      matrixPath.toString(), tupleCount, geometryPath.toString(), cellCount))};
     }
   }
 

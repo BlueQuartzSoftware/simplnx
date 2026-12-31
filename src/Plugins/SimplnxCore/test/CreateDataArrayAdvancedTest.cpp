@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <array>
@@ -439,7 +440,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: Non-Whole Tuple Dimension
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -78603);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -22101);
 }
 
 TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: Non-Whole Component Dimensions Are Rejected", "[SimplnxCore][CreateDataArrayAdvancedFilter]")
@@ -462,7 +463,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: Non-Whole Component Dimen
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -78605);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -22103);
 }
 
 TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension RED component product", "[SimplnxCore][CreateDataArrayAdvanced][DimensionRed]")
@@ -484,13 +485,13 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension fixed-only tuples and
   CreateDataArrayAdvancedFilter filter;
   SECTION("Consumed explicit dimensions")
   {
-    const std::vector<std::pair<float64, int32>> cases = {{-1.0, -78603},
-                                                          {std::numeric_limits<float64>::quiet_NaN(), -78603},
-                                                          {-std::numeric_limits<float64>::infinity(), -78603},
+    const std::vector<std::pair<float64, int32>> cases = {{-1.0, -22101},
+                                                          {std::numeric_limits<float64>::quiet_NaN(), -22101},
+                                                          {-std::numeric_limits<float64>::infinity(), -22101},
                                                           {std::numeric_limits<float64>::infinity(), -79000},
                                                           {std::ldexp(1.0, 64), -79000},
-                                                          {0.0, -78603},
-                                                          {1.5, -78603}};
+                                                          {0.0, -22101},
+                                                          {1.5, -22101}};
     for(const auto& [value, expectedCode] : cases)
     {
       CAPTURE(value, expectedCode);
@@ -523,6 +524,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension fixed-only tuples and
     args.insertOrAssign(CreateDataArrayAdvancedFilter::k_TupleDims_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{-1}}));
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    CHECK(std::ranges::any_of(result.output_actions.warnings(), [](const Warning& warning) { return warning.code == -22102; }) == useDimensions);
     auto applied = result.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(path));

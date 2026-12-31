@@ -9,6 +9,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <fstream>
@@ -227,7 +228,7 @@ TEST_CASE("SimplnxCore::ReadStringDataArrayFilter: Extra values on a line are ig
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
   REQUIRE(executeResult.result.warnings().size() == 1);
-  REQUIRE(executeResult.result.warnings()[0].code == -76510);
+  REQUIRE(executeResult.result.warnings()[0].code == -22702);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(outputArrayPath));
   const auto& arr = dataStructure.getDataRefAs<StringArray>(outputArrayPath);
@@ -314,7 +315,7 @@ TEST_CASE("SimplnxCore::ReadStringDataArray: Dimension fixed-only tuples and inh
     args.insertOrAssign(ReadStringDataArrayFilter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{value}}));
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors()[0].code == (value == 0 ? -78603 : -79000));
+    REQUIRE(result.output_actions.errors()[0].code == (value == 0 ? -22705 : -79000));
     REQUIRE(result.output_actions.errors()[0].message.find("index 0") != std::string::npos);
     REQUIRE(result.output_actions.errors()[0].message.find("finite whole numbers") != std::string::npos);
   }
@@ -338,6 +339,7 @@ TEST_CASE("SimplnxCore::ReadStringDataArray: Dimension fixed-only tuples and inh
     args.insertOrAssign(ReadStringDataArrayFilter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{-1}}));
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    CHECK(std::ranges::any_of(result.output_actions.warnings(), [](const Warning& warning) { return warning.code == -22703; }) == useDimensions);
     auto applied = result.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(path));

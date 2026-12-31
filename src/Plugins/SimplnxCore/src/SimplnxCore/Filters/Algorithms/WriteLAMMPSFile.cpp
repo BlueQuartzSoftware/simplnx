@@ -63,7 +63,7 @@ Result<> WriteLAMMPSFile::operator()()
   std::ofstream file = std::ofstream(m_InputValues->output_file, std::ios_base::out | std::ios_base::binary);
   if(!file.is_open())
   {
-    return MakeErrorResult(-77450, fmt::format("Error creating and opening output file at path: {}", m_InputValues->output_file.string()));
+    return MakeErrorResult(-77464, fmt::format("Error creating and opening output file at path: {}", m_InputValues->output_file.string()));
   }
 
   const Int32AbstractDataStoreType& atomLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->atom_labels_path)->getDataStoreRef();

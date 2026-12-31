@@ -264,7 +264,7 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Preflight Feature Data Modification W
   args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
 
   const auto preflightResult = filter.preflight(dataStructure, args);
-  cell_data_alias_test::CheckFeatureDataWarning(preflightResult);
+  cell_data_alias_test::CheckFeatureDataWarning(preflightResult, -87031);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

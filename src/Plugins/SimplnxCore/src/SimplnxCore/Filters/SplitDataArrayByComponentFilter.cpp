@@ -99,7 +99,7 @@ IFilter::PreflightResult SplitDataArrayByComponentFilter::preflightImpl(const Da
   usize numComponents = inputArrayPtr->getNumberOfComponents();
   if(numComponents <= 1)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-65401, fmt::format("Selected Array '{}' must have more than 1 component", pInputArrayPath.toString()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-23000, fmt::format("Selected Array '{}' must have more than 1 component", pInputArrayPath.toString()))};
   }
 
   ShapeType tDims = inputArrayPtr->getIDataStoreRef().getTupleShape();
@@ -115,7 +115,7 @@ IFilter::PreflightResult SplitDataArrayByComponentFilter::preflightImpl(const Da
       {
         return {
             .output_actions = MakeErrorResult<OutputActions>(
-                -65402, fmt::format("Selected component '{}' is not a valid component. Input array at path '{}' only has {} components, please choose a component number between 0 and {} to extract.",
+                -23001, fmt::format("Selected component '{}' is not a valid component. Input array at path '{}' only has {} components, please choose a component number between 0 and {} to extract.",
                                     comp, pInputArrayPath.toString(), numComponents, numComponents - 1))};
       }
       std::string arrayName = pInputArrayPath.getTargetName() + pPostfix + string_utilities::GenerateIndexString(static_cast<int32>(compIndex), static_cast<int32>(numComponents - 1));

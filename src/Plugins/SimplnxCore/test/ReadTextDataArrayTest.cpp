@@ -349,6 +349,7 @@ TEST_CASE("SimplnxCore::ReadTextDataArrayFilter: Invalid filter execution", "[Si
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions)
+    REQUIRE(preflightResult.output_actions.errors().front().code == -77605);
 
     // Execute the filter and check the result
     auto executeResult = filter.execute(dataStructure, args);
@@ -455,7 +456,7 @@ TEST_CASE("SimplnxCore::ReadTextDataArray: Dimension fixed-only tuples and inher
     args.insertOrAssign(ReadTextDataArrayFilter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{value}}));
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors()[0].code == (value == 0 ? -78603 : -79000));
+    REQUIRE(result.output_actions.errors()[0].code == (value == 0 ? -77606 : -79000));
     REQUIRE(result.output_actions.errors()[0].message.find("index 0") != std::string::npos);
     REQUIRE(result.output_actions.errors()[0].message.find("finite whole numbers") != std::string::npos);
   }

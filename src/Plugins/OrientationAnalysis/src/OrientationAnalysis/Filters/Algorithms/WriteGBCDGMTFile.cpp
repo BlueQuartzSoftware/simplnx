@@ -116,7 +116,7 @@ Result<> WriteGBCDGMTFile::operator()()
   const std::ofstream outStrm(m_InputValues->output_file, std::ios_base::out);
   if(!outStrm.is_open())
   {
-    return MakeErrorResult(-11021, fmt::format("Error creating output file {}", m_InputValues->output_file.string()));
+    return MakeErrorResult(-96718, fmt::format("Error creating output file {}", m_InputValues->output_file.string()));
   }
 
   std::vector<double> gbcdDeltas(5, 0);
@@ -344,7 +344,7 @@ Result<> WriteGBCDGMTFile::operator()()
   FILE* gmtFilePtr = fopen(m_InputValues->output_file.string().c_str(), "wb");
   if(nullptr == gmtFilePtr)
   {
-    return MakeErrorResult(-11022, fmt::format("Error opening output file {}", m_InputValues->output_file.string()));
+    return MakeErrorResult(-96719, fmt::format("Error opening output file {}", m_InputValues->output_file.string()));
   }
 
   // The header stores axis components followed by the original angle in degrees.

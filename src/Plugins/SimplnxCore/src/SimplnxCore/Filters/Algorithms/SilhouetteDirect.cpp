@@ -169,7 +169,7 @@ Result<> SilhouetteDirect::operator()()
     const int32 clusterId = featureIds[tupleIdx];
     if(clusterId < 0)
     {
-      return MakeErrorResult(-54081, fmt::format("Cluster Ids DataArray '{}' contains negative value {} at tuple {}. Cluster Ids must be nonnegative.",
+      return MakeErrorResult(-22901, fmt::format("Cluster Ids DataArray '{}' contains negative value {} at tuple {}. Cluster Ids must be nonnegative.",
                                                  m_InputValues->feature_ids_array_path.toString(), clusterId, tupleIdx));
     }
     if(clusterId > 0)
@@ -188,7 +188,7 @@ Result<> SilhouetteDirect::operator()()
       maskCompare = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
     } catch(const std::out_of_range&)
     {
-      return MakeErrorResult(-54080, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
+      return MakeErrorResult(-22900, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
     }
   }
 

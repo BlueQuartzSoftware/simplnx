@@ -167,7 +167,7 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  auto componentDimensions = ConvertDimensions(compDimsData.at(0), "Component", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::PositiveWhole, -78605);
+  auto componentDimensions = ConvertDimensions(compDimsData.at(0), "Component", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::PositiveWhole, -22103);
   if(componentDimensions.invalid())
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(componentDimensions))};
@@ -190,11 +190,11 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
     if(!useDims)
     {
       return MakePreflightErrorResult(
-          -78602, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
+          -22100, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
                               dataArrayPath.toString()));
     }
 
-    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::PositiveWhole, -78603);
+    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::PositiveWhole, -22101);
     if(dimensions.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
@@ -207,7 +207,7 @@ IFilter::PreflightResult CreateDataArrayAdvancedFilter::preflightImpl(const Data
     if(useDims)
     {
       resultOutputActions.warnings().push_back(
-          Warning{.code = -78604,
+          Warning{.code = -22102,
                   .message = "You checked Set Tuple Dimensions, but selected a DataPath that has an Attribute Matrix as the parent. The Attribute Matrix tuples will override your "
                              "custom dimensions. It is recommended to uncheck Set Tuple Dimensions for the sake of clarity."});
     }

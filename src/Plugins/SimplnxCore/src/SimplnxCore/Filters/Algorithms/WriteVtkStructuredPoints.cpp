@@ -29,7 +29,7 @@ namespace
 {
 constexpr usize k_AsciiChunkValues = 65536;
 constexpr int32 k_ReadChunkError = -2090;
-constexpr int32 k_WriteError = -2091;
+constexpr int32 k_WriteError = -66671;
 
 /**
  * @brief Converts output-stream state to a diagnostic Result.

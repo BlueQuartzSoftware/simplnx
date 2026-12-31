@@ -258,7 +258,7 @@ Result<> ComputeSurfaceFeaturesDirect::operator()()
   }
   else
   {
-    return MakeErrorResult(-1000, fmt::format("Image Geometry at path '{}' must be either 3D or 2D", pFeatureGeometryPathValue.toString()));
+    return MakeErrorResult(-21700, fmt::format("Image Geometry at path '{}' must be either 3D or 2D", pFeatureGeometryPathValue.toString()));
   }
 
   return {};

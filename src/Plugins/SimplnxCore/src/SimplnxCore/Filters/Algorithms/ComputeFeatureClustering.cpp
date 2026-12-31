@@ -177,7 +177,7 @@ Result<> ComputeFeatureClustering::operator()()
     {
       // A direct caller can bypass preflight. This guard reports an invalid mask path or type.
       std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->biased_features_array_path.toString());
-      return MakeErrorResult(-54070, message);
+      return MakeErrorResult(-21300, message);
     }
   }
 

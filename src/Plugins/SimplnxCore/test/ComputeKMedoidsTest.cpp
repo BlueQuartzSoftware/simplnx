@@ -141,7 +141,7 @@ TEST_CASE("SimplnxCore::ComputeKMedoids: Scanline rejects zero tuples", "[Simpln
   unit_test::AlgorithmTestScope scope(scenario);
   auto result = scope.execute([&] { return ComputeKMedoids(dataStructure, {}, shouldCancel, &inputValues)(); });
   REQUIRE(result.invalid());
-  REQUIRE(result.errors().front().code == -54071);
+  REQUIRE(result.errors().front().code == -21504);
 }
 
 TEST_CASE("SimplnxCore::ComputeKMedoids: cancellation leaves outputs unchanged", "[SimplnxCore][ComputeKMedoids]")
@@ -349,6 +349,7 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Rejects unrepresentable clusters 
   args.insertOrAssign(ComputeKMedoidsFilter::k_InitClusters_Key, std::make_any<uint64>(static_cast<uint64>(std::numeric_limits<int32>::max())));
   auto overflowPreflight = filter.preflight(dataStructure, args);
   REQUIRE(overflowPreflight.output_actions.invalid());
+  REQUIRE(overflowPreflight.output_actions.errors().front().code == -21500);
 
   args.insertOrAssign(ComputeKMedoidsFilter::k_InitClusters_Key, std::make_any<uint64>(3));
   const DataPath maskPath = k_CellPath.createChildPath("AllFalseMask");
@@ -363,6 +364,7 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Rejects unrepresentable clusters 
   unit_test::AlgorithmTestScope scope(scenario);
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   REQUIRE(executeResult.result.invalid());
+  REQUIRE(executeResult.result.errors().front().code == -21505);
 }
 
 TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Valid Filter Execution", "[SimplnxCore][ComputeKMedoidsFilter]")
@@ -514,7 +516,7 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Mask Array requires matching tupl
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
     const auto& errors = preflightResult.output_actions.errors();
-    const auto error = std::ranges::find_if(errors, [](const Error& value) { return value.code == -7589; });
+    const auto error = std::ranges::find_if(errors, [](const Error& value) { return value.code == -21502; });
     REQUIRE(error != errors.end());
     CHECK(error->message.find(inputPath.toString()) != std::string::npos);
     CHECK(error->message.find(maskPath.toString()) != std::string::npos);

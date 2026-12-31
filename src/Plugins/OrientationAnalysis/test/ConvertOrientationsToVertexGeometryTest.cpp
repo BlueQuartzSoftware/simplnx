@@ -115,7 +115,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: Phase Index
     cellPhasesArrayRef.getDataStoreRef()[0] = -1;
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-    REQUIRE(executeResult.result.errors()[0].code == -1005);
+    REQUIRE(executeResult.result.errors()[0].code == -22002);
   }
 
   SECTION("Phase missing from Crystal Structures returns an error")
@@ -123,7 +123,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: Phase Index
     cellPhasesArrayRef.getDataStoreRef()[0] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-    REQUIRE(executeResult.result.errors()[0].code == -1005);
+    REQUIRE(executeResult.result.errors()[0].code == -22002);
   }
 
   SECTION("Phase is ignored without fundamental-zone conversion")

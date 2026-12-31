@@ -100,7 +100,7 @@ Result<> RemoveFlaggedTriangles::operator()()
     // This really should NOT be happening as the path was verified during preflight BUT we may be calling this from
     // somewhere else that is NOT going through the normal nx::core::IFilter API of Preflight and Execute
     std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString());
-    return MakeErrorResult(-54070, message);
+    return MakeErrorResult(-22800, message);
   }
   auto& reducedTriangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->reduced_triangle_geometry);
 
@@ -125,7 +125,7 @@ Result<> RemoveFlaggedTriangles::operator()()
   }
   if(newTrianglesIndexList.empty())
   {
-    return MakeErrorResult(-67880, "Re-evaluate mask conditions - with current configuration all triangles will be stripped!");
+    return MakeErrorResult(-22801, "Re-evaluate mask conditions - with current configuration all triangles will be stripped!");
   }
 
   // flatten a list of the indices of vertices used by the triangles
@@ -145,7 +145,7 @@ Result<> RemoveFlaggedTriangles::operator()()
 
   if(vertexListIndices.empty())
   {
-    return MakeErrorResult(-67881, "Re-evaluate mask conditions - with current configuration all vertices will be dumped!");
+    return MakeErrorResult(-22802, "Re-evaluate mask conditions - with current configuration all vertices will be dumped!");
   }
 
   // clear duplicate values out of vector

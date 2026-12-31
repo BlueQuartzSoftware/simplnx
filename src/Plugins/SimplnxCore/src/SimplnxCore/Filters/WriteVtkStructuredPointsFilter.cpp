@@ -88,7 +88,7 @@ IFilter::PreflightResult WriteVtkStructuredPointsFilter::preflightImpl(const Dat
 
   if(pSelectedDataArrayPathsValue.empty())
   {
-    return MakePreflightErrorResult(-2070, "No cell data arrays are selected. You must select at least one array.");
+    return MakePreflightErrorResult(-66668, "No cell data arrays are selected. You must select at least one array.");
   }
 
   for(const auto& arrayPath : pSelectedDataArrayPathsValue)
@@ -101,7 +101,7 @@ IFilter::PreflightResult WriteVtkStructuredPointsFilter::preflightImpl(const Dat
     }
   }
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, "Cell Data Arrays to Write", pSelectedDataArrayPathsValue, -2071); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, "Cell Data Arrays to Write", pSelectedDataArrayPathsValue, -66669); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
@@ -111,7 +111,7 @@ IFilter::PreflightResult WriteVtkStructuredPointsFilter::preflightImpl(const Dat
   if(numCells != numTuples)
   {
     return MakePreflightErrorResult(
-        -2072,
+        -66670,
         fmt::format("The selected data arrays do not have the same number of tuples as the number of cells in the selected geometry ({}). Make sure your selected arrays are cell level data arrays",
                     pImageGeometryPathValue.toString()));
   }

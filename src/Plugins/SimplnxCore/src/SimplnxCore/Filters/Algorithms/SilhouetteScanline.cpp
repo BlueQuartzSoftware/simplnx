@@ -59,7 +59,7 @@ Result<> ReadMask(DataStructure& dataStructure, const SilhouetteInputValues& inp
   {
     return dataStructure.getDataRefAs<UInt8ArrayType>(inputValues.mask_array_path).getDataStoreRef().copyIntoBuffer(offset, nonstd::span<uint8>(buffer.data(), count));
   }
-  return MakeErrorResult(-54080, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues.mask_array_path.toString()));
+  return MakeErrorResult(-22900, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues.mask_array_path.toString()));
 }
 
 /**
@@ -111,7 +111,7 @@ Result<> ExecuteScanline(DataStructure& dataStructure, const std::atomic_bool& s
     {
       if(featureBuffer[i] < 0)
       {
-        return MakeErrorResult(-54081, fmt::format("Feature ID {} at tuple {} is negative", featureBuffer[i], offset + i));
+        return MakeErrorResult(-22901, fmt::format("Feature ID {} at tuple {} is negative", featureBuffer[i], offset + i));
       }
       if(featureBuffer[i] > 0 && !denseFeatureIds.contains(featureBuffer[i]))
       {
@@ -123,7 +123,7 @@ Result<> ExecuteScanline(DataStructure& dataStructure, const std::atomic_bool& s
   const usize clusterCount = denseFeatureIds.size();
   if(clusterCount == std::numeric_limits<usize>::max() || componentCount > std::numeric_limits<usize>::max() / k_TileTuples || clusterCount + 1 > std::numeric_limits<usize>::max() / k_TileTuples)
   {
-    return MakeErrorResult(-54083, "Silhouette tile buffer size overflows the platform usize limit");
+    return MakeErrorResult(-22902, "Silhouette tile buffer size overflows the platform usize limit");
   }
 
   // Count enabled tuples so each cluster sum has one mean denominator.

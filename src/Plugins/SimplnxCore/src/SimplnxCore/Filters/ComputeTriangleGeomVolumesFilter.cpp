@@ -93,7 +93,7 @@ IFilter::PreflightResult ComputeTriangleGeomVolumesFilter::preflightImpl(const D
   if(featureAttrMatrixPtr == nullptr)
   {
     return IFilter::MakePreflightErrorResult(
-        -12801, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
+        -21900, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
   }
 
   // Create the Volumes Output Array

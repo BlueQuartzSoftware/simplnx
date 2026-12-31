@@ -16,7 +16,7 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_EmptyParameterValue = -123;
+constexpr int32 k_EmptyParameterValue = -96001;
 constexpr int32 k_ConvertReplaceValueTypeError = -125;
 constexpr int32 k_ConvertRemoveValueTypeError = -126;
 }; // namespace

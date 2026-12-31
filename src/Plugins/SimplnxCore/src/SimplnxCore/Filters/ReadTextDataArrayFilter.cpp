@@ -114,11 +114,11 @@ IFilter::PreflightResult ReadTextDataArrayFilter::preflightImpl(const DataStruct
     if(!useDims)
     {
       return MakePreflightErrorResult(
-          -78602, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
+          -77605, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
                               arrayPath.toString()));
     }
 
-    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::Zero, -78603);
+    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::Zero, -77606);
     if(dimensions.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};

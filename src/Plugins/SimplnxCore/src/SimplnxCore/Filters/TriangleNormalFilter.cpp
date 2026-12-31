@@ -14,7 +14,7 @@ using namespace nx::core;
 
 namespace
 {
-constexpr nx::core::int32 k_MissingFeatureAttributeMatrix = -75969;
+constexpr nx::core::int32 k_MissingFeatureAttributeMatrix = -23100;
 } // namespace
 
 namespace nx::core

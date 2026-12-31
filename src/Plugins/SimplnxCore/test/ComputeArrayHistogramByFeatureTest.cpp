@@ -536,6 +536,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects invalid output s
     args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NumberOfBins_Key, std::make_any<int32>(0));
     const auto preflightResult = filter.preflight(dataStructure, args);
     REQUIRE(preflightResult.output_actions.invalid());
+    REQUIRE(preflightResult.output_actions.errors().front().code == -23841);
   }
 
   SECTION("FeatureIds and selected input must have compatible tuple counts")
@@ -553,6 +554,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects invalid output s
     args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input", "MatchingFeatureIds"})));
     const auto preflightResult = filter.preflight(dataStructure, args);
     REQUIRE(preflightResult.output_actions.invalid());
+    REQUIRE(preflightResult.output_actions.errors().front().code == -23840);
   }
 }
 

@@ -257,8 +257,8 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     if(!vertexArraysResult.empty())
     {
       // Detected at least one vertex array, throw a warning
-      resultOutputActions.warnings().push_back({-100, "A vertex DataArray was detected in the selected Edge Geometry. This filter only interpolates vertex positions. Vertex DataArray values are "
-                                                      "copied from the source vertex, including for duplicated vertices, and are not interpolated."});
+      resultOutputActions.warnings().push_back({-67415, "A vertex DataArray was detected in the selected Edge Geometry. This filter only interpolates vertex positions. Vertex DataArray values are "
+                                                        "copied from the source vertex, including for duplicated vertices, and are not interpolated."});
     }
 
     CreateCroppedArrayActions(selectedVertexData, newVertexAttributeMatrixPath, resultOutputActions.value());

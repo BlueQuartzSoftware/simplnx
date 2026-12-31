@@ -311,7 +311,7 @@ Result<> ComputeKMeansDirect::operator()()
 {
   if(m_InputValues->init_clusters == 0)
   {
-    return MakeErrorResult(-54061, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", m_InputValues->init_clusters, m_InputValues->clustering_array_path.toString()));
+    return MakeErrorResult(-21401, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", m_InputValues->init_clusters, m_InputValues->clustering_array_path.toString()));
   }
 
   auto* clusteringArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->clustering_array_path);
@@ -324,7 +324,7 @@ Result<> ComputeKMeansDirect::operator()()
       maskCompare = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
     } catch(const std::exception&)
     {
-      return MakeErrorResult(-54060, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
+      return MakeErrorResult(-21400, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
     }
   }
   else
@@ -334,7 +334,7 @@ Result<> ComputeKMeansDirect::operator()()
 
   if(maskCompare->countTrueValues() == 0)
   {
-    return MakeErrorResult(-54063, "Compute K Means cannot initialize clusters because the mask contains no selected tuples.");
+    return MakeErrorResult(-21403, "Compute K Means cannot initialize clusters because the mask contains no selected tuples.");
   }
 
   RunTemplateClass<ComputeKMeansTemplate, types::NoBooleanType>(

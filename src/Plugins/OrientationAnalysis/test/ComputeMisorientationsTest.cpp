@@ -365,7 +365,7 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase tuple counts
   else if(computationType == compute_misorientations_constants::k_UseArraysIndex && secondEulerCount != 2)
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == -651);
+    REQUIRE(result.output_actions.errors().front().code == -68067);
   }
   else
   {

@@ -83,7 +83,7 @@ IFilter::PreflightResult ExecuteProcessFilter::preflightImpl(const DataStructure
   std::vector<std::string> arguments = ExecuteProcess::SplitArgumentsString(pArgumentsValue);
   if(arguments.empty())
   {
-    return MakePreflightErrorResult(-4001, "No command line arguments have been specified.");
+    return MakePreflightErrorResult(-56415, "No command line arguments have been specified.");
   }
 
   return {};

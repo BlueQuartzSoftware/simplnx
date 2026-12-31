@@ -19,6 +19,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidNumericValue = -96002;
+
 // Conditional processing rounds this value down to complete tuples. This avoids
 // partial-tuple read-modify-write operations for disk-backed stores.
 constexpr usize k_TargetChunkValues = 65536;
@@ -32,7 +34,7 @@ inline constexpr bool k_IsConditionalType = std::is_same_v<T, bool> || std::is_s
  */
 Result<> MakeInvalidConditionalTypeError()
 {
-  return MakeErrorResult<>(-4001, "Mask array was not of type [BOOL | UINT8 | INT8].");
+  return MakeErrorResult<>(-96003, "Mask array was not of type [BOOL | UINT8 | INT8].");
 }
 
 /**
@@ -199,7 +201,7 @@ struct ConditionalReplaceValueDirectTargetFunctor
     Result<TargetType> conversionResult = string_interpretation_utilities::Convert<TargetType>(replaceValue);
     if(conversionResult.invalid())
     {
-      return MakeErrorResult<>(-4000, "Input String Value could not be converted to the appropriate numeric type.");
+      return MakeErrorResult<>(k_InvalidNumericValue, "Input String Value could not be converted to the appropriate numeric type.");
     }
 
     return ExecuteDataFunction(ConditionalReplaceValueDirectFunctor<TargetType>{}, conditionalArray.getDataType(), targetArray, conditionalArray, conversionResult.value(), invertMask, shouldCancel);
@@ -349,7 +351,7 @@ struct ConditionalReplaceValueScanlineTargetFunctor
     Result<TargetType> conversionResult = string_interpretation_utilities::Convert<TargetType>(replaceValue);
     if(conversionResult.invalid())
     {
-      return MakeErrorResult<>(-4000, "Input String Value could not be converted to the appropriate numeric type.");
+      return MakeErrorResult<>(k_InvalidNumericValue, "Input String Value could not be converted to the appropriate numeric type.");
     }
 
     return ExecuteDataFunction(ConditionalReplaceValueScanlineFunctor<TargetType>{}, conditionalArray.getDataType(), targetArray, conditionalArray, conversionResult.value(), invertMask, shouldCancel);

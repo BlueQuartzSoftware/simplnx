@@ -101,8 +101,8 @@ public:
 
   enum class WarningCodes : int32
   {
-    NeighborListMultipleTupleDims = -100,
-    StringArrayMultipleTupleDims = -101
+    NeighborListMultipleTupleDims = -3505,
+    StringArrayMultipleTupleDims = -3506
   };
 
   Result<> operator()();

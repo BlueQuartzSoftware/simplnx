@@ -23,7 +23,7 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_InvalidNumberOfBins = -54099;
+constexpr int32 k_InvalidNumberOfBins = -21301;
 
 Result<> ValidateNumberOfBins(int32 numberOfBins)
 {

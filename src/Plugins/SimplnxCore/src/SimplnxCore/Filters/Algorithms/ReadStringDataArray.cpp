@@ -16,8 +16,7 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32_t k_RbrFileNotOpen = -1000;
-constexpr int32_t k_RbrReadEof = -1030;
+constexpr int32_t k_RbrFileNotOpen = -22700;
 constexpr int32_t k_RbrReadError = 1040;
 constexpr int32_t k_RbrFileNotExist = 1050;
 
@@ -107,7 +106,7 @@ Result<> ReadStringDataArray::operator()()
     if(tokens.empty())
     {
       // This is an empty line in the middle of the CSV file, which just shouldn't happen
-      return MakeErrorResult(-76509, fmt::format("Line #{} is empty!  You should not have any empty lines in the file.", std::to_string(lineNum)));
+      return MakeErrorResult(-22701, fmt::format("Line #{} is empty!  You should not have any empty lines in the file.", std::to_string(lineNum)));
     }
 
     // Copy the data into the array
@@ -116,7 +115,7 @@ Result<> ReadStringDataArray::operator()()
       if(tupleIndex == totalSize)
       {
         result.warnings().push_back(Warning{
-            .code = -76510,
+            .code = -22702,
             .message = fmt::format("Line #{} holds more values than the array's {} values (tuples x components). The extra values were ignored. Check the tuple dimensions.", lineNum + 1, totalSize)});
         break;
       }

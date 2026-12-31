@@ -36,7 +36,7 @@ struct NormalizeToConstantOperation
   {
     if(stats.sum == 0.0)
     {
-      return MakeErrorResult(-8200, "NormalizeToConstant: the sum of all input values is zero; cannot normalize (division by zero).");
+      return MakeErrorResult(-22500, "NormalizeToConstant: the sum of all input values is zero; cannot normalize (division by zero).");
     }
     return {};
   }

@@ -43,7 +43,7 @@ Result<> ExecuteProcess::operator()()
       absPath = fs::absolute(absPath);
     } catch(const std::filesystem::filesystem_error& error)
     {
-      return MakeErrorResult(-15000,
+      return MakeErrorResult(-56416,
                              fmt::format("ExecuteProcess::operator()() threw an error when creating absolute path from '{}'. Reported error is '{}'", m_InputValues->log_file.string(), error.what()));
     }
   }

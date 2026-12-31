@@ -93,7 +93,7 @@ IFilter::PreflightResult ComputeSurfaceFeaturesFilter::preflightImpl(const DataS
   auto pCellFeaturesAttributeMatrixPathValue = filterArgs.value<DataPath>(k_CellFeatureAttributeMatrixPath_Key);
   auto pSurfaceFeaturesArrayNameValue = filterArgs.value<std::string>(k_SurfaceFeaturesArrayName_Key);
 
-  auto tupleCountResult = ValidateCellTupleCount(dataStructure, pFeatureGeometryPathValue, {filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key)}, -1099);
+  auto tupleCountResult = ValidateCellTupleCount(dataStructure, pFeatureGeometryPathValue, {filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key)}, -21701);
   if(tupleCountResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleCountResult), {})};
@@ -103,7 +103,7 @@ IFilter::PreflightResult ComputeSurfaceFeaturesFilter::preflightImpl(const DataS
   usize geometryDimensionality = featureGeometry.getDimensionality();
   if(geometryDimensionality != 3 && geometryDimensionality != 2)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-1000, fmt::format("Image Geometry at path '{}' must be either 3D or 2D", pFeatureGeometryPathValue.toString()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-21700, fmt::format("Image Geometry at path '{}' must be either 3D or 2D", pFeatureGeometryPathValue.toString()))};
   }
 
   nx::core::Result<OutputActions> resultOutputActions;

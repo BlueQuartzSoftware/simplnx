@@ -37,7 +37,7 @@
 
 1. `QMap<int32_t, T*>` → `std::vector<usize>` for `featureFirstCellOffset` — SIMPL used an O(log n) sorted map from feature ID to raw source pointer; SIMPLNX uses an O(1) flat vector pre-allocated to `maxValue + 1` elements (initialized to `k_NotSeen = std::numeric_limits<usize>::max()`), indexed directly by feature ID, storing the first-seen flat element offset. Lookup semantics and iteration order over cells are unchanged.
 2. SIMPL `EXECUTE_FUNCTION_TEMPLATE` macro → `ExecuteDataFunction(CopyCellDataFunctor{}, ...)` dispatch — API modernization; identical runtime dispatch on element data type.
-3. Warning API: SIMPL used `filter->setWarningCondition(-1000, ss)` guarded by `bool warningThrown = false;`; SIMPLNX uses `result.warnings().push_back(Warning{-1000, ...})` guarded by `result.warnings().empty()`. Both guards produce the same behavior: exactly **one** warning per execution when any feature's cell values are inconsistent. Confirmed by empirical A/B comparison (2026-07-23) — no behavioral delta.
+3. Warning API: SIMPL used `filter->setWarningCondition(-1000, ss)` guarded by `bool warningThrown = false;`; SIMPLNX uses `result.warnings().push_back(Warning{-81884, ...})` guarded by `result.warnings().empty()`. Both guards produce the same behavior: exactly **one** warning per execution when any feature's cell values are inconsistent. Confirmed by empirical A/B comparison (2026-07-23) — no behavioral delta.
 4. Algorithm class extracted from `executeImpl` into `Algorithms/CreateFeatureArrayFromElementArray.{hpp,cpp}` — code organization change only (PRs #1301 and #1544).
 5. Added `shouldCancel` check inside the per-cell loop — no output change (cancel path was absent in SIMPL).
 
@@ -77,10 +77,10 @@ Expected output (float32, 3 tuples): `[5.0, 10.0, 20.0]`. Expected warnings: **0
 
 Hand derivation:
 - Feature 0: never written; default fill `"0"` → `output[0] = 0.0`
-- Feature 1: cell 0 (first) = `10.0` written; cell 2 (second) = `15.0` ≠ `10.0` → **one warning emitted** (Warning -1000: "Elements from Feature 1 do not all have the same value…"); `output[1] = 15.0` (last-writer)
+- Feature 1: cell 0 (first) = `10.0` written; cell 2 (second) = `15.0` ≠ `10.0` → **one warning emitted** (Warning -81884: "Elements from Feature 1 do not all have the same value…"); `output[1] = 15.0` (last-writer)
 - Feature 2: cell 1 (first) = `20.0`; cell 3 (second) = `20.0` (same → no additional warning); `output[2] = 20.0`
 
-Expected output (float32, 3 tuples): `[0.0, 15.0, 20.0]`. Expected warnings: **1** (Warning -1000 for feature 1).
+Expected output (float32, 3 tuples): `[0.0, 15.0, 20.0]`. Expected warnings: **1** (Warning -81884 for feature 1).
 
 **Fixture AF-3** — 3-component, consistent:
 

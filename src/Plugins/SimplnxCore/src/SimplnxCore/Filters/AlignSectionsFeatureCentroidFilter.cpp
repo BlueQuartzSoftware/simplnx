@@ -22,11 +22,7 @@ namespace
 {
 
 // Error Code constants
-constexpr nx::core::int32 k_InputRepresentationTypeError = -68001;
-constexpr nx::core::int32 k_OutputRepresentationTypeError = -68002;
-constexpr nx::core::int32 k_InputComponentDimensionError = -68003;
-constexpr nx::core::int32 k_InputComponentCountError = -68004;
-constexpr nx::core::int32 k_OutOfRangeReferenceSliceValue = -68064;
+constexpr nx::core::int32 k_OutOfRangeReferenceSliceValue = -68074;
 constexpr nx::core::int32 k_ReferenceSliceExceedsZDimension = -68073;
 
 } // namespace

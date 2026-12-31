@@ -136,7 +136,7 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
 
   if(pNumberOfBinsValue <= 0)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-57208, fmt::format("Number of Bins ({}) must be greater than zero.", pNumberOfBinsValue)), .output_values = {}};
+    return {.output_actions = MakeErrorResult<OutputActions>(-23841, fmt::format("Number of Bins ({}) must be greater than zero.", pNumberOfBinsValue)), .output_values = {}};
   }
   if(static_cast<usize>(pNumberOfBinsValue) > std::numeric_limits<usize>::max() / 2)
   {
@@ -175,7 +175,7 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
     }
     if(maskArrayPtr != nullptr)
     {
-      if(auto maskTupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", pMaskArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -57207); maskTupleResult.invalid())
+      if(auto maskTupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", pMaskArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -23840); maskTupleResult.invalid())
       {
         return {.output_actions = ConvertResultTo<OutputActions>(std::move(maskTupleResult), {})};
       }

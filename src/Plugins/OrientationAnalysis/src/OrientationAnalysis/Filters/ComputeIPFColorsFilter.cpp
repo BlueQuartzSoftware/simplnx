@@ -124,7 +124,7 @@ IFilter::PreflightResult ComputeIPFColorsFilter::preflightImpl(const DataStructu
     dataPaths.emplace_back("Mask Array", pMaskArrayPathValue);
   }
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -48002); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
