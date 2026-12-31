@@ -1653,6 +1653,21 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
   }
 }
 
+TEST_CASE("Dream3dLoadingApi: empty packed NeighborList values have a distinct error", "[simplnx][Dream3dLoadingApi][NeighborList]")
+{
+  const auto app = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure source;
+  REQUIRE(NeighborList<int32>::Create(source, "Rows", ShapeType{2, 3}) != nullptr);
+  const ScopedTempFile file(WriteTestFile(source, "EmptyNeighborListValues.dream3d"));
+  const bool selective = GENERATE(false, true);
+  CAPTURE(selective);
+  auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Rows"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
+  SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
+  REQUIRE(loaded.errors().size() == 1);
+  CHECK(loaded.errors().front().code == -150207);
+}
+
 TEST_CASE("Dream3dLoadingApi: invalid NeighborList axes cannot fall back to flat counts", "[simplnx][Dream3dLoadingApi][NeighborList]")
 {
   const auto app = Application::GetOrCreateInstance();
@@ -1670,8 +1685,10 @@ TEST_CASE("Dream3dLoadingApi: invalid NeighborList axes cannot fall back to flat
     {
       // The last product wraps to six without checked multiplication.
       const auto dims = GENERATE(ShapeType{}, ShapeType{2, 4}, ShapeType{std::numeric_limits<usize>::max() / 2 + 4, 2});
-      CAPTURE(dims);
-      const auto result = dataset.writeVectorAttribute("NeighborListTupleDimensions", dims);
+      const bool changeCounts = GENERATE(false, true);
+      CAPTURE(dims, changeCounts);
+      const auto result = changeCounts ? group.openDataset(rowsPtr->getNumNeighborsArrayName()).writeVectorAttribute(io_constants::k_TupleShapeTag, dims) :
+                                         dataset.writeVectorAttribute("NeighborListTupleDimensions", dims);
       SIMPLNX_RESULT_REQUIRE_VALID(result);
     }
     SECTION("The dimensions have the wrong type")

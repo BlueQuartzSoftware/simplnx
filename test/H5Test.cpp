@@ -2494,32 +2494,48 @@ TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has it
   Application::GetOrCreateInstance();
   // DREAM3D 6 files store the counts of each list as an ordinary array named "<list>_NumNeighbors" beside the list, and
   // the legacy reader imports both. The list is created first here, so the writer reaches it before the array.
-  const std::vector<std::vector<int32>> lists = {{1}, {2, 2}, {3}, {4, 4, 4}, {5}};
-  const std::vector<int32> counts = {1, 2, 1, 3, 1};
+  // Legacy imports can also give the counts array the reverse axis order.
+  const auto [listShape, countsShape] = GENERATE(table<ShapeType, ShapeType>({{{6}, {6}}, {{2, 3}, {2, 3}}, {{2, 3}, {3, 2}}}));
+  CAPTURE(listShape, countsShape);
+  const std::vector<std::vector<int32>> lists = {{1}, {2, 2}, {3}, {4, 4, 4}, {}, {5}};
+  const std::vector<int32> counts = {1, 2, 1, 3, 0, 1};
   DataStructure dataStructure;
   auto* groupPtr = DataGroup::Create(dataStructure, "Features");
   REQUIRE(groupPtr != nullptr);
-  auto* listPtr = NeighborList<int32>::Create(dataStructure, "List", ShapeType{lists.size()}, groupPtr->getId());
+  auto* listPtr = NeighborList<int32>::Create(dataStructure, "List", listShape, groupPtr->getId());
   REQUIRE(listPtr != nullptr);
-  listPtr->setLists(lists);
   REQUIRE(listPtr->getNumNeighborsArrayName() == "List_NumNeighbors");
   const DataPath listPath({"Features", "List"});
   const DataPath countsPath({"Features", "List_NumNeighbors"});
-  CreateConnectivityFixtureArray<int32>(dataStructure, countsPath, counts.size(), 1, counts);
+  auto* countsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, countsPath.getTargetName(), countsShape, ShapeType{1}, groupPtr->getId());
+  REQUIRE(countsPtr != nullptr);
+  for(usize index = 0; index < counts.size(); ++index)
+  {
+    listPtr->setList(static_cast<int32>(index), lists[index]);
+    (*countsPtr)[index] = counts[index];
+  }
 
   const fs::path filePath = GetDataDir() / "NeighborListBesideCountsArray.dream3d";
   fs::create_directories(filePath.parent_path());
   const auto writeResult = dream3d::WriteFile(filePath, dataStructure);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
-  auto readResult = hdf5::DataStructureReader::ReadFile(filePath);
+  auto preview = dream3d::LoadDataStructureArraysMetadata(filePath, {listPath});
+  SIMPLNX_RESULT_REQUIRE_VALID(preview);
+  CHECK(preview.value().getDataRefAs<NeighborList<int32>>(listPath).getTupleShape() == listShape);
+
+  const bool selective = GENERATE(false, true);
+  CAPTURE(selective);
+  auto readResult = selective ? dream3d::LoadDataStructureArrays(filePath, {listPath, countsPath}) : hdf5::DataStructureReader::ReadFile(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(readResult);
   const DataStructure savedDataStructure = std::move(readResult.value());
   const auto* savedListPtr = savedDataStructure.getDataAs<NeighborList<int32>>(listPath);
   REQUIRE(savedListPtr != nullptr);
+  CHECK(savedListPtr->getTupleShape() == listShape);
   CHECK(savedListPtr->getVectors() == lists);
   const auto* savedCountsPtr = savedDataStructure.getDataAs<DataArray<int32>>(countsPath);
   REQUIRE(savedCountsPtr != nullptr);
+  CHECK(savedCountsPtr->getTupleShape() == countsShape);
   REQUIRE(savedCountsPtr->getSize() == counts.size());
   for(usize index = 0; index < counts.size(); ++index)
   {

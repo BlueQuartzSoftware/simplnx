@@ -46,9 +46,9 @@ public:
    * @param useEmptyDataStore True for metadata-only import.
    * @return The store, a null store with a recovery warning, or an error.
    *
-   * The packed values and counts have independent flat extents. New multidimensional
-   * lists record their axes on the values dataset. Older files retain the shape
-   * recorded on the counts array. Metadata import reads no row values.
+   * Multidimensional lists record their axes on the values dataset. A linked
+   * counts array can have its own axes but must have one count per row.
+   * Older files use the counts array's shape. Metadata import reads no row values.
    */
   static Result<StorePtrType> ReadHdf5Data(const H5ContainerIO& parentGroup, const H5DatasetIO& dataReader, bool useEmptyDataStore)
   {
@@ -86,8 +86,13 @@ public:
       {
         return ConvertInvalidResult<StorePtrType>(std::move(countsShape));
       }
+      auto countTuples = ComputeDimensionProduct(countsShape.value(), fmt::format("Counts array '{}'", countsReader.getObjectPath()));
+      if(countTuples.invalid())
+      {
+        return ConvertInvalidResult<StorePtrType>(std::move(countTuples));
+      }
       const usize countSize = countsReader.getNumElements();
-      if(rows != countSize || countsShape.value() != ShapeType{rows})
+      if(countsShape.value().empty() || countTuples.value() != rows || countSize != rows)
       {
         return MakeErrorResult<StorePtrType>(
             k_InconsistentRowCount, fmt::format("NeighborList '{}' declares {} rows. Check the shape of '{}' and its {} counts.", dataReader.getObjectPath(), rows, countsName.value(), countSize));
@@ -116,7 +121,7 @@ public:
     if(values.empty())
     {
       return ConvertInvalidResult<StorePtrType>(
-          MergeResults(std::move(result), MakeErrorResult(-150201, fmt::format("Cannot read the packed values of NeighborList '{}'.", dataReader.getObjectPath()))));
+          MergeResults(std::move(result), MakeErrorResult(k_EmptyPackedValues, fmt::format("Cannot import NeighborList '{}'. Its packed values dataset is empty.", dataReader.getObjectPath()))));
     }
     result = MergeResults(std::move(result), values.readHdf5(dataReader));
     if(result.invalid())
@@ -303,6 +308,7 @@ private:
   static constexpr int32 k_InconsistentRowCount = -150204;
   static constexpr int32 k_InvalidRow = -150205;
   static constexpr int32 k_EmptyShape = -150206;
+  static constexpr int32 k_EmptyPackedValues = -150207;
 };
 
 using Int8NeighborIoType = NeighborListIO<int8>;
