@@ -80,7 +80,7 @@ If *Translate Geometry To Global Origin Before Transformation* is enabled, the g
 
 - **Nearest Neighbor [0]** -- each output cell takes the value of the nearest input cell. Fast; preserves sharp boundaries; blocky.
 - **Linear (trilinear in 3D) [1]** -- each output cell value is interpolated from surrounding input cells. Smoother; may blur sharp features.
-- **No Interpolation [2]** -- no resampling. Use only when the transformation does not change the grid topology (e.g., integer translations that align exactly with the existing grid).
+- **No Interpolation [2]** -- no resampling. Use only with *No Transform*, *Translation* and *Scale*, which change the origin or spacing and keep every cell value in place. Every other transformation of an Image Geometry needs one of the first two methods.
 
 ### Feature Attribute Matrix
 

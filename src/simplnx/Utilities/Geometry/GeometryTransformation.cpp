@@ -433,62 +433,67 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
 
     preflightUpdatedValues.push_back({"Generated Transformation Matrix", transformationMatrixDesc});
 
-    std::stringstream errorMessage;
-    errorMessage << "You have selected to transform an 'Image Geometry', please correct the following issues:\n";
-    bool imageGeomInterpolationError = false;
-
-    auto pInterpolationTypeValue = inputValues.interpolation_selection;
-    if(pInterpolationTypeValue == detail::k_NoInterpolationIdx)
+    // Only a new grid resamples the cell data. No Transform, Translation and Scale keep every cell array in place.
+    std::vector<std::string> selectedCellArrayNames;
+    if(replacesImageGeometry)
     {
-      errorMessage << "* Select either 'Nearest Neighbor Resampling' or 'Linear Interpolation' from the 'Image Geometry Resampling/Interpolation' parameter section.\n";
-      imageGeomInterpolationError = true;
-    }
+      std::stringstream errorMessage;
+      errorMessage << "You have selected to transform an 'Image Geometry', please correct the following issues:\n";
+      bool imageGeomInterpolationError = false;
 
-    const auto* srcCellAttrMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(pCellAttributeMatrixPath);
-    if(nullptr == srcCellAttrMatrixPtr)
-    {
-      errorMessage << "* Select the Image Geometry's cell level Attribute Matrix. This will contain all the data that will be interpolated onto the new Image Geometry.";
-      imageGeomInterpolationError = true;
-    }
-    if(imageGeomInterpolationError)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidImageInterpolation, errorMessage.str())};
-    }
-
-    std::vector<std::string> selectedCellArrayNames = srcCellAttrMatrixPtr->getDataMap().getNames();
-
-    // No Transform keeps every cell array in place, so nothing is dropped from Linear interpolation.
-    if(pInterpolationTypeValue == detail::k_LinearInterpolationIdx && pTransformationMatrixTypeValue != detail::k_NoTransformIdx)
-    {
-      // Remove all the DataArrays from the src Cell AttributeMatrix and substitute with just what the user wants to interpolate on.
-      selectedCellArrayNames.clear();
-      for(const auto& arrayName : srcCellAttrMatrixPtr->getDataMap().getNames())
+      auto pInterpolationTypeValue = inputValues.interpolation_selection;
+      if(pInterpolationTypeValue == detail::k_NoInterpolationIdx)
       {
-        const DataPath dataArrayPath = pCellAttributeMatrixPath.createChildPath(arrayName);
-        const auto* strArrayPtr = dataStructure.getDataAs<StringArray>(dataArrayPath);
-        if(nullptr != strArrayPtr)
-        {
-          resultOutputActions.warnings().push_back(Warning{
-              .code = 82009, .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on String Arrays", dataArrayPath.toString())});
-          continue;
-        }
+        errorMessage << "* Select either 'Nearest Neighbor Resampling' or 'Linear Interpolation' from the 'Image Geometry Resampling/Interpolation' parameter section.\n";
+        imageGeomInterpolationError = true;
+      }
 
-        const auto* boolArrayPtr = dataStructure.getDataAs<BoolArrayType>(dataArrayPath);
-        if(nullptr != boolArrayPtr)
-        {
-          resultOutputActions.warnings().push_back(
-              Warning{.code = 82010, .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on Bool Arrays", dataArrayPath.toString())});
-          continue;
-        }
+      const auto* srcCellAttrMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(pCellAttributeMatrixPath);
+      if(nullptr == srcCellAttrMatrixPtr)
+      {
+        errorMessage << "* Select the Image Geometry's cell level Attribute Matrix. This will contain all the data that will be interpolated onto the new Image Geometry.";
+        imageGeomInterpolationError = true;
+      }
+      if(imageGeomInterpolationError)
+      {
+        return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidImageInterpolation, errorMessage.str())};
+      }
 
-        const auto* neighborListPtr = dataStructure.getDataAs<INeighborList>(dataArrayPath);
-        if(nullptr != neighborListPtr)
+      selectedCellArrayNames = srcCellAttrMatrixPtr->getDataMap().getNames();
+
+      if(pInterpolationTypeValue == detail::k_LinearInterpolationIdx)
+      {
+        // Remove all the DataArrays from the src Cell AttributeMatrix and substitute with just what the user wants to interpolate on.
+        selectedCellArrayNames.clear();
+        for(const auto& arrayName : srcCellAttrMatrixPtr->getDataMap().getNames())
         {
-          resultOutputActions.warnings().push_back(Warning{
-              .code = 82011, .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on NeighborList Arrays", dataArrayPath.toString())});
-          continue;
+          const DataPath dataArrayPath = pCellAttributeMatrixPath.createChildPath(arrayName);
+          const auto* strArrayPtr = dataStructure.getDataAs<StringArray>(dataArrayPath);
+          if(nullptr != strArrayPtr)
+          {
+            resultOutputActions.warnings().push_back(Warning{
+                .code = 82009, .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on String Arrays", dataArrayPath.toString())});
+            continue;
+          }
+
+          const auto* boolArrayPtr = dataStructure.getDataAs<BoolArrayType>(dataArrayPath);
+          if(nullptr != boolArrayPtr)
+          {
+            resultOutputActions.warnings().push_back(Warning{
+                .code = 82010, .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on Bool Arrays", dataArrayPath.toString())});
+            continue;
+          }
+
+          const auto* neighborListPtr = dataStructure.getDataAs<INeighborList>(dataArrayPath);
+          if(nullptr != neighborListPtr)
+          {
+            resultOutputActions.warnings().push_back(
+                Warning{.code = 82011,
+                        .message = fmt::format("DataArray '{}' will be deleted from final transformed geometry. Cannot perform interpolation on NeighborList Arrays", dataArrayPath.toString())});
+            continue;
+          }
+          selectedCellArrayNames.emplace_back(arrayName);
         }
-        selectedCellArrayNames.emplace_back(arrayName);
       }
     }
 

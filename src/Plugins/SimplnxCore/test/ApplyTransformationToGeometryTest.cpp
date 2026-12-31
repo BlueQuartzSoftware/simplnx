@@ -2527,3 +2527,64 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Reject another geom
   CHECK(otherPtr->getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
 }
+
+TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Interpolation is needed only for a new grid", "[SimplnxCore][ApplyTransformationToGeometryFilter]")
+{
+  const auto transformation = GENERATE(detail::k_NoTransformIdx, detail::k_TranslationIdx, detail::k_ScaleIdx, detail::k_RotationIdx);
+  const auto interpolation = GENERATE(detail::k_NoInterpolationIdx, detail::k_LinearInterpolationIdx);
+  CAPTURE(transformation, interpolation);
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({4, 1, 1});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{1, 1, 4}, imagePtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  imagePtr->setCellData(*cellsPtr);
+  auto* flagsPtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Flags", {1, 1, 4}, {1}, cellsPtr->getId());
+  REQUIRE(flagsPtr != nullptr);
+  constexpr std::array<bool, 4> k_Flags = {true, false, false, true};
+  for(usize i = 0; i < k_Flags.size(); i++)
+  {
+    (*flagsPtr)[i] = k_Flags[i];
+  }
+
+  const ApplyTransformationToGeometryFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_CellAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cells"})));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_TransformationType_Key, std::make_any<ChoicesParameter::ValueType>(transformation));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_InterpolationType_Key, std::make_any<ChoicesParameter::ValueType>(interpolation));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Translation_Key, std::make_any<VectorFloat32ParameterType::ValueType>({1.0F, 2.0F, 3.0F}));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Scale_Key, std::make_any<VectorFloat32ParameterType::ValueType>({2.0F, 2.0F, 2.0F}));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_ClearFeatureAttributeMatrix_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_RenumberFeatures_Key, std::make_any<bool>(false));
+
+  const auto preflight = filter.preflight(dataStructure, args);
+  const auto isDroppedArrayWarning = [](const Warning& warning) { return warning.code == 82010; };
+  if(transformation == detail::k_RotationIdx)
+  {
+    if(interpolation == detail::k_NoInterpolationIdx)
+    {
+      SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+      CHECK(preflight.output_actions.errors()[0].code == -82007);
+    }
+    else
+    {
+      CHECK(std::ranges::any_of(preflight.output_actions.warnings(), isDroppedArrayWarning));
+    }
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  CHECK(std::ranges::none_of(preflight.output_actions.warnings(), isDroppedArrayWarning));
+  const auto execute = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
+  const DataPath flagsPath({"Image", "Cells", "Flags"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(flagsPath));
+  const auto& flags = dataStructure.getDataRefAs<BoolArrayType>(flagsPath);
+  REQUIRE(flags.getSize() == k_Flags.size());
+  for(usize i = 0; i < k_Flags.size(); i++)
+  {
+    CHECK(flags[i] == k_Flags[i]);
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
