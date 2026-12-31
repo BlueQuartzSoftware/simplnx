@@ -16,8 +16,8 @@
 |------------------------|--------------------------|
 | Algorithm Relationship | **Minor changes** of legacy `FindNeighbors::execute()`. Same core adjacency-scan algorithm; SIMPLNX adds explicit 2D/1D/single-voxel dimensionality dispatch via `NeighborUtilities`, template-specializes on the four `(StoreSurface, StoreBoundary)` combinations, and fixes two legacy bugs (D1 — SSA formula wrong for non-Z-normal faces; D2 — SurfaceFeatures incorrectly marks all features as surface for 1D and 2D EmptyY/EmptyX images). |
 | Oracle (confirmed)     | **Class 1 (Analytical) primary** — 37 structured TEST_CASEs with inline hand-derived expected outputs for all five output arrays across all 8 image dimensionalities and all 4 optional-output combinations. All pass.                           |
-| Code paths enumerated | 19 of 21 listed paths exercised. The feature-range guard and cancellation remain explicitly untested. |
-| Tests today | 37 registered cases plus one hidden real-HDF5 five-slice analytical case; both CTest selections pass 37/37. |
+| Code paths enumerated | 20 of 22 listed paths exercised. The feature-range guard and cancellation remain explicitly untested. |
+| Tests today | 39 registered cases plus one hidden real-HDF5 five-slice analytical case. Both CTest selections passed 37/37 on 2026-09-21. |
 | Exemplar archive       | `6_6_stats_test_v2.tar.gz` — shared SmallIn100 input used for legacy comparison only; no oracle outputs (inline expected values used for all structured tests). SSA arrays in the archive reflect the buggy 6.5.171 output and are explicitly skipped in the legacy comparison test. |
 | Legacy comparison      | **Run** on the SmallIn100 fixture (`6_6_stats_test_v2.tar.gz`): NumNeighbors, NeighborList, SurfaceFeatures bit-identical (3D dataset). **Plus a targeted A/B (2026-06-29)** on degenerate/anisotropic inputs through stock 6.5.171 and SIMPLNX that **proves both D1 and D2** via a surgically patched local build of the legacy source: D1 SSA `[8,8]`→`[24,24]`==NX (anisotropic), D2 SurfaceFeatures `[0,1,1]`→`[0,1,0]`==NX (EmptyY). The legacy-source patches reproduce SIMPLNX exactly; NumNeighbors/NeighborList/BoundaryCells byte-identical across all three. See deviations file. |
 | Bug flags              | **D1** — SharedSurfaceAreaList uses wrong area formula for non-Z-normal faces in 6.5.171. **D2** — SurfaceFeatures incorrectly marks all features as surface for 1D images and 2D EmptyY/EmptyX images in 6.5.171.                               |
@@ -65,11 +65,11 @@ Existing D1 and D2 corrections remain in the branch and are described in the dev
 
 ## Code path coverage
 
-19 of 21 listed paths exercised.
+20 of 22 listed paths exercised.
 
-Source: `Algorithms/ComputeFeatureNeighbors.cpp` (26 lines), `ComputeFeatureNeighborsDirect.cpp` (394 lines), and `ComputeFeatureNeighborsScanline.cpp` (250 lines).
+Source: `Algorithms/ComputeFeatureNeighbors.cpp` (29 lines), `ComputeFeatureNeighborsDirect.cpp` (394 lines), and `ComputeFeatureNeighborsScanline.cpp` (250 lines).
 
-The algorithm has four logical stages: **(a) Guard** — validates maxFeatureId and sets up geometry; **(b) Dispatch** — selects dimensionality template and optional-output template; **(c) Stage 1** — processes boundary voxels (corners, then edges, then face-interior boundary cells); **(d) Stage 2** — processes interior voxels (3D only); **(e) Finalize** — builds NumNeighbors + NeighborList + SharedSurfaceAreaList from the per-feature map.
+The algorithm has four logical stages: **(a) Guard** — rejects empty Feature Ids, validates maxFeatureId and sets up geometry; **(b) Dispatch** — selects dimensionality template and optional-output template; **(c) Stage 1** — processes boundary voxels (corners, then edges, then face-interior boundary cells); **(d) Stage 2** — processes interior voxels (3D only); **(e) Finalize** — builds NumNeighbors + NeighborList + SharedSurfaceAreaList from the per-feature map.
 
 | #  | Stage       | Path                                         | Test case                                         |
 |----|-------------|---------------------|--------------------------|
@@ -94,6 +94,7 @@ The algorithm has four logical stages: **(a) Guard** — validates maxFeatureId 
 | 19 | (c) Stage 1  | Face cell processing path (ProcessFaces — 2D and 3D only, no validity check needed)              | `Case 2.*.*` and `Case 3.0.*`                    |
 | 20 | (d) Stage 2  | `shouldCancel` → early return from 3D internal loop                                               | *Not directly tested. Requires cancel-signal injection infrastructure not present in this test suite.* |
 | 21 | Scanline | Contacts span five rolling 25-cell slices with HDF5 inputs and outputs | `real HDF5 five-slice analytical oracle` — original hand-derived counts, adjacency, areas, boundary flags, and surface flags |
+| 22 | (a) Guard | Execute returns error `-24502` before dispatch when Feature Ids has 0 tuples. | `SimplnxCore::ComputeFeatureNeighborsFilter: Empty feature ids` |
 
 ## Test inventory
 
@@ -113,6 +114,7 @@ The algorithm has four logical stages: **(a) Guard** — validates maxFeatureId 
 | `Legacy: SmallIn100`                       | kept        | Legacy comparison on `6_6_stats_test_v2.tar.gz`; compares NumNeighbors, NeighborList, SurfaceFeatures; SSA skipped (D1) |
 | `SIMPL Backwards Compatibility` (2 DYNAMIC_SECTIONs: "SIMPL 6.5 (UUID)", "SIMPL 6.4 (Filter_Name)") | kept   | Validates UUID + argument-key + parameter-value decoding from SIMPL JSON; does not execute the filter    |
 | `real HDF5 five-slice analytical oracle` | new-for-V&V | Reuses Create3DDataStructure and ExecuteFilter; all five analytical outputs match while target-only counters prove OOC-on-OOC dispatch. |
+| `SimplnxCore::ComputeFeatureNeighborsFilter: Empty feature ids` | new | Uses a 0-cell Image Geometry and a Feature Ids array with 0 tuples. Checks that preflight succeeds and execute returns error `-24502` (path #22). |
 
 On 2026-09-21, the registered selections pass 37/37 in both DREAM3DNX builds. The hidden HDF5 case passes 73 assertions. FeatureIds and the three fixed-size output arrays are asserted HDF5-OOC; both output NeighborLists are asserted out-of-core. The existing 125-cell fixture spans five algorithm slices, so a missing Z neighbor or incorrect rolling buffer changes independently specified outputs. Existing upstream assertions and tolerances are preserved. Historical D1/D2 dispositions remain valid; no new legacy binary run is claimed.
 
