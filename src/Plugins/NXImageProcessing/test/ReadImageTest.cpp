@@ -1994,3 +1994,53 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout changed after pre
   REQUIRE(result.result.errors().front().code == -50579);
   REQUIRE(result.result.errors().front().message.find("page 1 is 1-component float32, page 0 is 4-component uint8") != std::string::npos);
 }
+
+TEST_CASE("NXImageProcessing::ReadImageFilter: Hidden Z crop does not reduce a volume", "[NXImageProcessing][ReadImageFilter]")
+{
+  unit_test::LoadPlugins();
+  // The filter reads volumes, so a new filter shows the Z crop controls.
+  const auto defaults = ReadImageFilter().getDefaultArguments().value<CropGeometryParameter::ValueType>(ReadImageFilter::k_CroppingOptions_Key);
+  CHECK_FALSE(defaults.is_2d);
+
+  const bool nrrd = GENERATE(false, true);
+  const bool is2D = GENERATE(false, true);
+  CAPTURE(nrrd, is2D);
+  // Pixel (x, y, z) = 100 z + 5 y + x.
+  std::vector<std::vector<uint8_t>> pages(2, std::vector<uint8_t>(20));
+  std::vector<uint8_t> volume;
+  for(usize z = 0; z < 2; z++)
+  {
+    for(usize i = 0; i < 20; i++)
+    {
+      pages[z][i] = static_cast<uint8_t>(100 * z + i);
+    }
+    volume.insert(volume.end(), pages[z].begin(), pages[z].end());
+  }
+  const fs::path inputPath = ReadImageOutputDir() / (nrrd ? "hidden_z_crop.nrrd" : "hidden_z_crop.tif");
+  if(nrrd)
+  {
+    WriteNrrdRaw(inputPath, {"NRRD0004", "type: uint8", "dimension: 3", "sizes: 5 4 2", "kinds: domain domain domain", "encoding: raw"}, volume);
+  }
+  else
+  {
+    WriteMultiPageTiff(inputPath, 5, 4, pages);
+  }
+
+  // Keep X 1 to 2 and Y 3. The Z bounds hold their default of 0 to 0, and is_2d hides them.
+  CropGeometryParameter::ValueType crop;
+  crop.type = CropGeometryParameter::CropValues::TypeEnum::VoxelSubvolume;
+  crop.is_2d = is2D;
+  crop.x_bound_voxels = {1, 2};
+  crop.y_bound_voxels = {3, 3};
+  crop.z_bound_voxels = {0, 0};
+  const DataPath geomPath({"Volume"});
+  const auto args = MakeReadImageNrrdArgs(inputPath, geomPath, "Cells", "Pixels", crop);
+  const ReadImageFilter filter;
+  DataStructure dataStructure;
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const std::vector<uint8_t> expected = is2D ? std::vector<uint8_t>{16, 17, 116, 117} : std::vector<uint8_t>{16, 17};
+  CHECK(dataStructure.getDataRefAs<ImageGeom>(geomPath).getDimensions()[2] == (is2D ? 2 : 1));
+  RequireNrrdArrayEquals<uint8_t>(dataStructure, geomPath.createChildPath("Cells").createChildPath("Pixels"), expected);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
