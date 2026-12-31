@@ -30,7 +30,6 @@ public:
   static constexpr StringLiteralType k_ZMinMax_Key = "z_min_max";
   static constexpr StringLiteralType k_DefaultFillValue_Key = "default_fill_value";
   static constexpr StringLiteralType k_UpdateOrigin_Key = "update_origin";
-  static constexpr StringLiteralType k_AttributeMatrixPath_Key = "attribute_matrix_path";
   static constexpr StringLiteralType k_CreatedImageGeometryPath_Key = "output_image_geometry_path";
   static constexpr StringLiteralType k_PerformInPlace_Key = "perform_in_place";
   static constexpr StringLiteralType k_PadXDim_Key = "crop_x_dim";
