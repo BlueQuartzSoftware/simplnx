@@ -8,7 +8,6 @@
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
-#include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
@@ -69,7 +68,6 @@ Parameters FeatureFaceCurvatureFilter::parameters() const
                                                 "Selects the seven-coefficient fit instead of the three-coefficient fit. Both fits require the Face Normals array.", true));
 
   params.insertSeparator(Parameters::Separator{"Input Triangle Face Data"});
-  params.insert(std::make_unique<AttributeMatrixSelectionParameter>(k_FaceAttribMatrixPath_Key, "Face Attribute Matrix", "The AttributeMatrix that holds the triangle face data.", DataPath()));
   params.insert(std::make_unique<ArraySelectionParameter>(k_FaceLabelsPath_Key, "Face Labels", "The DataPath to the 'Face Labels' DataArray", DataPath(), GetDataArrayOnlyTypes(),
                                                           ArraySelectionParameter::AllowedDataTypesType{DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{2}}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureFaceIdsPath_Key, "Feature Face Ids", "The DataPath to the 'FeatureIds' DataArray", DataPath(), GetDataArrayOnlyTypes(),
@@ -106,7 +104,8 @@ Parameters FeatureFaceCurvatureFilter::parameters() const
 //------------------------------------------------------------------------------
 IFilter::VersionType FeatureFaceCurvatureFilter::parametersVersion() const
 {
-  return 1;
+  // Version 2: Removed the unused Face Attribute Matrix (face_attribute_matrix_path).
+  return 2;
 }
 
 //------------------------------------------------------------------------------

@@ -326,10 +326,6 @@
           "value": true,
           "version": 1
         },
-        "face_attribute_matrix_path": {
-          "value": "TriangleDataContainer/Face Data",
-          "version": 1
-        },
         "face_centroids_path": {
           "value": "TriangleDataContainer/Face Data/Centroids",
           "version": 1
@@ -362,7 +358,7 @@
           "value": 1,
           "version": 1
         },
-        "parameters_version": 1,
+        "parameters_version": 2,
         "principal_curvature_1_path": {
           "value": "Principal Curvature 1",
           "version": 1
