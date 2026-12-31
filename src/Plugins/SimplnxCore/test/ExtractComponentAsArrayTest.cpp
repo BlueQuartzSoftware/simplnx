@@ -109,6 +109,10 @@ TEST_CASE("SimplnxCore::ExtractComponentAsArrayFilter: InValid filter execution"
 
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "6_6_find_feature_centroids.tar.gz", "6_6_find_feature_centroids.dream3d");
 
+  // The array has four components, so 4 is the first index past the end.
+  const int32 invalidIndex = GENERATE(-1, 4, 5);
+  CAPTURE(invalidIndex);
+
   // Configure the filter arguments.
   ExtractComponentAsArrayFilter filter;
   DataStructure dataStructure = unit_test::LoadDataStructure(k_BaseDataFilePath);
@@ -116,12 +120,13 @@ TEST_CASE("SimplnxCore::ExtractComponentAsArrayFilter: InValid filter execution"
 
   args.insertOrAssign(ExtractComponentAsArrayFilter::k_MoveComponentsToNewArray_Key, std::make_any<bool>(true));
   args.insertOrAssign(ExtractComponentAsArrayFilter::k_RemoveComponentsFromArray_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ExtractComponentAsArrayFilter::k_CompNumber_Key, std::make_any<int32>(5)); // Invalid
+  args.insertOrAssign(ExtractComponentAsArrayFilter::k_CompNumber_Key, std::make_any<int32>(invalidIndex));
   args.insertOrAssign(ExtractComponentAsArrayFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(k_QuatsPath));
   args.insertOrAssign(ExtractComponentAsArrayFilter::k_NewArrayName_Key, std::make_any<std::string>(k_ExtractedComponents));
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  REQUIRE(!preflightResult.output_actions.valid());
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  CHECK(preflightResult.output_actions.errors()[0].code == -45631);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

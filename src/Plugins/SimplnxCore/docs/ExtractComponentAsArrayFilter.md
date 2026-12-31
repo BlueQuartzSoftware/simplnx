@@ -14,7 +14,7 @@ This **Filter** operates on a single component of a multicomponent **Attribute A
 
 ### Component Indexing
 
-The component selector is **0-based**. For a 3-component array, valid component indices are 0, 1, and 2.
+The component selector is **0-based**. For a 3-component array, valid component indices are 0, 1, and 2. Preflight rejects any other index with error `-45631`.
 
 ### When to Use This Filter
 

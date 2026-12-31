@@ -105,11 +105,10 @@ IFilter::PreflightResult ExtractComponentAsArrayFilter::preflightImpl(const Data
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-45630, fmt::format("The array component count must be more than 1, this component count is: {} ", selectedArrayComp))};
   }
-  if(selectedArrayComp < pCompNumberValue)
+  if(selectedArrayComp <= pCompNumberValue)
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-45631, fmt::format("The component index '{}' is larger than the total number of components. Valid values are between {} and {} inclusive. ",
-                                                                   pCompNumberValue, 0, (selectedArrayComp - 1)))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-45631, fmt::format("The component index '{}' is not valid for an array with {} components. Valid values are between 0 and {} inclusive.",
+                                                                                 pCompNumberValue, selectedArrayComp, selectedArrayComp - 1))};
   }
 
   if(pMoveComponentsToNewArrayValue)
