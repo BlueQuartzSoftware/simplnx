@@ -78,7 +78,7 @@ CropGeometryParameter::ValueType GetCroppingOptions(const Arguments& filterArgs)
 // The NRRD header and geometry overrides determine the grid coordinates. Length Unit labels the full and cropped volumes.
 IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const DataPath& imageGeomPath, const std::string& cellAttrMatName, const std::string& imageDataArrayName,
                                        IGeometry::LengthUnit lengthUnit, const CropGeometryParameter::ValueType& croppingOptions, const image_io::GeometryOverrides& overrides,
-                                       OriginSpacingProcessing processing, bool centerOrigin)
+                                       OriginSpacingProcessing processing, bool centerOrigin, bool readSinglePageOnly)
 {
   Result<OutputActions> resultOutputActions;
   std::vector<IFilter::PreflightValue> preflightUpdatedValues;
@@ -95,7 +95,7 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
   }
   const nrrd::NrrdMetadata md = std::move(metadataResult).value();
 
-  std::vector<usize> dims = {md.dimensions[0], md.dimensions[1], md.dimensions[2]};
+  std::vector<usize> dims = {md.dimensions[0], md.dimensions[1], readSinglePageOnly ? usize{1} : md.dimensions[2]};
   FloatVec3Type origin{md.origin[0], md.origin[1], md.origin[2]};
   FloatVec3Type spacing{md.spacing[0], md.spacing[1], md.spacing[2]};
   if(auto result = image_io::ResolveCropGeometry(inputFilePath, overrides, processing, centerOrigin, dims, origin, spacing); result.invalid())
@@ -105,7 +105,9 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
 
   preflightUpdatedValues.push_back({"Full Input Geometry", nx::core::geometry_helpers::description::GenerateGeometryInfo(dims, spacing, origin, lengthUnit)});
 
-  if(croppingOptions.type != CropGeometryParameter::CropValues::TypeEnum::NoCropping)
+  const bool cropZ = croppingOptions.crop_z && dims[2] > 1;
+  const bool cropAnyDim = croppingOptions.crop_x || croppingOptions.crop_y || cropZ;
+  if(croppingOptions.type != CropGeometryParameter::CropValues::TypeEnum::NoCropping && cropAnyDim)
   {
     DataStructure tmpDs;
     OutputActions tmpActions;
@@ -121,7 +123,7 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
     }
 
     const DataPath croppedGeomPath({imageGeomPath.getTargetName() + "_cropped"});
-    const ImageGeometryCropOptions cropOptions = CreateCropOptions(imageGeomPath, croppedGeomPath, croppingOptions, croppingOptions.crop_z, false);
+    const ImageGeometryCropOptions cropOptions = CreateCropOptions(imageGeomPath, croppedGeomPath, croppingOptions, cropZ, false);
     ImageGeometryCropBounds cropBounds;
     IFilter::PreflightResult cropImageResult = PreflightImageGeometryCrop(tmpDs, cropOptions, cropBounds);
     if(cropImageResult.output_actions.invalid())
@@ -303,7 +305,7 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
 
   if(DetermineReadImageBackend(fileName) == ReadImageBackend::Nrrd)
   {
-    return NrrdPreflight(fileName, imageGeomPath, cellDataName, imageDataArrayName, lengthUnit, croppingOptions, overrides, originSpacingProcessing, shouldCenterOrigin);
+    return NrrdPreflight(fileName, imageGeomPath, cellDataName, imageDataArrayName, lengthUnit, croppingOptions, overrides, originSpacingProcessing, shouldCenterOrigin, m_ReadSinglePageOnly);
   }
 
   nx::core::Result<OutputActions> resultOutputActions;

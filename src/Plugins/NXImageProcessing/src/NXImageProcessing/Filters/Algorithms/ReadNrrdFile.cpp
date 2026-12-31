@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <fmt/format.h>
@@ -236,6 +237,21 @@ Result<> ReadNrrdFile::operator()()
     return ConvertResult(std::move(metadataResult));
   }
   auto md = std::move(metadataResult).value();
+  Result<> sliceResult;
+  if(m_InputValues->read_single_page_only)
+  {
+    if(md.dimensions[2] > 1)
+    {
+      std::string warningMessage = fmt::format("NRRD file '{}' has {} Z slices; reading only the first slice (slice 0).", m_InputValues->input_file_path.string(), md.dimensions[2]);
+      m_MessageHandler.sendMessage(IFilter::Message::Type::Warning, warningMessage);
+      sliceResult = MakeWarningVoidResult(-2005, std::move(warningMessage));
+    }
+    // The data is stored slice by slice, so a depth of one selects the first slice.
+    md.dimensions[2] = 1;
+  }
+  // Z cropping applies only to a volume with more than one slice.
+  auto croppingOptions = m_InputValues->cropping_options;
+  croppingOptions.crop_z = croppingOptions.crop_z && md.dimensions[2] > 1;
   FloatVec3Type origin{md.origin[0], md.origin[1], md.origin[2]};
   FloatVec3Type spacing{md.spacing[0], md.spacing[1], md.spacing[2]};
   if(auto result = image_io::ResolveCropGeometry(m_InputValues->input_file_path, m_InputValues->geometry_overrides, m_InputValues->processing, m_InputValues->center_origin,
@@ -250,7 +266,7 @@ Result<> ReadNrrdFile::operator()()
     md.spacing[axis] = spacing[axis];
   }
 
-  auto boundsResult = ComputeCropBounds(md, m_InputValues->cropping_options);
+  auto boundsResult = ComputeCropBounds(md, croppingOptions);
   if(boundsResult.invalid())
   {
     return ConvertResult(std::move(boundsResult));
@@ -267,31 +283,8 @@ Result<> ReadNrrdFile::operator()()
   const DataPath dataArrayPath = m_InputValues->image_geometry_path.createChildPath(m_InputValues->cell_attribute_matrix_name).createChildPath(m_InputValues->image_data_array_name);
   auto& dataArrayBase = m_DataStructure.getDataRefAs<IDataArray>(dataArrayPath);
 
-  switch(dataArrayBase.getDataType())
-  {
-  case DataType::int8:
-    return StreamCroppedVoxels<int8>(reader, m_DataStructure.getDataRefAs<DataArray<int8>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::uint8:
-    return StreamCroppedVoxels<uint8>(reader, m_DataStructure.getDataRefAs<DataArray<uint8>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::int16:
-    return StreamCroppedVoxels<int16>(reader, m_DataStructure.getDataRefAs<DataArray<int16>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::uint16:
-    return StreamCroppedVoxels<uint16>(reader, m_DataStructure.getDataRefAs<DataArray<uint16>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::int32:
-    return StreamCroppedVoxels<int32>(reader, m_DataStructure.getDataRefAs<DataArray<int32>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::uint32:
-    return StreamCroppedVoxels<uint32>(reader, m_DataStructure.getDataRefAs<DataArray<uint32>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::int64:
-    return StreamCroppedVoxels<int64>(reader, m_DataStructure.getDataRefAs<DataArray<int64>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::uint64:
-    return StreamCroppedVoxels<uint64>(reader, m_DataStructure.getDataRefAs<DataArray<uint64>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::float32:
-    return StreamCroppedVoxels<float32>(reader, m_DataStructure.getDataRefAs<DataArray<float32>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  case DataType::float64:
-    return StreamCroppedVoxels<float64>(reader, m_DataStructure.getDataRefAs<DataArray<float64>>(dataArrayPath).getDataStoreRef(), md, bounds, m_ShouldCancel, m_MessageHandler);
-  default:
-    return MakeErrorResult(-35733, fmt::format("Internal error: unexpected output DataType {}", static_cast<int>(dataArrayBase.getDataType())));
-  }
+  const auto streamVoxels = [&]<typename T>() { return StreamCroppedVoxels<T>(reader, dataArrayBase.getIDataStoreRefAs<AbstractDataStore<T>>(), md, bounds, m_ShouldCancel, m_MessageHandler); };
+  return MergeResults(std::move(sliceResult), ExecuteDataFunctionNoBool(streamVoxels, dataArrayBase.getDataType()));
 }
 
 } // namespace nx::core

@@ -29,6 +29,7 @@ struct NXIMAGEPROCESSING_EXPORT ReadNrrdFileInputValues
   image_io::GeometryOverrides geometry_overrides;
   OriginSpacingProcessing processing = OriginSpacingProcessing::Postprocessed;
   bool center_origin = false;
+  bool read_single_page_only = false; ///< Read only the first Z slice.
 };
 
 /**
