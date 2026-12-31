@@ -7,7 +7,6 @@
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
-#include "simplnx/Parameters/DataStoreFormatParameter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
@@ -61,8 +60,6 @@ Parameters ReadStringDataArrayFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Output Data Array"});
   params.insert(std::make_unique<ArrayCreationParameter>(k_DataArrayPath_Key, "Created Array Path", "DataPath or Name for the underlying Data Array", DataPath{}));
-  params.insert(std::make_unique<DataStoreFormatParameter>(k_DataFormat_Key, "Data Format",
-                                                           "This value will specify which data format is used by the array's data store. An empty string results in in-memory data store.", ""));
 
   params.insertSeparator(Parameters::Separator{"Tuple Handling"});
   params.insertLinkableParameter(std::make_unique<BoolParameter>(
@@ -83,7 +80,8 @@ Parameters ReadStringDataArrayFilter::parameters() const
 //------------------------------------------------------------------------------
 IFilter::VersionType ReadStringDataArrayFilter::parametersVersion() const
 {
-  return 1;
+  // Version 2: Removed Data Format. A String Array has no selectable data store format.
+  return 2;
 }
 
 IFilter::UniquePointerType ReadStringDataArrayFilter::clone() const
@@ -148,7 +146,6 @@ Result<> ReadStringDataArrayFilter::executeImpl(DataStructure& dataStructure, co
   inputValues.skip_line_count = filterArgs.value<UInt64ParameterType::ValueType>(k_NSkipLines_Key);
   inputValues.delimiter_index = filterArgs.value<ChoicesParameter::ValueType>(k_DelimiterChoice_Key);
   inputValues.output_array_path = filterArgs.value<ArrayCreationParameter::ValueType>(k_DataArrayPath_Key);
-  inputValues.data_format = filterArgs.value<DataStoreFormatParameter::ValueType>(k_DataFormat_Key);
 
   return ReadStringDataArray(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

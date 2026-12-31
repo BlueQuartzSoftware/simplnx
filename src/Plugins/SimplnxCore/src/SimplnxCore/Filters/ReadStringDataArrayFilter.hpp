@@ -24,7 +24,6 @@ public:
   static constexpr StringLiteralType k_NSkipLines_Key = "skip_line_count";
   static constexpr StringLiteralType k_DelimiterChoice_Key = "delimiter_index";
   static constexpr StringLiteralType k_DataArrayPath_Key = "output_data_array_path";
-  static constexpr StringLiteralType k_DataFormat_Key = "data_format";
   static constexpr StringLiteralType k_SetTupleDimensions = "set_tuple_dimensions";
 
   /**

@@ -25,7 +25,6 @@ struct SIMPLNXCORE_EXPORT ReadStringDataArrayInputValues
   usize skip_line_count{};
   usize delimiter_index{};
   DataPath output_array_path;
-  std::string data_format;
 };
 
 class SIMPLNXCORE_EXPORT ReadStringDataArray
