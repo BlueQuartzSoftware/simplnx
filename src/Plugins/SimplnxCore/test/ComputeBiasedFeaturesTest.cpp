@@ -212,3 +212,61 @@ TEST_CASE("SimplnxCore::ComputeBiasedFeaturesFilter: Planar bias bounds use acti
   CAPTURE(plane);
   CheckPlanarBias(plane, true);
 }
+
+TEST_CASE("SimplnxCore::ComputeBiasedFeaturesFilter: Planar bias is computed for each phase", "[SimplnxCore][ComputeBiasedFeaturesFilter]")
+{
+  constexpr std::array<std::array<usize, 3>, 3> k_Axes = {{{0, 1, 2}, {1, 2, 0}, {0, 2, 1}}}; // first in-plane, second in-plane, flat
+  const auto axes = k_Axes[GENERATE(usize{0}, usize{1}, usize{2})];
+  const bool byPhase = GENERATE(false, true);
+  CAPTURE(axes[2], byPhase);
+
+  constexpr usize k_NumTuples = 7;
+  DataStructure dataStructure;
+  auto* geomPtr = ImageGeom::Create(dataStructure, "Planar");
+  REQUIRE(geomPtr != nullptr);
+  SizeVec3Type dims = {10, 10, 10};
+  dims[axes[2]] = 1;
+  geomPtr->setDimensions(dims);
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {k_NumTuples}, geomPtr->getId());
+  REQUIRE(featuresPtr != nullptr);
+  auto* centroidsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Centroids", {k_NumTuples}, {3}, featuresPtr->getId());
+  auto* surfacePtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Surface", {k_NumTuples}, {1}, featuresPtr->getId());
+  auto* phasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {k_NumTuples}, {1}, featuresPtr->getId());
+
+  // The image covers [0,10] x [0,10]. Surface Feature 1 (phase 1) moves the first minimum to 1.
+  // Surface Feature 5 (phase 2) moves the second maximum to 9. A Feature on or outside its bounds is biased.
+  constexpr std::array<std::array<float32, 2>, k_NumTuples> k_Centroids = {{{0.0F, 0.0F}, {1.0F, 5.0F}, {0.5F, 5.0F}, {0.8F, 5.0F}, {5.0F, 5.0F}, {5.0F, 9.0F}, {5.0F, 9.5F}}};
+  constexpr std::array<int32, k_NumTuples> k_Phases = {0, 1, 2, 1, 2, 2, 1};
+  constexpr std::array<bool, k_NumTuples> k_Surface = {false, true, false, false, false, true, false};
+  // Together, both moved bounds apply to every Feature. By phase, Feature 2 (phase 2) and Feature 6 (phase 1) lie inside the bounds of their own phase.
+  constexpr std::array<bool, k_NumTuples> k_Together = {false, true, true, true, false, true, true};
+  constexpr std::array<bool, k_NumTuples> k_ByPhase = {false, true, false, true, false, true, false};
+  for(usize i = 0; i < k_NumTuples; i++)
+  {
+    (*centroidsPtr)[3 * i + axes[0]] = k_Centroids[i][0];
+    (*centroidsPtr)[3 * i + axes[1]] = k_Centroids[i][1];
+    (*centroidsPtr)[3 * i + axes[2]] = 0.5F;
+    (*surfacePtr)[i] = k_Surface[i];
+    (*phasesPtr)[i] = k_Phases[i];
+  }
+
+  const DataPath featurePath({"Planar", "Features"});
+  ComputeBiasedFeaturesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_CalcByPhase_Key, std::make_any<bool>(byPhase));
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_GeometryPath_Key, std::make_any<DataPath>(DataPath({"Planar"})));
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_CentroidsArrayPath_Key, std::make_any<DataPath>(featurePath.createChildPath("Centroids")));
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_SurfaceFeaturesArrayPath_Key, std::make_any<DataPath>(featurePath.createChildPath("Surface")));
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_PhasesArrayPath_Key, std::make_any<DataPath>(featurePath.createChildPath("Phases")));
+  args.insertOrAssign(ComputeBiasedFeaturesFilter::k_BiasedFeaturesArrayName_Key, std::make_any<std::string>("Biased"));
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* biasedPtr = dataStructure.getDataAs<BoolArrayType>(featurePath.createChildPath("Biased"));
+  REQUIRE(biasedPtr != nullptr);
+  for(usize i = 1; i < k_NumTuples; i++)
+  {
+    CAPTURE(i);
+    CHECK((*biasedPtr)[i] == (byPhase ? k_ByPhase[i] : k_Together[i]));
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
