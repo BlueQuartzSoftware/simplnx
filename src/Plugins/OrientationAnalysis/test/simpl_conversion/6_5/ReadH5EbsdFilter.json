@@ -9,21 +9,18 @@
     "Filter_Human_Label": "Read H5 Ebsd",
     "Filter_Name": "ReadH5Ebsd",
     "Filter_Uuid": "{4ef7f56b-616e-5a80-9e68-1da8f35ad235}",
-    "ReadH5Ebsd": {
-      "InputFile": "/test/path/file.h5ebsd",
-      "ZStartIndex": 0,
-      "ZEndIndex": 10,
-      "UseTransformations": true,
-      "SelectedArrayNames": [
-        "Confidence Index",
-        "Image Quality"
-      ],
-      "RefFrameZDir": 0
-    },
-    "DataContainerName": {
-      "Data Container Name": "DataContainer"
-    },
+    "DataContainerName": "DataContainer",
     "CellAttributeMatrixName": "TestName",
-    "CellEnsembleAttributeMatrixName": "TestName"
+    "CellEnsembleAttributeMatrixName": "TestName",
+    "InputFile": "/test/path/file.h5ebsd",
+    "ZStartIndex": 0,
+    "ZEndIndex": 10,
+    "UseTransformations": 1,
+    "SelectedArrayNames": [
+      "Confidence Index",
+      "Image Quality"
+    ],
+    "RefFrameZDir": 1,
+    "AngleRepresentation": 1
   }
 }

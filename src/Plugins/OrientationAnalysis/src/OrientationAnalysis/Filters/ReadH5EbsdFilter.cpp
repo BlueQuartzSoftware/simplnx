@@ -473,7 +473,6 @@ namespace
 {
 namespace simpl
 {
-constexpr StringLiteralType k_ReadH5EbsdKey = "ReadH5Ebsd";
 constexpr StringLiteralType k_DataContainerNameKey = "DataContainerName";
 constexpr StringLiteralType k_CellAttributeMatrixNameKey = "CellAttributeMatrixName";
 constexpr StringLiteralType k_CellEnsembleAttributeMatrixNameKey = "CellEnsembleAttributeMatrixName";
@@ -490,12 +489,12 @@ struct ReadH5EbsdFilterParameterConverter
   static constexpr StringLiteralType k_SelectedArrayNamesKey = "SelectedArrayNames";
   static constexpr StringLiteralType k_ZStartIndexKey = "ZStartIndex";
   static constexpr StringLiteralType k_ZEndIndexKey = "ZEndIndex";
-  static constexpr StringLiteralType k_RefFrameZDirKey = "RefFrameZDir";
+  static constexpr StringLiteralType k_AngleRepresentationKey = "AngleRepresentation";
   static constexpr StringLiteralType k_UseTransformationsKey = "UseTransformations";
 
   static Result<ValueType> Convert(const nlohmann::json& json)
   {
-    static constexpr std::array<StringLiteralType, 6> k_RequiredKeys = {k_InputFileKey, k_SelectedArrayNamesKey, k_ZStartIndexKey, k_ZEndIndexKey, k_RefFrameZDirKey, k_UseTransformationsKey};
+    static constexpr std::array<StringLiteralType, 5> k_RequiredKeys = {k_InputFileKey, k_SelectedArrayNamesKey, k_ZStartIndexKey, k_ZEndIndexKey, k_UseTransformationsKey};
     for(const auto& key : k_RequiredKeys)
     {
       if(!json.contains(key.view()))
@@ -520,9 +519,10 @@ struct ReadH5EbsdFilterParameterConverter
     {
       return MakeErrorResult<ValueType>(-1, fmt::format("H5EbsdReaderParameterConverter json '{}' is not an integer", json[k_ZEndIndexKey].dump()));
     }
-    if(!json[k_RefFrameZDirKey].is_number_integer())
+    // Pipelines saved before this key existed use radians, the legacy default.
+    if(json.contains(k_AngleRepresentationKey.view()) && !json[k_AngleRepresentationKey].is_number_integer())
     {
-      return MakeErrorResult<ValueType>(-1, fmt::format("H5EbsdReaderParameterConverter json '{}' is not an integer", json[k_RefFrameZDirKey].dump()));
+      return MakeErrorResult<ValueType>(-1, fmt::format("H5EbsdReaderParameterConverter json '{}' is not an integer", json[k_AngleRepresentationKey].dump()));
     }
     if(!json[k_UseTransformationsKey].is_number_integer() && !json[k_UseTransformationsKey].is_boolean())
     {
@@ -541,7 +541,7 @@ struct ReadH5EbsdFilterParameterConverter
     value.input_file_path = json[k_InputFileKey].get<std::string>();
     value.start_slice = json[k_ZStartIndexKey].get<int32>();
     value.end_slice = json[k_ZEndIndexKey].get<int32>();
-    value.euler_representation = json[k_RefFrameZDirKey].get<int32>() - 1;
+    value.euler_representation = json.value(k_AngleRepresentationKey.str(), ebsdlib::AngleRepresentation::Radians);
     value.use_recommended_transform = json[k_UseTransformationsKey].is_boolean() ? json[k_UseTransformationsKey].get<bool>() : static_cast<bool>(json[k_UseTransformationsKey].get<int32>());
     value.selected_array_names = json[k_SelectedArrayNamesKey].get<std::vector<std::string>>();
 
@@ -557,7 +557,13 @@ Result<Arguments> ReadH5EbsdFilter::FromSIMPLJson(const nlohmann::json& json)
 
   std::vector<Result<>> results;
 
-  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion_custom::ReadH5EbsdFilterParameterConverter>(args, json, simpl::k_ReadH5EbsdKey, k_ReadH5EbsdParameter_Key));
+  // The legacy filter writes the file reader's keys directly into the filter object.
+  auto fileParameterResult = simpl_conversion_custom::ReadH5EbsdFilterParameterConverter::Convert(json);
+  if(fileParameterResult.valid())
+  {
+    args.insertOrAssign(k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(fileParameterResult.value()));
+  }
+  results.push_back(ConvertResult(std::move(fileParameterResult)));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DCPathBuilderFilterParameterConverter>(args, json, simpl::k_DataContainerNameKey, k_CreatedImageGeometryPath_Key));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedPathCreationFilterParameterConverter>(args, json, simpl::k_CellAttributeMatrixNameKey, k_CellAttributeMatrixName_Key));
   results.push_back(
