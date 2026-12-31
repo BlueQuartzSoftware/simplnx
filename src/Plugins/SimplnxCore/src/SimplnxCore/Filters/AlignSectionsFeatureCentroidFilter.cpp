@@ -26,7 +26,6 @@ constexpr nx::core::int32 k_InputRepresentationTypeError = -68001;
 constexpr nx::core::int32 k_OutputRepresentationTypeError = -68002;
 constexpr nx::core::int32 k_InputComponentDimensionError = -68003;
 constexpr nx::core::int32 k_InputComponentCountError = -68004;
-constexpr nx::core::int32 k_OutOfRangeReferenceSliceValue = -68064;
 constexpr nx::core::int32 k_ReferenceSliceExceedsZDimension = -68073;
 
 } // namespace
@@ -71,7 +70,8 @@ Parameters AlignSectionsFeatureCentroidFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseReferenceSlice_Key, "Use Reference Slice",
                                                                  "Whether the centroids of each section should be compared to a reference slice instead of their neighboring section", false));
-  params.insert(std::make_unique<Int32ParameterType>(k_ReferenceSlice_Key, "Reference Slice", "Slice number to use as reference", 0));
+  params.insert(std::make_unique<Int32ParameterType>(k_ReferenceSlice_Key, "Reference Slice", "Slice number to use as reference, counted from the top (highest Z) slice", 0,
+                                                     Int32ParameterType::BoundsType::NonNegative()));
   params.linkParameters(k_UseReferenceSlice_Key, k_ReferenceSlice_Key, true);
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
@@ -149,11 +149,6 @@ IFilter::PreflightResult AlignSectionsFeatureCentroidFilter::preflightImpl(const
   }
 
   nx::core::Result<OutputActions> resultOutputActions;
-
-  if(pReferenceSliceValue < 0)
-  {
-    return MakePreflightErrorResult(k_OutOfRangeReferenceSliceValue, fmt::format("Reference Slice value ({}) must be ZERO or greater.", pReferenceSliceValue));
-  }
 
   const auto* gridGeomPtr = dataStructure.getDataAs<ImageGeom>(inputImageGeometry);
   if(gridGeomPtr == nullptr)

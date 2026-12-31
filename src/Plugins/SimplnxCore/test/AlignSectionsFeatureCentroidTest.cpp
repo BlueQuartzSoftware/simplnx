@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
@@ -531,4 +532,37 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
     unit_test::CompareDataArrays<int32>(relativeData.getDataRefAs<IDataArray>(valuesPath), cumulativeData.getDataRefAs<IDataArray>(valuesPath));
   }
   unit_test::CheckArraysInheritTupleDims(data);
+}
+
+TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Only an active reference slice is limited", "[SimplnxCore][AlignSectionsFeatureCentroidFilter]")
+{
+  using FilterType = AlignSectionsFeatureCentroidFilter;
+  const bool useReference = GENERATE(true, false);
+  CAPTURE(useReference);
+  DataStructure dataStructure;
+  auto* geomPtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions({3, 3, 3});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{3, 3, 3}, geomPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geomPtr->setCellData(*cellsPtr);
+  REQUIRE(UInt8ArrayType::Create(dataStructure, "Mask", std::make_shared<DataStore<uint8>>(ShapeType{3, 3, 3}, ShapeType{1}, 0), cellsPtr->getId()) != nullptr);
+
+  const FilterType filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(FilterType::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cells", "Mask"})));
+  args.insertOrAssign(FilterType::k_UseReferenceSlice_Key, std::make_any<bool>(useReference));
+  args.insertOrAssign(FilterType::k_ReferenceSlice_Key, std::make_any<int32>(-1));
+  const auto result = filter.preflight(dataStructure, args);
+  if(useReference)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors()[0].code == k_NumberBelowLowerBound);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
 }
