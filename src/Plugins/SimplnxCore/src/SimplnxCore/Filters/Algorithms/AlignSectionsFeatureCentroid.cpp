@@ -14,6 +14,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidMaskArray = -68075;
+
 int64 ComputeCentroidShift(float32 centroid, float32 referenceCentroid, float32 spacing)
 {
   // Empty mask slices have NaN centroids and contribute no relative shift.
@@ -72,7 +74,7 @@ Result<> AlignSectionsFeatureCentroid::findShifts(std::vector<int64>& xShifts, s
   {
     // Direct callers can bypass preflight, so return an invalid mask as a Result.
     std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString());
-    return MakeErrorResult(-53900, message);
+    return MakeErrorResult(k_InvalidMaskArray, message);
   }
 
   auto* gridGeomPtr = m_DataStructure.getDataAs<ImageGeom>(m_InputValues->image_geometry_path);
@@ -269,7 +271,7 @@ Result<> AlignSectionsFeatureCentroid::findShiftsOoc(std::vector<int64>& xShifts
   }
   else
   {
-    return MakeErrorResult(-53900, fmt::format("Mask Array is not Bool or UInt8: {}", m_InputValues->mask_array_path.toString()));
+    return MakeErrorResult(k_InvalidMaskArray, fmt::format("Mask Array is not Bool or UInt8: {}", m_InputValues->mask_array_path.toString()));
   }
 
   auto* gridGeomPtr = m_DataStructure.getDataAs<ImageGeom>(m_InputValues->image_geometry_path);

@@ -170,7 +170,7 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
 
   if(!pPadXDim && !pPadYDim && !pPadZDim)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-4010, "At least one dimension must be selected to pad!")};
+    return {.output_actions = MakeErrorResult<OutputActions>(-67403, "At least one dimension must be selected to pad!")};
   }
 
   Result<OutputActions> resultOutputActions;
@@ -259,7 +259,7 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
     const AttributeMatrix* selectedCellDataPtr = srcImageGeom.getCellData();
     if(selectedCellDataPtr == nullptr)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-4014, fmt::format("'{}' must have cell data attribute matrix", srcImagePath.toString()))};
+      return {.output_actions = MakeErrorResult<OutputActions>(-67404, fmt::format("'{}' must have cell data attribute matrix", srcImagePath.toString()))};
     }
     std::string cellDataName = selectedCellDataPtr->getName();
     ignorePaths.push_back(srcImagePath.createChildPath(cellDataName));

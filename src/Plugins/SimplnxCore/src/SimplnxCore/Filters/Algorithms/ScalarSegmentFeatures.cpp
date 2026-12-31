@@ -318,7 +318,7 @@ Result<> ScalarSegmentFeatures::operator()()
 
   if(getFoundFeatures() < 1)
   {
-    return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is excluded by the Mask.");
+    return MakeErrorResult(-54112, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is excluded by the Mask.");
   }
 
   // Final feature IDs include positive labels and the reserved zero tuple.

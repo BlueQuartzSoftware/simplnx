@@ -104,7 +104,7 @@ IFilter::PreflightResult ComputeBoundaryCellsFilter::preflightImpl(const DataStr
   if(numFeatureIds != numCells)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
-                -5320,
+                -21100,
                 fmt::format(
                     "The selected Image geometry '{}' and feature ids array '{}' have mismatching number of elements. Make sure the selected feature ids was created for the selected Image geometry.",
                     pImageGeometryPath.toString(), pFeatureIdsArrayPathValue.toString()))};

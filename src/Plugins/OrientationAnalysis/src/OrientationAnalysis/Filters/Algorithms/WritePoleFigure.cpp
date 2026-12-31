@@ -220,7 +220,7 @@ Result<> WritePoleFigure::operator()()
     } catch(const std::out_of_range& exception)
     {
       // Direct callers can bypass preflight, so return an invalid mask as a Result.
-      return MakeErrorResult(-53900, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
+      return MakeErrorResult(-680011, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString()));
     }
   }
 
@@ -525,7 +525,7 @@ Result<> WritePoleFigure::operator()()
         auto result = PngWriter::WriteColorImage(filename, pageWidth, pageHeight, 4, compositeResult.image->getPointer(0));
         if(result.first < 0)
         {
-          return MakeErrorResult(-53900, fmt::format("Error writing pole figure image '{}' to disk.\n    Error Code from PNG Writer: {}\n    Message: {}", filename, result.first, result.second));
+          return MakeErrorResult(-680012, fmt::format("Error writing pole figure image '{}' to disk.\n    Error Code from PNG Writer: {}\n    Message: {}", filename, result.first, result.second));
         }
       }
     }

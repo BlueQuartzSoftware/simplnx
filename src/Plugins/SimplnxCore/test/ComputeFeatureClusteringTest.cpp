@@ -238,7 +238,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureClustering: zero bins preflight", "[Simpln
   const auto result = ComputeFeatureClusteringFilter{}.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors().front().code == -54099);
+  CHECK(result.output_actions.errors().front().code == -21301);
   CHECK(result.output_actions.errors().front().message == "Number of Bins for RDF must be at least 1, but was 0.");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -287,7 +287,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureClustering: negative bins preflight", "[Si
   const auto result = ComputeFeatureClusteringFilter{}.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors().front().code == -54099);
+  CHECK(result.output_actions.errors().front().code == -21301);
   CHECK(result.output_actions.errors().front().message == "Number of Bins for RDF must be at least 1, but was -1.");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -313,7 +313,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureClustering: invalid bins execute leaves da
   REQUIRE_NOTHROW(result = ComputeFeatureClusteringFilter{}.execute(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
-  CHECK(result.result.errors().front().code == -54099);
+  CHECK(result.result.errors().front().code == -21301);
   CHECK(result.result.errors().front().message == fmt::format("Number of Bins for RDF must be at least 1, but was {}.", numberOfBins));
   CHECK(dataStructure.getAllDataPaths() == originalPaths);
   CHECK(std::vector<int32>(phases.begin(), phases.end()) == originalPhases);

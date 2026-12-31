@@ -112,7 +112,7 @@ public:
       if(!outFile.is_open())
       {
         m_Valid = false;
-        return MakeErrorResult(-200, fmt::format("Ang square output file could not be opened for writing: {}", outPath.string()));
+        return MakeErrorResult(-77752, fmt::format("Ang square output file could not be opened for writing: {}", outPath.string()));
       }
 
       m_HeaderIsComplete = false;

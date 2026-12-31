@@ -195,7 +195,7 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
     args.insertOrAssign(MergeTwinsFilter::k_ContiguousNeighborListArrayPath_Key, std::make_any<DataPath>(DataPath({"Short NeighborList"})));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors()[0].code == -2071);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -23503);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);

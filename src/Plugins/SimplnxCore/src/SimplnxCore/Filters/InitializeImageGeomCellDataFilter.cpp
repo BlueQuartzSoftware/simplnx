@@ -66,8 +66,8 @@ struct CheckInitializationFunctor
     {
       if(ExceedsLowestOf<T>(initValue) || exceedsMaximum(initValue))
       {
-        return Error{-4000, fmt::format("Initialization value {} for array '{}' is out of range. Choose a value from {} to {}.", initValue, arrayName, std::numeric_limits<T>::lowest(),
-                                        std::numeric_limits<T>::max())};
+        return Error{-27493, fmt::format("Initialization value {} for array '{}' is out of range. Choose a value from {} to {}.", initValue, arrayName, std::numeric_limits<T>::lowest(),
+                                         std::numeric_limits<T>::max())};
       }
     }
     else if(initType == InitializeImageGeomCellDataFilter::InitType::RandomWithRange)
@@ -80,12 +80,12 @@ struct CheckInitializationFunctor
       }
       if(ExceedsLowestOf<T>(min) || exceedsMaximum(max))
       {
-        return Error{-4001, fmt::format("Initialization range [{}, {}] for array '{}' is out of range. Choose bounds from {} to {}.", min, max, arrayName, std::numeric_limits<T>::lowest(),
-                                        std::numeric_limits<T>::max())};
+        return Error{-27494, fmt::format("Initialization range [{}, {}] for array '{}' is out of range. Choose bounds from {} to {}.", min, max, arrayName, std::numeric_limits<T>::lowest(),
+                                         std::numeric_limits<T>::max())};
       }
       if(min == max)
       {
-        return Error{.code = -4002, .message = fmt::format("{}: The initialization range must have differing values", arrayName)};
+        return Error{.code = -27495, .message = fmt::format("{}: The initialization range must have differing values", arrayName)};
       }
     }
 

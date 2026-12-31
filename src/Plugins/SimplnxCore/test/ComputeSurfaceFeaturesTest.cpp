@@ -355,6 +355,6 @@ TEST_CASE("SimplnxCore::ComputeSurfaceFeatures: Geometry cell tuple count", "[Si
   }
   else
   {
-    unit_test::RequireCellTupleCountError(result.output_actions, -1099, inputPath, tuples, "'Grid' has 12 cells");
+    unit_test::RequireCellTupleCountError(result.output_actions, -21701, inputPath, tuples, "'Grid' has 12 cells");
   }
 }

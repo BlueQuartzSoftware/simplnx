@@ -129,7 +129,7 @@ IFilter::PreflightResult FillBadDataFilter::preflightImpl(const DataStructure& d
   std::string featureModificationWarning = "By modifying the cell level data, any feature data that was previously computed will most likely be invalid at this point. Filters that compute feature "
                                            "level data should be rerun to ensure accurate final results from your pipeline.";
   preflightUpdatedValues.emplace_back(PreflightValue{.name = "Feature Data Modification Warning", .value = featureModificationWarning});
-  resultOutputActions.warnings().push_back(Warning{.code = -14600, .message = featureModificationWarning});
+  resultOutputActions.warnings().push_back(Warning{.code = -87031, .message = featureModificationWarning});
 
   // Report arrays that the filter modifies in place.
   // Cell Data arrays are modified.

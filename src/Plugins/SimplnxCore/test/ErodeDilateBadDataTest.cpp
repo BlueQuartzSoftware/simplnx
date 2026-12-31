@@ -408,7 +408,7 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: Preflight Feature Data Modific
   const auto args = MakeErodeDilateArgs(k_Dilate, 1, k_XYZDir, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath);
 
   const auto preflightResult = filter.preflight(dataStructure, args);
-  cell_data_alias_test::CheckFeatureDataWarning(preflightResult);
+  cell_data_alias_test::CheckFeatureDataWarning(preflightResult, -14600);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

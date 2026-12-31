@@ -167,7 +167,7 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
 
   if(emitLaueClassWarning)
   {
-    return MakeWarningVoidResult(-94739, "A Phase other than Cubic m-3m is being analyzed. This filter only works on Cubic m-3m Laue classes. Those Phases have a result of 0.0.");
+    return MakeWarningVoidResult(-94747, "A Phase other than Cubic m-3m is being analyzed. This filter only works on Cubic m-3m Laue classes. Those Phases have a result of 0.0.");
   }
 
   return {};

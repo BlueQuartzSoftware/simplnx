@@ -8,6 +8,11 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_InvalidSurfaceFeaturesArray = -7461;
+} // namespace
+
 // -----------------------------------------------------------------------------
 ComputeBiasedFeatures::ComputeBiasedFeatures(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
                                              ComputeBiasedFeaturesInputValues* inputValues)
@@ -65,7 +70,7 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures()
     // This really should NOT be happening as the path was verified during preflight BUT we may be calling this from
     // somewhere else that is NOT going through the normal nx::core::IFilter API of Preflight and Execute
     std::string message = fmt::format("Surface Features Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->surface_features_array_path.toString());
-    return MakeErrorResult(-54900, message);
+    return MakeErrorResult(k_InvalidSurfaceFeaturesArray, message);
   }
 
   const usize size = centroidsStore.getNumberOfTuples();
@@ -214,7 +219,7 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
     // This really should NOT be happening as the path was verified during preflight BUT we may be calling this from
     // somewhere else that is NOT going through the normal nx::core::IFilter API of Preflight and Execute
     std::string message = fmt::format("Surface Features Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->surface_features_array_path.toString());
-    return MakeErrorResult(-54900, message);
+    return MakeErrorResult(k_InvalidSurfaceFeaturesArray, message);
   }
 
   const usize size = centroidsStore.getNumberOfTuples();

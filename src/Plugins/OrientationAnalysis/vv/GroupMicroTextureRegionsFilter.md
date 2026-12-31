@@ -85,7 +85,7 @@ The algorithm has four logical phases: seed initialization, BFS traversal, group
 | 16 | Grouping decision | Reject angular distance outside tolerance. | `Pure-Phi Bunge`; `Tolerance Boundary`; `Running Average` |
 | 17 | Finalization | Keep sequential parent IDs. | All analytical fixtures |
 | 18 | Finalization | Randomize parent IDs. | `RandomizeParentIds invariants` |
-| 19 | Finalization | Return `-87000` when fewer than two parent tuples exist. | *Not directly tested. Valid fixtures contain real Features and produce at least one parent plus the reserved tuple.* |
+| 19 | Finalization | Return `-99346` when fewer than two parent tuples exist. | *Not directly tested. Valid fixtures contain real Features and produce at least one parent plus the reserved tuple.* |
 | 20 | Finalization | Resize the parent Attribute Matrix and backfill cell parent IDs. | `Pure-Phi Bunge`; `RandomizeParentIds invariants` |
 
 ## Test inventory

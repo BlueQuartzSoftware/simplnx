@@ -93,7 +93,7 @@ Logical phases: (a) `operator()` setup + parallel dispatch, (b) per-cell `conver
 | 14 | (c) Finalize | `m_PhaseWarningCount == 0` → return success `{}`                                               | every passing test                                                        |
 | 15 | (d) Filter   | `Color Key` switch 0/1/2 → TSL/PUCM/Nolze-Hielscher                                            | `ColorKey choice reaches algorithm`                                       |
 | 16 | (d) Filter   | `Color Key` `default` → error `-23510`                                                        | *Not directly tested. Unreachable via preflight — `ChoicesParameter` constrains the value to [0,2].* |
-| 17 | (d) Filter   | `ValidateSameTupleCount` fails → error `-651`                                                 | `Preflight Error - Cell array tuple count mismatch (-651)`                |
+| 17 | (d) Filter   | `ValidateSameTupleCount` fails → error `-48002`                                                 | `Preflight Error - Cell array tuple count mismatch (-48002)`                |
 | 18 | (d) Filter   | preflight creates the 3-component uint8 output array                                          | every passing test (preflight is `REQUIRE`-valid)                         |
 | 19 | Scanline | A 65,536-cell block and one-cell tail, Bool/UInt8 masks | `real HDF5 65536-block color oracle` — exact black, cubic red, and hex green RGB tuples |
 
@@ -107,7 +107,7 @@ Logical phases: (a) `operator()` setup + parallel dispatch, (b) per-cell `conver
 | `OrientationAnalysis::ComputeIPFColorsFilter: reference direction is normalized` | new-for-V&V | `[0,0,5]` output byte-identical to `[0,0,1]`. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: phase index out of range returns -48000` | new-for-V&V | Corrupts a phase to an out-of-range ensemble index; asserts execute error `-48000`. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: ColorKey choice reaches algorithm` | kept (retargeted) | Was on the retired exemplar; now runs on the inline dataset. Asserts TSL ≠ PUCM ≠ Nolze-Hielscher output. |
-| `OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell array tuple count mismatch (-651)` | kept | Synthetic mismatched tuple counts → `-651`. |
+| `OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell array tuple count mismatch (-48002)` | kept | Synthetic mismatched tuple counts → `-48002`. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: SIMPL Backwards Compatibility` | kept | `DYNAMIC_SECTION` over SIMPL 6.4 + 6.5 conversion fixtures; validates UUID + argument conversion. |
 | *(retired)* `OrientationAnalysis::ComputeIPFColors` | retired | Circular oracle — compared filter output against the legacy-produced `IPF Colors` array inside `so3_cubic_high_ipf_001.dream3d` ("produced by SIMPL/DREAM3D … our results should match theirs"). Replaced by the analytical oracle above. |
 | `real HDF5 65536-block color oracle` | new-for-V&V | Actual HDF5 input/output and independent boundary expectations; 87 assertions across the configured options. |

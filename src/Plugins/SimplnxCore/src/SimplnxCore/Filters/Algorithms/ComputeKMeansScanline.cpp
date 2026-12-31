@@ -178,11 +178,11 @@ public:
     const usize clusters = m_InputValues.init_clusters;
     if(tupleCount == 0 || components == 0 || clusters == 0)
     {
-      return MakeErrorResult(-54061, "Compute K Means requires at least one tuple, component, and cluster.");
+      return MakeErrorResult(-21401, "Compute K Means requires at least one tuple, component, and cluster.");
     }
     if(clusters > std::numeric_limits<usize>::max() / components - 1)
     {
-      return MakeErrorResult(-54062, "Compute K Means centroid storage dimensions overflow the platform index type.");
+      return MakeErrorResult(-21402, "Compute K Means centroid storage dimensions overflow the platform index type.");
     }
 
     ChunkMaskReader maskReader(m_Mask);
@@ -193,7 +193,7 @@ public:
     }
     if(!anyMaskResult.value())
     {
-      return MakeErrorResult(-54063, "Compute K Means cannot initialize clusters because the mask contains no selected tuples.");
+      return MakeErrorResult(-21403, "Compute K Means cannot initialize clusters because the mask contains no selected tuples.");
     }
 
     std::mt19937_64 generator(m_InputValues.seed);
@@ -411,7 +411,7 @@ private:
         const usize feature = static_cast<usize>(featureIds[local]);
         if(feature > m_InputValues.init_clusters)
         {
-          return MakeErrorResult(-54064, "Compute K Means encountered a cluster id outside the configured cluster range.");
+          return MakeErrorResult(-21404, "Compute K Means encountered a cluster id outside the configured cluster range.");
         }
         for(usize component = 0; component < components; component++)
         {
@@ -488,7 +488,7 @@ Result<> ComputeKMeansScanline::operator()()
 {
   if(m_InputValues->init_clusters == 0)
   {
-    return MakeErrorResult(-54061, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", m_InputValues->init_clusters, m_InputValues->clustering_array_path.toString()));
+    return MakeErrorResult(-21401, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", m_InputValues->init_clusters, m_InputValues->clustering_array_path.toString()));
   }
 
   const auto& clusteringArray = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->clustering_array_path);

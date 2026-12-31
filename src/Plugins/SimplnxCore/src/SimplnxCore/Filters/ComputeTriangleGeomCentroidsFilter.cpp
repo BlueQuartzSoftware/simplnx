@@ -95,7 +95,7 @@ IFilter::PreflightResult ComputeTriangleGeomCentroidsFilter::preflightImpl(const
   if(featureAttrMatrixPtr == nullptr)
   {
     return IFilter::MakePreflightErrorResult(
-        -12901, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
+        -21800, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
   }
 
   // Create the Centroids Output Array

@@ -231,7 +231,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Cubic elig
   if(fixture == 2)
   {
     REQUIRE(result.result.warnings().size() == 1);
-    CHECK(result.result.warnings()[0].code == -94739);
+    CHECK(result.result.warnings()[0].code == -94747);
   }
   else
   {

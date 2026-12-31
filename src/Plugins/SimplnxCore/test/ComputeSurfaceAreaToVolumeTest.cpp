@@ -396,7 +396,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: geometry and FeatureId
     SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
     REQUIRE(preflight.output_actions.errors().size() == 1);
     const auto& error = preflight.output_actions.errors().front();
-    CHECK(error.code == -12804);
+    CHECK(error.code == -21601);
     CHECK(error.message.find(idsPath.toString()) != std::string::npos);
     CHECK(error.message.find(geomPath.toString()) != std::string::npos);
     CHECK(error.message.find(fmt::format("{} tuples", labelCount)) != std::string::npos);

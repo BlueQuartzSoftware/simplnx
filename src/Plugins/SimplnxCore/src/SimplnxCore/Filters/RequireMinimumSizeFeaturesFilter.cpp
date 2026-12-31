@@ -122,7 +122,7 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
     dataArrayPaths.emplace_back("Feature Phases", featurePhasesPath);
   }
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -2071); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -5566); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

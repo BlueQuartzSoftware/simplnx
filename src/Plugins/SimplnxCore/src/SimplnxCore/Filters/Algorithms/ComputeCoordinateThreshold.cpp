@@ -209,7 +209,7 @@ Result<> ExecuteNodeMask(const IGeometry& geom, UInt8AbstractDataStoreType& mask
     break;
   }
   default: {
-    return MakeErrorResult(-89472, fmt::format("Input geometry must be of type(s) [ Image, Triangle, Vertex, Edge, Quad ]. Supplied geometry name {}", geom.getName()));
+    return MakeErrorResult(-24716, fmt::format("Input geometry must be of type(s) [ Image, Triangle, Vertex, Edge, Quad ]. Supplied geometry name {}", geom.getName()));
   }
   }
   return {};

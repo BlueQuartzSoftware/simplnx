@@ -50,8 +50,8 @@ This **Filter** operates in place and does not create a new geometry or output a
 - Preflight fails with `-59571` when *Cell Feature Ids* does not contain exactly one tuple per **Image Geometry** cell.
 - Preflight fails with `-55573` when an array in *Cell Arrays to Ignore* is not in that Cell Attribute Matrix.
 - Preflight fails with `-55574` when the parent of *Number of Neighbors* is not an Attribute Matrix directly under the selected **Image Geometry**, or is its Cell Attribute Matrix.
-- Preflight fails with `-252` when *Number of Neighbors* and the enabled *Feature Phases* array do not have matching tuple counts.
-- Execution fails with `-5555` when the selected *Phase Index* is not present in *Feature Phases*.
+- Preflight fails with `-59575` when *Number of Neighbors* and the enabled *Feature Phases* array do not have matching tuple counts.
+- Execution fails with `-59576` when the selected *Phase Index* is not present in *Feature Phases*.
 - Execution fails with `-55569` when the selected minimum would reject every eligible non-background **Feature**.
 - Execution fails with `-55567` when a non-negative Feature ID is outside the feature tuple range.
 - Execution fails with `-55572` when unresolved cells remain but none has a non-negative face neighbor. This prevents the non-terminating coarsening behavior present in DREAM3D 6.5.171. Ensure that every negative or rejected region is face-connected to at least one retained **Feature**.

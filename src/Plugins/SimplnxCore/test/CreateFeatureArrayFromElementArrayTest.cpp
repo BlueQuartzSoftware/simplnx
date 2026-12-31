@@ -669,7 +669,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Bulk last-valu
   const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
   REQUIRE(executeResult.result.warnings().size() == 1);
-  REQUIRE(executeResult.result.warnings().front().code == -1000);
+  REQUIRE(executeResult.result.warnings().front().code == -81884);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_OutputFeaturePath));
   const auto& output = dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_OutputFeaturePath);
   REQUIRE(output.getNumberOfTuples() == 4);

@@ -36,6 +36,7 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_ScanHeaderReadError = -34884;
 constexpr int32 k_OptionalChannelInSomeScans = -9593;
 constexpr int32 k_CannotOpenFileForChannelCheck = -9594;
 } // namespace
@@ -130,11 +131,11 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
 
   if(pZSpacingValue <= 0)
   {
-    return MakePreflightErrorResult(-9580, fmt::format("The Z Spacing field contains a value ({}) that is non-positive.  The Z Spacing field must be set to a positive value.", pZSpacingValue));
+    return MakePreflightErrorResult(-34882, fmt::format("The Z Spacing field contains a value ({}) that is non-positive.  The Z Spacing field must be set to a positive value.", pZSpacingValue));
   }
   if(pSelectedScanNamesValue.scan_names.empty())
   {
-    return MakePreflightErrorResult(-9581, "At least one scan must be chosen.  Please select a scan from the list.");
+    return MakePreflightErrorResult(-34883, "At least one scan must be chosen.  Please select a scan from the list.");
   }
 
   // read in the necessary info from the input h5 file
@@ -144,8 +145,8 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
   reader->setHDF5Path(pSelectedScanNamesValue.scan_names.front());
   if(const int err = ebsd_reader_utilities::ReadOemHeader(*reader); err < 0)
   {
-    return MakePreflightErrorResult(-9582, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", pSelectedScanNamesValue.scan_names.front(),
-                                                       pSelectedScanNamesValue.input_file_path.string(), err, reader->getErrorMessage()));
+    return MakePreflightErrorResult(k_ScanHeaderReadError, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}",
+                                                                       pSelectedScanNamesValue.scan_names.front(), pSelectedScanNamesValue.input_file_path.string(), err, reader->getErrorMessage()));
   }
 
   if(auto headerResult = ebsd_reader_utilities::ValidateOemHeader(*reader, pReadPatternDataValue, ebsd_reader_utilities::k_OimMissingPatternDimensions); headerResult.invalid())
@@ -166,8 +167,8 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
     scanReader->setReadPatternData(pReadPatternDataValue);
     if(const int err = ebsd_reader_utilities::ReadOemHeader(*scanReader); err < 0)
     {
-      return MakePreflightErrorResult(-9582, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", scanName,
-                                                         pSelectedScanNamesValue.input_file_path.string(), err, scanReader->getErrorMessage()));
+      return MakePreflightErrorResult(k_ScanHeaderReadError, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", scanName,
+                                                                         pSelectedScanNamesValue.input_file_path.string(), err, scanReader->getErrorMessage()));
     }
     if(auto result = ebsd_reader_utilities::ValidateOemHeader(*scanReader, pReadPatternDataValue, ebsd_reader_utilities::k_OimMissingPatternDimensions); result.invalid())
     {

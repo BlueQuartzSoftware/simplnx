@@ -30,7 +30,7 @@ namespace nx::core
 {
 namespace
 {
-constexpr int32 k_InconsistentTupleCount = -252;
+constexpr int32 k_InconsistentTupleCount = -59575;
 constexpr int32 k_FeatureIdsTupleCountMismatch = -59571;
 
 } // namespace

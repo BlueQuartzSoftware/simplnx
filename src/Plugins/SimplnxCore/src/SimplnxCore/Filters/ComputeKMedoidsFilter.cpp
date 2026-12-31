@@ -122,18 +122,18 @@ IFilter::PreflightResult ComputeKMedoidsFilter::preflightImpl(const DataStructur
   const auto& clusterArray = dataStructure.getDataRefAs<IDataArray>(pSelectedArrayPathValue);
   if(pInitClustersValue == 0 || pInitClustersValue >= static_cast<uint64>(std::numeric_limits<int32>::max()) || pInitClustersValue == std::numeric_limits<uint64>::max())
   {
-    return MakePreflightErrorResult(-7585, "The number of initial clusters must be between 1 and INT32_MAX - 1.");
+    return MakePreflightErrorResult(-21500, "The number of initial clusters must be between 1 and INT32_MAX - 1.");
   }
   if(clusterArray.getNumberOfComponents() == 0 || (pInitClustersValue + 1) > std::numeric_limits<usize>::max() ||
      static_cast<usize>(pInitClustersValue + 1) > std::numeric_limits<usize>::max() / clusterArray.getNumberOfComponents())
   {
-    return MakePreflightErrorResult(-7586, "The medoids output dimensions overflow the supported address range.");
+    return MakePreflightErrorResult(-21501, "The medoids output dimensions overflow the supported address range.");
   }
 
   if(filterArgs.value<bool>(k_UseMask_Key))
   {
     const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Attribute Array to Cluster", pSelectedArrayPathValue}, {"Mask Array", maskPath}}, -7589); tupleResult.invalid())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Attribute Array to Cluster", pSelectedArrayPathValue}, {"Mask Array", maskPath}}, -21502); tupleResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }

@@ -898,7 +898,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: checks mask tuples against every 
   IFilter::PreflightResult result;
   REQUIRE_NOTHROW(result = filter.preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().front().code == -57207);
+  REQUIRE(result.output_actions.errors().front().code == -23777);
   REQUIRE(result.output_actions.errors().front().message.find("Second") != std::string::npos);
 }
 
@@ -926,7 +926,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: preflight preserves mask tuple mi
   IFilter::PreflightResult result;
   REQUIRE_NOTHROW(result = filter.preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().front().code == -57207);
+  REQUIRE(result.output_actions.errors().front().code == -23777);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: Fractional modal bounds", "[SimplnxCore][ComputeArrayHistogram]")

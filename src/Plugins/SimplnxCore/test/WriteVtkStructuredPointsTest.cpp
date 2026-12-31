@@ -315,6 +315,6 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: binary read error keeps 
   const Error& cause = expectedError.errors()[0];
   REQUIRE(std::ranges::any_of(errors, [&cause](const Error& error) { return error.code == cause.code && error.message == cause.message; }));
   REQUIRE(std::ranges::any_of(errors, [&arrayPath, &outputName](const Error& error) {
-    return error.code == -2091 && error.message.find(arrayPath.toString()) != std::string::npos && error.message.find(outputName) != std::string::npos;
+    return error.code == -66671 && error.message.find(arrayPath.toString()) != std::string::npos && error.message.find(outputName) != std::string::npos;
   }));
 }

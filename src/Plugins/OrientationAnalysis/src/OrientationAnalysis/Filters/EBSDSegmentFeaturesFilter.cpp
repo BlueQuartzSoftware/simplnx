@@ -132,7 +132,7 @@ IFilter::PreflightResult EBSDSegmentFeaturesFilter::preflightImpl(const DataStru
   auto tolerance = filterArgs.value<float32>(k_MisorientationTolerance_Key);
   if(tolerance == 0.0F)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-655, fmt::format("Misorientation Tolerance cannot equal ZERO.", humanName()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-485094, fmt::format("Misorientation Tolerance cannot equal ZERO.", humanName()))};
   }
 
   // Validate the Grid Geometry
@@ -154,7 +154,7 @@ IFilter::PreflightResult EBSDSegmentFeaturesFilter::preflightImpl(const DataStru
     dataPaths.emplace_back("Cell Mask Array", filterArgs.value<DataPath>(k_MaskArrayPath_Key));
   }
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -485093); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

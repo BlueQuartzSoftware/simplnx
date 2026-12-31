@@ -249,7 +249,7 @@ Result<> GroupMicroTextureRegions::operator()()
   // handle active array resize
   if(m_NumTuples < 2)
   {
-    return MakeErrorResult(-87000, fmt::format("The number of grouped Features was {} which means no grouped features were detected. A grouping value may be set too high", m_NumTuples));
+    return MakeErrorResult(-99346, fmt::format("The number of grouped Features was {} which means no grouped features were detected. A grouping value may be set too high", m_NumTuples));
   }
   if(Result<> resizeResult = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->new_cell_feature_attribute_matrix_name).resizeTuples(ShapeType{m_NumTuples}); resizeResult.invalid())
   {

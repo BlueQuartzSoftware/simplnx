@@ -475,7 +475,7 @@ inline void VerifyPeriodicBlockSegmentation(const DataStructure& dataStructure, 
 }
 
 /**
- * @brief Verifies that a SegmentFeatures filter returns error -87000 for an empty mask.
+ * @brief Verifies that a SegmentFeatures filter returns its expected error for an empty mask.
  *
  * The test creates a 3 by 3 by 3 grid and masks all voxels.
  *
@@ -483,10 +483,11 @@ inline void VerifyPeriodicBlockSegmentation(const DataStructure& dataStructure, 
  * @tparam SetupArgsFn Specifies the argument-setup callable type.
  * @param algorithmTestScope Optional scope that proves the selector
  * for the target execution.
+ * @param expectedCode Error code for an empty mask in this filter.
  * @param setupArgs Adds filter-specific arguments for the test paths.
  */
 template <typename FilterT, typename SetupArgsFn>
-void RunNoValidVoxelsErrorTest(AlgorithmTestScope* algorithmTestScope, SetupArgsFn setupArgs)
+void RunNoValidVoxelsErrorTest(AlgorithmTestScope* algorithmTestScope, int32 expectedCode, SetupArgsFn setupArgs)
 {
   constexpr usize k_Dim = 3;
   const std::array<usize, 3> dims = {k_Dim, k_Dim, k_Dim};
@@ -514,34 +515,36 @@ void RunNoValidVoxelsErrorTest(AlgorithmTestScope* algorithmTestScope, SetupArgs
 
   const auto& errors = executeResult.result.errors();
   REQUIRE(errors.size() == 1);
-  REQUIRE(errors[0].code == -87000);
+  REQUIRE(errors[0].code == expectedCode);
 }
 
 /**
- * @brief Verifies that a SegmentFeatures filter returns error -87000 for an empty mask.
+ * @brief Verifies that a SegmentFeatures filter returns its expected error for an empty mask.
  * @tparam FilterT Specifies the SegmentFeatures filter type.
  * @tparam SetupArgsFn Specifies the
  * argument-setup callable type.
+ * @param expectedCode Error code for an empty mask in this filter.
  * @param setupArgs Adds filter-specific arguments for the test paths.
  */
 template <typename FilterT, typename SetupArgsFn>
-void RunNoValidVoxelsErrorTest(SetupArgsFn setupArgs)
+void RunNoValidVoxelsErrorTest(int32 expectedCode, SetupArgsFn setupArgs)
 {
-  RunNoValidVoxelsErrorTest<FilterT>(nullptr, std::move(setupArgs));
+  RunNoValidVoxelsErrorTest<FilterT>(nullptr, expectedCode, std::move(setupArgs));
 }
 
 /**
- * @brief Verifies that a SegmentFeatures filter returns error -87000 for an empty mask.
+ * @brief Verifies that a SegmentFeatures filter returns its expected error for an empty mask.
  * @tparam FilterT Specifies the SegmentFeatures filter type.
  * @tparam SetupArgsFn Specifies the
  * argument-setup callable type.
  * @param algorithmTestScope Proves the selector for the target execution.
+ * @param expectedCode Error code for an empty mask in this filter.
  * @param setupArgs Adds filter-specific arguments for the test paths.
  */
 template <typename FilterT, typename SetupArgsFn>
-void RunNoValidVoxelsErrorTest(AlgorithmTestScope& algorithmTestScope, SetupArgsFn setupArgs)
+void RunNoValidVoxelsErrorTest(AlgorithmTestScope& algorithmTestScope, int32 expectedCode, SetupArgsFn setupArgs)
 {
-  RunNoValidVoxelsErrorTest<FilterT>(&algorithmTestScope, std::move(setupArgs));
+  RunNoValidVoxelsErrorTest<FilterT>(&algorithmTestScope, expectedCode, std::move(setupArgs));
 }
 
 /**

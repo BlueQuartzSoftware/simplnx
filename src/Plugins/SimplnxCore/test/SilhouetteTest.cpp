@@ -360,7 +360,7 @@ TEST_CASE("SimplnxCore::SilhouetteFilter: Negative Cluster Ids", "[SimplnxCore][
   auto args = MakeRegressionArguments();
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().front().code == -54081);
+  REQUIRE(executeResult.result.errors().front().code == -22901);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

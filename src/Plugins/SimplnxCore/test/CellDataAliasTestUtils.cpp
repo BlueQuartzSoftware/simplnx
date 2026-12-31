@@ -82,10 +82,10 @@ void CheckAliasOutput(const DataStructure& dataStructure, const std::vector<int3
   CHECK(dataStructure.getId(k_AliasCells) == dataStructure.getId(k_CanonicalCells));
 }
 
-void CheckFeatureDataWarning(const IFilter::PreflightResult& result)
+void CheckFeatureDataWarning(const IFilter::PreflightResult& result, int32 expectedCode)
 {
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  CHECK(feature_removal_test::HasWarningCode(result.output_actions.warnings(), -14600));
+  CHECK(feature_removal_test::HasWarningCode(result.output_actions.warnings(), expectedCode));
   CHECK(std::ranges::any_of(result.output_values, [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
 }
 } // namespace nx::core::cell_data_alias_test

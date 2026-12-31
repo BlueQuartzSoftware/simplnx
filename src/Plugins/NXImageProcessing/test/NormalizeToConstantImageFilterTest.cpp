@@ -48,6 +48,7 @@ TEST_CASE("NXImageProcessing::NormalizeToConstantImageFilter: Zero-sum error", "
   args.insertOrAssign(NormalizeToConstantImageFilter::k_Constant_Key, std::make_any<float64>(1.0));
   auto executeResult = filter.execute(dataStructure, args);
   REQUIRE(executeResult.result.invalid());
+  REQUIRE(executeResult.result.errors().front().code == -22500);
 }
 
 // -----------------------------------------------------------------------------

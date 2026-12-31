@@ -228,7 +228,7 @@ Result<> ExtractVertexGeometry::operator()()
     } catch(const std::out_of_range&)
     {
       // Direct algorithm calls can bypass filter preflight.
-      return MakeErrorResult(-53900, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", maskArrayPath.toString()));
+      return MakeErrorResult(-22202, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", maskArrayPath.toString()));
     }
 
     maskIDataArrayPtr = m_DataStructure.getDataAs<IDataArray>(maskArrayPath);

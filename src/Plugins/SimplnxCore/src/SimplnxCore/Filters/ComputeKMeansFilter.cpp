@@ -123,7 +123,7 @@ IFilter::PreflightResult ComputeKMeansFilter::preflightImpl(const DataStructure&
 
   if(pInitClustersValue == 0)
   {
-    return MakePreflightErrorResult(-54061, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", pInitClustersValue, pSelectedArrayPathValue.toString()));
+    return MakePreflightErrorResult(-21401, fmt::format("Number of Clusters ({}) for array '{}' must be greater than zero.", pInitClustersValue, pSelectedArrayPathValue.toString()));
   }
 
   PreflightResult preflightResult;

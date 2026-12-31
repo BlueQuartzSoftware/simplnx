@@ -119,6 +119,7 @@ TEST_CASE("SimplnxCore::ExecuteProcessFilter: InValid filter execution")
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors().front().code == -56415);
 
     // Execute the filter and check the result
     auto executeResult = filter.execute(dataStructure, args);

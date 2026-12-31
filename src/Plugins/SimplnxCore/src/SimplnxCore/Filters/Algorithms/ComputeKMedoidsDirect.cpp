@@ -271,7 +271,7 @@ Result<> ComputeKMedoidsDirect::operator()()
   auto* clusteringArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->clustering_array_path);
   if(clusteringArrayPtr->getNumberOfTuples() == 0)
   {
-    return MakeErrorResult(-54071, "Compute K Medoids requires at least one input tuple.");
+    return MakeErrorResult(-21504, "Compute K Medoids requires at least one input tuple.");
   }
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   if(m_InputValues->use_mask)
@@ -282,7 +282,7 @@ Result<> ComputeKMedoidsDirect::operator()()
     } catch(const std::out_of_range&)
     {
       std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString());
-      return MakeErrorResult(-54070, message);
+      return MakeErrorResult(-21503, message);
     }
     bool hasEligible = false;
     constexpr usize k_EligibilityChunk = 4096;
@@ -326,7 +326,7 @@ Result<> ComputeKMedoidsDirect::operator()()
     }
     if(!hasEligible)
     {
-      return MakeErrorResult(-54072, "Compute K Medoids found no eligible tuples in the mask.");
+      return MakeErrorResult(-21505, "Compute K Medoids found no eligible tuples in the mask.");
     }
   }
 

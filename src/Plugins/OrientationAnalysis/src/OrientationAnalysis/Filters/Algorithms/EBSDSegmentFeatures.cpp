@@ -140,7 +140,7 @@ Result<> EBSDSegmentFeatures::operator()()
 
   if(getFoundFeatures() < 1)
   {
-    return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is either excluded by the Mask or has a Phase value of 0 (unindexed).");
+    return MakeErrorResult(-485095, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is either excluded by the Mask or has a Phase value of 0 (unindexed).");
   }
 
   // Feature tuple zero remains reserved for background cells.

@@ -168,7 +168,7 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMisorientation: Phase Index Bounds"
     auto executeResult = scope.executeFilter(filter, dataStructure, args);
     auto assertionResult = executeResult.result;
     SIMPLNX_RESULT_REQUIRE_INVALID(assertionResult);
-    REQUIRE(executeResult.result.errors()[0].code == -53901);
+    REQUIRE(executeResult.result.errors()[0].code == -68077);
   }
 
   SECTION("Masked Phase is ignored")

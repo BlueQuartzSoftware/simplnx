@@ -25,6 +25,11 @@ void CheckStrictPreflight(const IFilter::PreflightResult& result, int32 expected
 void BuildAliasInput(DataStructure& dataStructure);
 void CheckAliasPreflight(const IFilter::PreflightResult& result);
 void CheckAliasOutput(const DataStructure& dataStructure, const std::vector<int32>& expectedIds);
-void CheckFeatureDataWarning(const IFilter::PreflightResult& result);
+/**
+ * @brief Checks the feature-data modification warning and its preflight value.
+ * @param result Preflight result to inspect.
+ * @param expectedCode Warning code for the filter under test.
+ */
+void CheckFeatureDataWarning(const IFilter::PreflightResult& result, int32 expectedCode);
 } // namespace cell_data_alias_test
 } // namespace nx::core

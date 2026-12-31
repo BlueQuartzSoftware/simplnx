@@ -549,9 +549,9 @@ TEMPLATE_TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Wide integer
     const auto args = CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::RandomWithRange, 0, {0, upper});
     auto result = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    CHECK(result.output_actions.errors().front().code == -4001);
+    CHECK(result.output_actions.errors().front().code == -27494);
     auto manual = filter.preflight(ds, CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::Manual, upper, {}));
     SIMPLNX_RESULT_REQUIRE_INVALID(manual.output_actions);
-    CHECK(manual.output_actions.errors().front().code == -4000);
+    CHECK(manual.output_actions.errors().front().code == -27493);
   }
 }

@@ -97,7 +97,7 @@ IFilter::PreflightResult ComputeFeatureRectFilter::preflightImpl(const DataStruc
     if(dim > std::numeric_limits<uint32>::max())
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
-                  -2000,
+                  -31001,
                   fmt::format("Data Object at '{}': Dimension {} has a value of {}, which is larger than the maximum uint32 value ({}).  Please contact BlueQuartz Software for further information.",
                               featureRectArrayPath.toString(), i + 1, dim, std::numeric_limits<uint32>::max()))};
     }

@@ -21,19 +21,6 @@
 
 using namespace nx::core;
 
-namespace
-{
-
-// Error Code constants
-constexpr nx::core::int32 k_InputRepresentationTypeError = -68001;
-constexpr nx::core::int32 k_OutputRepresentationTypeError = -68002;
-constexpr nx::core::int32 k_InputComponentDimensionError = -68003;
-constexpr nx::core::int32 k_InputComponentCountError = -68004;
-constexpr nx::core::int32 k_InconsistentTupleCount = -68063;
-constexpr nx::core::int32 k_OutputFilePathEmpty = -68063;
-
-} // namespace
-
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -144,7 +131,7 @@ IFilter::PreflightResult ComputeMisorientationsFilter::preflightImpl(const DataS
 
     dataPaths.emplace_back("Euler Angles 2", inputPath2);
 
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -68067); tupleResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }

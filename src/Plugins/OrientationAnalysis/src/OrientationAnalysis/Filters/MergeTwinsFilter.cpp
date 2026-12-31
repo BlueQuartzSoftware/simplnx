@@ -167,7 +167,7 @@ IFilter::PreflightResult MergeTwinsFilter::preflightImpl(const DataStructure& da
   auto activeAction = std::make_unique<CreateArrayAction>(DataType::boolean, tDims, cDims, pActiveArrayNameValue);
   resultOutputActions.value().appendAction(std::move(activeAction));
 
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -2071); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -23503); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

@@ -624,13 +624,13 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter", "[SimplnxCore][RequireMin
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple count mismatch (-252)", "[SimplnxCore][RequireMinNumNeighborsFilter][preflight]")
+TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple count mismatch (-59575)", "[SimplnxCore][RequireMinNumNeighborsFilter][preflight]")
 {
   unit_test::LoadPlugins();
 
   // Single-phase preflight requires equal tuple counts for NumNeighbors and FeaturePhases.
   // Separate AttributeMatrix objects give these arrays different tuple counts.
-  // This mismatch reaches the ValidateSameTupleCount() guard for error -252.
+  // This mismatch reaches the ValidateSameTupleCount() guard for error -59575.
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({4, 1, 1});
@@ -661,7 +661,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple co
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == -252);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -59575);
 }
 
 TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Selected cell tuple counts", "[SimplnxCore][RequireMinNumNeighborsFilter][preflight]")
@@ -969,7 +969,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute - negative feature
   }
 }
 
-TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - unavailable phase (-5555)", "[SimplnxCore][RequireMinNumNeighborsFilter][execute]")
+TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - unavailable phase (-59576)", "[SimplnxCore][RequireMinNumNeighborsFilter][execute]")
 {
   unit_test::LoadPlugins();
 
@@ -1012,7 +1012,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - unavailabl
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors()[0].code == -5555);
+  REQUIRE(executeResult.result.errors()[0].code == -59576);
 }
 
 TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - all features rejected (-55569)", "[SimplnxCore][RequireMinNumNeighborsFilter][execute]")

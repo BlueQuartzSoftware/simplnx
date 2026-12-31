@@ -18,7 +18,6 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_EmptyParameterError = -123;
 constexpr int32 k_NegativeFeatureIdError = -82641;
 } // namespace
 

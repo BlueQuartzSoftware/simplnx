@@ -109,11 +109,11 @@ IFilter::PreflightResult ReadStringDataArrayFilter::preflightImpl(const DataStru
     if(!useDims)
     {
       return MakePreflightErrorResult(
-          -78602, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
+          -22704, fmt::format("The DataArray to be created '{}'is not within an AttributeMatrix, so the dimensions cannot be determined implicitly. Check Set Tuple Dimensions to set the dimensions",
                               arrayPath.toString()));
     }
 
-    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::Zero, -78603);
+    auto dimensions = ConvertDimensions(tableData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::Zero, -22705);
     if(dimensions.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
@@ -126,7 +126,7 @@ IFilter::PreflightResult ReadStringDataArrayFilter::preflightImpl(const DataStru
     if(useDims)
     {
       resultOutputActions.warnings().push_back(
-          Warning{.code = -77604,
+          Warning{.code = -22703,
                   .message = "You checked Set Tuple Dimensions, but selected a DataPath that has an Attribute Matrix as the parent. The Attribute Matrix tuples will override your "
                              "custom dimensions. It is recommended to uncheck Set Tuple Dimensions for the sake of clarity."});
     }

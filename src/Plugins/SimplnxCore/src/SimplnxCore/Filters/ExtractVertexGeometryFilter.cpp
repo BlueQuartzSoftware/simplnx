@@ -138,7 +138,7 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
   {
     tupleCountArrays.emplace_back("Mask Array", pMaskArrayPathValue);
   }
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, tupleCountArrays, -651); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, tupleCountArrays, -22200); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
@@ -150,9 +150,9 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(tupleCountArrays.front().path);
     if(dataArray.getNumberOfTuples() != geomElementCount)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
-                                                                                  " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArray.getNumberOfTuples()))};
+      return {.output_actions = MakeErrorResult<OutputActions>(-22201, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
+                                                                                   " selected DataArrays have {} tuples.)",
+                                                                                   pInputGeometryPathValue.toString(), geomElementCount, dataArray.getNumberOfTuples()))};
     }
   }
 

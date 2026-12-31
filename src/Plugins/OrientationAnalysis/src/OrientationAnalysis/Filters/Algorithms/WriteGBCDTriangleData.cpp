@@ -51,7 +51,7 @@ Result<> WriteGBCDTriangleData::operator()()
   std::ofstream outStream(m_InputValues->output_file, std::ios_base::out | std::ios_base::binary);
   if(!outStream.is_open())
   {
-    return MakeErrorResult(-87000, fmt::format("Error opening output file '{}'", m_InputValues->output_file.string()));
+    return MakeErrorResult(-48321, fmt::format("Error opening output file '{}'", m_InputValues->output_file.string()));
   }
 
   outStream << "# Column 1-3:    right hand average orientation (phi1, PHI, phi2 in RADIANS)\n"

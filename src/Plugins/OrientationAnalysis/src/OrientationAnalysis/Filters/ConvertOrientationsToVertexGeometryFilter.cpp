@@ -133,12 +133,12 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     std::stringstream message;
     message << "Number of components for input array is not correct for input representation type. " << representationNames[static_cast<usize>(inputRepType)] << " should have "
             << representationElementCount[static_cast<usize>(inputRepType)] << " components but the selected input array has " << inputComponentCount;
-    return {.output_actions = MakeErrorResult<OutputActions>(-1003, message.str())};
+    return {.output_actions = MakeErrorResult<OutputActions>(-22000, message.str())};
   }
 
   if(convertToFundamentalZone)
   {
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Orientations", inputOrientationsArrayPath}, {"Input Phases", cellPhasesArrayPath}}, -49001); tupleResult.invalid())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Orientations", inputOrientationsArrayPath}, {"Input Phases", cellPhasesArrayPath}}, -22003); tupleResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
@@ -152,7 +152,7 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
   {
     copiedArrays.emplace_back("Copy Vertex Arrays", sourceDataPath);
   }
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -1004); tupleResult.invalid())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -22001); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }

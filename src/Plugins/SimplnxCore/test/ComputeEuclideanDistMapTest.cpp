@@ -567,6 +567,6 @@ TEST_CASE("SimplnxCore::ComputeEuclideanDistMapFilter: Geometry cell tuple count
   }
   else
   {
-    unit_test::RequireCellTupleCountError(result.output_actions, -12805, inputPath, tuples, "'Image' has 12 cells");
+    unit_test::RequireCellTupleCountError(result.output_actions, -21201, inputPath, tuples, "'Image' has 12 cells");
   }
 }

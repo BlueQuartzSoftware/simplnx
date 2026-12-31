@@ -417,7 +417,7 @@ TEST_CASE("SimplnxCore::NearestPointFuseRegularGridsFilter: Geometry cell tuple 
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     REQUIRE(result.output_actions.errors().size() == 1);
     const auto& errorRef = result.output_actions.errors()[0];
-    REQUIRE(errorRef.code == -5565);
+    REQUIRE(errorRef.code == -22401);
     const bool samplingMismatch = samplingTuples != 12;
     REQUIRE(errorRef.message.find(samplingMismatch ? "Other Sampling Data" : "Other Reference Data") != std::string::npos);
     REQUIRE(errorRef.message.find(fmt::format("has {} tuples", samplingMismatch ? samplingTuples : referenceTuples)) != std::string::npos);

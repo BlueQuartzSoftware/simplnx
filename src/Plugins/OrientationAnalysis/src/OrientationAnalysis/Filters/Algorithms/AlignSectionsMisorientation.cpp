@@ -13,6 +13,12 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_InvalidMaskArray = -68076;
+constexpr int32 k_PhaseIndexOutOfRange = -68077;
+} // namespace
+
 AlignSectionsMisorientation::AlignSectionsMisorientation(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
                                                          AlignSectionsMisorientationInputValues* inputValues)
 : AlignSections(dataStructure, shouldCancel, mesgHandler)
@@ -74,7 +80,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
     {
       // This fallback supports callers that bypass parameter preflight.
       std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", m_InputValues->mask_array_path.toString());
-      return MakeErrorResult(-53900, message);
+      return MakeErrorResult(k_InvalidMaskArray, message);
     }
   }
 
@@ -160,7 +166,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                       {
                         if(static_cast<usize>(referencePhaseIdx) >= numCrystalStructures)
                         {
-                          return MakeErrorResult(-53901,
+                          return MakeErrorResult(k_PhaseIndexOutOfRange,
                                                  fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
                                                              "[0, {}).",
                                                              m_InputValues->cell_phases_array_path.toString(), referencePhaseIdx, refposition, m_InputValues->crystal_structures_array_path.toString(),
@@ -168,7 +174,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                         }
                         if(static_cast<usize>(currentPhaseIdx) >= numCrystalStructures)
                         {
-                          return MakeErrorResult(-53901,
+                          return MakeErrorResult(k_PhaseIndexOutOfRange,
                                                  fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
                                                              "[0, {}).",
                                                              m_InputValues->cell_phases_array_path.toString(), currentPhaseIdx, curposition, m_InputValues->crystal_structures_array_path.toString(),
@@ -284,7 +290,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                       {
                         if(static_cast<usize>(referencePhaseIdx) >= numCrystalStructures)
                         {
-                          return MakeErrorResult(-53901,
+                          return MakeErrorResult(k_PhaseIndexOutOfRange,
                                                  fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
                                                              "[0, {}).",
                                                              m_InputValues->cell_phases_array_path.toString(), referencePhaseIdx, refposition, m_InputValues->crystal_structures_array_path.toString(),
@@ -292,7 +298,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                         }
                         if(static_cast<usize>(currentPhaseIdx) >= numCrystalStructures)
                         {
-                          return MakeErrorResult(-53901,
+                          return MakeErrorResult(k_PhaseIndexOutOfRange,
                                                  fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
                                                              "[0, {}).",
                                                              m_InputValues->cell_phases_array_path.toString(), currentPhaseIdx, curposition, m_InputValues->crystal_structures_array_path.toString(),
@@ -368,7 +374,7 @@ Result<> AlignSectionsMisorientation::findShiftsOoc(std::vector<int64>& xShifts,
     }
     else
     {
-      return MakeErrorResult(-53900, fmt::format("Mask Array is not Bool or UInt8: {}", m_InputValues->mask_array_path.toString()));
+      return MakeErrorResult(k_InvalidMaskArray, fmt::format("Mask Array is not Bool or UInt8: {}", m_InputValues->mask_array_path.toString()));
     }
   }
 
@@ -566,17 +572,19 @@ Result<> AlignSectionsMisorientation::findShiftsOoc(std::vector<int64>& xShifts,
                       const int64 currentVoxelIdx = slice * sliceVoxels + curLocalIdx;
                       if(static_cast<usize>(referencePhaseIdx) >= numCrystalStructures)
                       {
-                        return MakeErrorResult(-53901, fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
-                                                                   "[0, {}).",
-                                                                   m_InputValues->cell_phases_array_path.toString(), referencePhaseIdx, referenceVoxelIdx,
-                                                                   m_InputValues->crystal_structures_array_path.toString(), numCrystalStructures, numCrystalStructures));
+                        return MakeErrorResult(k_PhaseIndexOutOfRange,
+                                               fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
+                                                           "[0, {}).",
+                                                           m_InputValues->cell_phases_array_path.toString(), referencePhaseIdx, referenceVoxelIdx,
+                                                           m_InputValues->crystal_structures_array_path.toString(), numCrystalStructures, numCrystalStructures));
                       }
                       if(static_cast<usize>(currentPhaseIdx) >= numCrystalStructures)
                       {
-                        return MakeErrorResult(-53901, fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
-                                                                   "[0, {}).",
-                                                                   m_InputValues->cell_phases_array_path.toString(), currentPhaseIdx, currentVoxelIdx,
-                                                                   m_InputValues->crystal_structures_array_path.toString(), numCrystalStructures, numCrystalStructures));
+                        return MakeErrorResult(k_PhaseIndexOutOfRange,
+                                               fmt::format("Cell Phases array '{}' has value {} at voxel index {}, but Crystal Structures array '{}' has {} tuples. Valid Phase indices are in "
+                                                           "[0, {}).",
+                                                           m_InputValues->cell_phases_array_path.toString(), currentPhaseIdx, currentVoxelIdx, m_InputValues->crystal_structures_array_path.toString(),
+                                                           numCrystalStructures, numCrystalStructures));
                       }
                       ebsdlib::QuatD quat1(refQuatsBuf[refLocalIdx * 4], refQuatsBuf[refLocalIdx * 4 + 1], refQuatsBuf[refLocalIdx * 4 + 2], refQuatsBuf[refLocalIdx * 4 + 3]);
                       const uint32 referenceLaueIndex = crystalStructures[referencePhaseIdx];

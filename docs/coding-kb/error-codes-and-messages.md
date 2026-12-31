@@ -5,22 +5,26 @@ user sees.
 
 ## Give every condition its own error code
 
-**Rule:** each error condition gets its own error code and each warning condition its own warning code; do not copy
-the code of the check above. Filter codes are more negative than -10000, and each filter uses one range of 100 codes.
-Shared utilities use codes that no filter uses. Declare each code as a named constant and use the same constant in
-preflight and execute for the same condition. Before you use a new code, check that it is unique in the repository and
-in open pull requests (`git grep -nE -- "-47512([^0-9]|$)"`; do not rely on `\b`).
+**Rule:** Give each error or warning condition its own code. Two filters that report the same kind of problem use
+different codes. Each filter owns a block of 100 codes starting at a round number. For example, a block starting at
+-21500 contains -21500, -21501 and so on through -21599. For an existing filter, use the next free number in its
+range. For a new filter, choose a block more negative than -10000 that is unused in the repository and open pull requests.
 
-**Example of the broken rule:** `AppendImageGeometry` uses -8201 for separate Y and Z mismatches, and
-`ColorToGrayScale` reuses -10704 (issue #1872, which lists 23 filters; two actions also reuse codes). PR #1767
-corrected colliding codes in one Scanline algorithm.
+A check in shared code reports its own code whichever filter calls it. No filter uses that code for a condition
+of its own. If the shared check accepts a code as an argument, pass the calling filter's code.
 
-**Why:** a shared code cannot tell the user, a test or a support engineer which check fired.
+**Example of the broken rule:** In issue #2175, five filters used -87000 for three unrelated failures.
+`AppendImageGeometry` used -8201 for separate Y and Z mismatches, and `ColorToGrayScale` reused -10704
+(issue #1872). PR #1767 corrected colliding codes in one Scanline algorithm.
 
-**What to look for:** the same numeric literal in two `MakeErrorResult` calls; a code copied with its surrounding
-block.
+**Why:** A unique code tells a user, test or support engineer which check fired.
 
-**Pattern to use:** `constexpr int32 k_ZDimMismatch = -47512;` per condition, checked for uniqueness before use.
+**What to look for:** A code copied from another filter or shared check, different conditions that report the same
+code, or separate paths through one filter that give different codes for the same condition.
+
+**Pattern to use:** Write a single-use code as a number at the call. When one filter reports the same condition
+from several places in a file, give the code a named constant and use it at each site. Follow a file that already
+names its codes. Check each new code with `git grep -nE -- "-47512([^0-9]|$)"` and check open pull requests.
 
 ## Name the right values in each message, and test the mask first
 
