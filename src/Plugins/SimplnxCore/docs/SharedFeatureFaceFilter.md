@@ -21,7 +21,7 @@ This process can be viewed as a **segmentation** in which each unique Id is the 
 
 ### Randomize Face IDs
 
-The *Randomize Face IDs* parameter shuffles the assigned boundary Id values. The grouping of triangles is unchanged; only the numeric Id labels are permuted. This is purely a visualization aid: with sequential Ids, neighboring boundaries can map to similar colors and blend together, whereas randomized Ids spread adjacent boundaries across the color map so they are easier to tell apart. The two figures below illustrate the difference.
+The *Randomize Face IDs* parameter shuffles the assigned boundary Id values. The grouping of triangles is unchanged; only the numeric Id labels are permuted. The rows of the **Feature Attribute Matrix** move with the Ids, so row *i* always describes boundary *i*. This is purely a visualization aid: with sequential Ids, neighboring boundaries can map to similar colors and blend together, whereas randomized Ids spread adjacent boundaries across the color map so they are easier to tell apart. The two figures below illustrate the difference.
 
 ### Generated Feature Boundaries _with_ Randomization
 
