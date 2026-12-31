@@ -175,6 +175,9 @@ Result<> GenerateHistogram(const InputContainer& inputStore, RangesContainer& bi
  * @param numBins this is the total number of bin ranges being calculated and by extension the indexing value for the ranges
  * @param histogramCountsStore this is the container that will hold the counts for each bin (variable type sizing)
  * @param overflow this is an atomic counter for the number of values that fall outside the bin range
+ * @param componentIndex this is the zero-based component to bin. It must be less than the number of components in inputStore
+ * @return Error -23765 if componentIndex is out of range, -23761 or -23762 if an output container is too small, or -23763 if canceled.
+ * Warning -23764 if any value falls outside the bin range
  */
 template <typename Type, class RangesContainer, class CountsContainer>
 Result<> GenerateHistogramAtComponent(const AbstractDataStore<Type>& inputStore, RangesContainer& binRangesStore, const std::pair<Type, Type>& rangeMinMax, const std::atomic_bool& shouldCancel,
@@ -184,10 +187,10 @@ Result<> GenerateHistogramAtComponent(const AbstractDataStore<Type>& inputStore,
                 "HistogramUtilities::GenerateHistogramAtComponent: inputStore and binRangesStore must be of the same type. HistogramUtilities:163");
 
   usize numComp = inputStore.getNumberOfComponents();
-  if(componentIndex > numComp)
+  if(componentIndex >= numComp)
   {
-    return MakeErrorResult(-23765,
-                           fmt::format("GenerateHistogramAtComponent: supplied component index is larger than component size of input array. Needed: x < {} | Currently: {}", numComp, componentIndex));
+    return MakeErrorResult(
+        -23765, fmt::format("GenerateHistogramAtComponent: supplied component index is not less than the component count of the input array. Needed: x < {} | Currently: {}", numComp, componentIndex));
   }
 
   if(binRangesStore.size() < numBins + 1)

@@ -8,6 +8,7 @@
 
 #include <array>
 #include <limits>
+#include <vector>
 
 using namespace nx::core;
 
@@ -73,4 +74,26 @@ TEMPLATE_TEST_CASE("simplnx::HistogramUtilities: explicit and inferred histogram
     CHECK((*countsPtr)[0] == 1);
     CHECK((*countsPtr)[1] == 1);
   }
+}
+
+TEST_CASE("simplnx::HistogramUtilities: component index bounds", "[simplnx][HistogramUtilities]")
+{
+  const usize componentIndex = GENERATE(usize{0}, usize{1}, usize{2}, usize{3});
+  CAPTURE(componentIndex);
+  // Component 0 holds 1 and 1. Component 1 holds 1 and 3.
+  DataStore<int32> input(ShapeType{2}, ShapeType{2}, 1);
+  input[3] = 3;
+  std::vector<int32> ranges(4);
+  std::vector<uint64> counts(2);
+  const std::atomic_bool shouldCancel{false};
+  std::atomic<usize> overflow{0};
+  const auto result = histogram_utilities::serial::GenerateHistogramAtComponent(input, ranges, std::pair<int32, int32>{0, 4}, shouldCancel, 2, counts, overflow, componentIndex);
+  if(componentIndex >= 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    CHECK(result.errors()[0].code == -23765);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(counts == (componentIndex == 0 ? std::vector<uint64>{2, 0} : std::vector<uint64>{1, 1}));
 }
