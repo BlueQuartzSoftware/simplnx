@@ -8,6 +8,8 @@ IO (Input)
 
 This filter reads data from a `.dream3d` file into the pipeline. A `.dream3d` file is an HDF5-based file (HDF5 is a portable, self-describing container format for large scientific datasets) that stores a complete DREAM3D-NX **DataStructure** — its geometries, **Attribute Matrix** groups, and **Data Array**s.
 
+The preview and the imported data use the tuple dimensions saved for each **NeighborList**. If a file records only a total of six rows, the list opens with shape `{6}`. The original axes cannot be recovered from that count.
+
 ### Selective (Partial) Import
 
 The filter does not have to read the entire file. Through the *Import File Path* parameter, the user can browse the structure of the selected `.dream3d` file and choose exactly which data objects to import. Selecting only the objects that are needed avoids loading large arrays that the rest of the pipeline does not use, which saves memory and time. To import everything, simply select all objects.
