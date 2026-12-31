@@ -1,5 +1,6 @@
 #include "Application.hpp"
 
+#include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/Filter/FilterList.hpp"
 #include "simplnx/Plugin/AbstractPlugin.hpp"
 #include "simplnx/Plugin/PluginLoader.hpp"
@@ -85,6 +86,7 @@ Application::Application()
 : m_FilterList(std::make_unique<FilterList>())
 , m_DataIOCollection(std::make_shared<DataIOCollection>())
 {
+  AtomicFile::SetReplacementObserver(m_DataIOCollection);
   auto result = initialize();
   if(result.invalid())
   {

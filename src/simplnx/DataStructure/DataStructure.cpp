@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
@@ -1426,7 +1427,7 @@ Result<> DataStructure::flushChecked() const
     Result<> objectResult;
     try
     {
-      objectResult = object->flushChecked();
+      objectResult = ConvertStaleFileError([&] { return object->flushChecked(); });
     } catch(const std::bad_alloc& error)
     {
       objectResult = MakeErrorResult(-272, fmt::format("Memory allocation failed during checked flush: {}", error.what()));

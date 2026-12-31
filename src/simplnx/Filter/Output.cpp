@@ -1,5 +1,7 @@
 #include "Output.hpp"
 
+#include "simplnx/Common/StaleFileError.hpp"
+
 using namespace nx::core;
 
 namespace nx::core
@@ -10,7 +12,7 @@ Result<> OutputActions::ApplyActions(nonstd::span<const AnyDataActionType> actio
   std::vector<Warning> warnings;
   for(const auto& action : actions)
   {
-    Result<> actionResult = action->apply(dataStructure, mode);
+    auto actionResult = ConvertStaleFileError([&] { return action->apply(dataStructure, mode); });
     if(!ExtractResult(std::move(actionResult), errors, warnings))
     {
       break;

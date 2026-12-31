@@ -5,10 +5,31 @@
 #include "simplnx/Common/Result.hpp"
 
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <string>
 
 namespace nx::core
 {
+struct FileIdentity;
+
+/** @brief Coordinates access to an existing destination during an atomic rename. */
+struct SIMPLNX_EXPORT IFileReplacementObserver
+{
+  IFileReplacementObserver() = default;
+  IFileReplacementObserver(const IFileReplacementObserver&) = delete;
+  IFileReplacementObserver& operator=(const IFileReplacementObserver&) = delete;
+  IFileReplacementObserver(IFileReplacementObserver&&) = delete;
+  IFileReplacementObserver& operator=(IFileReplacementObserver&&) = delete;
+  virtual ~IFileReplacementObserver() noexcept = default;
+
+  /** @brief Holds readers of the destination until endReplacement(). An error stops the rename. */
+  virtual Result<> beginReplacement(const std::filesystem::path& path, const FileIdentity& target) = 0;
+
+  /** @brief Releases all holds. The flag describes the rename, even if a later callback failed. */
+  virtual void endReplacement(bool renamed) noexcept = 0;
+};
+
 /**
  * @class AtomicFile
  * @brief Provides transactional replacement of one output file.
@@ -57,17 +78,46 @@ public:
   [[nodiscard]] std::filesystem::path tempFilePath() const;
 
   /**
+   * @brief Installs the application's observer without extending its lifetime between commits.
+   *
+   * Registration does not wait for a commit in progress, so a commit callback can create the Application.
+   * The observer takes part from the next commit on.
+   */
+  static void SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer);
+
+  /**
+   * @brief Receives the destination, its previous identity and the verified final identity.
+   *
+   * The previous identity is null for a new file and when no observer is registered.
+   */
+  using CommitCallbackType = std::function<Result<>(const std::filesystem::path&, const FileIdentity*, const FileIdentity&)>;
+
+  /**
    * @brief Atomically replaces the destination with the temporary file.
    *
    * On Windows, this operation retries transient flush and rename errors and requests write-through.
    * @return Success or a filesystem error. The temporary file may be missing (-15781)
    * or inaccessible (-15785). Error -15782 reports a failed replacement.
+   * A flush or identity error can stop the save before the rename. If a manager
+   * cannot release the destination, the save fails with -93811.
    * @post Failures before a rename and definite refusals leave the destination unchanged. A rename error on a network
    * filesystem may leave the final state uncertain. The diagnostic states preservation only when known.
    * Check the destination before retrying an uncertain failure. Any remaining temporary
-   * file is available until removal or destruction.
+   * file is available until removal or destruction, except that a refused hold discards the temporary output.
+   * Only replacements of existing files notify the observer.
    */
   [[nodiscard]] Result<> commit();
+
+  /**
+   * @brief Runs the callback after a verified rename and before releasing readers.
+   *
+   * After the rename, the installed file must match the staged file in size and modification time,
+   * and in volume and file ID where both are stable. The creation time is not compared because a rename can change it.
+   * @pre The callback and observer must not commit another file.
+   * @return A verification failure skips the callback and adds a warning (-93812 if the installed file cannot be read,
+   * -93813 if it does not match). A callback error is returned to the caller. Neither outcome rolls back a successful rename.
+   */
+  [[nodiscard]] Result<> commit(const CommitCallbackType& callback);
 
   /**
    * @brief Makes a best-effort purge of the temporary file without throwing.

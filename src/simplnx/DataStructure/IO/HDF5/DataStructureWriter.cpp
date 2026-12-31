@@ -1,4 +1,6 @@
 #include "DataStructureWriter.hpp"
+
+#include "simplnx/Common/StaleFileError.hpp"
 #include <utility>
 
 #include "simplnx/Core/Application.hpp"
@@ -238,30 +240,32 @@ Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::
 
   if(hasDataBeenWritten(dataObject))
   {
-    // Reuse the existing object through an HDF5 hard link.
-    return writeDataObjectLink(dataObject, parentGroup);
+    // Preserve the first written path if the hard link fails.
+    return ConvertStaleFileError([&] { return writeDataObjectLink(dataObject, parentGroup); });
   }
 
-  // Recovery writers let registered managers replace disk-backed arrays with
-  // placeholder datasets and backing metadata. This preserves recovery links
-  // without copying data. An empty override uses the normal type factory.
-  auto result = Application::GetOrCreateInstance()->getIOCollection().onRecoveryWrite(*this, dataObject, parentGroup);
-  if(!result.has_value())
-  {
-    auto factory = m_IOManager->getFactoryAs<IDataIO>(dataObject->getTypeName());
-    if(factory == nullptr)
+  auto result = ConvertStaleFileError([&]() -> Result<> {
+    // Recovery writers let registered managers replace disk-backed arrays with
+    // placeholder datasets and backing metadata. This preserves recovery links
+    // without copying data. An empty override uses the normal type factory.
+    auto overrideResult = Application::GetOrCreateInstance()->getIOCollection().onRecoveryWrite(*this, dataObject, parentGroup);
+    if(!overrideResult.has_value())
     {
-      return MakeErrorResult(-5, fmt::format("Could not find IO factory for datatype: {}", dataObject->getTypeName()));
+      auto factory = m_IOManager->getFactoryAs<IDataIO>(dataObject->getTypeName());
+      if(factory == nullptr)
+      {
+        return MakeErrorResult(-5, fmt::format("Could not find IO factory for datatype: {}", dataObject->getTypeName()));
+      }
+      overrideResult = factory->writeDataObject(*this, dataObject, parentGroup);
     }
-    result = factory->writeDataObject(*this, dataObject, parentGroup);
-  }
 
-  // A geometry attribute, child write or dataset close can fail after the common attributes succeeded.
-  if(result->invalid())
+    return std::move(overrideResult.value());
+  });
+  if(result.invalid())
   {
     m_IdMap.erase(dataObject->getId());
   }
-  return std::move(result.value());
+  return result;
 }
 
 Result<> DataStructureWriter::writeObjectAttributes(const DataObject& dataObject, H5ObjectIO& objectWriter, bool importable)
@@ -391,6 +395,11 @@ std::string DataStructureWriter::getPathForObjectSibling(DataObject::IdType obje
   }
   objectPath += siblingName;
   return objectPath;
+}
+
+const WrittenObjectPathsType& DataStructureWriter::getWrittenObjectPaths() const noexcept
+{
+  return m_IdMap;
 }
 
 void DataStructureWriter::clearIdMap()
