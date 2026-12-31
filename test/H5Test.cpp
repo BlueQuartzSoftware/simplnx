@@ -2549,7 +2549,7 @@ TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has it
 
   auto preview = dream3d::LoadDataStructureArraysMetadata(filePath, {listPath});
   SIMPLNX_RESULT_REQUIRE_VALID(preview);
-  CHECK(preview.value().getDataRefAs<NeighborList<int32>>(listPath).getTupleShape() == listShape);
+  CHECK(preview.value().getDataRefAs<NeighborList<int32>>(listPath).getTupleShape().compareShape(TupleShapeType(listShape)) == ShapeComparison::Equal);
 
   const bool selective = GENERATE(false, true);
   CAPTURE(selective);
@@ -2558,11 +2558,11 @@ TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has it
   const DataStructure savedDataStructure = std::move(readResult.value());
   const auto* savedListPtr = savedDataStructure.getDataAs<NeighborList<int32>>(listPath);
   REQUIRE(savedListPtr != nullptr);
-  CHECK(savedListPtr->getTupleShape() == listShape);
+  CHECK(savedListPtr->getTupleShape().compareShape(TupleShapeType(listShape)) == ShapeComparison::Equal);
   CHECK(savedListPtr->getVectors() == lists);
   const auto* savedCountsPtr = savedDataStructure.getDataAs<DataArray<int32>>(countsPath);
   REQUIRE(savedCountsPtr != nullptr);
-  CHECK(savedCountsPtr->getTupleShape() == countsShape);
+  CHECK(savedCountsPtr->getTupleShape().compareShape(TupleShapeType(countsShape)) == ShapeComparison::Equal);
   REQUIRE(savedCountsPtr->getSize() == counts.size());
   for(usize index = 0; index < counts.size(); ++index)
   {

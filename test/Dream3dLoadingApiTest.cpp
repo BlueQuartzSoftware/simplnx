@@ -1612,6 +1612,8 @@ TEST_CASE("Dream3dLoadingApi: invalid neighbor counts cannot describe packed val
   }
   auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Lists"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
   SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
+  REQUIRE(loaded.errors().size() == 1);
+  CHECK(loaded.errors().front().code == (firstCount == 0 ? -150208 : -150205));
 }
 
 TEST_CASE("Dream3dLoadingApi: selected NeighborList preserves metadata and values", "[simplnx][Dream3dLoadingApi][SelectiveImport]")
@@ -1681,7 +1683,7 @@ TEST_CASE("Dream3dLoadingApi: selected NeighborList preserves metadata and value
   unit_test::CheckArraysInheritTupleDims(executeDestination);
 }
 
-TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[simplnx][Dream3dLoadingApi][NeighborList]")
+TEST_CASE("Dream3dLoadingApi: a NeighborList keeps its tuple axes", "[simplnx][Dream3dLoadingApi][NeighborList]")
 {
   const auto app = Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -1690,7 +1692,12 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
   DataStructure source;
   auto* rowsPtr = NeighborList<int32>::Create(source, "Rows", dims);
   REQUIRE(rowsPtr != nullptr);
-  rowsPtr->setList(5, std::vector<int32>{8, 13});
+  const bool populated = GENERATE(false, true);
+  CAPTURE(populated);
+  if(populated)
+  {
+    rowsPtr->setList(5, std::vector<int32>{8, 13});
+  }
   const DataPath path({"Rows"});
   const ScopedTempFile file(WriteTestFile(source, "NeighborListAxes.dream3d"));
 
@@ -1707,8 +1714,8 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
     auto preview = dream3d::LoadDataStructureArraysMetadata(file.path, {path});
     SIMPLNX_RESULT_REQUIRE_VALID(preview);
     const auto& rows = preview.value().getDataRefAs<NeighborList<int32>>(path);
-    CHECK(rows.getTupleShape() == dims);
-    CHECK(rows.getNumberOfTuples() == 6);
+    CHECK(rows.getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
+    CHECK(RequireTupleCount(rows.getNumberOfTuples()) == 6);
     CHECK(dynamic_cast<const EmptyListStore<int32>*>(rows.getIListStore()) != nullptr);
   }
 
@@ -1719,23 +1726,39 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
     auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {path}) : dream3d::ImportDataStructureFromFile(file.path, false);
     SIMPLNX_RESULT_REQUIRE_VALID(loaded);
     const auto& rows = loaded.value().getDataRefAs<NeighborList<int32>>(path);
-    CHECK(rows.getTupleShape() == dims);
-    REQUIRE(rows.getNumberOfTuples() == 6);
+    CHECK(rows.getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
+    REQUIRE(RequireTupleCount(rows.getNumberOfTuples()) == 6);
     for(int32 row = 0; row < 5; ++row)
     {
       CHECK(rows.getList(row).empty());
     }
-    CHECK(rows.getList(5) == std::vector<int32>{8, 13});
+    if(populated)
+    {
+      CHECK(rows.getList(5) == std::vector<int32>{8, 13});
+    }
+    else
+    {
+      CHECK(rows.getList(5).empty());
+    }
   }
 }
 
-TEST_CASE("Dream3dLoadingApi: empty packed NeighborList values have a distinct error", "[simplnx][Dream3dLoadingApi][NeighborList]")
+TEST_CASE("Dream3dLoadingApi: empty packed NeighborList values with a nonzero count have a distinct error", "[simplnx][Dream3dLoadingApi][NeighborList]")
 {
   const auto app = Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
   DataStructure source;
   REQUIRE(NeighborList<int32>::Create(source, "Rows", ShapeType{2, 3}) != nullptr);
   const ScopedTempFile file(WriteTestFile(source, "EmptyNeighborListValues.dream3d"));
+  {
+    const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(file.path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.isValid());
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Rows_NumNeighbors", H5P_DEFAULT)};
+    REQUIRE(datasetId.isValid());
+    const std::array<int32, 6> counts = {0, 0, 0, 0, 0, 1};
+    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts.data()) >= 0);
+  }
   const bool selective = GENERATE(false, true);
   CAPTURE(selective);
   auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Rows"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
@@ -1765,6 +1788,11 @@ TEST_CASE("Dream3dLoadingApi: invalid NeighborList axes cannot fall back to flat
       CAPTURE(dims, changeCounts);
       const auto result = changeCounts ? group.openDataset(rowsPtr->getNumNeighborsArrayName()).writeVectorAttribute(io_constants::k_TupleShapeTag, dims) :
                                          dataset.writeVectorAttribute("NeighborListTupleDimensions", dims);
+      SIMPLNX_RESULT_REQUIRE_VALID(result);
+    }
+    SECTION("The counts array has multiple components")
+    {
+      const auto result = group.openDataset(rowsPtr->getNumNeighborsArrayName()).writeVectorAttribute(io_constants::k_ComponentShapeTag, ShapeType{2});
       SIMPLNX_RESULT_REQUIRE_VALID(result);
     }
     SECTION("The dimensions have the wrong type")
