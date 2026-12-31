@@ -81,15 +81,19 @@ public:
     }
 
     const usize rows = RequireTupleCount(listShape.value().getNumberOfTuples());
-    auto componentShape = i_data_store_io::ReadComponentShape(countsReader);
-    if(componentShape.invalid())
+    // Recovery files can omit the component shape of the counts array.
+    if(countsReader.hasAttribute(io_constants::k_ComponentShapeTag))
     {
-      return ConvertInvalidResult<StorePtrType>(std::move(componentShape));
-    }
-    if(!std::ranges::all_of(componentShape.value(), [](usize extent) { return extent == 1; }))
-    {
-      return MakeErrorResult<StorePtrType>(k_InvalidCountsComponents,
-                                           fmt::format("Store exactly one component per row in counts array '{}' for NeighborList '{}'.", countsReader.getObjectPath(), dataReader.getObjectPath()));
+      auto componentShape = i_data_store_io::ReadComponentShape(countsReader);
+      if(componentShape.invalid())
+      {
+        return ConvertInvalidResult<StorePtrType>(std::move(componentShape));
+      }
+      if(!std::ranges::all_of(componentShape.value(), [](usize extent) { return extent == 1; }))
+      {
+        return MakeErrorResult<StorePtrType>(k_InvalidCountsComponents,
+                                             fmt::format("Store exactly one component per row in counts array '{}' for NeighborList '{}'.", countsReader.getObjectPath(), dataReader.getObjectPath()));
+      }
     }
     if(hasListShape)
     {

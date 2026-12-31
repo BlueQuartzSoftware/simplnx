@@ -1719,6 +1719,17 @@ TEST_CASE("Dream3dLoadingApi: a NeighborList keeps its tuple axes", "[simplnx][D
     CHECK(dynamic_cast<const EmptyListStore<int32>*>(rows.getIListStore()) != nullptr);
   }
 
+  SECTION("Metadata loads when the counts omit their component shape")
+  {
+    {
+      auto writer = hdf5::H5FileIO::AppendFile(file.path);
+      writer.openGroup(constants::k_DataStructureTag).openDataset(rowsPtr->getNumNeighborsArrayName()).deleteAttribute(io_constants::k_ComponentShapeTag);
+    }
+    auto preview = dream3d::LoadDataStructureArraysMetadata(file.path, {path});
+    SIMPLNX_RESULT_REQUIRE_VALID(preview);
+    CHECK(preview.value().getDataRefAs<NeighborList<int32>>(path).getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
+  }
+
   SECTION("Full and selected imports preserve every row")
   {
     const bool selective = GENERATE(false, true);
