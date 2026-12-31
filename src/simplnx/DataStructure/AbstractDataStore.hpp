@@ -5,6 +5,9 @@
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
+#include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
+#include "simplnx/Utilities/ChunkAlignedTransfer.hpp"
+#include "simplnx/Utilities/WorkingMemoryPlan.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -1084,14 +1087,18 @@ public:
   /**
    * @brief Copies complete tuples from another data store.
    *
-   * The stores must have the same component count. Bounded bulk pages preserve
-   * resolver-selected destination backends. They avoid full source
-   * materialization and per-value virtual or cache access.
+   * The stores must have the same component count. A copy larger than 1 MiB into a chunked
+   * out-of-core destination can transfer whole tuples in pieces aligned to the current chunk grid.
+   * The scratch buffer fits the working-memory grant and the 32 MiB target. If the transfer or
+   * grant cannot hold one aligned unit, or a tuple exceeds the target, the copy uses the same
+   * fixed 1 MiB element loop as other transfers. Completed writes remain on failure.
+   * Overlapping ranges of one store are not supported: each piece is read and then written, so a
+   * destination range that starts inside the source range would read tuples the copy already replaced.
    * @param destTupleOffset First destination tuple to replace.
    * @param source Source store; it may use a different backing implementation.
    * @param srcTupleOffset First source tuple to read.
    * @param totalSrcTuples Number of complete tuples to transfer.
-   * @return First bounds, component-count, source-read, or destination-write error.
+   * @return Warnings from completed steps and the first range, component, preparation, read or write error.
    */
   Result<> copyFrom(usize destTupleOffset, const AbstractDataStore& source, usize srcTupleOffset, usize totalSrcTuples)
   {
@@ -1102,8 +1109,8 @@ public:
                                                  destTupleOffset, getNumberOfTuples()));
     }
 
-    usize sourceNumComponents = source.getNumberOfComponents();
-    usize numComponents = getNumberOfComponents();
+    const usize sourceNumComponents = source.getNumberOfComponents();
+    const usize numComponents = getNumberOfComponents();
 
     if(sourceNumComponents != numComponents)
     {
@@ -1112,43 +1119,82 @@ public:
                                                  sourceNumComponents, numComponents));
     }
 
-    if((totalSrcTuples * sourceNumComponents + destTupleOffset * numComponents) > getSize())
+    if(totalSrcTuples > getNumberOfTuples() - destTupleOffset)
     {
-      return MakeErrorResult(-14602,
-                             fmt::format("The total size of tuples to be copied ({}) plus the offset in the destination data store ({}) exceeds the available size of the destination data store ({}).",
-                                         totalSrcTuples * sourceNumComponents, destTupleOffset * numComponents, getSize()));
+      return MakeErrorResult(-14602, fmt::format("Cannot copy {} tuples at destination offset {} into a store with {} tuples. Reduce the count or the destination offset.", totalSrcTuples,
+                                                 destTupleOffset, getNumberOfTuples()));
     }
 
-    if((totalSrcTuples * sourceNumComponents + srcTupleOffset * sourceNumComponents) > source.getSize())
+    if(srcTupleOffset > source.getNumberOfTuples() || totalSrcTuples > source.getNumberOfTuples() - srcTupleOffset)
     {
-      return MakeErrorResult(-14603, fmt::format("The total size of tuples to be copied ({}) plus the offset in the source data store ({}) exceeds the available size of the source data store ({}).",
-                                                 totalSrcTuples * sourceNumComponents, srcTupleOffset * sourceNumComponents, source.getSize()));
+      return MakeErrorResult(-14603, fmt::format("Cannot read {} tuples at source offset {} from a store with {} tuples. Reduce the count or the source offset.", totalSrcTuples, srcTupleOffset,
+                                                 source.getNumberOfTuples()));
+    }
+    if(totalSrcTuples == 0 || numComponents == 0)
+    {
+      return {};
     }
 
-    constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
+    constexpr usize k_PageElements = usize{1024} * 1024 / sizeof(T);
     const usize totalElements = totalSrcTuples * numComponents;
-    const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(T)));
-    auto buffer = std::make_unique<T[]>(bufferElements);
-
-    const usize sourceStart = srcTupleOffset * sourceNumComponents;
-    const usize destinationStart = destTupleOffset * numComponents;
-    for(usize copiedElements = 0; copiedElements < totalElements; copiedElements += bufferElements)
+    usize bufferElements = std::min(totalElements, k_PageElements);
+    usize alignedCapacity = 0;
+    Result<> result;
+    WorkingMemoryPlan plan;
+    if(totalElements > k_PageElements && getStoreType() == IDataStore::StoreType::OutOfCore)
     {
-      const usize count = std::min(bufferElements, totalElements - copiedElements);
-      nonstd::span<T> readBuffer(buffer.get(), count);
-      Result<> readResult = source.copyIntoBuffer(sourceStart + copiedElements, readBuffer);
-      if(readResult.invalid())
+      result = PrepareStoreForWrite(*this);
+      if(result.invalid())
       {
-        return readResult;
+        return result;
       }
-
-      Result<> writeResult = copyFromBuffer(destinationStart + copiedElements, nonstd::span<const T>(buffer.get(), count));
-      if(writeResult.invalid())
+      if(const auto grid = getChunkShape(); grid.has_value())
       {
-        return writeResult;
+        const usize unitTuples = ComputeNominalChunkAlignedUnitTuples(getTupleShape(), *grid);
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+        const usize target = GetAlignedCopyTargetBytesForTesting();
+#else
+        constexpr usize target = k_AlignedCopyTargetBytes;
+#endif
+        const usize tupleBytes = numComponents * sizeof(T);
+        const usize requestedTuples = std::min(totalSrcTuples, target / tupleBytes);
+        if(unitTuples != 0 && requestedTuples >= unitTuples)
+        {
+          plan = PlanWorkingMemory({.stores = {this}, .preferred_bytes = requestedTuples * tupleBytes, .minimum_bytes = unitTuples * tupleBytes});
+          if(plan.mode == WorkingMemoryMode::Reserved)
+          {
+            alignedCapacity = plan.reservation.sizeBytes() / tupleBytes;
+            bufferElements = alignedCapacity * numComponents;
+            plan.reservation.shrinkTo(alignedCapacity * tupleBytes);
+          }
+        }
       }
     }
-    return {};
+
+    // T can be bool, so use an array instead of vector<bool>; each successful read overwrites the write range.
+    auto buffer = std::make_unique_for_overwrite<T[]>(bufferElements);
+    for(usize copied = 0; copied < totalElements;)
+    {
+      usize count = std::min(bufferElements, totalElements - copied);
+      if(alignedCapacity != 0)
+      {
+        // A previous write can change the destination grid.
+        const usize tuples = copied / numComponents;
+        count = ComputeNextChunkAlignedPiece(getTupleShape(), getChunkShape().value_or(ShapeType{}), destTupleOffset + tuples, totalSrcTuples - tuples, alignedCapacity) * numComponents;
+      }
+      result = MergeResults(std::move(result), source.copyIntoBuffer(srcTupleOffset * numComponents + copied, nonstd::span<T>(buffer.get(), count)));
+      if(result.invalid())
+      {
+        return result;
+      }
+      result = MergeResults(std::move(result), copyFromBuffer(destTupleOffset * numComponents + copied, nonstd::span<const T>(buffer.get(), count)));
+      if(result.invalid())
+      {
+        return result;
+      }
+      copied += count;
+    }
+    return result;
   }
 
   /**
