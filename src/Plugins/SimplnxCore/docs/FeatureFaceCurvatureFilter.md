@@ -37,7 +37,7 @@ Principal curvatures and mean curvature are reported in **1/length** (the recipr
 - **Triangle Geometry** -- a surface mesh, typically produced by a surface-meshing filter such as [Create Surface Mesh (Surface Nets)](SurfaceNetsFilter.md) or [Create Surface Mesh (QuickMesh)](QuickSurfaceMeshFilter.md).
 - **Face Labels** -- the per-triangle pair of **Feature** Ids, produced alongside the mesh by the surface-meshing filter above.
 - **Feature Face Ids** -- computed by [Compute Triangle Face Ids](SharedFeatureFaceFilter.md).
-- **Face Normals** -- computed by [Compute Triangle Normals](TriangleNormalFilter.md).
+- **Face Normals** -- computed by [Compute Triangle Normals](TriangleNormalFilter.md). Always required, because they define the tangent plane of each triangle even when **Use Face Normals for Curve Fitting** is off.
 - **Face Centroids** -- computed by [Compute Triangle Centroids](TriangleCentroidFilter.md).
 
 ### Valid Parameter Values

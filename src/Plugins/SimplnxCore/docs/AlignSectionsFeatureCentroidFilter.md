@@ -24,7 +24,7 @@ Unlike the misorientation-based and mutual-information-based alignment methods, 
 
 If *Use Reference Slice* is enabled, each section is shifted to align with a single fixed reference slice rather than its immediate neighbor. This prevents small errors from accumulating across many sections.
 
-When **Use Reference Slice** is enabled, **Reference Slice** must be between 0 and Z-1, where Z is the geometry's Z dimension. Preflight rejects larger values with error `-68073`.
+When **Use Reference Slice** is enabled, **Reference Slice** must be between 0 and Z-1, where Z is the geometry's Z dimension. Preflight rejects larger values with error `-68073`. The value counts from the top of the geometry: 0 is the section with the highest Z index, and the value *R* selects the section with Z index Z-1-*R*. The filter ignores **Reference Slice** when **Use Reference Slice** is disabled.
 
 The highest-Z section is also shifted when the reference slice is not 0. This corrects DREAM3D 6.5.171 behavior, which left that section unchanged.
 

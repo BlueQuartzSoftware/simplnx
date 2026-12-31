@@ -531,6 +531,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EbsdFilter: SIMPL Backwards Compatibility"
   CHECK(h5EbsdValue.end_slice == 10);
   CHECK(h5EbsdValue.use_recommended_transform == true);
   CHECK(h5EbsdValue.selected_array_names == std::vector<std::string>{"Confidence Index", "Image Quality"});
+  // The 6_4 fixture has no AngleRepresentation, for which the legacy default is radians. Both fixtures have RefFrameZDir 1.
+  CHECK(h5EbsdValue.euler_representation == (version == "6_4" ? ebsdlib::AngleRepresentation::Radians : ebsdlib::AngleRepresentation::Degrees));
 }
 
 TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Single sample rotation origin", "[OrientationAnalysis][ReadH5Ebsd]")

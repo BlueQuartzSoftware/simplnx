@@ -2307,3 +2307,67 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested stack overflows ev
   REQUIRE(preflight.output_actions.errors().size() == 1);
   CHECK(preflight.output_actions.errors().front().code == -86235);
 }
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: NRRD files give one slice each", "[NXImageProcessing][ReadImageStackFilter]")
+{
+  unit_test::LoadPlugins();
+  const usize depth = GENERATE(usize{1}, usize{2});
+  const bool cropZ = GENERATE(false, true);
+  CAPTURE(depth, cropZ);
+
+  // Voxel i of slice z in file f = 50 f + 10 z + i.
+  constexpr usize k_NumFiles = 3;
+  constexpr usize k_SliceSize = 6;
+  const fs::path inputDir = MultiPageStackOutputDir();
+  for(usize f = 0; f < k_NumFiles; f++)
+  {
+    std::ofstream file(inputDir / fmt::format("volume_{}.nrrd", f), std::ios::binary);
+    REQUIRE(file.is_open());
+    file << "NRRD0004\ntype: uint8\ndimension: 3\nsizes: 3 2 " << depth << "\nkinds: domain domain domain\nencoding: raw\n\n";
+    for(usize i = 0; i < k_SliceSize * depth; i++)
+    {
+      file.put(static_cast<char>(50 * f + 10 * (i / k_SliceSize) + i % k_SliceSize));
+    }
+  }
+
+  GeneratedFileListParameter::ValueType fileList;
+  fileList.input_path = inputDir.string();
+  fileList.file_prefix = "volume_";
+  fileList.file_extension = ".nrrd";
+  fileList.start_index = 0;
+  fileList.end_index = k_NumFiles - 1;
+  fileList.increment_index = 1;
+  fileList.padding_digits = 1;
+  fileList.ordering = GeneratedFileListParameter::OrderingType::LowToHigh;
+
+  CropGeometryParameter::ValueType crop;
+  if(cropZ)
+  {
+    crop.type = CropGeometryParameter::CropValues::TypeEnum::VoxelSubvolume;
+    crop.crop_x = false;
+    crop.crop_y = false;
+    crop.z_bound_voxels = {1, 2};
+  }
+  const DataPath geomPath({"NRRD Stack"});
+  const ReadImageStackFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ReadImageStackFilter::k_InputFileListInfo_Key, std::make_any<GeneratedFileListParameter::ValueType>(fileList));
+  args.insertOrAssign(ReadImageStackFilter::k_ImageGeometryPath_Key, std::make_any<DataPath>(geomPath));
+  args.insertOrAssign(ReadImageStackFilter::k_CroppingOptions_Key, std::make_any<CropGeometryParameter::ValueType>(crop));
+  DataStructure dataStructure;
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const usize firstFile = cropZ ? 1 : 0;
+  VerifyGeometryDimensions(dataStructure, geomPath, 3, 2, k_NumFiles - firstFile);
+  const auto& voxels = dataStructure.getDataRefAs<UInt8ArrayType>(geomPath.createChildPath(constants::k_CellDataWithSpaces).createChildPath(k_ImageDataName));
+  REQUIRE(voxels.getSize() == k_SliceSize * (k_NumFiles - firstFile));
+  for(usize i = 0; i < voxels.getSize(); i++)
+  {
+    CAPTURE(i);
+    CHECK(voxels[i] == 50 * (firstFile + i / k_SliceSize) + i % k_SliceSize);
+  }
+  // Each file that has more than one slice reports the slices that it drops.
+  const auto dropped = std::ranges::count_if(result.result.warnings(), [](const Warning& warning) { return warning.code == -2005; });
+  CHECK(dropped == (depth > 1 ? static_cast<std::ptrdiff_t>(k_NumFiles - firstFile) : 0));
+}

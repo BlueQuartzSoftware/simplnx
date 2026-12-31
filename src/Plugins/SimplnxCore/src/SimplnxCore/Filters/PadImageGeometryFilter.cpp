@@ -11,7 +11,6 @@
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Filter/Actions/DeleteDataAction.hpp"
 #include "simplnx/Filter/Actions/RenameDataAction.hpp"
-#include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
@@ -122,7 +121,6 @@ Parameters PadImageGeometryFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Image Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedImageGeometryPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
-  params.insert(std::make_unique<AttributeMatrixSelectionParameter>(k_AttributeMatrixPath_Key, "Cell Data", "The Attribute Matrix that holds the cell data for the geometry", DataPath{}));
 
   params.insertSeparator(Parameters::Separator{"Output Image Geometry"});
   params.insert(
@@ -141,7 +139,8 @@ Parameters PadImageGeometryFilter::parameters() const
 //------------------------------------------------------------------------------
 IFilter::VersionType PadImageGeometryFilter::parametersVersion() const
 {
-  return 1;
+  // Version 2: Removed Cell Data. The filter always pads the geometry's own cell Attribute Matrix.
+  return 2;
 }
 
 //------------------------------------------------------------------------------
@@ -161,7 +160,6 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
   auto pYMinMaxValue = filterArgs.value<VectorInt32ParameterType::ValueType>(k_YMinMax_Key);
   auto pZMinMaxValue = filterArgs.value<VectorInt32ParameterType::ValueType>(k_ZMinMax_Key);
   auto pUpdateOriginValue = filterArgs.value<bool>(k_UpdateOrigin_Key);
-  auto pAttributeMatrixPathValue = filterArgs.value<DataPath>(k_AttributeMatrixPath_Key);
   auto pPerformInPlace = filterArgs.value<bool>(k_PerformInPlace_Key);
   auto pPadXDim = filterArgs.value<BoolParameter::ValueType>(k_PadXDim_Key);
   auto pPadYDim = filterArgs.value<BoolParameter::ValueType>(k_PadYDim_Key);
@@ -380,7 +378,6 @@ Result<> PadImageGeometryFilter::executeImpl(DataStructure& dataStructure, const
   inputValues.z_min_max = filterArgs.value<VectorInt32ParameterType::ValueType>(k_ZMinMax_Key);
   inputValues.default_fill_value = filterArgs.value<int32>(k_DefaultFillValue_Key);
   inputValues.update_origin = filterArgs.value<bool>(k_UpdateOrigin_Key);
-  inputValues.attribute_matrix_path = filterArgs.value<DataPath>(k_AttributeMatrixPath_Key);
   inputValues.remove_original_geometry = filterArgs.value<bool>(k_PerformInPlace_Key);
   inputValues.pad_in_x = filterArgs.value<BoolParameter::ValueType>(k_PadXDim_Key);
   inputValues.pad_in_y = filterArgs.value<BoolParameter::ValueType>(k_PadYDim_Key);
@@ -411,7 +408,6 @@ Result<Arguments> PadImageGeometryFilter::FromSIMPLJson(const nlohmann::json& js
 
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DataArraySelectionToGeometrySelectionFilterParameterConverter>(args, json, simpl::k_AttributeMatrixPathKey,
                                                                                                                                         k_SelectedImageGeometryPath_Key));
-  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::AttributeMatrixSelectionFilterParameterConverter>(args, json, simpl::k_AttributeMatrixPathKey, k_AttributeMatrixPath_Key));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::IntFilterParameterConverter<int32>>(args, json, simpl::k_DefaultFillValueKey, k_DefaultFillValue_Key));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::BooleanFilterParameterConverter>(args, json, simpl::k_UpdateOriginKey, k_UpdateOrigin_Key));
   results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::IntVec2FilterParameterConverterType>(args, json, simpl::k_XMinMaxKey, k_XMinMax_Key));

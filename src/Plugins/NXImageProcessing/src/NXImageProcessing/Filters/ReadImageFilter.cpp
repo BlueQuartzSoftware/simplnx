@@ -61,10 +61,24 @@ ImageGeometryCropOptions CreateCropOptions(const DataPath& inputGeometryPath, co
   return options;
 }
 
+/**
+ * @brief Returns the cropping options, with Z cropping off when the saved options hide the Z controls.
+ *
+ * Pipelines saved before the Z controls were shown have is_2d set. The user never saw the Z bounds they hold.
+ * @param filterArgs Arguments of the Read Image filter.
+ * @return Cropping options to apply.
+ */
+CropGeometryParameter::ValueType GetCroppingOptions(const Arguments& filterArgs)
+{
+  auto croppingOptions = filterArgs.value<CropGeometryParameter::ValueType>(ReadImageFilter::k_CroppingOptions_Key);
+  croppingOptions.crop_z = croppingOptions.crop_z && !croppingOptions.is_2d;
+  return croppingOptions;
+}
+
 // The NRRD header and geometry overrides determine the grid coordinates. Length Unit labels the full and cropped volumes.
 IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const DataPath& imageGeomPath, const std::string& cellAttrMatName, const std::string& imageDataArrayName,
                                        IGeometry::LengthUnit lengthUnit, const CropGeometryParameter::ValueType& croppingOptions, const image_io::GeometryOverrides& overrides,
-                                       OriginSpacingProcessing processing, bool centerOrigin)
+                                       OriginSpacingProcessing processing, bool centerOrigin, bool readSinglePageOnly)
 {
   Result<OutputActions> resultOutputActions;
   std::vector<IFilter::PreflightValue> preflightUpdatedValues;
@@ -81,7 +95,7 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
   }
   const nrrd::NrrdMetadata md = std::move(metadataResult).value();
 
-  std::vector<usize> dims = {md.dimensions[0], md.dimensions[1], md.dimensions[2]};
+  std::vector<usize> dims = {md.dimensions[0], md.dimensions[1], readSinglePageOnly ? usize{1} : md.dimensions[2]};
   FloatVec3Type origin{md.origin[0], md.origin[1], md.origin[2]};
   FloatVec3Type spacing{md.spacing[0], md.spacing[1], md.spacing[2]};
   if(auto result = image_io::ResolveCropGeometry(inputFilePath, overrides, processing, centerOrigin, dims, origin, spacing); result.invalid())
@@ -91,7 +105,9 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
 
   preflightUpdatedValues.push_back({"Full Input Geometry", nx::core::geometry_helpers::description::GenerateGeometryInfo(dims, spacing, origin, lengthUnit)});
 
-  if(croppingOptions.type != CropGeometryParameter::CropValues::TypeEnum::NoCropping)
+  const bool cropZ = croppingOptions.crop_z && dims[2] > 1;
+  const bool cropAnyDim = croppingOptions.crop_x || croppingOptions.crop_y || cropZ;
+  if(croppingOptions.type != CropGeometryParameter::CropValues::TypeEnum::NoCropping && cropAnyDim)
   {
     DataStructure tmpDs;
     OutputActions tmpActions;
@@ -107,7 +123,7 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
     }
 
     const DataPath croppedGeomPath({imageGeomPath.getTargetName() + "_cropped"});
-    const ImageGeometryCropOptions cropOptions = CreateCropOptions(imageGeomPath, croppedGeomPath, croppingOptions, croppingOptions.crop_z, false);
+    const ImageGeometryCropOptions cropOptions = CreateCropOptions(imageGeomPath, croppedGeomPath, croppingOptions, cropZ, false);
     ImageGeometryCropBounds cropBounds;
     IFilter::PreflightResult cropImageResult = PreflightImageGeometryCrop(tmpDs, cropOptions, cropBounds);
     if(cropImageResult.output_actions.invalid())
@@ -237,11 +253,10 @@ Parameters ReadImageFilter::parameters() const
   params.linkParameters(k_ChangeSpacing_Key, k_OriginSpacingProcessing_Key, true);
 
   params.insertSeparator(Parameters::Separator{"Cropping Options"});
-  auto croppingOptions = CropGeometryParameter::ValueType{};
-  croppingOptions.is_2d = true;
   params.insert(std::make_unique<CropGeometryParameter>(
       k_CroppingOptions_Key, "Cropping Options",
-      "The cropping options used to crop images.  These include picking the cropping type, the cropping dimensions, and the cropping ranges for each chosen dimension.", croppingOptions));
+      "The cropping options used to crop images.  These include picking the cropping type, the cropping dimensions, and the cropping ranges for each chosen dimension.",
+      CropGeometryParameter::ValueType{}));
 
   params.insertSeparator(Parameters::Separator{"Output Data Object(s)"});
   params.insert(std::make_unique<DataGroupCreationParameter>(k_ImageGeometryPath_Key, "Created Image Geometry", "The path to the created Image Geometry", DataPath({"ImageDataContainer"})));
@@ -286,11 +301,11 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
   auto changeDataType = filterArgs.value<bool>(k_ChangeDataType_Key);
   auto imageDataTypeChoice = filterArgs.value<ChoicesParameter::ValueType>(k_ImageDataType_Key);
   const auto lengthUnit = IGeometry::GetLengthUnitFromChoiceIndex(filterArgs.value<ChoicesParameter::ValueType>(k_LengthUnit_Key));
-  auto croppingOptions = filterArgs.value<CropGeometryParameter::ValueType>(k_CroppingOptions_Key);
+  auto croppingOptions = GetCroppingOptions(filterArgs);
 
   if(DetermineReadImageBackend(fileName) == ReadImageBackend::Nrrd)
   {
-    return NrrdPreflight(fileName, imageGeomPath, cellDataName, imageDataArrayName, lengthUnit, croppingOptions, overrides, originSpacingProcessing, shouldCenterOrigin);
+    return NrrdPreflight(fileName, imageGeomPath, cellDataName, imageDataArrayName, lengthUnit, croppingOptions, overrides, originSpacingProcessing, shouldCenterOrigin, m_ReadSinglePageOnly);
   }
 
   nx::core::Result<OutputActions> resultOutputActions;
@@ -447,7 +462,7 @@ Result<> ReadImageFilter::executeImpl(DataStructure& dataStructure, const Argume
   inputValues.origin_spacing_processing = static_cast<OriginSpacingProcessing>(filterArgs.value<ChoicesParameter::ValueType>(k_OriginSpacingProcessing_Key));
   inputValues.change_data_type = filterArgs.value<bool>(k_ChangeDataType_Key);
   inputValues.image_data_type = ChoiceToImageDataType(filterArgs.value<ChoicesParameter::ValueType>(k_ImageDataType_Key));
-  inputValues.cropping_options = filterArgs.value<CropGeometryParameter::ValueType>(k_CroppingOptions_Key);
+  inputValues.cropping_options = GetCroppingOptions(filterArgs);
   inputValues.read_single_page_only = m_ReadSinglePageOnly;
 
   return ReadImage(dataStructure, messageHandler, shouldCancel, inputValues)();

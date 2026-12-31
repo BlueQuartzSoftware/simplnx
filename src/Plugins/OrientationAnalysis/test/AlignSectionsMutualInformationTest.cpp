@@ -13,6 +13,8 @@
 
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -308,4 +310,23 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMutualInformationFilter: Geometry c
       CHECK(errorRef.message.find("TupleGeometry") != std::string::npos);
     }
   }
+}
+
+TEST_CASE("OrientationAnalysis::AlignSectionsMutualInformationFilter: Legacy conversion takes the geometry from its own array",
+          "[OrientationAnalysis][AlignSectionsMutualInformationFilter][BackwardsCompatibility]")
+{
+  // Each legacy path names its own Data Container, so a geometry taken from the wrong path is visible.
+  std::ifstream file(fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "AlignSectionsMutualInformationFilter.json");
+  REQUIRE(file.is_open());
+  nlohmann::json json = nlohmann::json::parse(file)["0"];
+  for(const auto& [key, value] : json.items())
+  {
+    if(value.is_object() && value.contains("Data Container Name"))
+    {
+      value["Data Container Name"] = key;
+    }
+  }
+  const auto result = AlignSectionsMutualInformationFilter::FromSIMPLJson(json);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(result.value().value<DataPath>(AlignSectionsMutualInformationFilter::k_SelectedImageGeometryPath_Key) == DataPath({"QuatsArrayPath"}));
 }

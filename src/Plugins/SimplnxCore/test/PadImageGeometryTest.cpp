@@ -36,7 +36,6 @@ namespace
 Arguments Args0()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -56,7 +55,6 @@ Arguments Args0()
 Arguments Args1()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -76,7 +74,6 @@ Arguments Args1()
 Arguments Args2()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -96,7 +93,6 @@ Arguments Args2()
 Arguments Args3()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -116,7 +112,6 @@ Arguments Args3()
 Arguments Args4()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -136,7 +131,6 @@ Arguments Args4()
 Arguments Args5()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -156,7 +150,6 @@ Arguments Args5()
 Arguments Args6()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -176,7 +169,6 @@ Arguments Args6()
 Arguments Args7()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -196,7 +188,6 @@ Arguments Args7()
 Arguments Args8()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -216,7 +207,6 @@ Arguments Args8()
 Arguments Args9()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -236,7 +226,6 @@ Arguments Args9()
 Arguments Args10()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -256,7 +245,6 @@ Arguments Args10()
 Arguments Args11()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -276,7 +264,6 @@ Arguments Args11()
 Arguments Args12()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -296,7 +283,6 @@ Arguments Args12()
 Arguments Args13()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -316,7 +302,6 @@ Arguments Args13()
 Arguments Args14()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(false));
@@ -336,7 +321,6 @@ Arguments Args14()
 Arguments Args15()
 {
   Arguments args;
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(true));
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, std::make_any<bool>(true));
@@ -388,7 +372,6 @@ TEST_CASE("SimplnxCore::PadImageGeometryFilter: SIMPL Backwards Compatibility", 
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "PadImageGeometryFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<PadImageGeometryFilter>::uuid);
   CHECK(args.value<DataPath>(PadImageGeometryFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-  CHECK(args.value<DataPath>(PadImageGeometryFilter::k_AttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
   CHECK(args.value<int32>(PadImageGeometryFilter::k_DefaultFillValue_Key) == 5);
   CHECK(args.value<bool>(PadImageGeometryFilter::k_UpdateOrigin_Key) == true);
 }
@@ -423,7 +406,6 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Child names containing the geometry na
   args.insertOrAssign(PadImageGeometryFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(srcGeomPath));
   args.insertOrAssign(PadImageGeometryFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(destGeomPath));
   args.insertOrAssign(PadImageGeometryFilter::k_PerformInPlace_Key, std::make_any<bool>(false));
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(srcGeomPath.createChildPath("Cell Data")));
   args.insertOrAssign(PadImageGeometryFilter::k_XMinMax_Key, std::make_any<std::vector<int32>>(std::vector<int32>{1, 1}));
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
@@ -483,7 +465,6 @@ Arguments ValidationPaddingArgs()
   PadImageGeometryFilter filter;
   auto args = filter.getDefaultArguments();
   args.insertOrAssign(PadImageGeometryFilter::k_SelectedImageGeometryPath_Key, DataPath({"ValidationImage"}));
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, DataPath({"ValidationImage", "Cells"}));
   args.insertOrAssign(PadImageGeometryFilter::k_PerformInPlace_Key, false);
   args.insertOrAssign(PadImageGeometryFilter::k_CreatedImageGeometryPath_Key, DataPath({"Padded"}));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, true);
@@ -730,7 +711,6 @@ Arguments MakePadArgs(bool padX, bool padY, bool padZ, const std::vector<int32>&
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(srcGeomPath));
   args.insertOrAssign(PadImageGeometryFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Padded Geom"})));
-  args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(srcGeomPath.createChildPath("Cell Data")));
   args.insertOrAssign(PadImageGeometryFilter::k_PerformInPlace_Key, std::make_any<bool>(false));
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, std::make_any<bool>(padX));
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, std::make_any<bool>(padY));

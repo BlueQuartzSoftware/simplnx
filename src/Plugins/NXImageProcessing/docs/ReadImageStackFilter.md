@@ -14,6 +14,9 @@ Supported image types:
 - JPEG / JPG (via stb)
 - BMP (via stb)
 - TIFF / TIF (via libtiff)
+- NRRD (`.nrrd`, `.nhdr`)
+
+Each file gives one slice. For a multi-page TIFF or a 3D NRRD file, the filter reads only the first page or Z slice and reports warning `-2005`.
 
 ### File List and Slice Ordering
 

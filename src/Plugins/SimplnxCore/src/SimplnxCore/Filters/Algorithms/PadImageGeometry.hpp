@@ -28,7 +28,6 @@ struct SIMPLNXCORE_EXPORT PadImageGeometryInputValues
   bool pad_in_z{};
   int32 default_fill_value{};
   bool update_origin{};
-  DataPath attribute_matrix_path;
   bool remove_original_geometry{};
 };
 

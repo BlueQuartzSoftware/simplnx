@@ -17,6 +17,7 @@ using namespace nx::core;
 namespace
 {
 constexpr int32 k_EmptyParameterValue = -123;
+constexpr int32 k_EmptyRemoveValue = -124;
 constexpr int32 k_ConvertReplaceValueTypeError = -125;
 constexpr int32 k_ConvertRemoveValueTypeError = -126;
 }; // namespace
@@ -93,7 +94,8 @@ IFilter::PreflightResult ConditionalSetValueFilter::preflightImpl(const DataStru
   auto replaceValueString = filterArgs.value<std::string>(k_ReplaceValue_Key);
   auto selectedArrayPath = filterArgs.value<DataPath>(k_SelectedArrayPath_Key);
 
-  if(filterArgs.value<bool>(k_UseConditional_Key))
+  const auto useConditional = filterArgs.value<bool>(k_UseConditional_Key);
+  if(useConditional)
   {
     constexpr int32 k_ConditionalTupleCountMismatch = -96000;
     auto tupleResult =
@@ -110,10 +112,6 @@ IFilter::PreflightResult ConditionalSetValueFilter::preflightImpl(const DataStru
   {
     return MakePreflightErrorResult(::k_EmptyParameterValue, fmt::format("{}: Replacement parameter cannot be empty.{}({})", humanName(), __FILE__, __LINE__));
   }
-  if(removeValueString.empty())
-  {
-    return MakePreflightErrorResult(::k_EmptyParameterValue, fmt::format("{}: Remove parameter cannot be empty.{}({})", humanName(), __FILE__, __LINE__));
-  }
 
   // Sanity check all the inputs here
   Result<> result = string_interpretation_utilities::CheckValueConverts(inputDataObject->getDataType(), replaceValueString);
@@ -123,11 +121,20 @@ IFilter::PreflightResult ConditionalSetValueFilter::preflightImpl(const DataStru
                                                                                   __LINE__, replaceValueString, fmt::underlying(inputDataObject->getDataObjectType())));
   }
 
-  result = string_interpretation_utilities::CheckValueConverts(inputDataObject->getDataType(), removeValueString);
-  if(result.invalid())
+  // The mask, not a value, selects the replaced elements when Use Conditional Mask is on.
+  if(!useConditional)
   {
-    return MakePreflightErrorResult(::k_ConvertRemoveValueTypeError, fmt::format("{}({}): Function {}: Error. Cannot convert remove value {} to the type {}.", "ReplaceValueInArrayFunctor", __FILE__,
-                                                                                 __LINE__, removeValueString, fmt::underlying(inputDataObject->getDataObjectType())));
+    if(removeValueString.empty())
+    {
+      return MakePreflightErrorResult(::k_EmptyRemoveValue, fmt::format("{}: Remove parameter cannot be empty.{}({})", humanName(), __FILE__, __LINE__));
+    }
+
+    result = string_interpretation_utilities::CheckValueConverts(inputDataObject->getDataType(), removeValueString);
+    if(result.invalid())
+    {
+      return MakePreflightErrorResult(::k_ConvertRemoveValueTypeError, fmt::format("{}({}): Function {}: Error. Cannot convert remove value {} to the type {}.", "ReplaceValueInArrayFunctor", __FILE__,
+                                                                                   __LINE__, removeValueString, fmt::underlying(inputDataObject->getDataObjectType())));
+    }
   }
 
   nx::core::Result<OutputActions> resultOutputActions;

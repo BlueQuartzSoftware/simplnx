@@ -625,7 +625,9 @@ Result<PartitionGeometry::PSGeomInfo> PartitionGeometryFilter::GenerateNodeBased
   {
     return {ConvertResultTo<PartitionGeometry::PSGeomInfo>(std::move(vertexTupleResult), {})};
   }
-  if(geometry.getVerticesRef().getStoreType() != IDataStore::StoreType::Empty)
+  // Only Basic mode sizes the partition cells from the vertices, so only Basic mode needs vertices that span all three axes.
+  const auto partitioningMode = static_cast<PartitioningMode>(filterArgs.value<ChoicesParameter::ValueType>(k_PartitioningMode_Key));
+  if(partitioningMode == PartitioningMode::Basic && geometry.getVerticesRef().getStoreType() != IDataStore::StoreType::Empty)
   {
     auto dimensionalityResult = DataCheckDimensionality(geometry);
     if(dimensionalityResult.invalid())

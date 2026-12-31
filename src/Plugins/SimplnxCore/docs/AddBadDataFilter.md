@@ -28,6 +28,10 @@ For each enabled noise mode, the user specifies a *volume fraction* between 0 an
 
 This means a volume fraction of 0.2 in boundary-only mode introduces far fewer bad cells than 0.2 in random mode, because only boundary cells are at risk.
 
+### Random Seed
+
+The filter always stores the seed that it used in the **Stored Seed Value Array Name** array. To repeat a run, enable **Use Seed for Random Generation** and enter the stored value.
+
 ### What "Bad" Means in Output
 
 For each bad cell, the filter sets its tuple to **0** in every array in the selected geometry's **Cell Data Attribute Matrix**. This includes Feature Ids, Phases and Quaternions when they belong to that matrix. Be aware that "0" may be a legitimate value for some arrays (e.g., a phase index) and that the convention here is shared with experimental cleanup filters that interpret Feature Id 0 as bad.

@@ -296,3 +296,77 @@ TEST_CASE("SimplnxCore::SharedFeatureFaceFilter: hand-counted labels and reserve
   CHECK(actualCounts == expectedCounts);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::SharedFeatureFaceFilter: Randomized Ids keep their labels and counts", "[SimplnxCore][SharedFeatureFaceFilter]")
+{
+  unit_test::LoadPlugins();
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Boundary k separates Features k and k + 20 and has k triangles, so each boundary has its own labels and count.
+  constexpr int32 k_NumBoundaries = 8;
+  std::vector<int32> labels;
+  for(int32 boundary = 1; boundary <= k_NumBoundaries; boundary++)
+  {
+    for(int32 triangle = 0; triangle < boundary; triangle++)
+    {
+      labels.push_back(boundary);
+      labels.push_back(boundary + 20);
+    }
+  }
+  const usize numTriangles = labels.size() / 2;
+
+  DataStructure dataStructure;
+  const DataPath geometryPath({"Mesh"});
+  const DataPath faceDataPath = geometryPath.createChildPath("FaceData");
+  const DataPath labelsPath = faceDataPath.createChildPath("Labels");
+  auto* geometryPtr = TriangleGeom::Create(dataStructure, "Mesh");
+  REQUIRE(geometryPtr != nullptr);
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {numTriangles}, geometryPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto connectivityStore = data_store_utilities::CreateDataStore<IGeometry::MeshIndexType>(dataStructure, geometryPath.createChildPath("Faces"), {numTriangles}, {3});
+  auto* connectivityPtr = DataArray<IGeometry::MeshIndexType>::Create(dataStructure, "Faces", connectivityStore, geometryPtr->getId());
+  REQUIRE(connectivityPtr != nullptr);
+  geometryPtr->setFaceList(*connectivityPtr);
+  auto inputStore = data_store_utilities::CreateDataStore<int32>(dataStructure, labelsPath, {numTriangles}, {2});
+  auto* inputPtr = Int32ArrayType::Create(dataStructure, "Labels", inputStore, faceDataPtr->getId());
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(inputStore->copyFromBuffer(0, {labels.data(), labels.size()}).valid());
+
+  const SharedFeatureFaceFilter filter;
+  Arguments args;
+  args.insertOrAssign(SharedFeatureFaceFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(geometryPath));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_FaceLabelsArrayPath_Key, std::make_any<DataPath>(labelsPath));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_FeatureFaceIdsArrayName_Key, std::make_any<std::string>("Ids"));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_GrainBoundaryAttributeMatrixName_Key, std::make_any<std::string>("FeatureData"));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_FeatureNumTrianglesArrayName_Key, std::make_any<std::string>("Counts"));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_FeatureFaceLabelsArrayName_Key, std::make_any<std::string>("Pairs"));
+  args.insertOrAssign(SharedFeatureFaceFilter::k_RandomizeFeatures_Key, std::make_any<bool>(true));
+  const auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(faceDataPath.createChildPath("Ids"));
+  const auto& pairs = dataStructure.getDataRefAs<Int32ArrayType>(geometryPath.createChildPath("FeatureData").createChildPath("Pairs"));
+  const auto& counts = dataStructure.getDataRefAs<Int32ArrayType>(geometryPath.createChildPath("FeatureData").createChildPath("Counts"));
+  REQUIRE(counts.getNumberOfTuples() == k_NumBoundaries + 1);
+  CHECK(counts[0] == 0);
+  bool anyIdMoved = false;
+  for(usize triangle = 0; triangle < numTriangles; triangle++)
+  {
+    CAPTURE(triangle);
+    const int32 boundary = labels[2 * triangle];
+    const int32 id = ids[triangle];
+    REQUIRE(id >= 1);
+    REQUIRE(id <= k_NumBoundaries);
+    anyIdMoved = anyIdMoved || id != boundary;
+    const auto row = static_cast<usize>(id);
+    CHECK(pairs[2 * row] == boundary);
+    CHECK(pairs[2 * row + 1] == boundary + 20);
+    CHECK(counts[row] == boundary);
+  }
+  // Without this check, the test would also pass if nothing were shuffled.
+  CHECK(anyIdMoved);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}

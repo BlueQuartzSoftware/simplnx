@@ -17,6 +17,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <string>
 namespace fs = std::filesystem;
 
@@ -484,4 +485,22 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: Face Label range",
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: Legacy conversion takes the geometry from its own array", "[OrientationAnalysis][ComputeGBPDMetricBasedFilter][BackwardsCompatibility]")
+{
+  // Each legacy path names its own Data Container, so a geometry taken from the wrong path is visible.
+  std::ifstream file(fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "ComputeGBPDMetricBasedFilter.json");
+  REQUIRE(file.is_open());
+  nlohmann::json json = nlohmann::json::parse(file)["0"];
+  for(const auto& [key, value] : json.items())
+  {
+    if(value.is_object() && value.contains("Data Container Name"))
+    {
+      value["Data Container Name"] = key;
+    }
+  }
+  const auto result = ComputeGBPDMetricBasedFilter::FromSIMPLJson(json);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(result.value().value<DataPath>(ComputeGBPDMetricBasedFilter::k_TriangleGeometryPath_Key) == DataPath({"SurfaceMeshFaceLabelsArrayPath"}));
 }

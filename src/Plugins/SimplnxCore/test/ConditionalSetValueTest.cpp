@@ -762,3 +762,32 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: SIMPL Backwards Compatibility
   SIMPLNX_RESULT_REQUIRE_VALID(replacementResult);
   CHECK((replacementResult.value() == 3.5));
 }
+
+TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Value To Replace is checked only without a mask", "[SimplnxCore][ConditionalSetValueFilter]")
+{
+  const bool useMask = GENERATE(false, true);
+  const auto [removeValue, expectedCode] = GENERATE(table<std::string, int32>({{"", -124}, {"abc", -126}}));
+  CAPTURE(useMask, removeValue);
+  DataStructure dataStructure;
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {4});
+  REQUIRE(cellsPtr != nullptr);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Values", {4}, {1}, cellsPtr->getId());
+  unit_test::CreateTestDataArray<uint8>(dataStructure, "Mask", {4}, {1}, cellsPtr->getId());
+
+  const ConditionalSetValueFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ConditionalSetValueFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Values"})));
+  args.insertOrAssign(ConditionalSetValueFilter::k_ConditionalArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Mask"})));
+  args.insertOrAssign(ConditionalSetValueFilter::k_UseConditional_Key, std::make_any<bool>(useMask));
+  args.insertOrAssign(ConditionalSetValueFilter::k_RemoveValue_Key, std::make_any<std::string>(removeValue));
+  const auto result = filter.preflight(dataStructure, args);
+  if(useMask)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    CHECK(result.output_actions.errors()[0].code == expectedCode);
+  }
+}

@@ -31,7 +31,7 @@ namespace
 {
 constexpr int32 k_CellTupleCountError = -76238;
 
-AddBadDataInputValues CreateInputValues(const Arguments& filterArgs)
+AddBadDataInputValues CreateInputValues(const Arguments& filterArgs, uint64 seed)
 {
   AddBadDataInputValues inputValues;
 
@@ -41,7 +41,7 @@ AddBadDataInputValues CreateInputValues(const Arguments& filterArgs)
   inputValues.boundary_vol_fraction = filterArgs.value<float32>(AddBadDataFilter::k_BoundaryVolFraction_Key);
   inputValues.gb_euclidean_distances_array_path = filterArgs.value<DataPath>(AddBadDataFilter::k_GBEuclideanDistancesArrayPath_Key);
   inputValues.image_geometry_path = filterArgs.value<DataPath>(AddBadDataFilter::k_ImageGeometryPath_Key);
-  inputValues.seed_value = filterArgs.value<uint64>(AddBadDataFilter::k_SeedValue_Key);
+  inputValues.seed_value = seed;
 
   return inputValues;
 }
@@ -92,11 +92,11 @@ Parameters AddBadDataFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Optional Parameters"});
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_PoissonNoise_Key, "Add Random Noise", "If true the user may set the poisson volume fraction", false));
-  params.insert(
-      std::make_unique<Float32ParameterType>(k_PoissonVolFraction_Key, "Volume Fraction of Random Noise", "A value between 0 and 1 inclusive that is compared against random generation", 0.0f));
+  params.insert(std::make_unique<Float32ParameterType>(k_PoissonVolFraction_Key, "Volume Fraction of Random Noise", "A value between 0 and 1 inclusive that is compared against random generation",
+                                                       0.0f, Float32ParameterType::BoundsType::Between(0.0f, 1.0f)));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_BoundaryNoise_Key, "Add Boundary Noise", "If true the user may set the boundary volume fraction", false));
-  params.insert(
-      std::make_unique<Float32ParameterType>(k_BoundaryVolFraction_Key, "Volume Fraction of Boundary Noise", "A value between 0 and 1 inclusive that is compared against random generation", 0.0f));
+  params.insert(std::make_unique<Float32ParameterType>(k_BoundaryVolFraction_Key, "Volume Fraction of Boundary Noise", "A value between 0 and 1 inclusive that is compared against random generation",
+                                                       0.0f, Float32ParameterType::BoundsType::Between(0.0f, 1.0f)));
 
   params.insertSeparator(Parameters::Separator{"Input Image Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_ImageGeometryPath_Key, "Image Geometry", "The selected image geometry", DataPath{},
@@ -130,9 +130,7 @@ IFilter::PreflightResult AddBadDataFilter::preflightImpl(const DataStructure& da
                                                          const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   auto pPoissonNoiseValue = filterArgs.value<bool>(k_PoissonNoise_Key);
-  auto pPoissonVolFractionValue = filterArgs.value<float32>(k_PoissonVolFraction_Key);
   auto pBoundaryNoiseValue = filterArgs.value<bool>(k_BoundaryNoise_Key);
-  auto pBoundaryVolFractionValue = filterArgs.value<float32>(k_BoundaryVolFraction_Key);
   auto pGBEuclideanDistancesArrayPathValue = filterArgs.value<DataPath>(k_GBEuclideanDistancesArrayPath_Key);
   auto pImageGeometryPathValue = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
   auto pSeedArrayNameValue = filterArgs.value<std::string>(k_SeedArrayName_Key);
@@ -150,16 +148,6 @@ IFilter::PreflightResult AddBadDataFilter::preflightImpl(const DataStructure& da
   if(!pBoundaryNoiseValue && !pPoissonNoiseValue)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-76234, fmt::format("At least one type of noise must be selected"))};
-  }
-
-  if(pPoissonVolFractionValue > 1.0 || pPoissonVolFractionValue < 0.0)
-  {
-    return {.output_actions = MakeErrorResult<OutputActions>(-76235, fmt::format("Poisson Volume Fraction must be between 0 and 1 inclusive. Current value: {}", pPoissonVolFractionValue))};
-  }
-
-  if(pBoundaryVolFractionValue > 1.0 || pBoundaryVolFractionValue < 0.0)
-  {
-    return {.output_actions = MakeErrorResult<OutputActions>(-76236, fmt::format("Boundary Volume Fraction must be between 0 and 1 inclusive. Current value: {}", pBoundaryVolFractionValue))};
   }
 
   const auto* imgGeomPtr = dataStructure.getDataAs<ImageGeom>(pImageGeometryPathValue);
@@ -209,7 +197,7 @@ Result<> AddBadDataFilter::executeImpl(DataStructure& dataStructure, const Argum
   // Store Seed Value in Top Level Array
   dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}))[0] = seed;
 
-  auto inputValues = CreateInputValues(filterArgs);
+  auto inputValues = CreateInputValues(filterArgs, seed);
 
   return AddBadData(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

@@ -247,10 +247,6 @@
     },
     {
       "args": {
-        "attribute_matrix_path": {
-          "value": "ImageGeom/Cell Data",
-          "version": 1
-        },
         "crop_x_dim": {
           "value": true,
           "version": 1
@@ -275,7 +271,7 @@
           "value": "Padded Image Geometry",
           "version": 1
         },
-        "parameters_version": 1,
+        "parameters_version": 2,
         "perform_in_place": {
           "value": true,
           "version": 1

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <numeric>
 #include <random>
 #include <vector>
 
@@ -81,57 +82,43 @@ private:
   const std::atomic_bool& m_ShouldCancel;
 };
 
-using SeedGeneratorType = std::mt19937_64;
-using Int64DistributionType = std::uniform_int_distribution<int64>;
-// -----------------------------------------------------------------------------
-SeedGeneratorType InitializeStaticVoxelSeedGenerator(Int64DistributionType& distribution, const int64 rangeMin, const int64 rangeMax)
+/**
+ * @brief Creates a repeatable random permutation of the face IDs. ID 0 is reserved and does not move.
+ * @param totalBoundaries Number of face IDs, including ID 0.
+ * @return New face ID for each current face ID.
+ */
+std::vector<int32> CreateRandomFaceIds(usize totalBoundaries)
 {
-  SeedGeneratorType generator(SeedGeneratorType::default_seed);
-  distribution = std::uniform_int_distribution<int64>(rangeMin, rangeMax);
-
-  return generator;
+  std::vector<int32> randomIds(totalBoundaries);
+  std::iota(randomIds.begin(), randomIds.end(), 0);
+  if(totalBoundaries < 2)
+  {
+    return randomIds;
+  }
+  std::mt19937_64 generator(std::mt19937_64::default_seed);
+  std::uniform_int_distribution<int64> distribution(1, static_cast<int64>(totalBoundaries) - 1);
+  // Shuffle elements by randomly exchanging each with one other.
+  for(usize i = 1; i < totalBoundaries; i++)
+  {
+    std::swap(randomIds[i], randomIds[static_cast<usize>(distribution(generator))]);
+  }
+  return randomIds;
 }
 
-// -----------------------------------------------------------------------------
-void RandomizeFaceIds(nx::core::Int32ArrayType& featureIds, uint64 totalFeatures, Int64DistributionType& distribution)
+/**
+ * @brief Moves the labels of each boundary to the row of its new face ID.
+ * @param faceLabels Feature pair of each boundary, indexed by current face ID.
+ * @param newFaceIds Permutation from CreateRandomFaceIds.
+ * @return Feature pair of each boundary, indexed by new face ID.
+ */
+std::vector<std::pair<int32, int32>> ReorderFaceLabels(const std::vector<std::pair<int32, int32>>& faceLabels, const std::vector<int32>& newFaceIds)
 {
-  // Generate an even distribution of numbers between the min and max range
-  const int64 rangeMin = 1;
-  const int64 rangeMax = static_cast<int64>(totalFeatures - 1);
-  auto generator = InitializeStaticVoxelSeedGenerator(distribution, rangeMin, rangeMax);
-
-  DataStructure tmpStructure;
-  auto* rndNumbersPtr = Int64ArrayType::CreateWithStore<DataStore<int64>>(tmpStructure, std::string("_INTERNAL_USE_ONLY_NewFeatureIds"), std::vector<usize>{totalFeatures}, std::vector<usize>{1});
-  auto* rndStorePtr = rndNumbersPtr->getDataStore();
-
-  for(int64 i = 0; i < totalFeatures; ++i)
+  std::vector<std::pair<int32, int32>> reordered(faceLabels.size());
+  for(usize i = 0; i < faceLabels.size(); i++)
   {
-    rndStorePtr->setValue(i, i);
+    reordered[newFaceIds[i]] = faceLabels[i];
   }
-
-  int64 r = 0;
-  int64 temp = 0;
-
-  //--- Shuffle elements by randomly exchanging each with one other.
-  for(int64 i = 1; i < totalFeatures; i++)
-  {
-    r = distribution(generator); // Random remaining position.
-    if(r >= totalFeatures)
-    {
-      continue;
-    }
-    temp = rndStorePtr->getValue(i);
-    rndStorePtr->setValue(i, rndStorePtr->getValue(r));
-    rndStorePtr->setValue(r, temp);
-  }
-
-  // Now adjust all the GrainId values for each Voxel
-  auto* featureIdsStorePtr = featureIds.getDataStore();
-  uint64 totalPoints = featureIds.getNumberOfTuples();
-  for(int64 i = 0; i < totalPoints; ++i)
-  {
-    featureIdsStorePtr->setValue(i, static_cast<int32>(rndStorePtr->getValue(featureIdsStorePtr->getValue(i))));
-  }
+  return reordered;
 }
 
 Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const SharedFeatureFaceInputValues& inputValues, usize totalPoints, const Int32ArrayType& faceLabels,
@@ -249,6 +236,13 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
     return result;
   }
 
+  std::vector<int32> newFaceIds;
+  if(inputValues.should_randomize_feature_ids)
+  {
+    newFaceIds = CreateRandomFaceIds(static_cast<usize>(index));
+    faceLabelVector = ReorderFaceLabels(faceLabelVector, newFaceIds);
+  }
+
   {
     // Each admitted row holds both labels and its count. Cap rows before multiplying to keep byte arithmetic bounded.
     constexpr usize k_MetadataBytesPerRow = 3 * sizeof(int32);
@@ -329,27 +323,6 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
 
   if(inputValues.should_randomize_feature_ids)
   {
-    // Match RandomizeFaceIds' seed, int64 distribution and swap order exactly.
-    const uint64 totalFeatures = index;
-    Int64DistributionType distribution;
-    auto generator = InitializeStaticVoxelSeedGenerator(distribution, 1, static_cast<int64>(totalFeatures - 1));
-    std::vector<int64> rndNumbers(totalFeatures);
-    for(int64 i = 0; i < totalFeatures; ++i)
-    {
-      rndNumbers[i] = i;
-    }
-    for(int64 i = 1; i < totalFeatures; ++i)
-    {
-      const int64 r = distribution(generator);
-      if(r >= totalFeatures)
-      {
-        continue;
-      }
-      const int64 temp = rndNumbers[i];
-      rndNumbers[i] = rndNumbers[r];
-      rndNumbers[r] = temp;
-    }
-
     // The original randomization visits the entire ID array, even if it has more
     // tuples than the geometry. Read each block before applying the permutation.
     const usize totalIds = featureFaceIds.getNumberOfTuples();
@@ -375,7 +348,7 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
       }
       for(usize i = 0; i < count; ++i)
       {
-        faceIdsBuffer[i] = static_cast<int32>(rndNumbers[faceIdsBuffer[i]]);
+        faceIdsBuffer[i] = newFaceIds[faceIdsBuffer[i]];
       }
       result = MergeResults(std::move(result), faceIdsStore.copyFromBuffer(start, nonstd::span<const int32>(faceIdsBuffer.data(), count)));
       if(result.invalid())
@@ -504,6 +477,13 @@ Result<> SharedFeatureFace::operator()()
     return resizeResult;
   }
 
+  std::vector<int32> newFaceIds;
+  if(m_InputValues->should_randomize_feature_ids)
+  {
+    newFaceIds = CreateRandomFaceIds(static_cast<usize>(index));
+    faceLabelVector = ReorderFaceLabels(faceLabelVector, newFaceIds);
+  }
+
   // For smaller data sets having data parallelization ON actually runs slower due to
   // all the overhead of the threads. We are just going to turn this off for
   // now until we hit a large data set that is better suited for parallelization
@@ -515,11 +495,11 @@ Result<> SharedFeatureFace::operator()()
 
   if(m_InputValues->should_randomize_feature_ids)
   {
-    const int64 rangeMin = 0;
-    const auto rangeMax = static_cast<int64>(surfaceMeshFeatureFaceNumTriangles.getNumberOfTuples() - 1);
-    Int64DistributionType distribution;
-    InitializeStaticVoxelSeedGenerator(distribution, rangeMin, rangeMax);
-    ::RandomizeFaceIds(surfaceMeshFeatureFaceIds, index, distribution);
+    auto& faceIdsStore = surfaceMeshFeatureFaceIds.getDataStoreRef();
+    for(usize i = 0; i < faceIdsStore.getSize(); i++)
+    {
+      faceIdsStore[i] = newFaceIds[faceIdsStore[i]];
+    }
   }
   return {};
 }

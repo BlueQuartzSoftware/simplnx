@@ -202,6 +202,11 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
   const SizeVec3Type imageDimensions = imageGeometry.getDimensions();
   const FloatVec3Type imageOrigin = imageGeometry.getOrigin();
   const auto& centroidsStore = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->centroids_array_path)->getDataStoreRef();
+  const AbstractDataStore<int32>* phasesStorePtr = nullptr;
+  if(m_InputValues->calc_by_phase)
+  {
+    phasesStorePtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->phases_array_path)->getDataStore();
+  }
   auto& biasedFeaturesStore = m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->biased_features_array_name)->getDataStoreRef();
   biasedFeaturesStore.fill(false);
 
@@ -261,12 +266,22 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
     centroidShift1 = 1;
   }
 
-  std::vector<float32> boundBox = {xOrigin, xOrigin + static_cast<float32>(xPoints) * spacing[centroidShift0], yOrigin, yOrigin + static_cast<float32>(yPoints) * spacing[centroidShift1], 0.0f, 0.0f};
+  const std::vector<float32> imageBounds = {
+      xOrigin, xOrigin + static_cast<float32>(xPoints) * spacing[centroidShift0], yOrigin, yOrigin + static_cast<float32>(yPoints) * spacing[centroidShift1], 0.0f, 0.0f};
 
-  for(usize i = 1; i < size; i++)
+  // Without Calculate by Phase, one pass covers every feature.
+  const int32 numPhases = m_InputValues->calc_by_phase ? *std::ranges::max_element(*phasesStorePtr) : 1;
+  for(int32 phase = 1; phase <= numPhases; phase++)
   {
-    if(maskCompare->isTrue(i))
+    // Each phase starts from the full image bounds.
+    std::vector<float32> boundBox = imageBounds;
+
+    for(usize i = 1; i < size; i++)
     {
+      if(!maskCompare->isTrue(i) || (m_InputValues->calc_by_phase && (*phasesStorePtr)[i] != phase))
+      {
+        continue;
+      }
       int32 sideToMove = 0;
       int32 move = 1;
       float32 minDist = std::numeric_limits<float32>::max();
@@ -309,35 +324,39 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures2D()
       {
         boundBox[sideToMove] = coords[sideToMove];
       }
-    }
 
-    if(getCancel())
-    {
-      return {};
+      if(getCancel())
+      {
+        return {};
+      }
     }
-  }
-  for(usize j = 1; j < size; j++)
-  {
-    if(centroidsStore[3 * j + centroidShift0] <= boundBox[0])
+    for(usize j = 1; j < size; j++)
     {
-      biasedFeaturesStore[j] = true;
-    }
-    if(centroidsStore[3 * j + centroidShift0] >= boundBox[1])
-    {
-      biasedFeaturesStore[j] = true;
-    }
-    if(centroidsStore[3 * j + centroidShift1] <= boundBox[2])
-    {
-      biasedFeaturesStore[j] = true;
-    }
-    if(centroidsStore[3 * j + centroidShift1] >= boundBox[3])
-    {
-      biasedFeaturesStore[j] = true;
-    }
+      if(m_InputValues->calc_by_phase && (*phasesStorePtr)[j] != phase)
+      {
+        continue;
+      }
+      if(centroidsStore[3 * j + centroidShift0] <= boundBox[0])
+      {
+        biasedFeaturesStore[j] = true;
+      }
+      if(centroidsStore[3 * j + centroidShift0] >= boundBox[1])
+      {
+        biasedFeaturesStore[j] = true;
+      }
+      if(centroidsStore[3 * j + centroidShift1] <= boundBox[2])
+      {
+        biasedFeaturesStore[j] = true;
+      }
+      if(centroidsStore[3 * j + centroidShift1] >= boundBox[3])
+      {
+        biasedFeaturesStore[j] = true;
+      }
 
-    if(getCancel())
-    {
-      return {};
+      if(getCancel())
+      {
+        return {};
+      }
     }
   }
   return {};

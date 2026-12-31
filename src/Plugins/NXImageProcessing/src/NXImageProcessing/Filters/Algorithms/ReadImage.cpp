@@ -191,6 +191,7 @@ Result<> ReadNrrdBackend(DataStructure& dataStructure, const ReadImageInputValue
                                    .spacing = inputValues.change_spacing ? std::optional{inputValues.spacing} : std::nullopt};
   nrrdInputs.processing = inputValues.origin_spacing_processing;
   nrrdInputs.center_origin = inputValues.center_origin;
+  nrrdInputs.read_single_page_only = inputValues.read_single_page_only;
 
   return ReadNrrdFile(dataStructure, messageHandler, shouldCancel, &nrrdInputs)();
 }

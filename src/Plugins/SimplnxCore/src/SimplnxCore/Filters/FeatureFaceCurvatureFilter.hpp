@@ -32,7 +32,6 @@ public:
   static constexpr StringLiteralType k_ComputeMeanCurvaturePath_Key = "compute_mean_curvature_path";
   static constexpr StringLiteralType k_ComputeWeingartenMatrix_Key = "compute_weingarten_matrix";
   static constexpr StringLiteralType k_UseFaceNormals_Key = "use_normals";
-  static constexpr StringLiteralType k_FaceAttribMatrixPath_Key = "face_attribute_matrix_path";
   static constexpr StringLiteralType k_FaceLabelsPath_Key = "face_labels_path";
   static constexpr StringLiteralType k_FeatureFaceIdsPath_Key = "feature_face_ids_path";
   static constexpr StringLiteralType k_FaceNormalsPath_Key = "face_normals_path";
