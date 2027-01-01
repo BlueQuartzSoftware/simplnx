@@ -65,7 +65,8 @@ public:
    * @brief Discovers feature count and computes each selected array.
    * @return Validation, storage, external-sort, or fallback reduction errors.
    *
-   * Dispatch includes all participating input and output stores.
+   * Resolve every output for the selected array before dispatch so that storage
+   * selection uses the actual feature count and includes the optional modal list.
    */
   Result<> operator()();
 

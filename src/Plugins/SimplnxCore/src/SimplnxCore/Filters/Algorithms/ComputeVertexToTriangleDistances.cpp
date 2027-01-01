@@ -233,13 +233,14 @@ public:
    * @param distances Receives signed distances.
    * @param closestTri Receives closest triangle indexes.
    * @param normals Provides triangle normals.
+   * @param triangleCount Resolved number of target faces.
    * @param rtree Provides triangle bounds.
    * @param initialSearchHalfExtent Seeds candidate-box expansion.
    * @param reportProgress Reports completed items through the synchronized callback.
    */
-  ComputeVertexToTriangleDistancesImpl(ComputeVertexToTriangleDistances* filter, const SharedTriListTType& triangles, const SharedVertexListTType& vertices, SharedVertexListTType& sourcePoints,
-                                       Float32AbstractDataStoreType& distances, Int64AbstractDataStoreType& closestTri, const Float64AbstractDataStoreType& normals, const RTreeType& rtree,
-                                       float32 initialSearchHalfExtent, const std::function<void(usize)>& reportProgress)
+  ComputeVertexToTriangleDistancesImpl(ComputeVertexToTriangleDistances* filter, const SharedTriListTType& triangles, const SharedVertexListTType& vertices, const SharedVertexListTType& sourcePoints,
+                                       Float32AbstractDataStoreType& distances, Int64AbstractDataStoreType& closestTri, const Float64AbstractDataStoreType& normals, usize triangleCount,
+                                       const RTreeType& rtree, float32 initialSearchHalfExtent, const std::function<void(usize)>& reportProgress)
   : m_Filter(filter)
   , m_SharedTriangleList(triangles)
   , m_TriangleVertices(vertices)
@@ -247,6 +248,7 @@ public:
   , m_Distances(distances)
   , m_ClosestTri(closestTri)
   , m_Normals(normals)
+  , m_TriangleCount(triangleCount)
   , m_RTree(rtree)
   , m_InitialSearchHalfExtent(initialSearchHalfExtent)
   , m_ReportProgress(reportProgress)
@@ -282,7 +284,6 @@ public:
     int64 counter = 0;
     auto progIncrement = static_cast<int64>((end - start) / 100);
 
-    const size_t numTuples = RequireTupleCount(m_SharedTriangleList.getNumberOfTuples());
     for(usize v = start; v < end; v++)
     {
       if(m_Filter->getCancel())
@@ -295,7 +296,7 @@ public:
       float32 bestSignedSquaredDistance = std::numeric_limits<float32>::max();
       int64 bestTriangleId = -1;
 
-      if(numTuples > 0)
+      if(m_TriangleCount > 0)
       {
         // An expanding box cheaply finds a first candidate set.
         std::vector<size_t> candidateIds = FindCandidateTrianglesByExpandingBox(m_RTree, sourcePoint, m_InitialSearchHalfExtent);
@@ -303,7 +304,7 @@ public:
         {
           // Degenerate geometry has no finite bound hit. The exhaustive fallback
           // still produces a result for this vertex.
-          candidateIds.resize(numTuples);
+          candidateIds.resize(m_TriangleCount);
           std::iota(candidateIds.begin(), candidateIds.end(), size_t{0});
         }
         else
@@ -360,10 +361,11 @@ private:
   ComputeVertexToTriangleDistances* m_Filter;
   const SharedTriListTType& m_SharedTriangleList;
   const SharedVertexListTType& m_TriangleVertices;
-  SharedVertexListTType& m_SourcePoints;
+  const SharedVertexListTType& m_SourcePoints;
   Float32AbstractDataStoreType& m_Distances;
   Int64AbstractDataStoreType& m_ClosestTri;
   const Float64AbstractDataStoreType& m_Normals;
+  const usize m_TriangleCount;
   const RTreeType m_RTree;
   const float32 m_InitialSearchHalfExtent;
   const std::function<void(usize)>& m_ReportProgress;
@@ -413,14 +415,25 @@ const std::atomic_bool& ComputeVertexToTriangleDistances::getCancel()
 
 Result<> ComputeVertexToTriangleDistances::operator()()
 {
-  auto& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->vertex_data_container);
-  SharedVertexListTType& sourceVertices = vertexGeom.getVertices()->getDataStoreRef();
-  usize totalElements = vertexGeom.getNumberOfVertices();
+  const auto& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->vertex_data_container);
+  const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_data_container);
+  const auto& queryPoints = vertexGeom.getVerticesRef();
+  const auto& targetPoints = triangleGeom.getVerticesRef();
+  const auto& faces = triangleGeom.getFacesRef();
+  const auto& normals = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->triangle_normals_array_path);
 
-  auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_data_container);
-  auto numTris = triangleGeom.getNumberOfFaces();
-  const SharedTriListTType& triangles = triangleGeom.getFaces()->getDataStoreRef();
-  const SharedVertexListTType& vertices = triangleGeom.getVertices()->getDataStoreRef();
+  // The query matrix owns both outputs. All inputs must be resolved before building the tree or dispatching workers.
+  const std::array requiredIds = {queryPoints.getId(), vertexGeom.getVertexAttributeMatrixRef().getId(), targetPoints.getId(), faces.getId(), normals.getId()};
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const usize totalElements = RequireTupleCount(queryPoints.getNumberOfTuples());
+  const usize numTris = RequireTupleCount(faces.getNumberOfTuples());
+  const auto& sourceVertices = queryPoints.getDataStoreRef();
+  const auto& triangles = faces.getDataStoreRef();
+  const auto& vertices = targetPoints.getDataStoreRef();
 
   RTreeType mRTree;
   // The largest bound extent seeds the first candidate box and reduces later
@@ -443,7 +456,7 @@ Result<> ComputeVertexToTriangleDistances::operator()()
     initialSearchHalfExtent = 1.0f;
   }
 
-  const auto& normalsArray = m_DataStructure.getDataAs<Float64ArrayType>(m_InputValues->triangle_normals_array_path)->getDataStoreRef();
+  const auto& normalsArray = normals.getDataStoreRef();
   auto& distancesArray = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->distances_array_path)->getDataStoreRef();
   distancesArray.fill(std::numeric_limits<float32>::max());
   auto& closestTriangleIdsArray = m_DataStructure.getDataAs<Int64ArrayType>(m_InputValues->closest_triangle_id_array_path)->getDataStoreRef();
@@ -457,7 +470,7 @@ Result<> ComputeVertexToTriangleDistances::operator()()
   dataAlg.setParallelizationEnabled(true);
   dataAlg.setRange(0, totalElements);
   dataAlg.execute(
-      ComputeVertexToTriangleDistancesImpl(this, triangles, vertices, sourceVertices, distancesArray, closestTriangleIdsArray, normalsArray, mRTree, initialSearchHalfExtent, reportProgress));
+      ComputeVertexToTriangleDistancesImpl(this, triangles, vertices, sourceVertices, distancesArray, closestTriangleIdsArray, normalsArray, numTris, mRTree, initialSearchHalfExtent, reportProgress));
 
   return {};
 }

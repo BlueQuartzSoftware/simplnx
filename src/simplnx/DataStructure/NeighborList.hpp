@@ -484,6 +484,7 @@ public:
   const_iterator cend() const;
 
 protected:
+  friend class IArray;
   /**
    * @brief Constructs a NeighborList with the specified tuple shape.
    * @param dataStructure The DataStructure this NeighborList belongs to

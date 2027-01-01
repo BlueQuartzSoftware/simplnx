@@ -184,7 +184,8 @@ public:
   void setVertexAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief validates that linkages between shared node lists and their associated Attribute Matrix is correct.
+   * @brief Checks the required XYZ vertex list and any associated vertex matrix.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

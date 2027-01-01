@@ -18,6 +18,12 @@ The image in question demonstrates what geometric shapes would be considered con
 - 2D Geometry: Triangle and Quad Geometries are considered connected if they share an entire edge. As shown in the image above, Triangles 1 & 2 are connected while triangles 2 & 3 are **not** connected.
 - 3D Geometry: Hexahedron/Tetrahedron: In the image above the hexahedrons 4,5, and 6 are **not** considered connected while 6 & 7 are considered connected.
 
+### Output size during preflight
+
+Each triangle receives one **Region ID**. A standalone Region IDs array keeps the tuple dimensions of the triangle list. If you place Region IDs in an existing **Attribute Matrix**, that matrix must have one tuple per triangle. The output keeps the matrix’s tuple dimensions.
+
+The number of connected regions depends on which triangles share edges. The region Attribute Matrix and its triangle counts show **Execution-dependent** until labeling finishes. These counts are separate from the number of triangles.
+
 ## Example Output
 
 The image below shows a single STL file that contains 12 different geometries. This filter labeled each geometry with a unique "Region ID" and the visualization is colored by those "Region Ids"

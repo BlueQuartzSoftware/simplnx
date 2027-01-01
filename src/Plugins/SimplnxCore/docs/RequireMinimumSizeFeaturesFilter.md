@@ -12,6 +12,10 @@ Cell Feature Ids must be in the selected Image Geometry's Cell Attribute Matrix.
 
 This is typically used immediately after segmentation ([Segment Features (Misorientation)](../OrientationAnalysis/EBSDSegmentFeaturesFilter.md) or similar) to discard spurious single-cell or few-cell "grains" that are almost always noise rather than real features.
 
+### Output size during preflight
+
+The number of surviving features depends on the input values. After this step, preflight shows **Execution-dependent** for the Feature Attribute Matrix and the arrays that remain in it. The number of cells stays the same.
+
 ### How This Filter Works
 
 1. For each **Feature**, look up its cell count from the input *Feature Num. Cells* array.

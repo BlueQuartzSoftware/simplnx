@@ -189,6 +189,14 @@ void RunSolidBlockHullTest(float32 resolution, const std::array<float32, 3>& xs,
   args.insertOrAssign(ApproximatePointCloudHullFilter::k_HullVertexGeomPath_Key, std::make_any<DataPath>(outputPath));
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  {
+    DataStructure preview = dataStructure;
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* outputPtr = preview.getDataAs<VertexGeom>(outputPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  }
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 

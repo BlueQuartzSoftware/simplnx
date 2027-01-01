@@ -21,6 +21,14 @@ is enabled, the vacated **Cells** are instead assigned to their surviving neighb
 dilation, so no **Cell** is left unassigned. In both cases the **Feature** **Attribute Matrix** is
 then compacted and the surviving **Features** are renumbered contiguously starting at 1.
 
+### Ranking a table created earlier in the pipeline
+
+You can rank the output of [Compute Attribute Array Statistics](ComputeArrayStatisticsFilter.md) or [Compute Feature Sizes](ComputeFeatureSizesFilter.md) in the same pipeline. For statistics, enable *Compute Statistics Per Feature/Ensemble*, set *Feature Range Type* to *None*, and use the same *Cell Feature Ids* in both filters. Ranking uses each row number as its Feature Id. It does not read a separate ID mapping.
+
+When the feature count is **Execution-dependent**, preflight checks the selected arrays and the requested count or percentage. The filter waits for the actual feature count before it clamps a request or warns that the selection removes all or none of the features.
+
+The table must contain at least two rows before ranking can run. Row 0 is reserved for background. A table with zero rows or only the background row fails before any values change. If removal can change the number of rows or flatten a multidimensional table, the preview after this filter shows **Execution-dependent**. The number of cells stays the same.
+
 ### Operation and Rank From
 
 *Operation* and *Rank From* are independent. The **selected** set is always the *k* **Features** the
@@ -79,8 +87,8 @@ Preflight lists each Data Array in the Feature **Attribute Matrix** under *Stale
   renumbering and will be removed. A warning lists them during preflight.
 - A ranking array containing non-finite values (NaN or infinity) is rejected, because such values
   have no ordering and cannot be sorted.
-- The filter warns during preflight when the chosen settings would remove nothing, and when they
-  would remove every **Feature**. The latter is an error at execute time, since it would leave
+- When the selection count is known, preflight warns if the settings would remove nothing or
+  remove every **Feature**. The latter is an error at execute time, since it would leave
   nothing behind.
 - Every value in *Cell Feature Ids* must be in the range 0 through (number of **Feature** tuples - 1),
   and the array must hold one value per **Cell** of the selected geometry. A value outside that range

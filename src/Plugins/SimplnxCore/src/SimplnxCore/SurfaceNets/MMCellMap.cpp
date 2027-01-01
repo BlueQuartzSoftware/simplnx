@@ -66,8 +66,8 @@ bool InsideNxVolume(const int32* cellIndex, const std::array<size_t, 3>& nxDims)
 } // namespace
 
 // ----------------------------------------------------------------------------
-MMCellMap::MMCellMap(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], const float voxelSize[3])
-: m_VerticesStoreRef(verticesStore)
+MMCellMap::MMCellMap(TriangleGeom::SharedVertexListType& vertices, Int32ArrayType* labels, size_t arraySize[3], const float voxelSize[3])
+: m_Vertices(vertices)
 , m_NxLabelsPtr(labels)
 {
   m_NxDims = {arraySize[0], arraySize[1], arraySize[2]};
@@ -162,7 +162,7 @@ Result<> MMCellMap::setCellVertices()
   // Create cell vertices. There are no vertices in right, front, top faces.
   try
   {
-    Result<> resizeResult = m_VerticesStoreRef.resizeTuples(ShapeType{numVertices});
+    Result<> resizeResult = m_Vertices.resizeTuples(ShapeType{numVertices});
     if(resizeResult.invalid())
     {
       return resizeResult;
@@ -174,6 +174,7 @@ Result<> MMCellMap::setCellVertices()
     m_CellArray = nullptr;
     return MakeErrorResult(-843871, "SurfaceNets could not allocate its cell-vertex index.");
   }
+  auto& verticesStore = m_Vertices.getDataStoreRef();
   int idxVtx = 0;
   for(int k = 0; k < m_ArraySize[2] - 1; k++)
   {
@@ -189,9 +190,9 @@ Result<> MMCellMap::setCellVertices()
           m_VertexArray[idxVtx].cell_index[1] = j;
           m_VertexArray[idxVtx].cell_index[2] = k;
 
-          m_VerticesStoreRef.setValue(static_cast<usize>(idxVtx) * 3, 0.5f);
-          m_VerticesStoreRef.setValue(idxVtx * 3 + 1, 0.5f);
-          m_VerticesStoreRef.setValue(idxVtx * 3 + 2, 0.5f);
+          verticesStore.setValue(static_cast<usize>(idxVtx) * 3, 0.5f);
+          verticesStore.setValue(idxVtx * 3 + 1, 0.5f);
+          verticesStore.setValue(idxVtx * 3 + 2, 0.5f);
 
           idxVtx++;
         }
@@ -224,6 +225,7 @@ int32_t MMCellMap::label(const int32 cellIndex[3]) const
 // Relax vertex positions using relaxation attributes or reset to cell centers
 void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
 {
+  auto& verticesStore = m_Vertices.getDataStoreRef();
   size_t numVertices = m_VertexArray.size();
   for(int i = 0; i < relaxAttrs.num_relax_iterations; i++)
   {
@@ -243,13 +245,13 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
           {
             std::array<int, 3> nbrIdx{};
             Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx.data(), face, nbrIdx.data());
-            float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3);
+            float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3);
             avgP[0] += avgpX + static_cast<float>(nbrIdx[0] - cellIdx[0]);
 
-            float avgpY = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3 + 1);
+            float avgpY = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3 + 1);
             avgP[1] += avgpY + static_cast<float>(nbrIdx[1] - cellIdx[1]);
 
-            float avgpZ = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3 + 2);
+            float avgpZ = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3 + 2);
             avgP[2] += avgpZ + static_cast<float>(nbrIdx[2] - cellIdx[2]);
 
             numNeighbors++;
@@ -265,13 +267,13 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
             std::array<int, 3> nbrIdx{};
             Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx.data(), face, nbrIdx.data());
 
-            float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3);
+            float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3);
             avgP[0] += avgpX + static_cast<float>(nbrIdx[0] - cellIdx[0]);
 
-            float avgpY = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3 + 1);
+            float avgpY = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3 + 1);
             avgP[1] += avgpY + static_cast<float>(nbrIdx[1] - cellIdx[1]);
 
-            float avgpZ = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3 + 2);
+            float avgpZ = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : verticesStore.getValue(nbrCellPtr->vertex_index * 3 + 2);
             avgP[2] += avgpZ + static_cast<float>(nbrIdx[2] - cellIdx[2]);
             numNeighbors++;
           }
@@ -290,17 +292,17 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
         avgP[2] /= static_cast<float>(numNeighbors);
         const float alpha = relaxAttrs.relax_factor;
 
-        float x = (1.0f - alpha) * m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3) + alpha * avgP[0];
+        float x = (1.0f - alpha) * verticesStore.getValue(pCellPtr->vertex_index * 3) + alpha * avgP[0];
         x = std::clamp(x, min, max);
-        m_VerticesStoreRef.setValue(pCellPtr->vertex_index * 3, x);
+        verticesStore.setValue(pCellPtr->vertex_index * 3, x);
 
-        float y = (1.0f - alpha) * m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 1) + alpha * avgP[1];
+        float y = (1.0f - alpha) * verticesStore.getValue(pCellPtr->vertex_index * 3 + 1) + alpha * avgP[1];
         y = std::clamp(y, min, max);
-        m_VerticesStoreRef.setValue(pCellPtr->vertex_index * 3 + 1, y);
+        verticesStore.setValue(pCellPtr->vertex_index * 3 + 1, y);
 
-        float z = (1.0f - alpha) * m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 2) + alpha * avgP[2];
+        float z = (1.0f - alpha) * verticesStore.getValue(pCellPtr->vertex_index * 3 + 2) + alpha * avgP[2];
         z = std::clamp(z, min, max);
-        m_VerticesStoreRef.setValue(pCellPtr->vertex_index * 3 + 2, z);
+        verticesStore.setValue(pCellPtr->vertex_index * 3 + 2, z);
       }
     }
   }
@@ -747,18 +749,20 @@ void MMCellMap::getVertexPosition(const int cellIndex[3], float position[3]) con
 {
   const Cell* pCellPtr = getCell(cellArrayIndex(cellIndex));
 
-  position[0] = m_VoxelSize[0] * (static_cast<float>(cellIndex[0]) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3));
-  position[1] = m_VoxelSize[1] * (static_cast<float>(cellIndex[1]) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 1));
-  position[2] = m_VoxelSize[2] * (static_cast<float>(cellIndex[2]) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 2));
+  const auto& verticesStore = m_Vertices.getDataStoreRef();
+  position[0] = m_VoxelSize[0] * (static_cast<float>(cellIndex[0]) + verticesStore.getValue(pCellPtr->vertex_index * 3));
+  position[1] = m_VoxelSize[1] * (static_cast<float>(cellIndex[1]) + verticesStore.getValue(pCellPtr->vertex_index * 3 + 1));
+  position[2] = m_VoxelSize[2] * (static_cast<float>(cellIndex[2]) + verticesStore.getValue(pCellPtr->vertex_index * 3 + 2));
 }
 
 void MMCellMap::getVertexPosition(int i, int j, int k, float position[3]) const
 {
   const Cell* pCellPtr = getCell(i, j, k);
 
-  position[0] = m_VoxelSize[0] * (static_cast<float32>(i) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3));
-  position[1] = m_VoxelSize[1] * (static_cast<float32>(j) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 1));
-  position[2] = m_VoxelSize[2] * (static_cast<float32>(k) + m_VerticesStoreRef.getValue(pCellPtr->vertex_index * 3 + 2));
+  const auto& verticesStore = m_Vertices.getDataStoreRef();
+  position[0] = m_VoxelSize[0] * (static_cast<float32>(i) + verticesStore.getValue(pCellPtr->vertex_index * 3));
+  position[1] = m_VoxelSize[1] * (static_cast<float32>(j) + verticesStore.getValue(pCellPtr->vertex_index * 3 + 1));
+  position[2] = m_VoxelSize[2] * (static_cast<float32>(k) + verticesStore.getValue(pCellPtr->vertex_index * 3 + 2));
 }
 
 usize MMCellMap::vertexFaceNeighborVertexIndex(size_t vertexIndex, MMCellFlag::Face face) const

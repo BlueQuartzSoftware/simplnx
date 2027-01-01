@@ -22,6 +22,10 @@ DREAM3DNX uses **C-order (row-major)** layout: the last dimension varies fastest
 
 To actually transpose or reorder data, use external preprocessing (e.g., reshape the HDF5 dataset before reading) or use an array-arithmetic filter to manually rebuild the array with the desired ordering.
 
+### Output size during preflight
+
+Preflight shows the requested output dimensions even when the input dimensions are **Execution-dependent**. The filter checks the target dimensions immediately. Once the input dimensions are known, it rejects an identical shape and applies the usual rules for growing or shrinking the array.
+
 ### Validation
 
 The filter validates that the new tuple dimensions are positive and that the total tuple count matches the array's existing total. A shape change that would alter the total tuple count fails preflight.

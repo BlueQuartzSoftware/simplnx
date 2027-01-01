@@ -95,7 +95,16 @@ bool AttributeMatrix::canInsert(const DataObject* obj) const
     return false;
   }
 
-  return m_TupleShape.compareTupleCount(arrayObjectPtr->getTupleShape()) == ShapeComparison::Equal;
+  const auto comparison = m_TupleShape.compareTupleCount(arrayObjectPtr->getTupleShape());
+  if(comparison != ShapeComparison::Undetermined)
+  {
+    return comparison == ShapeComparison::Equal;
+  }
+  // Only a fresh declaration for this exact parent may defer the comparison.
+  // During execution, only an unresolved matrix can take ownership of a pending child.
+  const auto& plan = arrayObjectPtr->m_DeferredStore;
+  return plan != nullptr && !arrayObjectPtr->getNumberOfTuples().has_value() && (!plan->allocate || !getNumberOfTuples().has_value()) && !getDataStructureRef().containsData(arrayObjectPtr->getId()) &&
+         getDataStructureRef().getData(plan->path.getParent()) == this;
 }
 
 const TupleShapeType& AttributeMatrix::getShape() const
@@ -110,6 +119,50 @@ TupleCountType AttributeMatrix::getNumberOfTuples() const
 
 Result<> AttributeMatrix::resizeTuples(ShapeType tupleShape)
 {
+  auto childArrays = findAllChildrenOfType<IArray>();
+  if(!getNumberOfTuples().has_value())
+  {
+    auto shape = TupleShapeType::Create(tupleShape, getName());
+    if(shape.invalid())
+    {
+      return ConvertResult(std::move(shape));
+    }
+    // Allocate every replacement before publishing the first one. A failed preparation releases
+    // all temporary stores while the original metadata remains available to retry.
+    std::vector<IArray::PublishStoreType> replacements;
+    replacements.reserve(childArrays.size());
+    uint64 reservedBytes = 0;
+    Result<> status;
+    for(const auto& child : childArrays)
+    {
+      if(!child->hasDeferredStore())
+      {
+        // A shared child may already have been resolved through a different matrix.
+        if(child->getTupleShape().compareTupleCount(shape.value()) == ShapeComparison::Equal)
+        {
+          continue;
+        }
+        return MakeErrorResult(TupleShapeType::k_CountMismatch, fmt::format("The resolved rows of '{}' are incompatible with matrix '{}'.", child->getName(), getName()));
+      }
+      auto prepared = child->prepareStore(shape.value(), reservedBytes);
+      if(prepared.invalid())
+      {
+        return MergeResults(std::move(status), ConvertResult(std::move(prepared)));
+      }
+      replacements.push_back(std::move(prepared.value()));
+      status = MergeResults(std::move(status), ConvertResult(std::move(prepared)));
+    }
+    for(auto& publish : replacements)
+    {
+      publish();
+    }
+    for(const auto& child : childArrays)
+    {
+      child->m_DeferredStore.reset();
+    }
+    m_TupleShape = std::move(shape.value());
+    return status;
+  }
   try
   {
     m_TupleShape = TupleShapeType::FromStorage(tupleShape);
@@ -117,7 +170,6 @@ Result<> AttributeMatrix::resizeTuples(ShapeType tupleShape)
   {
     return MakeErrorResult(-6035, fmt::format("AttributeMatrix '{}' failed to resize to shape [{}]: {}", getName(), fmt::join(tupleShape, ", "), error.what()));
   }
-  auto childArrays = findAllChildrenOfType<IArray>();
   for(const auto& array : childArrays)
   {
     Result<> resizeResult = array->resizeTuples(tupleShape);
@@ -145,7 +197,7 @@ Result<> AttributeMatrix::validate() const
     const auto childCount = array->getNumberOfTuples();
     if(!childCount.has_value() || !numTuples.has_value())
     {
-      return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("AttributeMatrix '{}' or its child '{}' still has an execution-dependent count.", getName(), array->getName()));
+      continue;
     }
     if(childCount->value != numTuples->value)
     {

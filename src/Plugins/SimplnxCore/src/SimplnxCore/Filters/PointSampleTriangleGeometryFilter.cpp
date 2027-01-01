@@ -4,7 +4,6 @@
 
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
-#include "simplnx/Filter/Actions/CopyArrayInstanceAction.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
@@ -15,6 +14,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -127,32 +127,31 @@ IFilter::PreflightResult PointSampleTriangleGeometryFilter::preflightImpl(const 
 
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  // Create the Vertex Geometry action and store it
+  const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometry);
+  const auto samples = static_cast<usize>(filterArgs.value<int32>(k_NumberOfSamples_Key));
+  const TupleShapeType outputShape({samples});
+  auto faceInputs = pSelectedDataArrayPaths;
+  faceInputs.push_back(pTriangleAreasArrayPath);
+  if(filterArgs.value<bool>(k_UseMask_Key))
   {
-    uint64 numTuples = 0;
-    if(!pSelectedDataArrayPaths.empty())
-    {
-      auto count = ResolveTupleCount(dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPaths[0]).getNumberOfTuples(), pSelectedDataArrayPaths[0].toString());
-      if(count.invalid())
-      {
-        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(count))};
-      }
-      numTuples = count.value();
-    }
-
-    const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometry);
-    auto createVertexGeometryAction =
-        std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, numTuples, pVertexGroupDataName, VertexGeom::k_SharedVertexListName, triangleGeom.getUnits());
-    resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
+    faceInputs.push_back(filterArgs.value<DataPath>(k_MaskArrayPath_Key));
+  }
+  constexpr int32 k_FaceCountMismatch = -86254;
+  auto counts = ValidateMeshTupleCounts(dataStructure, pTriangleGeometry, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), faceInputs, k_FaceCountMismatch);
+  if(counts.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(counts))};
+  }
+  constexpr int32 k_EmptySource = -86255;
+  const auto faceCount = triangleGeom.getFacesRef().getNumberOfTuples();
+  if(samples > 0 && faceCount.has_value() && faceCount->value == 0)
+  {
+    return MakePreflightErrorResult(k_EmptySource, fmt::format("Triangle Geometry '{}' is empty. Select a mesh with triangles to sample {} points.", pTriangleGeometry.toString(), samples));
   }
 
-  // Create all the target DataArray based on the Selected Node Arrays
-  for(const auto& selectedDataPath : pSelectedDataArrayPaths)
-  {
-    DataPath createdDataPath = pVertexGroupDataPath.createChildPath(selectedDataPath.getTargetName());
-    auto createArrayAction = std::make_unique<CopyArrayInstanceAction>(selectedDataPath, createdDataPath);
-    resultOutputActions.value().appendAction(std::move(createArrayAction));
-  }
+  resultOutputActions.value().appendAction(
+      std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, outputShape, pVertexGroupDataName, VertexGeom::k_SharedVertexListName, triangleGeom.getUnits()));
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, outputShape, pSelectedDataArrayPaths, pVertexGroupDataPath, resultOutputActions);
 
   {
     auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));

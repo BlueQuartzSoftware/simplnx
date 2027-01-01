@@ -22,6 +22,9 @@ DataStructure CreateFourColumnImage();
 /** @brief Adds counts, neighbors and names for four adjacent features, plus their ensemble data. */
 void AddFourFeatureData(DataStructure& dataStructure, const ImageGeom& imageGeom, int32 cellsPerFeature);
 
+/** @brief Check a cleared feature table at its final path after all preview actions. */
+void CheckFeatureTablePreview(const DataStructure& input, const OutputActions& actions, const DataPath& destination, bool renumber);
+
 struct FeatureAliasSnapshot
 {
   DataObject::IdType feature_id;

@@ -81,6 +81,22 @@ Result<> RemoveFlaggedVertices::operator()()
 {
   const VertexGeom& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->input_vertex_geometry_path);
 
+  const auto& sourceData = vertexGeom.getVertexAttributeMatrixRef();
+  std::vector<DataObject::IdType> requiredIds = {vertexGeom.getVerticesRef().getId(), sourceData.getId(), m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->mask_path).getId()};
+  for(const auto& [id, child] : sourceData)
+  {
+    requiredIds.push_back(id);
+  }
+  if(m_InputValues->clear_feature_attribute_matrix && m_InputValues->renumber_features)
+  {
+    requiredIds.push_back(m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_attribute_matrix_path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   try
   {
@@ -130,8 +146,7 @@ Result<> RemoveFlaggedVertices::operator()()
   }
 
   // Now copy the vertex data from the source arrays to the reduced vertex attribute matrix arrays
-  const AttributeMatrix* sourceVertexAttrMatPtr = vertexGeom.getVertexAttributeMatrix();
-  for(const auto& [identifier, object] : *sourceVertexAttrMatPtr)
+  for(const auto& [identifier, object] : sourceData)
   {
     const auto& src = dynamic_cast<const IDataArray&>(*object);
 

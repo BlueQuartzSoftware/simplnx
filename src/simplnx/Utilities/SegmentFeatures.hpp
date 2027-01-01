@@ -163,6 +163,16 @@ public:
 
 protected:
   /**
+   * @brief Resolves the feature table after labeling and initializes Active, including background.
+   * @param activePath Path of the uint8 Active array inside the feature matrix.
+   * @param featureIds Cell labels produced by executeCCL.
+   * @param randomize Whether to permute positive labels after sizing.
+   * @return Resolution or randomization diagnostics.
+   * @pre Labeling succeeded and found at least one feature. The Active creation action initializes new values to one.
+   */
+  [[nodiscard]] Result<> finalizeFeatureData(const DataPath& activePath, Int32ArrayType& featureIds, bool randomize);
+
+  /**
    * @brief Returns the DataStructure the segmentation reads and writes.
    * @return DataStructure reference.
    */

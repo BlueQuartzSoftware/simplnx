@@ -119,7 +119,8 @@ class InitializeDataPythonFilter:
 
     for path in cell_array_paths:
       data_array = data_structure[path]
-      if len(data_array.tuple_shape) != len(reversed_image_dims):
+      shape = data_array.tuple_shape
+      if shape is not None and len(shape) != len(reversed_image_dims):
         errors.append(nx.Error(-5560, f'DataArray at \'{path}\' does not match dimensions of ImageGeometry at \'{input_image_geometry_path}\''))
 
       dtype = data_array.dtype

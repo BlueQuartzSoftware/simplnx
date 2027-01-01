@@ -6,12 +6,14 @@
 #include "simplnx/DataStructure/Geometry/HexahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Output.hpp"
-#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <fmt/core.h>
 
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -45,9 +47,17 @@ public:
    */
   CreateGeometry3DAction(const DataPath& geometryPath, size_t numCells, size_t numVertices, std::string vertexAttributeMatrixName, std::string cellAttributeMatrixName, std::string sharedVerticesName,
                          std::string sharedCellsName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
+  : CreateGeometry3DAction(geometryPath, TupleShapeType({numCells}), TupleShapeType({numVertices}), std::move(vertexAttributeMatrixName), std::move(cellAttributeMatrixName),
+                           std::move(sharedVerticesName), std::move(sharedCellsName), units)
+  {
+  }
+
+  /** @brief Declares new lists with independent known or execution-dependent tuple shapes. */
+  CreateGeometry3DAction(const DataPath& geometryPath, TupleShapeType cellShape, TupleShapeType vertexShape, std::string vertexAttributeMatrixName, std::string cellAttributeMatrixName,
+                         std::string sharedVerticesName, std::string sharedCellsName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
-  , m_NumCells(numCells)
-  , m_NumVertices(numVertices)
+  , m_CellShape(std::move(cellShape))
+  , m_VertexShape(std::move(vertexShape))
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_CellDataName(std::move(cellAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
@@ -139,26 +149,35 @@ public:
       return MakeErrorResult(-5606, fmt::format("{}CreateGeometry3DAction: Could not find cells array at path '{}'", k_Prefix, m_InputCells.toString()));
     }
 
-    auto geometry3dPtr = Geometry3DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
-    DimensionType cellTupleShape = {m_NumCells};
-    DimensionType vertexTupleShape = {m_NumVertices};
-
-    if(m_ArrayHandlingType != ArrayHandlingType::Create)
+    if(mode == Mode::Execute && m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      cellTupleShape = cellsPtr->getTupleShape().copyDimensions();
-      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
+      auto resolved = dataStructure.validateResolvedTupleShapes(std::array{verticesPtr->getId(), cellsPtr->getId()});
+      if(resolved.invalid())
+      {
+        return resolved;
+      }
     }
 
-    if(m_ArrayHandlingType == ArrayHandlingType::Copy)
+    auto geometry3dPtr = Geometry3DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
+
+    // Preview copies need only shape metadata. Execution copies values under the destination storage policy.
+    const bool copy = m_ArrayHandlingType == ArrayHandlingType::Copy;
+    if(copy && mode == Mode::Execute)
     {
-      std::shared_ptr<DataObject> vertexCopy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVerticesName), mode);
-      const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(vertexCopy);
-
-      std::shared_ptr<DataObject> cellsCopy = CopyDataObject(*cellsPtr, getCreatedPath().createChildPath(m_SharedCellsName), mode);
-      const auto cellsArray = std::dynamic_pointer_cast<DataArray<MeshIndexType>>(cellsCopy);
-
-      geometry3dPtr->setPolyhedraList(*cellsArray);
-      geometry3dPtr->setVertices(*vertexArray);
+      const auto vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
+      auto result = CopyDataObjectAction(m_InputVertices, vertexPath, {vertexPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      const auto elementPath = getCreatedPath().createChildPath(m_SharedCellsName);
+      result = CopyDataObjectAction(m_InputCells, elementPath, {elementPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      geometry3dPtr->setPolyhedraList(dataStructure.getDataRefAs<DataArray<MeshIndexType>>(elementPath));
+      geometry3dPtr->setVertices(dataStructure.getDataRefAs<Float32ArrayType>(vertexPath));
     }
     else if(m_ArrayHandlingType == ArrayHandlingType::Move)
     {
@@ -198,7 +217,8 @@ public:
     else
     {
       const DataPath cellsPath = getCreatedPath().createChildPath(m_SharedCellsName);
-      Result result = array_creation_utilities::CreateArray<MeshIndexType>(dataStructure, cellTupleShape, {Geometry3DType::k_NumVerts}, cellsPath, mode);
+      Result result = CreateArrayAction(DataType::uint64, copy ? cellsPtr->getTupleShape() : m_CellShape, copy ? cellsPtr->getComponentShape() : ShapeType{Geometry3DType::k_NumVerts}, cellsPath)
+                          .apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5609, fmt::format("{}CreateGeometry3DAction: Could not allocate SharedCellList '{}'", k_Prefix, cellsPath.toString())));
@@ -213,7 +233,7 @@ public:
       // Vertices use three coordinates.
       const DataPath vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
 
-      result = array_creation_utilities::CreateArray<float>(dataStructure, vertexTupleShape, {3}, vertexPath, mode);
+      result = CreateArrayAction(DataType::float32, copy ? verticesPtr->getTupleShape() : m_VertexShape, copy ? verticesPtr->getComponentShape() : ShapeType{3}, vertexPath).apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5610, fmt::format("{}CreateGeometry3DAction: Could not allocate SharedVertList '{}'", k_Prefix, vertexPath.toString())));
@@ -226,14 +246,14 @@ public:
       geometry3dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, TupleShapeType::FromStorage(cellTupleShape), geometry3dPtr->getId());
+    auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, geometry3dPtr->getPolyhedraRef().getTupleShape(), geometry3dPtr->getId());
     if(cellAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5611, fmt::format("{}CreateGeometry3DAction: Failed to create attribute matrix: '{}'", k_Prefix, cellDataPath.toString()));
     }
     geometry3dPtr->setPolyhedraAttributeMatrix(*cellAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry3dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, geometry3dPtr->getVerticesRef().getTupleShape(), geometry3dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5612, fmt::format("{}CreateGeometry3DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
@@ -250,7 +270,7 @@ public:
    */
   UniquePointerType clone() const override
   {
-    auto action = std::make_unique<CreateGeometry3DAction>(getCreatedPath(), m_NumCells, m_NumVertices, m_VertexDataName, m_CellDataName, m_SharedVerticesName, m_SharedCellsName, m_Units);
+    auto action = std::make_unique<CreateGeometry3DAction>(getCreatedPath(), m_CellShape, m_VertexShape, m_VertexDataName, m_CellDataName, m_SharedVerticesName, m_SharedCellsName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputCells = m_InputCells;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -272,14 +292,16 @@ public:
     return getCreatedPath().createChildPath(m_VertexDataName);
   }
 
-  IGeometry::MeshIndexType numCells() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numCells() const
   {
-    return m_NumCells;
+    return m_CellShape.getNumberOfTuples();
   }
 
-  IGeometry::MeshIndexType numVertices() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numVertices() const
   {
-    return m_NumVertices;
+    return m_VertexShape.getNumberOfTuples();
   }
 
   /**
@@ -303,8 +325,8 @@ protected:
   CreateGeometry3DAction() = default;
 
 private:
-  IGeometry::MeshIndexType m_NumCells = 1;
-  IGeometry::MeshIndexType m_NumVertices = Geometry3DType::k_NumVerts;
+  TupleShapeType m_CellShape = TupleShapeType::ExecutionDependent();
+  TupleShapeType m_VertexShape = TupleShapeType::ExecutionDependent();
   std::string m_VertexDataName;
   std::string m_CellDataName;
   std::string m_SharedVerticesName;

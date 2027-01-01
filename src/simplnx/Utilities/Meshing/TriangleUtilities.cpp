@@ -1976,6 +1976,22 @@ Result<> meshing_utilities::detail::CalculateNormalsInBlocks(const INodeGeometry
   }
 }
 
+Result<usize> meshing_utilities::ResolveFaceOutputCount(const INodeGeometry2D& geometry)
+{
+  const auto& vertices = geometry.getVerticesRef();
+  if(auto count = ResolveTupleCount(vertices.getNumberOfTuples(), vertices.getName()); count.invalid())
+  {
+    return count;
+  }
+  const auto& faceData = geometry.getFaceAttributeMatrixRef();
+  if(auto count = ResolveTupleCount(faceData.getNumberOfTuples(), faceData.getName()); count.invalid())
+  {
+    return count;
+  }
+  const auto& faces = geometry.getFacesRef();
+  return ResolveTupleCount(faces.getNumberOfTuples(), faces.getName());
+}
+
 Result<> meshing_utilities::CalculateNormals(const INodeGeometry2D::SharedFaceListType& triangles, const INodeGeometry2D::SharedVertexListType& verts, Float64AbstractDataStoreType& normals,
                                              const std::atomic_bool& shouldCancel)
 {

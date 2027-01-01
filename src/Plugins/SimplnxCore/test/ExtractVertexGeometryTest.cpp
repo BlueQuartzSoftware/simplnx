@@ -203,6 +203,14 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays", "[Simplnx
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   // Execute the filter and check the result
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* outputPtr = preview.getDataAs<VertexGeom>(k_ComputedVertexDataPath);
+  REQUIRE(outputPtr != nullptr);
+  const auto* imagePtr = dataStructure.getDataAs<ImageGeom>(k_InputImageGeometryPath);
+  REQUIRE(imagePtr != nullptr);
+  CHECK(outputPtr->getNumberOfVertices() == imagePtr->getNumberOfCells());
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(k_ComputedVertexDataPath);
@@ -262,6 +270,13 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays with mask",
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   // Execute the filter and check the result
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* outputPtr = preview.getDataAs<VertexGeom>(k_ComputedVertexDataPath);
+  REQUIRE(outputPtr != nullptr);
+  CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(outputPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 

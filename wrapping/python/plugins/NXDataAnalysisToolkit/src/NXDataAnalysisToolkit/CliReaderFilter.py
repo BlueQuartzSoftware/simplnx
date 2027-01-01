@@ -142,7 +142,7 @@ class CliReaderFilter:
     # the number of vertices or edges at preflight time. During execute we will need to ensure that
     # everything is sized correctly.
     output_actions = nx.OutputActions()
-    output_actions.append_action(nx.CreateEdgeGeometryAction(geometry_path=output_edge_geom_path, num_edges=1, num_vertices=1, vertex_attribute_matrix_name=output_vertex_attrmat_name, edge_attribute_matrix_name=output_edge_attrmat_name, shared_vertices_name=shared_vertices_array_name, shared_edges_name=shared_edges_array_name))
+    output_actions.append_action(nx.CreateEdgeGeometryAction(geometry_path=output_edge_geom_path, num_edges=None, num_vertices=None, vertex_attribute_matrix_name=output_vertex_attrmat_name, edge_attribute_matrix_name=output_edge_attrmat_name, shared_vertices_name=shared_vertices_array_name, shared_edges_name=shared_edges_array_name))
 
     array_names, num_of_labels = self._parse_geometry_array_names(Path(cli_file_path))
     # Because extra geometric data is not included in the specification, we are setting 'Layer' array to int32 and all other arrays to float32
@@ -161,11 +161,11 @@ class CliReaderFilter:
         if array_name == self.LAYER_ARRAY_NAME:
           dtype = nx.DataType.int32
         array_path = edge_attr_mat_path.create_child_path(array_name)
-        output_actions.append_action(nx.CreateArrayAction(dtype, [1], [1], array_path))
+        output_actions.append_action(nx.CreateArrayAction(dtype, None, [1], array_path))
     
       if num_of_labels > 0:
         array_path = edge_attr_mat_path.create_child_path(self.LABEL_ARRAY_NAME)
-        output_actions.append_action(nx.CreateArrayAction(nx.DataType.int32, [1], [1], array_path))
+        output_actions.append_action(nx.CreateArrayAction(nx.DataType.int32, None, [1], array_path))
 
         feature_attr_mat_path = output_edge_geom_path.create_child_path(output_feature_attrmat_name)
         output_actions.append_action(nx.CreateAttributeMatrixAction(feature_attr_mat_path, [num_of_labels]))
@@ -175,7 +175,7 @@ class CliReaderFilter:
     
     if create_edge_types_array:
       array_path = edge_attr_mat_path.create_child_path(self.EDGE_TYPE_ARRAY_NAME)
-      output_actions.append_action(nx.CreateArrayAction(nx.DataType.uint8, [1], [1], array_path))
+      output_actions.append_action(nx.CreateArrayAction(nx.DataType.uint8, None, [1], array_path))
 
     return nx.IFilter.PreflightResult(output_actions, preflight_values=preflight_updated_values)
 

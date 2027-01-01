@@ -214,6 +214,23 @@ Result<> ExtractVertexGeometry::operator()()
     }
   }
 
+  std::vector<DataObject::IdType> required;
+  for(const auto& path : m_InputValues->included_data_array_paths)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+  }
+  if(m_InputValues->use_mask)
+  {
+    if(const auto* maskPtr = m_DataStructure.getDataAs<IDataArray>(maskArrayPath); maskPtr != nullptr)
+    {
+      required.push_back(maskPtr->getId());
+    }
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
   m_MessageHandler.sendMessage(IFilter::Message::Type::Info, fmt::format("Preparing arrays for extraction..."));
 
   // Stream the mask for counting, coordinates, and each included array.

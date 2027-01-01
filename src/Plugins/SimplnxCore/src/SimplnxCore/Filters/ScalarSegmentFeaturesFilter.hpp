@@ -12,7 +12,9 @@ namespace nx::core
 
 /**
  * @class ScalarSegmentFeaturesFilter
- * @brief
+ * @brief Segments scalar cell data into connected features.
+ * Preflight declares one ID per cell. The feature matrix and Active array
+ * acquire one row per feature plus the background row after labeling.
  */
 class SIMPLNXCORE_EXPORT ScalarSegmentFeaturesFilter : public IFilter
 {

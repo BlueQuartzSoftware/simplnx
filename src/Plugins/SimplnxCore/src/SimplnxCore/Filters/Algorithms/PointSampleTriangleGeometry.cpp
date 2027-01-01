@@ -57,25 +57,27 @@ Result<> PointSampleTriangleGeometry::operator()()
 {
   DataPath triangleGeometryDataPath = m_Inputs->p_triangle_geometry;
   auto& triangle = m_DataStructure.getDataRefAs<TriangleGeom>(triangleGeometryDataPath);
-  auto numTris = static_cast<int64_t>(triangle.getNumberOfFaces());
-
-  auto& vertex = m_DataStructure.getDataRefAs<VertexGeom>(m_Inputs->p_vertex_geometry_path);
-  Result<> resizeResult = vertex.resizeVertexList(m_Inputs->p_number_of_samples);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  auto tupleShape = {static_cast<usize>(m_Inputs->p_number_of_samples)};
-  resizeResult = vertex.getVertexAttributeMatrix()->resizeTuples(tupleShape);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
   if(m_Inputs->p_number_of_samples == 0)
   {
     return {};
   }
+  std::vector<DataObject::IdType> required = {triangle.getVerticesRef().getId(), triangle.getFacesRef().getId(),
+                                              m_DataStructure.getDataRefAs<IDataArray>(m_Inputs->p_triangle_areas_array_path).getId()};
+  if(m_Inputs->p_use_mask)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(m_Inputs->p_mask_array_path).getId());
+  }
+  for(const auto& path : m_Inputs->p_selected_data_array_paths)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const auto numTris = static_cast<int64_t>(triangle.getNumberOfFaces());
+  auto& vertex = m_DataStructure.getDataRefAs<VertexGeom>(m_Inputs->p_vertex_geometry_path);
 
   std::mt19937_64 generator(m_Inputs->seed);
   std::uniform_real_distribution<> distribution(0.0f, 1.0f);

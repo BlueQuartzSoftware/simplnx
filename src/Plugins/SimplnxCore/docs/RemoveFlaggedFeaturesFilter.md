@@ -58,6 +58,10 @@ When the operation is *Remove* or *Extract then Remove*, any *NeighborList* arra
 
 This filter will **only** run on an **Image Geometry**.
 
+### Output size during preflight
+
+When you remove features, preflight shows **Execution-dependent** for the number of rows that will remain in the Feature Attribute Matrix. Extracting features without removing them preserves the original table size and its neighbor lists.
+
 ### Required Input Sources
 
 - **Cell Feature Ids** -- produced by a segmentation filter such as [Segment Features (Misorientation)](../OrientationAnalysis/EBSDSegmentFeaturesFilter.md) or [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md).

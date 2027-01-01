@@ -334,13 +334,19 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       resultOutputActions.value().appendDeferredAction(std::make_unique<ClearFeatureAttributeMatrixAction>(featureAmPath));
     }
     std::string message = replacesImageGeometry ? fmt::format("The Feature Attribute Matrix '{}' is recreated in the transformed geometry with no arrays.", featureAmPath.toString()) :
-                                                  fmt::format("The Feature Attribute Matrix '{}' is cleared in place and keeps its tuple shape.", featureAmPath.toString());
+                                                  fmt::format("The Feature Attribute Matrix '{}' is cleared in place.", featureAmPath.toString());
     if(!clearedList.empty())
     {
       message += fmt::format(" Its values describe the original geometry and are not retained. Recompute any of the following Data Arrays:\n{}", clearedList);
     }
     if(renumberFeatures)
     {
+      if(imageGeomPtr != nullptr)
+      {
+        // The replacement image receives the original name before preview shapes are updated.
+        const auto finalPath = replacesImageGeometry ? pSelectedGeometryPathValue.createChildPath(featureAmPath.getTargetName()) : featureAmPath;
+        resultOutputActions.value().appendExecutionDependentPath(finalPath);
+      }
       message += "\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the transformation.";
       if(!replacesImageGeometry)
       {

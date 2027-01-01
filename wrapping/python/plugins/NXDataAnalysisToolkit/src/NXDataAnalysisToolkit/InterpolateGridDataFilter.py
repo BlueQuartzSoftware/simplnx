@@ -76,13 +76,14 @@ class InterpolateGridDataFilter:
     input_data_array: nx.IDataArray = data_structure[input_data_arr_path]
     target_points_array: nx.IDataArray = data_structure[target_pts_arr_path]
 
-    input_pts_array_size = math.prod(input_points_array.tdims)
-    input_data_array_size = math.prod(input_data_array.tdims)
-    input_points_array_str = 'x'.join(str(num) for num in input_points_array.tdims)
-    input_data_array_str = 'x'.join(str(num) for num in input_data_array.tdims)
-    if input_pts_array_size != input_data_array_size:
-      return nx.IFilter.PreflightResult(errors=[nx.Error(-1000, f"Array '{str(input_pts_arr_path)}' has tuple dimensions {input_points_array_str} ({input_pts_array_size} tuples) and array '{str(input_data_arr_path)}' has tuple dimensions {input_data_array_str} ({input_data_array_size} tuples).  The total number of tuples for these two arrays should be the same ({input_pts_array_size} != {input_data_array_size}).")])
-    
+    point_dims = input_points_array.tdims
+    data_dims = input_data_array.tdims
+    if point_dims is not None and data_dims is not None:
+      point_count = math.prod(point_dims)
+      data_count = math.prod(data_dims)
+      if point_count != data_count:
+        return nx.IFilter.PreflightResult(errors=[nx.Error(-1000, f"Array '{input_pts_arr_path}' has {point_count} tuples and array '{input_data_arr_path}' has {data_count} tuples. Select one data tuple per input point.")])
+
     # The parameters compare component counts, so {2} and {1, 2} both describe 2D points. The two point sets must
     # have the same number of coordinates.
     input_coordinate_count = math.prod(input_points_array.cdims)

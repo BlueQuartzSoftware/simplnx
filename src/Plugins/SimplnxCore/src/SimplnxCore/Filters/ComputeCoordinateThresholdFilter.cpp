@@ -13,6 +13,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/GeometryHelpers.hpp"
 #include "simplnx/Utilities/IntersectionUtilities.hpp"
 
 using namespace nx::core;
@@ -121,7 +122,19 @@ IFilter::PreflightResult ComputeCoordinateThresholdFilter::preflightImpl(const D
                                                            (spacing[2] * static_cast<float32>(dims[2])) + origin[2])});
   }
 
-  usize numCells = geom.getNumberOfCells();
+  const auto* meshPtr = dynamic_cast<const INodeGeometry0D*>(&geom);
+  auto maskShape = meshPtr != nullptr ? geometry_helpers::GetMeshElements(*meshPtr).first.getTupleShape() : TupleShapeType({geom.getNumberOfCells()});
+  if(const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(pCreatedMaskPathValue.getParent()); matrixPtr != nullptr)
+  {
+    if(maskShape.compareTupleCount(matrixPtr->getShape()) == ShapeComparison::Different)
+    {
+      constexpr int32 k_MaskMatrixMismatch = -24716;
+      return MakePreflightErrorResult(k_MaskMatrixMismatch,
+                                      fmt::format("Mask '{}' needs {} tuples for '{}'. Select a matrix with that count instead of {}.", pCreatedMaskPathValue.toString(),
+                                                  FormatTupleCount(maskShape.getNumberOfTuples()), pSelectedGeomPathValue.toString(), FormatTupleCount(matrixPtr->getNumberOfTuples())));
+    }
+    maskShape = matrixPtr->getShape();
+  }
 
   switch(static_cast<ComputeCoordinateThreshold::BoundsType>(pContainerShapeTypeValue))
   {
@@ -191,7 +204,7 @@ IFilter::PreflightResult ComputeCoordinateThresholdFilter::preflightImpl(const D
 
   nx::core::Result<OutputActions> resultOutputActions;
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({numCells}), std::vector<usize>{1}, pCreatedMaskPathValue);
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint8, maskShape, std::vector<usize>{1}, pCreatedMaskPathValue);
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

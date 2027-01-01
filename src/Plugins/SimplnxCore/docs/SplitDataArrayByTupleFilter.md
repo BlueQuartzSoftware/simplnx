@@ -50,6 +50,12 @@ An optional flag allows you to delete the original input array after splitting.
 
 See the *[Split Data Array (By Component)](SplitDataArrayByComponentFilter.md)* filter that separates each component into its own scalar array.
 
+### Output size during preflight
+
+When an earlier filter determines the input size during execution, choose *New Data Group* or *Existing Data Group* and enter *Split Dimension Counts*. Preflight can then list the output arrays. For example, counts of 2 and 3 create two paths. The selected input dimension must have length 5 when the filter runs.
+
+The Attribute Matrix options calculate the number of output arrays from the input and destination dimensions. The selected dimension must contain at least one complete output block. Preflight stops if either shape is **Execution-dependent** because the set of output names is unknown.
+
 ### Tuple Counts
 
 The per-output *tuple counts* are integers. The sum of all requested output counts along the split dimension must equal the input's tuple count along that dimension.

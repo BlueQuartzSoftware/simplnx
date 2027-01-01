@@ -1,12 +1,12 @@
 # Migrating a C++ filter to typed tuple shapes
 
-A field guide for plugin authors using the simplnx B+C interface · C++20
+A field guide for plugin authors using typed tuple shapes in simplnx · C++20
 
 ## 1. Start with one filter
 
 **Goal.** Rebuild an existing C++ plugin against the new tuple interfaces while preserving the results of its saved pipelines. Work on a local copy of the plugin. This guide needs no network connection, upload or automated source editor.
 
-**Version boundary.** This guide targets the interface migration that follows the introduction of `TupleShapeType`. At this checkpoint creation actions still require concrete dimensions. A later release adds allocation for outputs whose size depends on execution. Keep the existing sizing behavior of such producers during this port and record them for that later change.
+**Version boundary.** This guide covers the typed interfaces and deferred storage. If your SDK has only the B+C interface changes, keep concrete output sizes until you upgrade. The deferred storage API adds `OutputActions::appendExecutionDependentPath()` and supports execution-dependent shapes in creation actions.
 
 ### Set up a comparison
 
@@ -112,6 +112,14 @@ actions.appendAction(std::make_unique<CreateNeighborListAction>(
 ```
 
 The same `rows` supplies all four actions. Only the numeric array in this example has three components. An explicit `TupleShapeType({6})` would flatten the matrix even though it has the same total count.
+
+### When the output count depends on values
+
+In the example above, use `const auto rows = TupleShapeType::ExecutionDependent();` when the filter must read values to count the output rows. Pass that same shape to the matrix and its children. Keep the component dimensions concrete. A row-preserving filter can pass its input shape directly, even when that shape is pending.
+
+In execution, once the algorithm knows the row count, call `matrix.resizeTuples({rowCount})` on the owning Attribute Matrix. Check the returned result before accessing the children. For a standalone array, resize the array itself. The first resize can replace a store, so acquire store references and views after it succeeds. A final count of zero still requires this step.
+
+For an in-place change, call `actions.appendExecutionDependentPath(finalPath)` during preflight. Use the path that survives deferred actions. This marks the output preview as pending while leaving the input values available to the algorithm. A successful filter must resolve every surviving declared output before downstream execution.
 
 ## 4. Keep validation early and precise
 
@@ -278,6 +286,7 @@ Use this checklist on a local build. The examples assume a row-preserving filter
 | Six tuples `{2, 3}` with three components | Output keeps the ordered extents and the intended component count. |
 | `{2, 3}` against `{6}` | A count check succeeds. An exact layout check detects a difference. |
 | Two known inputs with 3 and 4 rows | Preflight reports the mismatch and identifies the offending inputs. |
+| Value-dependent output | Preflight preserves the unknown count. Execution resolves the matrix and children. Exercise a zero-row result as well. |
 | Unknown count with known bad components | The component error is still reported. Test with a metadata fixture if one is available. |
 | Saved pipeline with distinct dimensions on each axis | Compare the new result with the original paths, types, tuple order, components and values. |
 
@@ -293,6 +302,6 @@ Use this checklist on a local build. The examples assume a row-preserving filter
 
 ### Reference files in the public source tree
 
-`src/simplnx/Common/TupleShapeType.hpp` defines the types and accessors. `src/simplnx/DataStructure/IArray.hpp` and `AttributeMatrix.hpp` show the array and matrix contracts. For a complete output-action example, see `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureSizesFilter.cpp`. The core examples are in `test/TupleShapeTest.cpp`.
+`src/simplnx/Common/TupleShapeType.hpp` defines the types and accessors. `src/simplnx/DataStructure/IArray.hpp` and `AttributeMatrix.hpp` show the array and matrix contracts. For a complete output-action example, see `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureSizesFilter.cpp`. See `test/TupleShapeTest.cpp` for comparisons, `test/DeferredTupleStoreTest.cpp` for first allocation and `test/TupleShapePipelineTest.cpp` for completion checks.
 
 **Filter** ____________________    **Build** ____________________    **Checked by** ____________________

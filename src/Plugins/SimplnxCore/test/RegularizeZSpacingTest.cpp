@@ -880,6 +880,19 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF execute
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: final feature table preview depends on renumbering", "[SimplnxCore][RegularizeZSpacingFilter][TupleShape]")
+{
+  const bool replace = GENERATE(false, true);
+  const bool renumber = GENERATE(false, true);
+  CAPTURE(replace, renumber);
+  auto data = CreateFeatureRegularizeFixture();
+  auto args = MakeFeatureRegularizeArgs(true, renumber);
+  args.insertOrAssign(RegularizeZSpacingFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(replace));
+  const auto result = RegularizeZSpacingFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  image_geometry_feature_test::CheckFeatureTablePreview(data, result.output_actions.value(), DataPath({replace ? "Image" : "Regularized"}), renumber);
+}
+
 TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute", "[SimplnxCore][RegularizeZSpacingFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();

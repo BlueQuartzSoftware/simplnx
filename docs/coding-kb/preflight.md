@@ -83,9 +83,13 @@ value-dependent checks in the algorithm.
 **Rule:**
 
 - **An element array that the filter only reads** has one tuple per geometry element (cell, face, edge or vertex), in
-  any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node geometries compare
-  `getNumberOfTuples()` with `getNumberOfFaces()`, `getNumberOfEdges()` or `getNumberOfVertices()`. Take the cell
-  count from the geometry, never from `getCellData()->getNumberOfTuples()`.
+  any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`. Take the cell count from
+  the geometry. For node geometries use `ValidateMeshTupleCount()` with the vertex or connectivity list and
+  its optional Attribute Matrix. For multiple arrays indexed by the same elements use
+  `ValidateMeshTupleCounts()` with the mask and the copied arrays. Compare all known counts, including zero.
+  For example, a pending face list
+  still allows preflight to reject two Face Labels tuples against a three-row Face Attribute Matrix (#1863).
+  Check that all required inputs have resolved before execution indexes them.
 - **Sibling inputs** read with the same index have the same tuple count. `ValidateSameTupleCount()` is the only way to
   compare the tuple counts of arrays: pass each array with its parameter display name, or one multiple-array selection
   with its one name, and return its error unchanged. Do not compare `getNumberOfTuples()` of two arrays by hand and do
@@ -231,6 +235,16 @@ metadata and short previews, never with an array's element data.
 - Use `IDataCreationAction::CopyDataObject` to copy objects in an action. It selects
   `DataObject::CopyMode::MetadataOnly` in preflight, including for descendants and arrays referenced by a
   geometry outside its subtree (issue #2065). `CopyArrayInstanceAction` also creates a placeholder.
+- When a filter needs array values to determine its output tuple dimensions, declare
+  `TupleShapeType::ExecutionDependent()` on the matrix and all affected child actions. Forward the typed shape to
+  derived outputs. Keep genuinely known zero and one distinct. The placeholders in #1787 and #1867 made
+  ranking reject valid feature tables during pipeline preflight.
+- Validate independent parameters immediately. Compare all known counts even when another count is unresolved.
+  For an in-place shape change, use `OutputActions::appendExecutionDependentPath()` with the final path to change
+  only the preview. The algorithm still receives its original values.
+- In execution, resolve a pending matrix or standalone array through its own `resizeTuples()` before accessing
+  values. Check the result and acquire store references after the resize. A preview resize stays metadata-only.
+  A successful filter must resolve every surviving declared output. Never write a fabricated count to a file.
 - Compute output shapes from tuple, element and file-derived counts.
 - Metadata may grow with phases, columns, files, tiles, output objects (even one per input tuple, as in
   `SplitDataArrayByTupleFilter`) and the coordinates along one axis (`RegularizeZSpacingFilter` reads the Z + 1 slice
@@ -323,6 +337,9 @@ Rectilinear Grid Geometry dimensions are `{X,Y,Z}`, but their Cell Attribute Mat
 
 **Examples of the broken rule:**
 
+- Compute Triangle Areas, Normals, Centroids and Minimum Dihedral Angle rebuilt a one-dimensional shape from
+  the face count (#1867). This flattened multidimensional outputs and required a concrete count during preflight.
+  Use the destination face matrix’s `getShape()` after geometry selection validates the lists and known counts.
 - `UncertainRegularGridSampleSurfaceMeshFilter::preflightImpl()` passed `{X,Y,Z}` to the label-array action although
   `CreateImageGeometryAction` created its cell matrix with `{Z,Y,X}` (#1800).
 - `WritePoleFigure` created later phases' intensity arrays with `{N,N,1}` in execute, while preflight created the

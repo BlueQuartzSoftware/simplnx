@@ -1586,24 +1586,12 @@ Result<StatisticsGroupLayout> ResolveGroupLayout(const ComputeArrayStatisticsInp
     }
   }
 
-  if(layout.first_feature_id > layout.last_feature_id)
+  auto groupCount = ComputeArrayStatistics::ComputeGroupCount(layout.first_feature_id, layout.last_feature_id);
+  if(groupCount.invalid())
   {
-    return MakeErrorResult<StatisticsGroupLayout>(
-        -506671, fmt::format("ComputeArrayStatistics: range minimum ({}) must be less than or equal to range maximum ({}).", layout.first_feature_id, layout.last_feature_id));
+    return ConvertInvalidResult<StatisticsGroupLayout>(std::move(groupCount));
   }
-  const uint64 groupCount = static_cast<uint64>(static_cast<int64>(layout.last_feature_id) - static_cast<int64>(layout.first_feature_id)) + 1ULL;
-  if(groupCount > static_cast<uint64>(std::numeric_limits<int32>::max()))
-  {
-    return MakeErrorResult<StatisticsGroupLayout>(
-        -57300, fmt::format("ComputeArrayStatistics: the requested FeatureId range [{}, {}] contains {} outputs, which exceeds the supported int32 group index range.", layout.first_feature_id,
-                            layout.last_feature_id, groupCount));
-  }
-  if(groupCount > static_cast<uint64>(std::numeric_limits<usize>::max()))
-  {
-    return MakeErrorResult<StatisticsGroupLayout>(
-        -57301, fmt::format("ComputeArrayStatistics: the requested FeatureId range [{}, {}] cannot be represented by the platform size type.", layout.first_feature_id, layout.last_feature_id));
-  }
-  layout.group_count = static_cast<usize>(groupCount);
+  layout.group_count = groupCount.value();
   return {layout};
 }
 
@@ -2732,6 +2720,26 @@ private:
   const std::atomic_bool& m_ShouldCancel;
 };
 } // namespace
+
+Result<usize> ComputeArrayStatistics::ComputeGroupCount(int32 firstFeatureId, int32 lastFeatureId)
+{
+  if(firstFeatureId > lastFeatureId)
+  {
+    return MakeErrorResult<usize>(-506671, fmt::format("ComputeArrayStatistics: range minimum ({}) must be less than or equal to range maximum ({}).", firstFeatureId, lastFeatureId));
+  }
+  const uint64 groupCount = static_cast<uint64>(static_cast<int64>(lastFeatureId) - static_cast<int64>(firstFeatureId)) + 1ULL;
+  if(groupCount > static_cast<uint64>(std::numeric_limits<int32>::max()))
+  {
+    return MakeErrorResult<usize>(-57300, fmt::format("ComputeArrayStatistics: the requested FeatureId range [{}, {}] contains {} outputs, which exceeds the supported int32 group index range.",
+                                                      firstFeatureId, lastFeatureId, groupCount));
+  }
+  if(groupCount > static_cast<uint64>(std::numeric_limits<usize>::max()))
+  {
+    return MakeErrorResult<usize>(-57301,
+                                  fmt::format("ComputeArrayStatistics: the requested FeatureId range [{}, {}] cannot be represented by the platform size type.", firstFeatureId, lastFeatureId));
+  }
+  return {static_cast<usize>(groupCount)};
+}
 
 ComputeArrayStatistics::ComputeArrayStatistics(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel,
                                                ComputeArrayStatisticsInputValues* inputValues)

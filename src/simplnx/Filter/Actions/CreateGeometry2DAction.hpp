@@ -6,12 +6,14 @@
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/QuadGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Output.hpp"
-#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <fmt/core.h>
 
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -45,9 +47,17 @@ public:
    */
   CreateGeometry2DAction(const DataPath& geometryPath, size_t numFaces, size_t numVertices, std::string vertexAttributeMatrixName, std::string faceAttributeMatrixName, std::string sharedVerticesName,
                          std::string sharedFacesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
+  : CreateGeometry2DAction(geometryPath, TupleShapeType({numFaces}), TupleShapeType({numVertices}), std::move(vertexAttributeMatrixName), std::move(faceAttributeMatrixName),
+                           std::move(sharedVerticesName), std::move(sharedFacesName), units)
+  {
+  }
+
+  /** @brief Declares new lists with independent known or execution-dependent tuple shapes. */
+  CreateGeometry2DAction(const DataPath& geometryPath, TupleShapeType faceShape, TupleShapeType vertexShape, std::string vertexAttributeMatrixName, std::string faceAttributeMatrixName,
+                         std::string sharedVerticesName, std::string sharedFacesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
-  , m_NumFaces(numFaces)
-  , m_NumVertices(numVertices)
+  , m_FaceShape(std::move(faceShape))
+  , m_VertexShape(std::move(vertexShape))
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_FaceDataName(std::move(faceAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
@@ -139,26 +149,35 @@ public:
       return MakeErrorResult(-5506, fmt::format("{}CreateGeometry2DAction: Could not find faces array at path '{}'", k_Prefix, m_InputFaces.toString()));
     }
 
-    auto geometry2dPtr = Geometry2DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
-    DimensionType faceTupleShape = {m_NumFaces};
-    DimensionType vertexTupleShape = {m_NumVertices};
-
-    if(m_ArrayHandlingType != ArrayHandlingType::Create)
+    if(mode == Mode::Execute && m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      faceTupleShape = facesPtr->getTupleShape().copyDimensions();
-      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
+      auto resolved = dataStructure.validateResolvedTupleShapes(std::array{verticesPtr->getId(), facesPtr->getId()});
+      if(resolved.invalid())
+      {
+        return resolved;
+      }
     }
 
-    if(m_ArrayHandlingType == ArrayHandlingType::Copy)
+    auto geometry2dPtr = Geometry2DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
+
+    // Preview copies need only shape metadata. Execution copies values under the destination storage policy.
+    const bool copy = m_ArrayHandlingType == ArrayHandlingType::Copy;
+    if(copy && mode == Mode::Execute)
     {
-      std::shared_ptr<DataObject> vertexCopy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVerticesName), mode);
-      const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(vertexCopy);
-
-      std::shared_ptr<DataObject> facesCopy = CopyDataObject(*facesPtr, getCreatedPath().createChildPath(m_SharedFacesName), mode);
-      const auto facesArray = std::dynamic_pointer_cast<DataArray<MeshIndexType>>(facesCopy);
-
-      geometry2dPtr->setFaceList(*facesArray);
-      geometry2dPtr->setVertices(*vertexArray);
+      const auto vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
+      auto result = CopyDataObjectAction(m_InputVertices, vertexPath, {vertexPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      const auto elementPath = getCreatedPath().createChildPath(m_SharedFacesName);
+      result = CopyDataObjectAction(m_InputFaces, elementPath, {elementPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      geometry2dPtr->setFaceList(dataStructure.getDataRefAs<DataArray<MeshIndexType>>(elementPath));
+      geometry2dPtr->setVertices(dataStructure.getDataRefAs<Float32ArrayType>(vertexPath));
     }
     else if(m_ArrayHandlingType == ArrayHandlingType::Move)
     {
@@ -198,7 +217,8 @@ public:
     else
     {
       DataPath trianglesPath = getCreatedPath().createChildPath(m_SharedFacesName);
-      Result result = array_creation_utilities::CreateArray<MeshIndexType>(dataStructure, faceTupleShape, {Geometry2DType::k_NumVerts}, trianglesPath, mode);
+      Result result = CreateArrayAction(DataType::uint64, copy ? facesPtr->getTupleShape() : m_FaceShape, copy ? facesPtr->getComponentShape() : ShapeType{Geometry2DType::k_NumVerts}, trianglesPath)
+                          .apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5509, fmt::format("{}CreateGeometry2DAction: Could not allocate SharedTriList '{}'", k_Prefix, trianglesPath.toString())));
@@ -213,7 +233,7 @@ public:
       // Vertices use three coordinates.
       DataPath vertexPath = getCreatedPath().createChildPath(m_SharedVerticesName);
 
-      result = array_creation_utilities::CreateArray<float32>(dataStructure, vertexTupleShape, {3}, vertexPath, mode);
+      result = CreateArrayAction(DataType::float32, copy ? verticesPtr->getTupleShape() : m_VertexShape, copy ? verticesPtr->getComponentShape() : ShapeType{3}, vertexPath).apply(dataStructure, mode);
       if(result.invalid())
       {
         return MergeResults(result, MakeErrorResult(-5510, fmt::format("{}CreateGeometry2DAction: Could not allocate SharedVertList '{}'", k_Prefix, vertexPath.toString())));
@@ -226,14 +246,14 @@ public:
       geometry2dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_FaceDataName, TupleShapeType::FromStorage(faceTupleShape), geometry2dPtr->getId());
+    auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_FaceDataName, geometry2dPtr->getFacesRef().getTupleShape(), geometry2dPtr->getId());
     if(faceAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5511, fmt::format("{}CreateGeometry2DAction: Failed to create attribute matrix: '{}'", k_Prefix, faceDataPath.toString()));
     }
     geometry2dPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry2dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, geometry2dPtr->getVerticesRef().getTupleShape(), geometry2dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5512, fmt::format("{}CreateGeometry2DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
@@ -250,7 +270,7 @@ public:
    */
   UniquePointerType clone() const override
   {
-    auto action = std::make_unique<CreateGeometry2DAction>(getCreatedPath(), m_NumFaces, m_NumVertices, m_VertexDataName, m_FaceDataName, m_SharedVerticesName, m_SharedFacesName, m_Units);
+    auto action = std::make_unique<CreateGeometry2DAction>(getCreatedPath(), m_FaceShape, m_VertexShape, m_VertexDataName, m_FaceDataName, m_SharedVerticesName, m_SharedFacesName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputFaces = m_InputFaces;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -272,14 +292,16 @@ public:
     return getCreatedPath().createChildPath(m_VertexDataName);
   }
 
-  IGeometry::MeshIndexType numFaces() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numFaces() const
   {
-    return m_NumFaces;
+    return m_FaceShape.getNumberOfTuples();
   }
 
-  IGeometry::MeshIndexType numVertices() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numVertices() const
   {
-    return m_NumVertices;
+    return m_VertexShape.getNumberOfTuples();
   }
 
   /**
@@ -303,8 +325,8 @@ protected:
   CreateGeometry2DAction() = default;
 
 private:
-  IGeometry::MeshIndexType m_NumFaces = 1;
-  IGeometry::MeshIndexType m_NumVertices = Geometry2DType::k_NumVerts;
+  TupleShapeType m_FaceShape = TupleShapeType::ExecutionDependent();
+  TupleShapeType m_VertexShape = TupleShapeType::ExecutionDependent();
   std::string m_VertexDataName;
   std::string m_FaceDataName;
   std::string m_SharedVerticesName;

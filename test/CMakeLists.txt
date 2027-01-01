@@ -112,6 +112,8 @@ set(SIMPLNX_TEST_SRCS
   ThresholdMaximumConnectedComponentsEngineTest.cpp
   ThrottledMessageHandlerTest.cpp
   TupleShapeTest.cpp
+  DeferredTupleStoreTest.cpp
+  TupleShapePipelineTest.cpp
   ScaleBarRendererTest.cpp
   SelectiveImportReferencesTest.cpp
   FilterValidationTest.cpp

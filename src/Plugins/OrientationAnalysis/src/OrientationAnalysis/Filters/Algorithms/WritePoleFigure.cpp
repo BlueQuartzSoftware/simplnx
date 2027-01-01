@@ -237,6 +237,12 @@ Result<> WritePoleFigure::operator()()
   }
   const usize numPhases = numPhasesResult.value();
 
+  StringArray* metadataPtr = nullptr;
+  if(m_InputValues->save_intensity_data)
+  {
+    metadataPtr = &m_DataStructure.getDataRefAs<StringArray>(m_InputValues->intensity_geometry_data_path.createChildPath(write_pole_figure::k_MetaDataName));
+  }
+
   // Initialize output geometry to one figure. A composite can resize it later.
   ShapeType tupleShape = {1, static_cast<usize>(m_InputValues->image_size), static_cast<usize>(m_InputValues->image_size)};
   auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->output_image_geometry_path);
@@ -329,7 +335,7 @@ Result<> WritePoleFigure::operator()()
     config.axisNames = std::vector<std::string>{"A1", "A2", "A3"};
 
     m_MessageHandler.sendInfoMessage(fmt::format("Generating Pole Figures for Phase {}", phase));
-    if(m_InputValues->save_intensity_data)
+    if(metadataPtr != nullptr)
     {
       std::vector<ebsdlib::DoubleArrayType::Pointer> intensityImages;
 
@@ -436,13 +442,12 @@ Result<> WritePoleFigure::operator()()
           }
         }
 
-        DataPath metaDataPath = m_InputValues->intensity_geometry_data_path.createChildPath(write_pole_figure::k_MetaDataName);
-        auto metaDataArrayRef = m_DataStructure.getDataRefAs<StringArray>(metaDataPath);
-        if(RequireTupleCount(metaDataArrayRef.getNumberOfTuples()) != numPhases)
+        // Metadata is indexed by phase only when at least one count image was produced.
+        if(!metadataPtr->getNumberOfTuples().has_value())
         {
-          if(Result<> resizeResult = metaDataArrayRef.resizeTuples(std::vector<usize>{numPhases}); resizeResult.invalid())
+          if(auto resized = metadataPtr->resizeTuples({numPhases}); resized.invalid())
           {
-            return ConvertResult(std::move(resizeResult));
+            return resized;
           }
         }
 
@@ -450,8 +455,8 @@ Result<> WritePoleFigure::operator()()
         const uint32_t laueIndex = crystalStructures[phase];
         const std::string materialName = materialNames[phase];
 
-        metaDataArrayRef[phase] = fmt::format("Phase Num: {}\nMaterial Name: {}\nLaue Group: {}\nHemisphere: Northern\nSamples: {}\nLambert Square Dim: {}", phase, materialName, laueNames[laueIndex],
-                                              config.eulers->getNumberOfTuples(), config.lambertDim);
+        (*metadataPtr)[phase] = fmt::format("Phase Num: {}\nMaterial Name: {}\nLaue Group: {}\nHemisphere: Northern\nSamples: {}\nLambert Square Dim: {}", phase, materialName, laueNames[laueIndex],
+                                            config.eulers->getNumberOfTuples(), config.lambertDim);
       }
     }
 
@@ -539,6 +544,10 @@ Result<> WritePoleFigure::operator()()
         }
       }
     }
+  }
+  if(metadataPtr != nullptr && !metadataPtr->getNumberOfTuples().has_value())
+  {
+    return metadataPtr->resizeTuples({0});
   }
   return {};
 }

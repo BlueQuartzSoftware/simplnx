@@ -51,6 +51,8 @@
 
 ## Oracle
 
+The feature-table preview tests check both settings of Renumber Features. They apply the output actions and verify the final table path after any replacement. Renumbering defers the feature count while the cell IDs retain their known dimensions.
+
 *Class:* **1 (Analytical)** primary + **4 (Invariant)** companion.
 
 *Applied (Class 1):* The output cell data is a closed-form indirection lookup `output_tuple[t] = input_tuple[map[t]]`, where `map` is derived by hand from the Z-positions file and `new_z_spacing`. Primary fixture (origZ=4, zBound `{0,1,3,6,10}`, newZRes 2.0): new→old plane map `[0,1,2,2,3]`, giving a fully hand-derived 10-tuple expected output. Clamp fixture (same bounds, newZRes 20.0): `newZ = floor(10/20) = 0 → 1`, expected output = source plane 0. Both derivations are embedded as comments beside the `REQUIRE`s.

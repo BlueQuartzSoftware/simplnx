@@ -150,7 +150,7 @@ IFilter::PreflightResult GroupMicroTextureRegionsFilter::preflightImpl(const Dat
   }
 
   {
-    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pNewCellFeatureAMPath, TupleShapeType({1}));
+    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pNewCellFeatureAMPath, TupleShapeType::ExecutionDependent());
     resultOutputActions.value().appendAction(std::move(createAction));
   }
   {

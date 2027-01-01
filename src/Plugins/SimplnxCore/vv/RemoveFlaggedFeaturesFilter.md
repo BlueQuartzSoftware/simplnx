@@ -51,6 +51,8 @@
 
 ## Oracle
 
+The shared-cell-path test applies the preflight actions to a separate preview. The feature table, numeric children, string array and aliased feature array have no final count in this preview. The original table keeps three rows. Execution leaves two rows and preserves the cell count. The neighbor-list tests also check that extraction alone keeps the original table shape and neighbor list.
+
 *Class:* **1 (Analytical)** primary + **4 (Invariant)** companion.
 
 Expected values are derived by hand from the fixture definitions and the documented face-neighbor rule, without using output from SIMPLNX or DREAM3D 6.5.171.

@@ -61,6 +61,15 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter(Instan
 
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  {
+    DataStructure preview = dataStructure;
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* outputPtr = preview.getDataAs<TriangleGeom>(k_ComputedTrianglePath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+    CHECK_FALSE(outputPtr->getFacesRef().getNumberOfTuples().has_value());
+  }
   unit_test::RequireAutomaticCreateArrayActions(preflight.output_actions, k_VertexArrays.size() + k_TriangleArrays.size());
   std::vector<DataPath> expectedArrayPaths;
   expectedArrayPaths.reserve(k_VertexArrays.size());

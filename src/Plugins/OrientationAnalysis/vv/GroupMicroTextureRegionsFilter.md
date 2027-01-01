@@ -41,6 +41,8 @@ Material updates:
 
 ## Oracle
 
+The pure-Phi Bunge fixture checks that preflight defers the new parent table, keeps the cell and feature ID shapes and stores one seed. The same test checks the resolved table after grouping.
+
 *Class:* **1 (Analytical)** with **4 (Invariant)** support.
 
 *Applied:* Pure-Bunge angles `(0, Phi, 0)` give a sample-frame c-axis of `(0, sin Phi, cos Phi)`. Therefore, the c-axis distance is derived directly from the selected `Phi` values. Fixed phase classes, volumes, and neighbor lists then give the expected group partition without using DREAM.3D output.

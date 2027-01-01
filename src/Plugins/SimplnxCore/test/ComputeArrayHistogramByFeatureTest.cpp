@@ -1,6 +1,8 @@
 #include "SimplnxCore/Filters/Algorithms/ComputeArrayHistogramByFeature.hpp"
 #include "SimplnxCore/Filters/ComputeArrayHistogramByFeatureFilter.hpp"
 
+#include "simplnx/Core/Application.hpp"
+#include "simplnx/Core/Preferences.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
@@ -267,6 +269,52 @@ std::vector<int32> ExecuteInt32ModalCase(unit_test::AlgorithmTestScope& scope, c
 }
 } // namespace
 
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: dispatch uses resolved output stores", "[SimplnxCore][.OocStoreContract]")
+{
+  REQUIRE(Application::GetOrCreateInstance()->getIOManager("HDF5-OOC") != nullptr);
+  const bool modal = GENERATE(false, true);
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::Adaptive, 100);
+  DataStructure data;
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Values", {2}, {1});
+  auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Ids", {2}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  valuesPtr->fill(1);
+  idsPtr->fill(3);
+  const DataPath output({"Output"});
+  const auto table = output.createChildPath("\"Values\" Histogram");
+  ComputeArrayHistogramByFeatureFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({DataPath({"Values"})}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Ids"})));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NewDataGroupPath_Key, std::make_any<DataPath>(output));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NumberOfBins_Key, std::make_any<int32>(4));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CalculateModalBinRanges_Key, std::make_any<bool>(modal));
+  const auto before = GetAlgorithmPathExecutionCounts();
+  const auto executed = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  const auto after = GetAlgorithmPathExecutionCounts();
+  // Four rows of four uint64 counts occupy 128 bytes. The inputs and two-component result fit in memory.
+  const auto& counts = unit_test::GetRequiredData<UInt64ArrayType>(data, table.createChildPath("Bin Counts"));
+  unit_test::RequireDiskBackedStore(counts);
+  CHECK_FALSE(IsOutOfCore(*valuesPtr));
+  CHECK_FALSE(IsOutOfCore(*idsPtr));
+  CHECK_FALSE(IsOutOfCore(unit_test::GetRequiredData<UInt64ArrayType>(data, table.createChildPath("Most Populated Bin"))));
+  CHECK(after.out_of_core_on_out_of_core_store == before.out_of_core_on_out_of_core_store + 1);
+  CHECK(after.in_core == before.in_core);
+  REQUIRE(RequireTupleCount(counts.getNumberOfTuples()) == 4);
+  CHECK(data.containsData(table.createChildPath("Modal Bin Ranges")) == modal);
+  for(usize row = 0; row < 4; ++row)
+  {
+    uint64 sum = 0;
+    for(usize bin = 0; bin < 4; ++bin)
+    {
+      sum += counts[row * 4 + bin];
+    }
+    CHECK(sum == (row == 3 ? 2 : 0));
+  }
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: All Histogram Calculations", "[SimplnxCore][ComputeArrayHistogram]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
@@ -352,6 +400,19 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: All Histogram Calculatio
 
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto table = histogramsDataPath.createChildPath(fmt::format("\"{}\" Histogram", inputArrayName));
+    for(const auto& name : {histogram, ranges, mostPopulatedBin, modalBinRanges})
+    {
+      const auto& array = unit_test::GetRequiredData<IArray>(preview, table.createChildPath(name));
+      CHECK_FALSE(array.getNumberOfTuples().has_value());
+    }
+    CHECK(unit_test::GetRequiredData<UInt64ArrayType>(preview, table.createChildPath(histogram)).getNumberOfComponents() == 5);
+    CHECK(unit_test::GetRequiredData<Int32ArrayType>(preview, table.createChildPath(ranges)).getNumberOfComponents() == 10);
+    CHECK(unit_test::GetRequiredData<UInt64ArrayType>(preview, table.createChildPath(mostPopulatedBin)).getNumberOfComponents() == 2);
 
     auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);

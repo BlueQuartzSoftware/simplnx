@@ -88,7 +88,8 @@ IFilter::PreflightResult ArrayCalculatorFilter::preflightImpl(const DataStructur
   ArrayCalculatorParser parser(dataStructure, pInfixEquationValue.m_selected_group, pInfixEquationValue.equation, mShouldCancel);
   auto calculatedTupleShape = TupleShapeType::ExecutionDependent();
   std::vector<usize> calculatedComponentShape;
-  Result<> parseResult = parser.parseAndValidate(calculatedTupleShape, calculatedComponentShape);
+  const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(outputGroupPath);
+  Result<> parseResult = parser.parseAndValidate(calculatedTupleShape, calculatedComponentShape, matrixPtr == nullptr ? TupleShapeType({1}) : matrixPtr->getShape());
 
   // Transfer warnings
   resultOutputActions.warnings() = parseResult.warnings();
@@ -96,16 +97,6 @@ IFilter::PreflightResult ArrayCalculatorFilter::preflightImpl(const DataStructur
   if(parseResult.invalid())
   {
     return {.output_actions = {nonstd::make_unexpected(parseResult.errors())}};
-  }
-
-  // If the result is a scalar (1 tuple) and the output is in an AttributeMatrix,
-  // use the AttributeMatrix's shape instead
-  if(calculatedTupleShape.compareShape(TupleShapeType({1})) == ShapeComparison::Equal)
-  {
-    if(const auto* attributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(outputGroupPath); attributeMatrixPtr != nullptr)
-    {
-      calculatedTupleShape = attributeMatrixPtr->getShape();
-    }
   }
 
   // Create the output array

@@ -98,7 +98,7 @@ void INodeGeometry0D::setVertexListId(const std::optional<IdType>& vertices)
 
 Result<> INodeGeometry0D::resizeVertexList(usize size)
 {
-  Result<> resizeResult = getVerticesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getVerticesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its vertex list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -330,20 +330,31 @@ uint32 INodeGeometry0D::getUnitDimensionality() const
 
 Result<> INodeGeometry0D::validate() const
 {
-  Result<> result;
-  usize numVerts = getNumberOfVertices();
-  const AttributeMatrix* amPtr = getVertexAttributeMatrix();
-  if(nullptr == amPtr)
+  constexpr int32 k_MissingVertices = -4510;
+  constexpr int32 k_VertexComponents = -4511;
+  const auto* verticesPtr = getVertices();
+  if(verticesPtr == nullptr)
   {
-    return result;
+    return MakeErrorResult(k_MissingVertices, fmt::format("Geometry '{}' needs a float32 vertex list. Select a geometry with XYZ coordinates.", getName()));
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
-  if(numVerts != amNumTuples)
+  if(verticesPtr->getNumberOfComponents() != 3)
   {
-    return MakeErrorResult(
-        -4500, fmt::format("Vertex Geometry '{}' has {} vertices but the vertex Attribute Matrix '{}' has {} total tuples.", getName(), numVerts, getVertexAttributeMatrix()->getName(), amNumTuples));
+    return MakeErrorResult(k_VertexComponents, fmt::format("Vertex list '{}' of geometry '{}' has {} components. Each vertex needs three XYZ coordinates.", verticesPtr->getName(), getName(),
+                                                           verticesPtr->getNumberOfComponents()));
   }
-  return result;
+
+  const auto* amPtr = getVertexAttributeMatrix();
+  if(amPtr != nullptr)
+  {
+    const auto vertices = verticesPtr->getNumberOfTuples();
+    const auto rows = amPtr->getNumberOfTuples();
+    if(vertices.has_value() && rows.has_value() && vertices->value != rows->value)
+    {
+      return MakeErrorResult(-4500,
+                             fmt::format("Vertex Geometry '{}' has {} vertices but the vertex Attribute Matrix '{}' has {} total tuples.", getName(), vertices->value, amPtr->getName(), rows->value));
+    }
+  }
+  return {};
 }
 
 } // namespace nx::core

@@ -343,6 +343,12 @@ void BindVec2(py::module_& m, const char* name)
   py::implicitly_convertible<py::sequence, VecType>();
 }
 
+/** @brief Python producers pass None for an execution-dependent shape and a sequence for concrete dimensions. */
+TupleShapeType ActionTupleShape(const std::optional<ShapeType>& dimensions)
+{
+  return dimensions.has_value() ? TupleShapeType::FromStorage(*dimensions) : TupleShapeType::ExecutionDependent();
+}
+
 /** @brief Preserve Python lists for concrete shapes and expose unresolved metadata as None. */
 py::object PythonTupleShape(const TupleShapeType& shape)
 {
@@ -1522,21 +1528,26 @@ PYBIND11_MODULE(simplnx, mod)
   copyDataObjectAction.def(py::init<const DataPath&, const DataPath&, const std::vector<DataPath>>(), "path"_a, "new_path"_a, "all_created_paths"_a);
 
   auto createArrayAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateArrayAction, "CreateArrayAction", IDataCreationAction);
-  createArrayAction.def(py::init([](DataType type, const ShapeType& tuples, const ShapeType& components, const DataPath& path, const std::string& format, const std::string& fill) {
-                          return std::make_unique<CreateArrayAction>(type, TupleShapeType::FromStorage(tuples), components, path, format, fill);
+  createArrayAction.def(py::init([](DataType type, const std::optional<ShapeType>& tuples, const ShapeType& components, const DataPath& path, const std::string& format, const std::string& fill) {
+                          return std::make_unique<CreateArrayAction>(type, ActionTupleShape(tuples), components, path, format, fill);
                         }),
                         "type"_a, "t_dims"_a, "c_dims"_a, "path"_a, "data_format"_a = std::string(""), "fill_value"_a = std::string(""));
 
   auto createAttributeMatrixAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateAttributeMatrixAction, "CreateAttributeMatrixAction", IDataCreationAction);
-  createAttributeMatrixAction.def(py::init([](const DataPath& path, const ShapeType& tuples) { return std::make_unique<CreateAttributeMatrixAction>(path, TupleShapeType::FromStorage(tuples)); }),
+  createAttributeMatrixAction.def(py::init([](const DataPath& path, const std::optional<ShapeType>& tuples) { return std::make_unique<CreateAttributeMatrixAction>(path, ActionTupleShape(tuples)); }),
                                   "path"_a, "shape"_a);
 
   auto createDataGroupAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateDataGroupAction, "CreateDataGroupAction", IDataCreationAction);
   createDataGroupAction.def(py::init<const DataPath&>(), "path"_a);
 
   auto createEdgeGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateEdgeGeometryActionType, "CreateEdgeGeometryAction", IDataCreationAction);
-  createEdgeGeometryAction.def(py::init<const DataPath&, size_t, size_t, const std::string&, const std::string&, const std::string&, const std::string&>(), "geometry_path"_a, "num_edges"_a,
-                               "num_vertices"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "shared_vertices_name"_a, "shared_edges_name"_a);
+  createEdgeGeometryAction.def(py::init([](const DataPath& path, std::optional<usize> edges, std::optional<usize> vertices, const std::string& vertexMatrix, const std::string& edgeMatrix,
+                                           const std::string& vertexList, const std::string& edgeList) {
+                                 const auto shape = [](std::optional<usize> count) { return count.has_value() ? TupleShapeType({*count}) : TupleShapeType::ExecutionDependent(); };
+                                 return std::make_unique<CreateEdgeGeometryActionType>(path, shape(edges), shape(vertices), vertexMatrix, edgeMatrix, vertexList, edgeList);
+                               }),
+                               "geometry_path"_a, "num_edges"_a, "num_vertices"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "shared_vertices_name"_a, "shared_edges_name"_a,
+                               "Pass None for each count that depends on execution. Zero declares an empty list.");
   createEdgeGeometryAction.def(py::init<const DataPath&, const DataPath&, const DataPath&, const std::string&, const std::string&, const ArrayHandlingType&>(), "geometry_path"_a,
                                "input_vertices_array_path"_a, "input_edges_array_path"_a, "vertex_attribute_matrix_name"_a, "edge_attribute_matrix_name"_a, "array_type"_a);
 
@@ -1553,7 +1564,7 @@ PYBIND11_MODULE(simplnx, mod)
 
   auto createNeighborListAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateNeighborListAction, "CreateNeighborListAction", IDataCreationAction);
   createNeighborListAction.def(
-      py::init([](DataType type, const ShapeType& tuples, const DataPath& path) { return std::make_unique<CreateNeighborListAction>(type, TupleShapeType::FromStorage(tuples), path); }), "type"_a,
+      py::init([](DataType type, const std::optional<ShapeType>& tuples, const DataPath& path) { return std::make_unique<CreateNeighborListAction>(type, ActionTupleShape(tuples), path); }), "type"_a,
       "tuple_count"_a, "path"_a);
 
   auto createRectGridGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateRectGridGeometryAction, "CreateRectGridGeometryAction", IDataCreationAction);
@@ -1564,7 +1575,7 @@ PYBIND11_MODULE(simplnx, mod)
 
   auto createStringArrayAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateStringArrayAction, "CreateStringArrayAction", IDataCreationAction);
   createStringArrayAction.def(
-      py::init([](const ShapeType& tuples, const DataPath& path, const std::string& fill) { return std::make_unique<CreateStringArrayAction>(TupleShapeType::FromStorage(tuples), path, fill); }),
+      py::init([](const std::optional<ShapeType>& tuples, const DataPath& path, const std::string& fill) { return std::make_unique<CreateStringArrayAction>(ActionTupleShape(tuples), path, fill); }),
       "t_dims"_a, "path"_a, "initialize_value"_a = std::string(""));
 
   auto createVertexGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateVertexGeometryAction, "CreateVertexGeometryAction", IDataCreationAction);
@@ -1595,6 +1606,8 @@ PYBIND11_MODULE(simplnx, mod)
   auto outputActions = py::class_<OutputActions>(mod, "OutputActions");
   outputActions.def(py::init<>());
   outputActions.def("append_action", [](OutputActions& self, const IDataAction& action) { self.appendAction(action.clone()); });
+  outputActions.def("append_execution_dependent_path", &OutputActions::appendExecutionDependentPath, "path"_a,
+                    "Show an existing array or matrix with unresolved dimensions after this filter during preflight. Execution retains its input values.");
   outputActions.def("append_deferred_action", [](OutputActions& self, const IDataAction& action) { self.appendDeferredAction(action.clone()); });
 
   auto arrayCreationParameter = SIMPLNX_PY_BIND_PARAMETER(mod, ArrayCreationParameter, "ArrayCreationParameter");

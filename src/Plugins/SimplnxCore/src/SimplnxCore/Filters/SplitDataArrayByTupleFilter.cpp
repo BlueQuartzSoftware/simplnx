@@ -256,7 +256,9 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
   if(!inputArrayTupleShape.getNumberOfTuples().has_value() || !tupleShape.getNumberOfTuples().has_value())
   {
     return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier),
-                           fmt::format("Cannot determine output paths for '{}' until both tuple shapes are known.", inputArrayPath.toString()));
+                           fmt::format("Cannot determine how many arrays to create from '{}' until the input and destination tuple shapes are known. Select New Data Group or Existing Data Group and "
+                                       "enter Split Dimension Counts to specify the outputs during preflight.",
+                                       inputArrayPath.toString()));
   }
   auto result = CommonMultiplier(inputArrayTupleShape.requireDimensions(), tupleShape.requireDimensions(), splitDimension);
   if(result.invalid())
@@ -266,11 +268,17 @@ Result<> PreflightAttrMatrixOutput(SplitDataArrayByTuple::OutputContainer output
                                        "{4}",
                                        ValuesToString(tupleShape), inputArrayPath.toString(), ValuesToString(inputArrayTupleShape), splitDimension, result.errors()[0].message));
   }
-  usize numOfAttrMatrixSplitArrays = result.value();
+  const usize numOfAttrMatrixSplitArrays = result.value();
   if(numOfAttrMatrixSplitArrays == 0)
   {
     return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::EmptySplitDimension),
                            fmt::format("Input array '{}' has extent 0 on split dimension {}. Check the input shape and split dimension.", inputArrayPath.toString(), splitDimension));
+  }
+  if(numOfAttrMatrixSplitArrays > static_cast<usize>(std::numeric_limits<int32>::max()))
+  {
+    return MakeErrorResult(to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier),
+                           fmt::format("Splitting '{}' would produce {} arrays. Choose dimensions that produce between 1 and {} arrays.", inputArrayPath.toString(), numOfAttrMatrixSplitArrays,
+                                       std::numeric_limits<int32>::max()));
   }
 
   arrayPaths.reserve(numOfAttrMatrixSplitArrays);

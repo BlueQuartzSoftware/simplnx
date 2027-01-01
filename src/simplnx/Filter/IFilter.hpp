@@ -291,6 +291,8 @@ public:
 
   /**
    * @brief Applies the filter's algorithm to the DataStructure with the given arguments. Returns any warnings/errors.
+   * After deferred actions, surviving arrays and Attribute Matrices created by actions or explicitly declared
+   * execution-dependent must have concrete tuple shapes. Zero tuples is a resolved count.
    * On failure, there is no guarantee that the DataStructure is in a correct state.
    * @param dataStructure
    * @param filterArgs

@@ -104,6 +104,9 @@ IFilter::PreflightResult CreateFeatureArrayFromElementArrayFilter::preflightImpl
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
+  // Observed feature IDs may require more rows for the entire matrix.
+  resultOutputActions.value().appendExecutionDependentPath(pCellFeatureAttributeMatrixPathValue);
+
   return {.output_actions = std::move(resultOutputActions)};
 }
 

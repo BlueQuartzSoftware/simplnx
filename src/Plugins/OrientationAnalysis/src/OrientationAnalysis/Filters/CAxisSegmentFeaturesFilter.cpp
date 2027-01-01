@@ -174,8 +174,9 @@ IFilter::PreflightResult CAxisSegmentFeaturesFilter::preflightImpl(const DataStr
   auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, cellDataAM.getShape(), std::vector<usize>{1}, featureIdsPath);
 
   // Create the Feature Attribute Matrix
-  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeatureAMPath, TupleShapeType({1}));
-  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({1}), std::vector<usize>{1}, activeArrayPath);
+  const auto featureShape = TupleShapeType::ExecutionDependent();
+  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeatureAMPath, featureShape);
+  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, featureShape, ShapeType{1}, activeArrayPath, "", "1");
 
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;

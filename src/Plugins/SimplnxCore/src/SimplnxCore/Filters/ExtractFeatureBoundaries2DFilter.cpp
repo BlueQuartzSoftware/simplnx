@@ -101,7 +101,6 @@ IFilter::PreflightResult ExtractFeatureBoundaries2DFilter::preflightImpl(const D
   auto pInputImageGeometryPathValue = filterArgs.value<DataPath>(k_InputImageGeometryPath_Key);
   auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
   auto pOutputEdgeGeometryPathValue = filterArgs.value<DataPath>(k_OutputEdgeGeometryPath_Key);
-  auto pExtractVirtualSampleEdges = filterArgs.value<bool>(k_ExtractVirtualSampleEdges_Key);
 
   if(auto result = ValidateCellTupleCount(dataStructure, pInputImageGeometryPathValue, {pFeatureIdsArrayPathValue}, -1019); result.invalid())
   {
@@ -120,22 +119,11 @@ IFilter::PreflightResult ExtractFeatureBoundaries2DFilter::preflightImpl(const D
     return {.output_actions = MakeErrorResult<OutputActions>(-1001, fmt::format("Input image geometry must have a Z dimension of 1. Current Z dimension is {}", dims.getZ()))};
   }
 
-  // Estimate the maximum number of edges:
-  // Vertical internal edges: (dimX - 1) * dimY
-  // Horizontal internal edges: dimX * (dimY - 1)
-  // Outer boundary edges (if enabled): 2 * dimX + 2 * dimY
-  usize dimX = dims.getX();
-  usize dimY = dims.getY();
-  usize maxEdges = (dimX - 1) * dimY + dimX * (dimY - 1);
-  if(pExtractVirtualSampleEdges)
-  {
-    maxEdges += 2 * dimX + 2 * dimY;
-  }
-  usize maxVertices = maxEdges * 2; // Conservative estimate. It will be reduced by deduplication
+  const auto pending = TupleShapeType::ExecutionDependent();
 
   // Create the Edge Geometry action
   auto createEdgeGeomAction =
-      std::make_unique<CreateEdgeGeometryActionType>(pOutputEdgeGeometryPathValue, maxEdges, maxVertices, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry1D::k_EdgeAttributeMatrixName,
+      std::make_unique<CreateEdgeGeometryActionType>(pOutputEdgeGeometryPathValue, pending, pending, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry1D::k_EdgeAttributeMatrixName,
                                                      INodeGeometry0D::k_SharedVertexListName, INodeGeometry1D::k_SharedEdgeListName, imageGeom.getUnits());
   resultOutputActions.value().appendAction(std::move(createEdgeGeomAction));
 

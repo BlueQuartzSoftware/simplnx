@@ -16,6 +16,7 @@
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
@@ -1436,4 +1437,139 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Cancel after sorting", "[Si
   CHECK((*facesPtr)[0] == 0);
   CHECK((*facesPtr)[1] == 1);
   CHECK((*facesPtr)[2] == 2);
+}
+
+TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: defer normals replacement until the face count resolves", "[SimplnxCore][VerifyTriangleWindingFilter]")
+{
+  DataStructure data;
+  auto args = CreateSupportFixture(data, false, false, 2);
+  auto* meshPtr = data.getDataAs<TriangleGeom>(k_SupportGeometryPath);
+  REQUIRE(meshPtr != nullptr);
+  const auto pending = k_SupportGeometryPath.createChildPath("Pending Faces");
+  const auto created = CreateArrayAction(DataType::uint64, TupleShapeType::ExecutionDependent(), {3}, pending).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  meshPtr->setFaceListId(data.getId(pending));
+  const bool inMatrix = GENERATE(true, false);
+  const auto normals = (inMatrix ? k_SupportLabelsPath.getParent() : k_SupportGeometryPath).createChildPath("Normals");
+  const auto rows = inMatrix ? TupleShapeType({4}) : TupleShapeType({2});
+  const auto made = CreateArrayAction(DataType::float64, rows, {3}, normals).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(made);
+  const auto original = data.getId(normals);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_RepairNormals_Key, true);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_TriangleNormalsPath_Key, normals);
+  const VerifyTriangleWindingFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  CHECK(preview.output_actions.value().actions.empty());
+  CHECK(preview.output_actions.value().deferred_actions.empty());
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* previewPtr = snapshot.getDataAs<Float64ArrayType>(normals);
+  REQUIRE(previewPtr != nullptr);
+  CHECK(previewPtr->getNumberOfTuples().has_value() == inMatrix);
+  const auto blocked = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+  REQUIRE(blocked.result.errors().size() == 1);
+  CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(data.getId(normals) == original);
+  meshPtr->setFaceListId(data.getId(k_SupportFacesPath));
+  const auto executed = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  const auto* resultPtr = data.getDataAs<Float64ArrayType>(normals);
+  REQUIRE(resultPtr != nullptr);
+  CHECK(RequireTupleCount(resultPtr->getNumberOfTuples()) == 4);
+  CHECK((data.getId(normals) == original) == inMatrix);
+}
+
+TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: validate the mesh and face labels before repair", "[SimplnxCore][VerifyTriangleWindingFilter]")
+{
+  DataStructure data;
+  auto args = CreateSupportFixture(data, false, false, 1);
+  auto* meshPtr = data.getDataAs<TriangleGeom>(k_SupportGeometryPath);
+  REQUIRE(meshPtr != nullptr);
+  int32 expected = -25744;
+  SECTION("Missing vertices")
+  {
+    meshPtr->setVertexListId({});
+    expected = -4510;
+  }
+  SECTION("Missing faces")
+  {
+    meshPtr->setFaceListId({});
+    expected = -4512;
+  }
+  SECTION("Known zero labels with a known face matrix")
+  {
+    const auto labels = k_SupportGeometryPath.createChildPath("Empty Labels");
+    const auto created = CreateArrayAction(DataType::int32, TupleShapeType({0}), {1}, labels).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    args.insertOrAssign(VerifyTriangleWindingFilter::k_LabelsPath_Key, labels);
+    const auto pending = k_SupportGeometryPath.createChildPath("Pending Faces");
+    const auto made = CreateArrayAction(DataType::uint64, TupleShapeType::ExecutionDependent(), {3}, pending).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(made);
+    meshPtr->setFaceListId(data.getId(pending));
+  }
+  const auto result = VerifyTriangleWindingFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == expected);
+}
+
+TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: unresolved inputs leave winding and normals untouched", "[SimplnxCore][VerifyTriangleWindingFilter]")
+{
+  DataStructure data;
+  auto args = CreateSupportFixture(data, false, false, 1);
+  const auto normals = k_SupportGeometryPath.createChildPath("Normals");
+  const auto pendingLabels = k_SupportGeometryPath.createChildPath("Pending Labels");
+  const bool labels = GENERATE(true, false);
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const auto made = CreateArrayAction(DataType::float64, labels ? TupleShapeType({2}) : pending, {3}, normals).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(made);
+  if(labels)
+  {
+    const auto created = CreateArrayAction(DataType::int32, pending, {1}, pendingLabels).apply(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    args.insertOrAssign(VerifyTriangleWindingFilter::k_LabelsPath_Key, pendingLabels);
+  }
+  const auto original = data.getId(normals);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_RepairNormals_Key, true);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_TriangleNormalsPath_Key, normals);
+  const VerifyTriangleWindingFilter filter;
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  const auto blocked = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(blocked.result);
+  REQUIRE(blocked.result.errors().size() == 1);
+  CHECK(blocked.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(data.getId(normals) == original);
+  const auto* facesPtr = data.getDataAs<DataArray<MeshIndexType>>(k_SupportFacesPath);
+  REQUIRE(facesPtr != nullptr);
+  for(usize i = 0; i < k_InputFaces.size(); ++i)
+  {
+    CHECK((*facesPtr)[i] == k_InputFaces[i]);
+  }
+  if(!labels)
+  {
+    args.insertOrAssign(VerifyTriangleWindingFilter::k_RepairNormals_Key, false);
+    const auto disabled = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(disabled.result);
+  }
+}
+
+TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: a normals matrix cannot be resized by replacing a child", "[SimplnxCore][VerifyTriangleWindingFilter]")
+{
+  DataStructure data;
+  auto args = CreateSupportFixture(data, false, false, 1);
+  auto* matrixPtr = AttributeMatrix::Create(data, "Other", TupleShapeType({2}));
+  REQUIRE(matrixPtr != nullptr);
+  const DataPath normals({"Other", "Normals"});
+  const auto made = CreateArrayAction(DataType::float64, TupleShapeType({2}), {3}, normals).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(made);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_RepairNormals_Key, true);
+  args.insertOrAssign(VerifyTriangleWindingFilter::k_TriangleNormalsPath_Key, normals);
+  const auto preview = VerifyTriangleWindingFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preview.output_actions);
+  REQUIRE(preview.output_actions.errors().size() == 1);
+  CHECK(preview.output_actions.errors().front().code == -25745);
 }

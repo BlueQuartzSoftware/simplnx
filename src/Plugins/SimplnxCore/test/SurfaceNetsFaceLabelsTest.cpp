@@ -4,6 +4,7 @@
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -30,22 +31,26 @@ void CheckCellMapEndpoints(MMCellFlag::Edge edge, std::array<usize, 3> dimension
   const DataPath verticesPath({"Vertices"});
   const ShapeType tupleShape = {dimensions[2], dimensions[1], dimensions[0]};
   auto* labelsPtr = Int32ArrayType::Create(dataStructure, "Labels", data_store_utilities::CreateDataStore<int32>(dataStructure, labelsPath, tupleShape, {1}));
-  auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", data_store_utilities::CreateDataStore<float32>(dataStructure, verticesPath, {1}, {3}));
   REQUIRE(labelsPtr != nullptr);
+  const auto created = CreateArrayAction(DataType::float32, TupleShapeType::ExecutionDependent(), {3}, verticesPath).apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  auto* verticesPtr = dataStructure.getDataAs<Float32ArrayType>(verticesPath);
   REQUIRE(verticesPtr != nullptr);
+  REQUIRE_FALSE(verticesPtr->getNumberOfTuples().has_value());
+  const std::array<int32, 2> labels = {11, 13};
+  auto writeResult = labelsPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const int32>(labels));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  const std::array<float32, 3> voxelSizes = {1, 1, 1};
+  MMCellMap cellMap(*verticesPtr, labelsPtr, dimensions.data(), voxelSizes.data());
+  REQUIRE(cellMap.valid());
+  auto initResult = cellMap.init();
+  SIMPLNX_RESULT_REQUIRE_VALID(initResult);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == cellMap.numVertices());
   if(requireRealStores)
   {
     REQUIRE(labelsPtr->getDataStoreRef().getDataFormat() == "HDF5-OOC");
     REQUIRE(verticesPtr->getDataStoreRef().getDataFormat() == "HDF5-OOC");
   }
-  const std::array<int32, 2> labels = {11, 13};
-  auto writeResult = labelsPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const int32>(labels));
-  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-  const std::array<float32, 3> voxelSizes = {1, 1, 1};
-  MMCellMap cellMap(verticesPtr->getDataStoreRef(), labelsPtr, dimensions.data(), voxelSizes.data());
-  REQUIRE(cellMap.valid());
-  auto initResult = cellMap.init();
-  SIMPLNX_RESULT_REQUIRE_VALID(initResult);
   const auto* cellPtr = cellMap.getCell(cellPosition[0], cellPosition[1], cellPosition[2]);
   REQUIRE(cellPtr != nullptr);
   REQUIRE(cellPtr->vertex_index < cellMap.numVertices());

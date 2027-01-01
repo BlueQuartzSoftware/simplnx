@@ -326,31 +326,7 @@ Result<> ScalarSegmentFeatures::operator()()
     return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is excluded by the Mask.");
   }
 
-  // Final feature IDs include positive labels and the reserved zero tuple.
-  ShapeType tDims = {static_cast<usize>(getFoundFeatures() + 1)};
-  auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
-  Result<> resizeResult = cellFeaturesAM.resizeTuples(tDims);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  // Positive features start active. Feature zero remains reserved background.
-  auto* activeArrayPtr = getDataStructure().getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
-  activeArrayPtr->getDataStore()->fill(1);
-  (*activeArrayPtr)[0] = 0;
-
-  // A deterministic permutation improves adjacent-feature color contrast.
-  if(m_InputValues->randomize_feature_ids)
-  {
-    Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, getFoundFeatures() + 1);
-    if(randomizeResult.invalid())
-    {
-      return randomizeResult;
-    }
-  }
-
-  return {};
+  return MergeResults(std::move(segmentResult), finalizeFeatureData(m_InputValues->active_array_path, *m_FeatureIdsArray, m_InputValues->randomize_feature_ids));
 }
 
 bool ScalarSegmentFeatures::isValidVoxel(int64 point) const

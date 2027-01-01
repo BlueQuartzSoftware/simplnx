@@ -189,6 +189,34 @@ SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructur
 SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_view parameterName, const std::vector<DataPath>& arrayPaths, int32 errorCode);
 
 /**
+ * @brief Checks that selected data has one tuple per vertex, edge, face or cell of a node geometry.
+ * @pre The geometry and array selections are valid. elementList and elementMatrixPtr describe the same elements.
+ * @param dataStructure Resolves the selected array.
+ * @param geometryPath Selected node geometry.
+ * @param elementList Vertex or connectivity list for the elements being indexed.
+ * @param elementMatrixPtr Associated Attribute Matrix, or nullptr if none is assigned.
+ * @param arrayPath Selected element data, which may be outside the geometry.
+ * @param errorCode Error code to return for a mismatch.
+ * @return An error if any known counts differ. Execution must resolve pending inputs before indexing them.
+ */
+SIMPLNX_EXPORT Result<> ValidateMeshTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr,
+                                               const DataPath& arrayPath, int32 errorCode);
+
+/**
+ * @brief Checks selected arrays against each other and all known counts for one mesh element type.
+ * @pre Geometry and array selections are valid. The list and optional matrix describe the same elements.
+ * @param dataStructure Resolves the selected arrays.
+ * @param geometryPath Selected node geometry.
+ * @param elementList Vertex or connectivity list indexed by the filter.
+ * @param elementMatrixPtr Associated Attribute Matrix, or nullptr if none is assigned.
+ * @param arrayPaths Arrays indexed by the same elements, including any active mask.
+ * @param errorCode Error code to return when known counts disagree.
+ * @return The first mismatch. An unresolved count never masks a known conflict.
+ */
+SIMPLNX_EXPORT Result<> ValidateMeshTupleCounts(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr,
+                                                nonstd::span<const DataPath> arrayPaths, int32 errorCode);
+
+/**
  * @brief Tests whether a path's parent identifies the specified Attribute Matrix.
  * @param dataStructure Resolves path identifiers.
  * @param arrayPath Candidate child path.
@@ -2821,6 +2849,17 @@ private:
  */
 SIMPLNX_EXPORT void TransferElementData(DataStructure& m_DataStructure, AttributeMatrix& destCellDataAM, const std::vector<DataPath>& sourceDataPaths, const std::vector<usize>& newEdgesIndexList,
                                         const std::atomic_bool& m_ShouldCancel, const IFilter::MessageHandler& m_MessageHandler);
+
+/**
+ * @brief Declares selected arrays with the tuple shape of their destination matrix.
+ * @param dataStructure Data structure that owns source arrays.
+ * @param destinationShape Final or execution-dependent tuple shape of the reduced elements.
+ * @param selectedArrayPaths Selected source array paths.
+ * @param reducedGeometryPathAttrMatPath Destination AttributeMatrix path.
+ * @param resultOutputActions Receives created actions.
+ */
+SIMPLNX_EXPORT void CreateDataArrayActions(const DataStructure& dataStructure, const TupleShapeType& destinationShape, const MultiArraySelectionParameter::ValueType& selectedArrayPaths,
+                                           const DataPath& reducedGeometryPathAttrMatPath, Result<OutputActions>& resultOutputActions);
 
 /**
  * @brief Creates actions for selected data arrays.

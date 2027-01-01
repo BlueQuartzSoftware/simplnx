@@ -630,11 +630,11 @@ public:
    * @param dataStore Provides scalar values.
    * @param isoVal Specifies the isosurface value.
    * @param triangleGeom Receives vertices and triangles.
-   * @param normals Receives one normal per output vertex.
+   * @param normals Receives one normal per output vertex in the geometry's vertex Attribute Matrix.
    *
    * All inputs and outputs remain caller-owned.
    */
-  FlyingEdgesAlgorithm(const ImageGeom& image, const AbstractDataStore<T>& dataStore, const T isoVal, TriangleGeom& triangleGeom, Float32AbstractDataStoreType& normals)
+  FlyingEdgesAlgorithm(const ImageGeom& image, const AbstractDataStore<T>& dataStore, const T isoVal, TriangleGeom& triangleGeom, Float32ArrayType& normals)
   : m_Image(image)
   , m_DataStore(dataStore)
   , m_IsoVal(isoVal)
@@ -644,9 +644,7 @@ public:
   , m_NZ(image.getDimensions()[2])
   , m_GridEdges(m_NY * m_NZ)
   , m_TriCounter((m_NY - 1) * (m_NZ - 1))
-  , m_PointsStore(m_TriangleGeom.getVertices()->getDataStoreRef())
-  , m_TrisStore(m_TriangleGeom.getFaces()->getDataStoreRef())
-  , m_NormalsStore(normals)
+  , m_Normals(normals)
   {
     // Mark each ring slot empty before lazy slice loading starts.
     m_SliceBufferZ.fill(-1);
@@ -877,12 +875,12 @@ public:
     {
       return vertexResizeResult;
     }
-    auto normalsResizeResult = m_NormalsStore.resizeTuples({pointAccum});
-    if(normalsResizeResult.invalid())
+    auto matrixResult = m_TriangleGeom.getVertexAttributeMatrixRef().resizeTuples({pointAccum});
+    if(matrixResult.invalid())
     {
-      return normalsResizeResult;
+      return matrixResult;
     }
-    return {};
+    return m_TriangleGeom.getFaceAttributeMatrixRef().resizeTuples({triAccum});
   }
   /**
    * @brief Pass 4 revisits active cubes, interpolates vertices/normals, and
@@ -891,6 +889,20 @@ public:
    */
   [[nodiscard]] Result<> pass4()
   {
+    // Pass 3 can replace every deferred store. Borrow the resolved stores once for the write pass.
+    auto& points = m_TriangleGeom.getVerticesRef().getDataStoreRef();
+    auto& triangles = m_TriangleGeom.getFacesRef().getDataStoreRef();
+    auto& normals = m_Normals.getDataStoreRef();
+    const auto interpolateIntoArrays = [&](const CubeType& pointCube, const CubeType& gradCube, const TCubeType& isoValCube, uint8 edgeNum, usize idx) {
+      const auto point = interpolateOnCube(pointCube, isoValCube, edgeNum);
+      const auto normal = interpolateOnCube(gradCube, isoValCube, edgeNum);
+      for(usize axis = 0; axis < 3; ++axis)
+      {
+        points[idx + axis] = point[axis];
+        normals[idx + axis] = normal[axis];
+      }
+    };
+
     // Each cube writes its owned edges. Boundary cubes also write exterior neighbor edges.
     for(usize k = 0; k != m_NZ - 1; ++k)
     {
@@ -1085,9 +1097,9 @@ public:
           const char* caseTriPtr = std::data(util::k_CaseTriangles[caseId]); // size 16
           for(int idx = 0; caseTriPtr[idx] != -1; idx += 3)
           {
-            m_TrisStore[triIdx * 3] = globalIdxs[caseTriPtr[idx]];
-            m_TrisStore[triIdx * 3 + 1] = globalIdxs[caseTriPtr[idx + 1]];
-            m_TrisStore[triIdx * 3 + 2] = globalIdxs[caseTriPtr[idx + 2]];
+            triangles[triIdx * 3] = globalIdxs[caseTriPtr[idx]];
+            triangles[triIdx * 3 + 1] = globalIdxs[caseTriPtr[idx + 1]];
+            triangles[triIdx * 3 + 2] = globalIdxs[caseTriPtr[idx + 2]];
             triIdx++;
           }
         }
@@ -1125,9 +1137,7 @@ private:
   std::vector<GridEdge> m_GridEdges;
   std::vector<usize> m_TriCounter;
 
-  AbstractDataStore<IGeometry::SharedVertexListType::value_type>& m_PointsStore;
-  AbstractDataStore<IGeometry::SharedTriListType::value_type>& m_TrisStore;
-  Float32AbstractDataStoreType& m_NormalsStore;
+  Float32ArrayType& m_Normals;
 
   // Passes 1 and 2 need current and next Z slices. Pass 4 gradients can need
   // k-1 through k+2. Four modulo-addressed slots cover both access patterns.
@@ -1136,29 +1146,6 @@ private:
   mutable std::array<std::vector<T>, k_MaxResidentSlices> m_SliceBuffers;
   mutable std::array<int64, k_MaxResidentSlices> m_SliceBufferZ{};
   mutable Result<> m_ReadResult;
-
-  /**
-   * @brief Interpolates one cut edge into vertex and normal stores.
-   * @param pointCube Provides cube vertex coordinates.
-   * @param gradCube Provides cube gradients.
-   * @param isoValCube Provides cube scalar values.
-   * @param edgeNum Specifies the marching-cubes edge.
-   * @param idx Specifies the flat output component offset.
-   */
-  void interpolateIntoArrays(CubeType& pointCube, CubeType& gradCube, TCubeType& isoValCube, uint8 edgeNum, usize idx)
-  {
-    auto pointsArray = interpolateOnCube(pointCube, isoValCube, edgeNum);
-
-    m_PointsStore[idx] = pointsArray[0];
-    m_PointsStore[idx + 1] = pointsArray[1];
-    m_PointsStore[idx + 2] = pointsArray[2];
-
-    auto normalsArray = interpolateOnCube(gradCube, isoValCube, edgeNum);
-
-    m_NormalsStore[idx] = normalsArray[0];
-    m_NormalsStore[idx + 1] = normalsArray[1];
-    m_NormalsStore[idx + 2] = normalsArray[2];
-  }
 
   /**
    * @brief Builds a marching-cubes case byte from two resident slices.

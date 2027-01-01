@@ -15,33 +15,33 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 
 using namespace nx::core;
 
-namespace
+Result<TupleShapeType> CombineNodeBasedGeometries::CombinedShape(const std::vector<const IDataArray*>& lists)
 {
-template <typename NodeGeomType, typename GetArrayFunc>
-Result<usize> CalculateTotalTuples(std::vector<NodeGeomType*>& geomPtrs, GetArrayFunc getArray)
-{
-  usize tupleCount = 0;
-  for(const auto& geomPtr : geomPtrs)
+  usize total = 0;
+  bool pending = false;
+  for(const auto* listPtr : lists)
   {
-    auto* arrayPtr = getArray(geomPtr);
-    auto count = ResolveTupleCount(arrayPtr->getNumberOfTuples(), arrayPtr->getName());
-    if(count.invalid())
+    const auto count = listPtr->getNumberOfTuples();
+    if(!count.has_value())
     {
-      return count;
+      pending = true;
+      continue;
     }
-    if(count.value() > std::numeric_limits<usize>::max() - tupleCount)
+    if(count->value > std::numeric_limits<usize>::max() - total)
     {
-      return MakeErrorResult<usize>(dimension_conversion::k_ProductOverflow,
-                                    fmt::format("The combined tuple count overflows at array '{}' in geometry '{}'. Select smaller geometries.", arrayPtr->getName(), geomPtr->getName()));
+      return MakeErrorResult<TupleShapeType>(dimension_conversion::k_ProductOverflow, fmt::format("The combined tuple count overflows at array '{}'. Select smaller geometries.", listPtr->getName()));
     }
-    tupleCount += count.value();
+    total += count->value;
   }
-  return {tupleCount};
+  return {pending ? TupleShapeType::ExecutionDependent() : TupleShapeType({total})};
 }
 
+namespace
+{
 template <typename NodeGeomType, typename GetArrayFunc, typename GetAttrMatrixFunc>
 std::map<std::string, std::vector<DataPath>> RetrieveGeometryElementPaths(std::vector<NodeGeomType*>& geomPtrs, GetArrayFunc getArray, const std::string& elementsArrayName,
                                                                           GetAttrMatrixFunc getAttrMatrix)
@@ -111,13 +111,33 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
   auto outputGeomPtrs = std::vector<NodeGeomType*>{outputGeomPtr};
   std::map<std::string, std::vector<DataPath>> outputArrayPathsMap = RetrieveGeometryElementPaths(outputGeomPtrs, getArray, elementsArrayName, getAttrMatrix);
 
-  // Calculate the total tuples across all input geometries
-  auto total = CalculateTotalTuples(inputGeoms, getArray);
-  if(total.invalid())
+  std::vector<const IDataArray*> lists;
+  std::vector<DataObject::IdType> requiredIds;
+  for(auto* geomPtr : inputGeoms)
   {
-    return ConvertResult(std::move(total));
+    const auto* listPtr = getArray(geomPtr);
+    lists.push_back(listPtr);
+    requiredIds.push_back(listPtr->getId());
+    if(const auto* matrixPtr = getAttrMatrix(geomPtr); matrixPtr != nullptr)
+    {
+      requiredIds.push_back(matrixPtr->getId());
+      for(const auto& [id, child] : *matrixPtr)
+      {
+        requiredIds.push_back(id);
+      }
+    }
   }
-  const usize totalTuples = total.value();
+  auto resolved = dataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  auto shape = CombineNodeBasedGeometries::CombinedShape(lists);
+  if(shape.invalid())
+  {
+    return ConvertResult(std::move(shape));
+  }
+  const usize totalTuples = RequireTupleCount(shape.value().getNumberOfTuples());
 
   // Resize the vertex/cell array
   auto* arrayPtr = getArray(outputGeomPtr);

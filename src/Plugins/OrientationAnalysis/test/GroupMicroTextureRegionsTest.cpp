@@ -349,6 +349,15 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Class 1 Analytic
   GroupMicroTextureRegionsFilter filter;
   auto preflightResult = filter.preflight(td.ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview(td.ds);
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, k_NewFeatureAMPath).getNumberOfTuples().has_value());
+  CHECK(unit_test::GetRequiredData<Int32ArrayType>(preview, k_CellDataPath.createChildPath(k_CellParentIdsName)).getTupleShape().compareShape(td.cell_am->getShape()) == ShapeComparison::Equal);
+  CHECK(unit_test::GetRequiredData<Int32ArrayType>(preview, k_FeatureDataPath.createChildPath(k_FeatureParentIdsName)).getTupleShape().compareShape(td.feature_am->getShape()) ==
+        ShapeComparison::Equal);
+  CHECK(RequireTupleCount(unit_test::GetRequiredData<UInt64ArrayType>(preview, DataPath({k_SeedArrayName})).getNumberOfTuples()) == 1);
+
   auto executeResult = filter.execute(td.ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 

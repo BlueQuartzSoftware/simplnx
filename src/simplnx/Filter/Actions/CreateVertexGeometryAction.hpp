@@ -5,12 +5,14 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Output.hpp"
-#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <fmt/core.h>
 
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -38,8 +40,15 @@ public:
    */
   CreateVertexGeometryAction(const DataPath& geometryPath, IGeometry::MeshIndexType numVertices, std::string vertexAttributeMatrixName, std::string sharedVertexListName,
                              IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
+  : CreateVertexGeometryAction(geometryPath, TupleShapeType({numVertices}), std::move(vertexAttributeMatrixName), std::move(sharedVertexListName), units)
+  {
+  }
+
+  /** @brief Declares a vertex list with a known or execution-dependent tuple shape. */
+  CreateVertexGeometryAction(const DataPath& geometryPath, TupleShapeType vertexShape, std::string vertexAttributeMatrixName, std::string sharedVertexListName,
+                             IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
-  , m_NumVertices(numVertices)
+  , m_VertexShape(std::move(vertexShape))
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_SharedVertexListName(std::move(sharedVertexListName))
   , m_Units(units)
@@ -114,6 +123,15 @@ public:
       return MakeErrorResult(-6105, fmt::format("{}Could not find vertices array at path '{}'", k_Prefix, m_InputVertices.toString()));
     }
 
+    if(mode == Mode::Execute && m_ArrayHandlingType != ArrayHandlingType::Create)
+    {
+      auto resolved = dataStructure.validateResolvedTupleShapes(std::array{verticesPtr->getId()});
+      if(resolved.invalid())
+      {
+        return resolved;
+      }
+    }
+
     VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
     if(vertexGeomPtr == nullptr)
     {
@@ -122,19 +140,17 @@ public:
     }
     vertexGeomPtr->setUnits(m_Units);
 
-    ShapeType tupleShape = {m_NumVertices};
-
-    if(m_ArrayHandlingType != ArrayHandlingType::Create)
+    // Preview copies need only shape metadata. Execution copies values under the destination storage policy.
+    const bool copy = m_ArrayHandlingType == ArrayHandlingType::Copy;
+    if(copy && mode == Mode::Execute)
     {
-      tupleShape = verticesPtr->getTupleShape().copyDimensions();
-    }
-
-    if(m_ArrayHandlingType == ArrayHandlingType::Copy)
-    {
-      std::shared_ptr<DataObject> copy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVertexListName), mode);
-      const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(copy);
-
-      vertexGeomPtr->setVertices(*vertexArray);
+      const auto vertexPath = getCreatedPath().createChildPath(m_SharedVertexListName);
+      auto result = CopyDataObjectAction(m_InputVertices, vertexPath, {vertexPath}).apply(dataStructure, mode);
+      if(result.invalid())
+      {
+        return result;
+      }
+      vertexGeomPtr->setVertices(dataStructure.getDataRefAs<Float32ArrayType>(vertexPath));
     }
     else if(m_ArrayHandlingType == ArrayHandlingType::Move)
     {
@@ -158,9 +174,8 @@ public:
     else
     {
       const DataPath vertexPath = getCreatedPath().createChildPath(m_SharedVertexListName);
-      const ShapeType componentShape = {3};
-
-      Result<> result = array_creation_utilities::CreateArray<float32>(dataStructure, tupleShape, componentShape, vertexPath, mode);
+      Result<> result =
+          CreateArrayAction(DataType::float32, copy ? verticesPtr->getTupleShape() : m_VertexShape, copy ? verticesPtr->getComponentShape() : ShapeType{3}, vertexPath).apply(dataStructure, mode);
       if(result.invalid())
       {
         return result;
@@ -173,7 +188,7 @@ public:
       vertexGeomPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(tupleShape), vertexGeomPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, vertexGeomPtr->getVerticesRef().getTupleShape(), vertexGeomPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-6107, fmt::format("{}Failed to create attribute matrix: '{}'", k_Prefix, getVertexDataPath().toString()));
@@ -185,7 +200,7 @@ public:
 
   UniquePointerType clone() const override
   {
-    auto action = std::make_unique<CreateVertexGeometryAction>(getCreatedPath(), m_NumVertices, m_VertexDataName, m_SharedVertexListName, m_Units);
+    auto action = std::make_unique<CreateVertexGeometryAction>(getCreatedPath(), m_VertexShape, m_VertexDataName, m_SharedVertexListName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
     return action;
@@ -196,9 +211,10 @@ public:
     return getCreatedPath();
   }
 
-  IGeometry::MeshIndexType numVertices() const
+  /** @brief Returns the declared count, or no value for a pending or supplied list. */
+  [[nodiscard]] TupleCountType numVertices() const
   {
-    return m_NumVertices;
+    return m_VertexShape.getNumberOfTuples();
   }
 
   IGeometry::LengthUnit units() const
@@ -236,7 +252,7 @@ protected:
   CreateVertexGeometryAction() = default;
 
 private:
-  IGeometry::MeshIndexType m_NumVertices = 1;
+  TupleShapeType m_VertexShape = TupleShapeType::ExecutionDependent();
   std::string m_VertexDataName;
   std::string m_SharedVertexListName;
   DataPath m_InputVertices;

@@ -96,7 +96,7 @@ void INodeGeometry3D::setPolyhedraList(const SharedFaceListType& polyhedra)
 
 Result<> INodeGeometry3D::resizePolyhedraList(usize size)
 {
-  Result<> resizeResult = getPolyhedraRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getPolyhedraRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its polyhedra list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -306,22 +306,7 @@ uint32 INodeGeometry3D::getUnitDimensionality() const
 
 Result<> INodeGeometry3D::validate() const
 {
-  // Validate the next lower dimension geometry
-  Result<> result = INodeGeometry2D::validate();
-
-  usize numTuples = getNumberOfPolyhedra();
-  const AttributeMatrix* amPtr = getPolyhedraAttributeMatrix();
-  if(nullptr == amPtr)
-  {
-    return result;
-  }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
-
-  if(numTuples != amNumTuples)
-  {
-    return MergeResults(
-        result, MakeErrorResult(-4501, fmt::format("Hex/Tet Geometry '{}' has {} cells but the cell Attribute Matrix '{}' has {} total tuples.", getName(), numTuples, amPtr->getName(), amNumTuples)));
-  }
-  return result;
+  auto result = INodeGeometry2D::validate();
+  return MergeResults(std::move(result), validateConnectivity(getPolyhedra(), getPolyhedraAttributeMatrix(), getNumberOfVerticesPerCell(), "cell"));
 }
 } // namespace nx::core

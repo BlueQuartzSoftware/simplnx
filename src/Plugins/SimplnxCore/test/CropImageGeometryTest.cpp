@@ -829,6 +829,19 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF execute"
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::CropImageGeometryFilter: final feature table preview depends on renumbering", "[SimplnxCore][CropImageGeometryFilter][TupleShape]")
+{
+  const bool replace = GENERATE(false, true);
+  const bool renumber = GENERATE(false, true);
+  CAPTURE(replace, renumber);
+  auto data = image_geometry_feature_test::CreateFourColumnImage();
+  auto args = MakeFeatureCropArgs(true, renumber);
+  args.insertOrAssign(CropImageGeometryFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(replace));
+  const auto result = CropImageGeometryFilter{}.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  image_geometry_feature_test::CheckFeatureTablePreview(data, result.output_actions.value(), DataPath({replace ? "Image" : "Cropped"}), renumber);
+}
+
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber ON execute", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();

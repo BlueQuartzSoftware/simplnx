@@ -875,13 +875,14 @@ TEST_CASE("Selective import references: retained malformed links preserve valida
       REQUIRE(dynamic_cast<const AttributeMatrix*>(importedTargetPtr) == nullptr);
       unit_test::CheckArraysInheritTupleDims(destination);
     }
-    SECTION("Omitted vertices do not suppress vertex-matrix validation")
+    SECTION("Omitted vertices are a missing list, even with an empty vertex matrix")
     {
       DataStructure source;
       auto* geometryPtr = VertexGeom::Create(source, "Vertex");
       REQUIRE(geometryPtr != nullptr);
       geometryPtr->setVertexListId(CreateReferenceArray<float32>(source, "Vertices", geometryPtr->getId(), 3));
-      auto* vertexDataPtr = AttributeMatrix::Create(source, "VertexData", TupleShapeType({1}), geometryPtr->getId());
+      const usize rows = GENERATE(usize{0}, usize{1});
+      auto* vertexDataPtr = AttributeMatrix::Create(source, "VertexData", TupleShapeType({rows}), geometryPtr->getId());
       REQUIRE(vertexDataPtr != nullptr);
       geometryPtr->setVertexDataId(vertexDataPtr->getId());
       const ImportReferenceFile file(source, "MissingVertices");
@@ -895,8 +896,9 @@ TEST_CASE("Selective import references: retained malformed links preserve valida
       REQUIRE_FALSE(importedPtr->getVertexListId().has_value());
       REQUIRE(importedPtr->getVertexAttributeMatrixId() == importedDataPtr->getId());
       const auto validation = importedPtr->validate();
-      REQUIRE(validation.invalid());
-      REQUIRE(validation.errors().front().code == -4500);
+      SIMPLNX_RESULT_REQUIRE_INVALID(validation);
+      REQUIRE(validation.errors().size() == 1);
+      CHECK(validation.errors().front().code == -4510);
       unit_test::CheckArraysInheritTupleDims(destination);
     }
   }

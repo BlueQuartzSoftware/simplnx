@@ -14,6 +14,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/GeometryHelpers.hpp"
 #include "simplnx/Utilities/IntersectionUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
@@ -278,6 +279,17 @@ Result<> ComputeCoordinateThreshold::operator()()
 {
   const auto& geom = m_DataStructure.getDataRefAs<IGeometry>(m_InputValues->geometry_path);
   auto& maskArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(m_InputValues->mask_array_path);
+  std::vector<DataObject::IdType> required = {maskArray.getId()};
+  if(const auto* meshPtr = dynamic_cast<const INodeGeometry0D*>(&geom); meshPtr != nullptr)
+  {
+    required.push_back(meshPtr->getVerticesRef().getId());
+    required.push_back(geometry_helpers::GetMeshElements(*meshPtr).first.getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
   auto& mask = maskArray.getDataStoreRef();
 
   if(!PrecheckRuntimeGeom(geom, m_InputValues))

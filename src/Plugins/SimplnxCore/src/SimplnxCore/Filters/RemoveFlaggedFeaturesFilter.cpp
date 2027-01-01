@@ -168,6 +168,7 @@ IFilter::PreflightResult RemoveFlaggedFeaturesFilter::preflightImpl(const DataSt
   // If we are in any way removing features, inform the user
   if(operationType == to_underlying(Functionality::Remove) || operationType == to_underlying(Functionality::ExtractThenRemove))
   {
+    resultOutputActions.value().appendExecutionDependentPath(cellFeatureAttributeMatrixPath);
     nx::core::AppendStaleFeatureArraysPreflightValue(dataStructure, cellFeatureAttributeMatrixPath, pFeatureIdsArrayPathValue, preflightUpdatedValues);
 
     // Inform users that the following arrays are going to be modified in place

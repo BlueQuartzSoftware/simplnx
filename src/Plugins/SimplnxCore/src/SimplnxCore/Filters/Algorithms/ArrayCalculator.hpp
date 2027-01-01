@@ -256,11 +256,12 @@ public:
    * @brief Parses and validates the infix equation.
    * @param outTupleShape Receives the parsed output tuple shape.
    * @param outComponentShape Receives the parsed output component shape.
+   * @param scalarShape Shape to fill when the entire expression evaluates to a scalar.
    * @return Validation result.
    *
    * The filter uses both shapes to create the output array during preflight.
    */
-  Result<> parseAndValidate(TupleShapeType& outTupleShape, std::vector<usize>& outComponentShape);
+  Result<> parseAndValidate(TupleShapeType& outTupleShape, std::vector<usize>& outComponentShape, const TupleShapeType& scalarShape = TupleShapeType({1}));
 
   /**
    * @brief Evaluates the infix equation into an output array.
@@ -297,7 +298,7 @@ private:
    * @brief Builds reverse-polish notation from the infix equation.
    * @return Parse result.
    */
-  Result<> parse();
+  Result<> parse(const TupleShapeType& scalarShape = TupleShapeType({1}));
 
   const DataStructure& m_DataStructure;
   DataPath m_SelectedGroupPath;

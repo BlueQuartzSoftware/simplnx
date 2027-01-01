@@ -50,6 +50,8 @@
 
 ## Oracle
 
+The single-component fixture applies preflight actions to a copy. It verifies a pending feature table and output with one component, while the original one-row table stays available for execution.
+
 *Class:* **1 (Analytical)** primary, **4 (Invariant)** companion.
 
 *Applied (Class 1 — Analytical):* Expected outputs are hand-derived without reference to any DREAM3D implementation. The algorithm is a pure indirection: for each cell `i` in order, write `output[featureIds[i] * C + j] = cellInput[i * C + j]` for each component `j`. Last-writer-wins when multiple cells share a featureId. The output AM is resized to `max(featureIds[:]) + 1` tuples.

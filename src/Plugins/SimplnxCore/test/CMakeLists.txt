@@ -163,6 +163,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   SurfaceNetsVvTest.cpp
   TriangleCentroidTest.cpp
   TriangleDihedralAngleFilterTest.cpp
+  TriangleFaceOutputTest.cpp
   TriangleGeometrySupportTestUtils.cpp
   TriangleNormalFilterTest.cpp
   UncertainRegularGridSampleSurfaceMeshTest.cpp

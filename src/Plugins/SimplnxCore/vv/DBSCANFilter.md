@@ -50,6 +50,8 @@
 
 ## Oracle
 
+The no-clusters fixture checks that the cluster table has no count during preflight. A nonempty input with no clusters resolves to the single noise row.
+
 *Class:* **2 (Reference — scikit-learn 1.7.1)** primary + **Class 1 (Analytical)** for error paths + **Class 4 (Invariant)** companion
 
 *Applied:*

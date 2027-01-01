@@ -25,6 +25,11 @@ The filter reports the minimum angle in **degrees**, from 0° to 60°. An equila
 
 - **Triangle Geometry** -- a surface mesh, typically produced by a surface-meshing filter such as [Surface Nets](SurfaceNetsFilter.md) or [Quick Surface Mesh](QuickSurfaceMeshFilter.md).
 
+The mesh must have XYZ coordinates for each vertex and three vertex indices per triangle.
+The filter writes its result to the **Face Attribute Matrix**. This matrix must have one tuple per triangle.
+The output keeps the matrix’s tuple dimensions in the same order. If the dimensions depend on execution,
+preflight defers the count comparison until both counts are known.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

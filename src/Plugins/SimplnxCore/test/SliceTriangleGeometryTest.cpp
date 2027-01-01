@@ -18,6 +18,7 @@
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include "SimplnxCore/Filters/QuickSurfaceMeshFilter.hpp"
@@ -286,6 +287,9 @@ TEST_CASE("SliceTriangleGeometryFilter: Slices a QuickSurfaceMesh output in a pi
 {
   unit_test::LoadPlugins();
 
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
   DataStructure dataStructure;
   const DataPath imageGeomPath({"Image Geometry"});
   const DataPath cellDataPath = imageGeomPath.createChildPath("Cell Data");
@@ -330,14 +334,21 @@ TEST_CASE("SliceTriangleGeometryFilter: Slices a QuickSurfaceMesh output in a pi
   REQUIRE(pipeline.push_back(std::make_unique<QuickSurfaceMeshFilter>(), meshArgs));
   REQUIRE(pipeline.push_back(std::make_unique<SliceTriangleGeometryFilter>(), sliceArgs));
 
-  // Preflight creates placeholder output geometries; execute starts with the original input.
+  // The slicing step can preflight while QuickMesh still has to count the faces.
   DataStructure preflightDataStructure = dataStructure;
   REQUIRE(pipeline.preflight(preflightDataStructure, false));
   const auto* preflightTriangleGeomPtr = preflightDataStructure.getDataAs<TriangleGeom>(k_InputTriangleGeometryPath);
   REQUIRE(preflightTriangleGeomPtr != nullptr);
-  REQUIRE(preflightTriangleGeomPtr->getNumberOfFaces() == 0);
+  REQUIRE_FALSE(preflightTriangleGeomPtr->getFacesRef().getNumberOfTuples().has_value());
 
-  REQUIRE(pipeline.execute(dataStructure, false));
+  const auto* previewEdgesPtr = preflightDataStructure.getDataAs<EdgeGeom>(k_ComputedEdgeGeometryPath);
+  REQUIRE(previewEdgesPtr != nullptr);
+  CHECK_FALSE(previewEdgesPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(previewEdgesPtr->getEdgesRef().getNumberOfTuples().has_value());
+  const auto* previewSlicesPtr = preflightDataStructure.getDataAs<AttributeMatrix>(k_ComputedEdgeGeometryPath.createChildPath(k_SliceData));
+  REQUIRE(previewSlicesPtr != nullptr);
+  CHECK_FALSE(previewSlicesPtr->getNumberOfTuples().has_value());
+  REQUIRE(scope.executeFilter(pipeline, dataStructure, false));
   const auto* sliceNodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
   REQUIRE(sliceNodePtr != nullptr);
   for(const auto& warning : sliceNodePtr->getWarnings())

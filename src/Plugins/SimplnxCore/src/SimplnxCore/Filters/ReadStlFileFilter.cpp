@@ -138,24 +138,25 @@ IFilter::PreflightResult ReadStlFileFilter::preflightImpl(const DataStructure& /
     return MakePreflightErrorResult(stlFileCheck.error, stlFileCheck.error_message);
   }
 
-  // Reserve one placeholder face for a zero count. Execution resizes the mesh to the actual count.
-  const usize numTriangles = std::max<usize>(stlFileCheck.num_triangles, 1);
+  const TupleShapeType faceShape({stlFileCheck.num_triangles});
+  // An empty file has no vertices. Otherwise coincident coordinates are merged during execution.
+  const auto vertexShape = stlFileCheck.num_triangles == 0 ? TupleShapeType({0}) : TupleShapeType::ExecutionDependent();
 
   // Create the Triangle Geometry action and store it
   {
-    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, numTriangles, 1, vertexMatrixName, faceMatrixName,
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, faceShape, vertexShape, vertexMatrixName, faceMatrixName,
                                                                                            TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName);
     auto faceNormalsPath = createTriangleGeometryAction->getFaceDataPath().createChildPath(faceNormalsName);
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
     // Create the face Normals DataArray action and store it
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({numTriangles}), ShapeType{3}, faceNormalsPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, faceShape, ShapeType{3}, faceNormalsPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
     // If the user wants to label the faces
     if(createFaceLabels)
     {
       DataPath faceAttributeMatrixDataPath = pTriangleGeometryPath.createChildPath(faceMatrixName);
       auto facePath = faceAttributeMatrixDataPath.createChildPath(faceLabelsName);
-      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({numTriangles}), ShapeType{2}, facePath);
+      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, faceShape, ShapeType{2}, facePath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

@@ -62,7 +62,8 @@ class MMCellMap;
 class MMSurfaceNet
 {
 public:
-  MMSurfaceNet(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], float voxelSize[3]);
+  /** @brief Borrows the vertex array so classification can resolve its size before accessing its store. */
+  MMSurfaceNet(TriangleGeom::SharedVertexListType& vertices, Int32ArrayType* labels, size_t arraySize[3], float voxelSize[3]);
   ~MMSurfaceNet();
 
   MMSurfaceNet(const MMSurfaceNet&) = default;

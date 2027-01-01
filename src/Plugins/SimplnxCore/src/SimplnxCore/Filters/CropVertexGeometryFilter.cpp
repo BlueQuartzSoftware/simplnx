@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 namespace nx::core
@@ -157,28 +158,22 @@ IFilter::PreflightResult CropVertexGeometryFilter::preflightImpl(const DataStruc
     return {.output_actions = MakeErrorResult<OutputActions>(-58556, fmt::format("Could not find vertex data AttributeMatrix in Vertex Geometry at path '{}'.", vertexGeomPath.toString())),
             .output_values = {}};
   }
-  auto count = ResolveTupleCount(vertexAmPtr->getNumberOfTuples(), vertexAmPtr->getName());
-  if(count.invalid())
+  constexpr int32 k_VertexCountMismatch = -58557;
+  auto counts = ValidateMeshTupleCounts(dataStructure, vertexGeomPath, vertexGeom.getVerticesRef(), vertexAmPtr, targetArrays, k_VertexCountMismatch);
+  if(counts.invalid())
   {
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(count))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(counts))};
   }
-  const usize numTuples = count.value();
-  auto action = std::make_unique<CreateVertexGeometryAction>(croppedGeomPath, numTuples, vertexDataName, VertexGeom::k_SharedVertexListName, vertexGeom.getUnits());
-  DataPath croppedVertexDataPath = action->getVertexDataPath();
+
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto action = std::make_unique<CreateVertexGeometryAction>(croppedGeomPath, pending, vertexDataName, VertexGeom::k_SharedVertexListName, vertexGeom.getUnits());
+  const DataPath croppedVertexDataPath = action->getVertexDataPath();
   actions.appendAction(std::move(action));
-
-  for(auto&& targetArrayPath : targetArrays)
+  for(const auto& path : targetArrays)
   {
-    const auto& targetArray = dataStructure.getDataRefAs<IDataArray>(targetArrayPath);
-
-    DataType type = targetArray.getDataType();
-    const auto numTuplesToCopy = targetArray.getNumberOfTuples();
-    auto cDims = targetArray.getComponentShape();
-    auto createArrayAction = std::make_unique<CreateArrayAction>(type, numTuplesToCopy.has_value() ? TupleShapeType({numTuplesToCopy->value}) : TupleShapeType::ExecutionDependent(), cDims,
-                                                                 croppedVertexDataPath.createChildPath(targetArrayPath.getTargetName()));
-    actions.appendAction(std::move(createArrayAction));
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(path);
+    actions.appendAction(std::make_unique<CreateArrayAction>(array.getDataType(), pending, array.getComponentShape(), croppedVertexDataPath.createChildPath(path.getTargetName())));
   }
-
   return {.output_actions = {std::move(actions)}};
 }
 

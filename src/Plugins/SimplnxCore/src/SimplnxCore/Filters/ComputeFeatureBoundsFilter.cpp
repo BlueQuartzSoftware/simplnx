@@ -23,6 +23,8 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/GeometryHelpers.hpp"
 
 using namespace nx::core;
 
@@ -136,14 +138,22 @@ IFilter::PreflightResult ComputeFeatureBoundsFilter::preflightImpl(const DataStr
 
   const auto& geom = dataStructure.getDataRefAs<IGeometry>(pSelectedGeomPathValue);
 
-  usize expectedFeatureSize = geom.getNumberOfCells();
-
-  const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
-  const auto featureIdsCount = featureIds.getNumberOfTuples();
-  if(featureIdsCount.has_value() && featureIdsCount->value != expectedFeatureSize)
+  if(const auto* meshPtr = dynamic_cast<const INodeGeometry0D*>(&geom); meshPtr != nullptr)
   {
-    return MakePreflightErrorResult(
-        -89474, fmt::format("Expected Feature Ids size: {} | Actual Feature Ids size: {} | Feature Ids should be equivalent to the number of cells.", expectedFeatureSize, featureIdsCount->value));
+    const auto [elements, matrixPtr] = geometry_helpers::GetMeshElements(*meshPtr);
+    auto result = ValidateMeshTupleCount(dataStructure, pSelectedGeomPathValue, elements, matrixPtr, pFeatureIdsArrayPathValue, -89474);
+    if(result.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
+    }
+  }
+  else
+  {
+    auto result = ValidateCellTupleCount(dataStructure, pSelectedGeomPathValue, {pFeatureIdsArrayPathValue}, -89474);
+    if(result.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
+    }
   }
 
   nx::core::Result<OutputActions> resultOutputActions;
@@ -177,15 +187,15 @@ IFilter::PreflightResult ComputeFeatureBoundsFilter::preflightImpl(const DataStr
   // optionally create the edge geometry
   if(pCreateEdgeGeometry)
   {
-    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pSliceDataContainerNameValue, 1, 2, INodeGeometry0D::k_VertexAttributeMatrixName, pEdgeAttributeMatrixNameValue,
-                                                                               EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, geom.getUnits());
+    const auto pending = TupleShapeType::ExecutionDependent();
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pSliceDataContainerNameValue, pending, pending, INodeGeometry0D::k_VertexAttributeMatrixName,
+                                                                               pEdgeAttributeMatrixNameValue, EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, geom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
 
-    const TupleShapeType tDims({1});
     const std::vector<size_t> compDims = {1};
 
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pFeatureIdsArrayName);
-    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, tDims, compDims, path);
+    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, pending, compDims, path);
     resultOutputActions.value().appendAction(std::move(createArray));
   }
 

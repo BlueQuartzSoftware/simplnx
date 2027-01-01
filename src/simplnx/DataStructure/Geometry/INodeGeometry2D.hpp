@@ -216,7 +216,8 @@ public:
   void setFaceAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief validates that linkages between shared node lists and their associated Attribute Matrix is correct.
+   * @brief Checks vertices and face connectivity. Derived faces on volumes are optional.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

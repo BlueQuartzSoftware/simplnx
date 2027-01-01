@@ -289,7 +289,6 @@ Result<> QuickSurfaceMeshScanline::operator()()
   MeshIndexType nodeCount = 0;
   MeshIndexType triangleCount = 0;
   MeshIndexType suppressedFaceCount = 0;
-  usize numFeatures = 0;
 
   // Correct diagonal ambiguities before the count pass determines exact output sizes.
   if(m_InputValues->fix_problem_voxels)
@@ -305,7 +304,7 @@ Result<> QuickSurfaceMeshScanline::operator()()
     return {};
   }
 
-  auto countResult = countActiveNodesAndTriangles(nodeCount, triangleCount, numFeatures, suppressedFaceCount);
+  auto countResult = countActiveNodesAndTriangles(nodeCount, triangleCount, suppressedFaceCount);
   if(countResult.invalid())
   {
     return countResult;
@@ -316,7 +315,6 @@ Result<> QuickSurfaceMeshScanline::operator()()
   }
 
   // Resize after counting so generation writes contiguous, final-size output arrays.
-  ShapeType tupleShape = {triangleCount};
   Result<> resizeResult = triangleGeom.resizeFaceList(triangleCount);
   if(resizeResult.invalid())
   {
@@ -327,7 +325,7 @@ Result<> QuickSurfaceMeshScanline::operator()()
   {
     return resizeResult;
   }
-  resizeResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples(tupleShape);
+  resizeResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples({triangleCount});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -338,21 +336,12 @@ Result<> QuickSurfaceMeshScanline::operator()()
     return resizeResult;
   }
 
-  for(const auto& dataPath : m_InputValues->created_data_array_paths)
-  {
-    Result<> result = nx::core::ResizeAndReplaceDataArray(m_DataStructure, dataPath, tupleShape, nx::core::IDataAction::Mode::Execute);
-    if(result.invalid())
-    {
-      return result;
-    }
-  }
-
   if(m_InputValues->bounding_box_skin_mode == bounding_box_skin_mode::k_BackgroundBackedWallsOnly && triangleCount == 0)
   {
     return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, RequireTupleCount(featureIdsStore.getNumberOfTuples()), static_cast<usize>(nodeCount));
   }
 
-  auto generationResult = createNodesAndTriangles(nodeCount, triangleCount, numFeatures);
+  auto generationResult = createNodesAndTriangles(nodeCount);
   if(generationResult.invalid())
   {
     return generationResult;
@@ -826,10 +815,8 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
  *
  * The FeatureIds are double-buffered similarly: curSlice holds Z = k, nextSlice
  * holds Z = k+1. After processing, they swap so the old next becomes current.
- *
- * Also tracks the maximum FeatureId value (numFeatures) for later array sizing.
  */
-Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& nodeCount, MeshIndexType& triangleCount, usize& numFeatures, MeshIndexType& suppressedFaceCount)
+Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& nodeCount, MeshIndexType& triangleCount, MeshIndexType& suppressedFaceCount)
 {
   auto* gridPtr = m_DataStructure.getDataAs<IGridGeometry>(m_InputValues->grid_geom_data_path);
   auto& featureIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path)->getDataStoreRef();
@@ -868,8 +855,6 @@ Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& n
     return readResult;
   }
 
-  numFeatures = 0;
-
   for(MeshIndexType k = 0; k < zP; k++)
   {
     // Check cancellation per Z slice to keep the voxel loop free of atomic reads.
@@ -898,9 +883,6 @@ Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& n
           suppressedFaceCount += static_cast<MeshIndexType>(i == 0) + static_cast<MeshIndexType>(i == xP - 1) + static_cast<MeshIndexType>(j == 0) + static_cast<MeshIndexType>(j == yP - 1) +
                                  static_cast<MeshIndexType>(k == 0) + static_cast<MeshIndexType>(k == zP - 1);
         }
-
-        // Track max featureId for numFeatures
-        numFeatures = std::max(static_cast<usize>(curFeature), numFeatures);
 
         // A dual-grid node at (ni, nj) has offset nj * (xP + 1) + ni.
 
@@ -989,7 +971,7 @@ Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& n
   return {};
 }
 
-Result<> QuickSurfaceMeshScanline::createNodesAndTriangles(MeshIndexType nodeCount, MeshIndexType triangleCount, usize /*numFeatures*/)
+Result<> QuickSurfaceMeshScanline::createNodesAndTriangles(MeshIndexType nodeCount)
 {
   if(m_ShouldCancel)
   {
@@ -1013,37 +995,8 @@ Result<> QuickSurfaceMeshScanline::createNodesAndTriangles(MeshIndexType nodeCou
 
   auto* triangleGeomPtr = m_DataStructure.getDataAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
 
-  ShapeType tDims = {nodeCount};
-  Result<> resizeResult = triangleGeomPtr->resizeVertexList(nodeCount);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->resizeFaceList(triangleCount);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->getFaceAttributeMatrix()->resizeTuples({triangleCount});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = triangleGeomPtr->getVertexAttributeMatrix()->resizeTuples(tDims);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  auto& faceLabelsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef();
-
-  auto& nodeTypesStore = m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->node_types_data_path)->getDataStoreRef();
-  resizeResult = nodeTypesStore.resizeTuples({nodeCount});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
+  auto& faceLabelsStore = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_data_path).getDataStoreRef();
+  auto& nodeTypesStore = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->node_types_data_path).getDataStoreRef();
   VertexStoreType& vertex = triangleGeomPtr->getVertices()->getDataStoreRef();
   TriStoreType& triangle = triangleGeomPtr->getFaces()->getDataStoreRef();
 

@@ -10,6 +10,10 @@ This **Filter** groups neighboring **Features** (grains) that share a *twin rela
 
 Only the FCC *&Sigma;3* twin relationship is detected by this filter.
 
+### Output size during preflight
+
+The cell and feature parent ID arrays keep the dimensions of the corresponding inputs. The number of parents depends on the grouping. Preflight shows **Execution-dependent** for the parent Attribute Matrix and *Active*. Once grouping finishes, the table contains one row per parent plus row 0. The seed array contains one value.
+
 ### What is a Twin?
 
 A **twin** is a region within a grain whose crystal lattice is a mirror image of the surrounding parent grain across a specific plane, called the *twin plane*. Mechanically, the twinned region is still part of the same grain structure; crystallographically, it has a different -- but highly specific -- orientation.

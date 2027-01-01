@@ -2,6 +2,7 @@
 #include "SimplnxCore/Filters/ReshapeDataArrayFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -456,4 +457,40 @@ TEST_CASE("SimplnxCore::ReshapeDataArray: Dimension product overflow", "[Simplnx
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors()[0].code == -79001);
   REQUIRE(result.output_actions.errors()[0].message.find("product") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::ReshapeDataArray: pending source preserves the requested shape", "[SimplnxCore][ReshapeDataArray][TupleShape]")
+{
+  ReshapeDataArrayFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ReshapeDataArrayFilter::k_InputArrayKey, std::make_any<DataPath>(k_InputArrayPath));
+  args.insertOrAssign(ReshapeDataArrayFilter::k_TupleDims_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{3}}));
+  DataStructure preview;
+  const CreateArrayAction source(DataType::int32, TupleShapeType::ExecutionDependent(), {2}, k_InputArrayPath);
+  const auto created = source.apply(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto preflight = filter.preflight(preview, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& projected = unit_test::GetRequiredData<Int32ArrayType>(preview, k_InputArrayPath);
+  CHECK(projected.getTupleShape().copyDimensions() == ShapeType{3});
+  CHECK(projected.getNumberOfComponents() == 2);
+  const auto rows = GENERATE(usize{2}, usize{3}, usize{4});
+  DataStructure live;
+  auto* inputPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(live, k_TestArrayName, {rows}, {2});
+  REQUIRE(inputPtr != nullptr);
+  inputPtr->fill(9);
+  const auto result = filter.execute(live, args);
+  if(rows == 3)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    CHECK(result.result.errors().front().code == to_underlying(ReshapeDataArray::ErrorCodes::TupleShapesEqual));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& output = unit_test::GetRequiredData<Int32ArrayType>(live, k_InputArrayPath);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 3);
+  CHECK(output[0] == 9);
+  CHECK(output[5] == (rows < 3 ? 0 : 9));
 }

@@ -1,5 +1,7 @@
 #include "GeometryHelpers.hpp"
 
+#include "simplnx/DataStructure/Geometry/INodeGeometry3D.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,6 +9,24 @@
 #include <vector>
 
 using namespace nx::core;
+
+std::pair<const IDataArray&, const AttributeMatrix*> nx::core::geometry_helpers::GetMeshElements(const INodeGeometry0D& geometry)
+{
+  if(const auto* volumePtr = dynamic_cast<const INodeGeometry3D*>(&geometry); volumePtr != nullptr)
+  {
+    return {volumePtr->getPolyhedraRef(), volumePtr->getPolyhedraAttributeMatrix()};
+  }
+  if(const auto* surfacePtr = dynamic_cast<const INodeGeometry2D*>(&geometry); surfacePtr != nullptr)
+  {
+    return {surfacePtr->getFacesRef(), surfacePtr->getFaceAttributeMatrix()};
+  }
+  if(const auto* linePtr = dynamic_cast<const INodeGeometry1D*>(&geometry); linePtr != nullptr)
+  {
+    return {linePtr->getEdgesRef(), linePtr->getEdgeAttributeMatrix()};
+  }
+  return {geometry.getVerticesRef(), geometry.getVertexAttributeMatrix()};
+}
+
 namespace nx::core::geometry_helpers::description
 {
 std::string GenerateGeometryInfo(const nx::core::SizeVec3Type& dims, const nx::core::FloatVec3Type& spacing, const nx::core::FloatVec3Type& origin, IGeometry::LengthUnit units)

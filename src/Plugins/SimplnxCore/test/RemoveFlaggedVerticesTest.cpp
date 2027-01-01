@@ -207,6 +207,14 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  {
+    DataStructure preview = dataStructure;
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* outputPtr = preview.getDataAs<VertexGeom>(reducedVertexPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK_FALSE(outputPtr->getVerticesRef().getNumberOfTuples().has_value());
+  }
   std::vector<DataPath> expectedArrayPaths;
   for([[maybe_unused]] const auto& [id, child] : dataStructure.getDataRefAs<AttributeMatrix>(vertexAMPath))
   {
@@ -771,19 +779,30 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON Feature Id tuple c
   DataStructure dataStructure = CreateFeatureRemovalFixture();
   auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(DataPath({"Vertex"}));
   REQUIRE(vertexGeomPtr != nullptr);
-  // Keep the Vertex AM internally consistent, but give the geometry one extra vertex.
-  auto resizeResult = vertexGeomPtr->resizeVertexList(9);
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
   RemoveFlaggedVerticesFilter filter;
-  auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors().front().code == -67424);
-  CHECK(result.output_actions.errors().front().message ==
-        "**Vertex Feature Ids** DataArray 'Vertex/Vertex Data/FeatureIds' has 8 tuples, but the selected Vertex Geometry 'Vertex' has 9 vertices. Select a DataArray with one tuple per vertex.");
-  resizeResult = vertexGeomPtr->resizeVertexList(8);
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  SECTION("Matrix and vertices disagree")
+  {
+    const auto resized = vertexGeomPtr->resizeVertexList(9);
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -4500);
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+  }
+  SECTION("Only the Feature Ids array has the wrong count")
+  {
+    auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Vertex", "Vertex Data", "FeatureIds"}));
+    REQUIRE(idsPtr != nullptr);
+    const auto resized = idsPtr->resizeTuples({7});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto result = filter.preflight(dataStructure, MakeFeatureRemovalArgs(true, true));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == -67424);
+    CHECK(result.output_actions.errors().front().message ==
+          "**Vertex Feature Ids** DataArray 'Vertex/Vertex Data/FeatureIds' has 7 tuples, but the selected Vertex Geometry 'Vertex' has 8 vertices. Select a DataArray with one tuple per vertex.");
+  }
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON validates source Feature Id range", "[SimplnxCore][RemoveFlaggedVerticesFilter][ClearFeatureAM]")
@@ -974,4 +993,20 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Reject another geometry ele
   CHECK(result.output_actions.errors()[0].message.find("OtherGeometry") != std::string::npos);
   CHECK(otherPtr->getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
+}
+
+TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: require one mask and copied tuple per vertex", "[SimplnxCore][RemoveFlaggedVerticesFilter]")
+{
+  auto data = CreateFeatureRemovalFixture();
+  const bool mask = GENERATE(true, false);
+  const DataPath path({"Vertex", "Vertex Data", mask ? "Mask" : "FeatureIds"});
+  auto* arrayPtr = data.getDataAs<IDataArray>(path);
+  REQUIRE(arrayPtr != nullptr);
+  const auto resized = arrayPtr->resizeTuples({7});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto result = RemoveFlaggedVerticesFilter{}.preflight(data, MakeFeatureRemovalArgs(false, false));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == (mask ? -67425 : -67426));
+  CHECK(result.output_actions.errors().front().message.find(path.toString()) != std::string::npos);
 }

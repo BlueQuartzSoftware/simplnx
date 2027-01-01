@@ -12,6 +12,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
+#include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/Meshing/VertexUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
@@ -347,6 +348,11 @@ Result<> TriangleDihedralAngle::operator()()
   auto pMinDihedralAnglesName = m_InputValues->surface_mesh_triangle_dihedral_angles_array_name;
 
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryDataPath);
+  auto faceCountResult = meshing_utilities::ResolveFaceOutputCount(triangleGeom);
+  if(faceCountResult.invalid())
+  {
+    return ConvertResult(std::move(faceCountResult));
+  }
   const AttributeMatrix* faceAttributeMatrixPtr = triangleGeom.getFaceAttributeMatrix();
   const DataPath dihedralAnglesArrayPath = pTriangleGeometryDataPath.createChildPath(faceAttributeMatrixPtr->getName()).createChildPath(pMinDihedralAnglesName);
   auto& dihedralAnglesRef = m_DataStructure.getDataAs<Float64ArrayType>(dihedralAnglesArrayPath)->getDataStoreRef();
@@ -360,7 +366,7 @@ Result<> TriangleDihedralAngle::operator()()
   }
 
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0ULL, static_cast<size_t>(triangleGeom.getNumberOfFaces()));
+  dataAlg.setRange(0ULL, faceCountResult.value());
   dataAlg.execute(CalculateDihedralAnglesImpl(&triangleGeom, dihedralAnglesRef, m_ShouldCancel));
 
   return {};

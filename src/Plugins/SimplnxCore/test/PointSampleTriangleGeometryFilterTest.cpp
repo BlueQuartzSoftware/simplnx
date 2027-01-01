@@ -463,6 +463,16 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     {
       args.insertOrAssign(PointSampleTriangleGeometryFilter::k_SelectedDataArrayPaths_Key, std::vector<DataPath>{DataPath({"Triangle", "Face Data", "Value"})});
     }
+    const auto preflight = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    DataStructure preview = ds;
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto* samplesPtr = preview.getDataAs<VertexGeom>(DataPath({"Samples"}));
+    REQUIRE(samplesPtr != nullptr);
+    CHECK(samplesPtr->getNumberOfVertices() == static_cast<usize>(count));
+    CHECK(RequireTupleCount(samplesPtr->getVertexAttributeMatrixRef().getNumberOfTuples()) == static_cast<usize>(count));
+    unit_test::CheckArraysInheritTupleDims(preview);
     auto result = filter.execute(ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Samples"})));

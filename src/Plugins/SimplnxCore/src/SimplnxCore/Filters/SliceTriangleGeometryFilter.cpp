@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <cmath>
@@ -123,6 +124,7 @@ IFilter::PreflightResult SliceTriangleGeometryFilter::preflightImpl(const DataSt
   auto pSliceIdArrayNameValue = filterArgs.value<DataObjectNameParameter::ValueType>(k_SliceIdArrayName_Key);
   auto pSliceAttributeMatrixNameValue = filterArgs.value<DataObjectNameParameter::ValueType>(k_SliceAttributeMatrixName_Key);
 
+  const auto pending = TupleShapeType::ExecutionDependent();
   Result<OutputActions> resultOutputActions;
 
   if(pSliceRangeValue == slice_triangle_geometry::constants::k_UserDefinedRange)
@@ -143,37 +145,34 @@ IFilter::PreflightResult SliceTriangleGeometryFilter::preflightImpl(const DataSt
 
   // create the edge geometry
   {
-    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pSliceDataContainerNameValue, 1, 2, INodeGeometry0D::k_VertexAttributeMatrixName, pEdgeAttributeMatrixNameValue,
-                                                                               EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, triGeom.getUnits());
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pSliceDataContainerNameValue, pending, pending, INodeGeometry0D::k_VertexAttributeMatrixName,
+                                                                               pEdgeAttributeMatrixNameValue, EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, triGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
 
-  const TupleShapeType tDims({1});
   const std::vector<size_t> compDims = {1};
   {
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pSliceIdArrayNameValue);
-    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, tDims, compDims, path);
+    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, pending, compDims, path);
     resultOutputActions.value().appendAction(std::move(createArray));
   }
 
   if(pHaveRegionIdsValue)
   {
-    const auto& regionIds = dataStructure.getDataRefAs<Int32ArrayType>(pRegionIdArrayPathValue);
-    const auto regionIdsCount = regionIds.getNumberOfTuples();
-    if(regionIdsCount.has_value() && regionIdsCount->value != triGeom.getNumberOfFaces())
+    auto regionResult = ValidateMeshTupleCount(dataStructure, pCADDataContainerNameValue, triGeom.getFacesRef(), triGeom.getFaceAttributeMatrix(), pRegionIdArrayPathValue, -62104);
+    if(regionResult.invalid())
     {
-      return MakePreflightErrorResult(-62104, fmt::format("Region Ids '{}' has {} tuples but the Triangle Geometry '{}' has {} faces. Select a face (triangle) array.",
-                                                          pRegionIdArrayPathValue.toString(), regionIdsCount->value, pCADDataContainerNameValue.toString(), triGeom.getNumberOfFaces()));
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(regionResult))};
     }
 
     DataPath path = pSliceDataContainerNameValue.createChildPath(pEdgeAttributeMatrixNameValue).createChildPath(pRegionIdArrayPathValue.getTargetName());
-    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, tDims, compDims, path);
+    auto createArray = std::make_unique<CreateArrayAction>(DataType::int32, pending, compDims, path);
     resultOutputActions.value().appendAction(std::move(createArray));
   }
 
   DataPath featureSliceAttrMatPath = pSliceDataContainerNameValue.createChildPath(pSliceAttributeMatrixNameValue);
   {
-    auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(featureSliceAttrMatPath, tDims);
+    auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(featureSliceAttrMatPath, pending);
     resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));
   }
 

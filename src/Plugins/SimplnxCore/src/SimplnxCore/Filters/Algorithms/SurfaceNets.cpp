@@ -47,6 +47,16 @@ Result<> SurfaceNets::operator()()
   {
     appendArray(m_DataStructure.getDataAs<IDataArray>(path));
   }
+  // Inputs must be resolved before classification. Mesh outputs are still pending at dispatch.
+  for(const auto* inputPtr : dispatchTargets)
+  {
+    auto count = ResolveTupleCount(inputPtr->getNumberOfTuples(), inputPtr->getName());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+  }
+
   for(const auto& path : m_InputValues->created_data_array_paths)
   {
     appendArray(m_DataStructure.getDataAs<IDataArray>(path));

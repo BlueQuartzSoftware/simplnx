@@ -272,6 +272,13 @@ TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Z Min No Edges", "[Sim
   // Preflight the filter
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  DataStructure preview = dataStructure;
+  const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* meshPtr = preview.getDataAs<EdgeGeom>(k_OutputEdgeGeometryPath);
+  REQUIRE(meshPtr != nullptr);
+  CHECK_FALSE(meshPtr->getEdgesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(meshPtr->getVerticesRef().getNumberOfTuples().has_value());
 
   // Execute the filter
   auto executeResult = filter.execute(dataStructure, args);

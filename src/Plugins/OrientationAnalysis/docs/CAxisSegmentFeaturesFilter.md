@@ -12,6 +12,10 @@ This filter is **only valid for hexagonal phases**. For general EBSD grain segme
 
 The input geometry may be either an **Image Geometry** or a **RectGrid Geometry**.
 
+### Output size during preflight
+
+The *Feature Ids* array has one value per cell and keeps the dimensions of the geometry’s cell data. Preflight shows **Execution-dependent** for the Feature Attribute Matrix and *Active*. After labeling, each has one row per feature plus row 0 for background. Active is zero for background and one for every detected feature.
+
 ### When to Use This Filter
 
 In hexagonal materials (titanium, magnesium, zinc, zirconium, etc.), the [C-axis](ComputeAvgCAxesFilter.md) is the unique, mechanically significant crystal direction. For many studies -- especially those focused on basal-plane slip, texture, or deformation -- it is more informative to group cells by how closely their C-axes point in the same direction than by their full orientation. Two cells may have very different full orientations (rotated differently about their own C-axis) but still belong to the same grain if their C-axes point the same way.

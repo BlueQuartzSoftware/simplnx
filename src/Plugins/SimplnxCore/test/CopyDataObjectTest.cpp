@@ -1,12 +1,14 @@
 #include "SimplnxCore/Filters/CopyDataObjectFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/EmptyListStore.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
@@ -347,4 +349,72 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: preflight plans the storage that e
   const auto& copiedNumbers = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Numbers_COPY"}));
   CHECK(plannedNumbers.getDataFormat() == copiedNumbers.getDataFormat());
   CHECK(copiedNumbers[0] == 17);
+}
+
+TEST_CASE("SimplnxCore::CopyDataObjectFilter: preview into a matrix defers only unknown counts", "[SimplnxCore][CopyDataObjectFilter][TupleShape]")
+{
+  const bool pendingSource = GENERATE(false, true);
+  const bool pendingParent = GENERATE(false, true);
+  CAPTURE(pendingSource, pendingParent);
+  DataStructure data;
+  const DataPath source({"Source", "Values"});
+  const DataPath target({"Destination"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  REQUIRE(DataGroup::Create(data, "Source") != nullptr);
+  auto* aliasPtr = DataGroup::Create(data, "Alias");
+  REQUIRE(aliasPtr != nullptr);
+  auto* matrixPtr = AttributeMatrix::Create(data, "Destination", pendingParent ? pending : TupleShapeType({4}));
+  REQUIRE(matrixPtr != nullptr);
+  const CreateArrayAction action(DataType::int32, pendingSource ? pending : TupleShapeType({3}), ShapeType{2}, source);
+  const auto setup = action.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(setup);
+  const auto id = unit_test::GetRequiredData<IArray>(data, source).getId();
+  REQUIRE(data.setAdditionalParent(id, aliasPtr->getId()));
+  CHECK_FALSE(data.setAdditionalParent(id, matrixPtr->getId()));
+  CopyDataObjectFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>({source}));
+  args.insertOrAssign(CopyDataObjectFilter::k_UseNewParent_Key, std::make_any<bool>(true));
+  args.insertOrAssign(CopyDataObjectFilter::k_NewPath_Key, std::make_any<DataPath>(target));
+  args.insertOrAssign(CopyDataObjectFilter::k_NewPathSuffix_Key, std::make_any<std::string>("_copy"));
+  const auto destination = target.createChildPath("Values_copy");
+  auto preflight = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure live(data);
+  const auto rejected = preflight.output_actions.value().applyAll(live, IDataAction::Mode::Execute);
+  if(pendingSource && pendingParent)
+  {
+    // A new deferred child may be declared inside its own unresolved matrix.
+    SIMPLNX_RESULT_REQUIRE_VALID(rejected);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(rejected);
+    CHECK_FALSE(live.containsData(destination));
+  }
+  CHECK(live.getId(source) == id);
+  const auto applied = preflight.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+  if(!pendingSource && !pendingParent)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(applied);
+    CHECK(data.getId(source) == id);
+    CHECK_FALSE(data.containsData(destination));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto& array = unit_test::GetRequiredData<Int32ArrayType>(data, destination);
+  CHECK(array.getNumberOfTuples().has_value() == !pendingSource);
+  CHECK(array.getNumberOfComponents() == 2);
+  CHECK(data.getId(DataPath({"Alias", "Values"})) == id);
+  CHECK(matrixPtr->getNumberOfTuples().has_value() == !pendingParent);
+  if(pendingParent && pendingSource)
+  {
+    const auto resolved = matrixPtr->resizeTuples({3});
+    SIMPLNX_RESULT_REQUIRE_VALID(resolved);
+    CHECK(RequireTupleCount(array.getNumberOfTuples()) == 3);
+    CHECK(array.getStoreType() == IDataStore::StoreType::Empty);
+    CHECK_FALSE(unit_test::GetRequiredData<Int32ArrayType>(data, source).getNumberOfTuples().has_value());
+  }
+  CHECK(data.getId(destination) != id);
+  CHECK(data.getId(source) == id);
 }

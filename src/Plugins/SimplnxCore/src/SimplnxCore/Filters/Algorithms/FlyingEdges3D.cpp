@@ -22,11 +22,10 @@ struct ExecuteFlyingEdgesFunctor
    * @param isoVal Specifies the contour value before conversion to T.
    * @param triangleGeom Receives surface points and faces.
    * @param normals Receives point normals.
-   * @param normAM Owns the normals array.
    * @return Success, or a source bulk-read error from pass 1, 2, or 4.
    */
   template <typename T>
-  Result<> operator()(const ImageGeom& image, const IDataArray* iDataArray, float64 isoVal, TriangleGeom& triangleGeom, Float32AbstractDataStoreType& normals, AttributeMatrix& normAM)
+  Result<> operator()(const ImageGeom& image, const IDataArray* iDataArray, float64 isoVal, TriangleGeom& triangleGeom, Float32ArrayType& normals)
   {
     FlyingEdgesAlgorithm flyingEdges = FlyingEdgesAlgorithm<T>(image, iDataArray->template getIDataStoreRefAs<AbstractDataStore<T>>(), static_cast<T>(isoVal), triangleGeom, normals);
     if(Result<> result = flyingEdges.pass1(); result.invalid())
@@ -42,21 +41,7 @@ struct ExecuteFlyingEdgesFunctor
       return result;
     }
 
-    // Pass 3 resizes normals. Keep the parent AttributeMatrix consistent.
-    if(Result<> result = normAM.resizeTuples(normals.getTupleShape().copyDimensions()); result.invalid())
-    {
-      return result;
-    }
-
-    if(Result<> result = flyingEdges.pass4(); result.invalid())
-    {
-      return result;
-    }
-    if(Result<> result = triangleGeom.getFaceAttributeMatrix()->resizeTuples({triangleGeom.getNumberOfFaces()}); result.invalid())
-    {
-      return result;
-    }
-    return {};
+    return flyingEdges.pass4();
   }
 };
 } // namespace
@@ -84,17 +69,17 @@ Result<> FlyingEdges3D::operator()()
   const auto& image = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geom_path);
   float64 isoVal = m_InputValues->iso_val;
   const auto* iDataArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->contouring_array_path);
-  auto triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geom_path);
-  auto& normalsStore = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->normals_array_path)->getDataStoreRef();
-
-  // Preflight creates normals under an AttributeMatrix.
-  DataPath normAMPath = m_InputValues->normals_array_path.getParent();
-
-  auto& normAM = m_DataStructure.getDataRefAs<AttributeMatrix>(normAMPath);
+  auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geom_path);
+  auto& normals = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->normals_array_path);
+  auto count = ResolveTupleCount(iDataArrayPtr->getNumberOfTuples(), iDataArrayPtr->getName());
+  if(count.invalid())
+  {
+    return ConvertResult(std::move(count));
+  }
 
   const bool usesOutOfCoreStore = IsOutOfCore(*iDataArrayPtr);
   const bool useOutOfCoreAlgorithm = !ForceInCoreAlgorithm() && (usesOutOfCoreStore || ForceOocAlgorithm());
   RecordAlgorithmPathExecution(useOutOfCoreAlgorithm ? AlgorithmPath::OutOfCore : AlgorithmPath::InCore, usesOutOfCoreStore);
 
-  return ExecuteNeighborFunction(ExecuteFlyingEdgesFunctor{}, iDataArrayPtr->getDataType(), image, iDataArrayPtr, isoVal, triangleGeom, normalsStore, normAM);
+  return ExecuteNeighborFunction(ExecuteFlyingEdgesFunctor{}, iDataArrayPtr->getDataType(), image, iDataArrayPtr, isoVal, triangleGeom, normals);
 }

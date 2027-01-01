@@ -96,7 +96,7 @@ void INodeGeometry2D::setFaceList(const SharedFaceListType& faces)
 
 Result<> INodeGeometry2D::resizeFaceList(usize size)
 {
-  Result<> resizeResult = getFacesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getFacesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its face list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -295,23 +295,14 @@ uint32 INodeGeometry2D::getUnitDimensionality() const
 
 Result<> INodeGeometry2D::validate() const
 {
-  // Validate the next lower dimension geometry
-  Result<> result = INodeGeometry1D::validate();
-
-  usize numTuples = getNumberOfFaces();
-  const AttributeMatrix* amPtr = getFaceAttributeMatrix();
-  if(nullptr == amPtr)
+  auto result = INodeGeometry1D::validate();
+  // Faces are primary for a surface mesh and optional for a volume mesh.
+  const auto* facesPtr = getFaces();
+  if(getGeomType() != Type::Triangle && getGeomType() != Type::Quad && facesPtr == nullptr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
-
-  if(numTuples != amNumTuples)
-  {
-    return MergeResults(result, MakeErrorResult(-4501, fmt::format("Triangle/Quad Geometry '{}' has {} faces but the face Attribute Matrix '{}' has {} total tuples.", getName(), numTuples,
-                                                                   amPtr->getName(), amNumTuples)));
-  }
-  return result;
+  return MergeResults(std::move(result), validateConnectivity(facesPtr, getFaceAttributeMatrix(), getNumberOfVerticesPerFace(), "face"));
 }
 
 } // namespace nx::core

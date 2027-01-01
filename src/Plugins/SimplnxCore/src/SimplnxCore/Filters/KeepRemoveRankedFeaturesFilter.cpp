@@ -190,6 +190,7 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
   {
     return {.output_actions = MakeErrorResult<OutputActions>(k_PercentOutOfRange, fmt::format("'Percent' is {}, which is outside the allowed range (0, 100].", pPercentValue))};
   }
+  bool shapeMayChange = true;
   if(numTuples.has_value())
   {
     const usize numFeatures = numTuples->value - 1;
@@ -235,8 +236,20 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
       const usize flaggedCount = keep ? numFeatures - resolvedCount : resolvedCount;
       if(flaggedCount == 0)
       {
-        resultOutputActions.m_warnings.push_back(Warning{
-            .code = k_NothingFlagged, .message = fmt::format("The current settings leave all {} Features surviving, so no Features will be removed and this filter will do nothing.", numFeatures)});
+        // Compaction writes a flat shape even when all rows survive. Children can have the same count with different dimensions.
+        const TupleShapeType flatShape({numTuples->value});
+        shapeMayChange = featureAmPtr->getShape().compareShape(flatShape) != ShapeComparison::Equal;
+        for(const auto& [id, child] : *featureAmPtr)
+        {
+          const auto* arrayPtr = dynamic_cast<const IArray*>(child.get());
+          if(arrayPtr != nullptr && arrayPtr->getTupleShape().compareShape(flatShape) != ShapeComparison::Equal)
+          {
+            shapeMayChange = true;
+            break;
+          }
+        }
+        resultOutputActions.m_warnings.push_back(
+            Warning{.code = k_NothingFlagged, .message = fmt::format("The current settings leave all {} Features surviving, so no Features will be removed.", numFeatures)});
       }
       else if(flaggedCount == numFeatures)
       {
@@ -245,6 +258,11 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
                     .message = fmt::format("The current settings flag all {} Features for removal, which would leave nothing behind. This filter will fail during execute.", numFeatures)});
       }
     }
+  }
+  if(shapeMayChange)
+  {
+    // Only the post-filter preview changes. Ranking still needs the original rows during execution.
+    resultOutputActions.value().appendExecutionDependentPath(featureAttributeMatrixPath);
   }
   nx::core::AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, cellDataPath, {});
   nx::core::AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, pRankingArrayPathValue.getParent(), {});

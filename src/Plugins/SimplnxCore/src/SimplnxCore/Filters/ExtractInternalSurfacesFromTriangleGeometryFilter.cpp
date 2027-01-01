@@ -3,7 +3,6 @@
 #include "SimplnxCore/Filters/Algorithms/ExtractInternalSurfacesFromTriangleGeometry.hpp"
 
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
-#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
@@ -19,8 +18,6 @@ namespace
 constexpr int32 k_NodeTypesTupleMismatch = -2078;
 constexpr int32 k_VertexCopyTupleMismatch = -2079;
 constexpr int32 k_TriangleCopyTupleMismatch = -2080;
-constexpr int32 k_MissingTriangleVerticesArray = -351;
-constexpr int32 k_MissingTriangleFacesArray = -352;
 
 } // namespace
 
@@ -134,103 +131,40 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   auto vertexDataName = filterArgs.value<std::string>(k_VertexAttributeMatrixName_Key);
   auto faceDataName = filterArgs.value<std::string>(k_TriangleAttributeMatrixName_Key);
 
-  OutputActions actions;
+  Result<OutputActions> actions;
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomPath);
 
-  if(triangleGeom.getVertices() == nullptr)
+  auto criterionResult = criterionMode == 0 ? ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getVerticesRef(), triangleGeom.getVertexAttributeMatrix(), nodeTypesArrayPath,
+                                                                     k_NodeTypesTupleMismatch) :
+                                              ValidateMeshTupleCount(dataStructure, triangleGeomPath, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), faceLabelsArrayPath, -2072);
+  if(criterionResult.invalid())
   {
-    std::string ss = fmt::format("Triangle Geometry does not have an assigned vertices array");
-    return {.output_actions = MakeErrorResult<OutputActions>(k_MissingTriangleVerticesArray, ss)};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(criterionResult))};
   }
 
-  if(triangleGeom.getFaces() == nullptr)
-  {
-    std::string ss = fmt::format("Triangle Geometry does not a Shared Face List");
-    return {.output_actions = MakeErrorResult<OutputActions>(k_MissingTriangleFacesArray, ss)};
-  }
-
-  // Only the array the selected criterion needs is validated for matching tuple counts.
-  if(criterionMode == 0)
-  {
-    // Validate NodeTypes and SharedVertexList all have the same number of tuples
-    std::vector<NamedArrayPath> vertexArrays;
-    vertexArrays.emplace_back("Triangle Geometry vertex list", triangleGeom.getVertices()->getDataPaths().front());
-    vertexArrays.emplace_back("Node Types Array", nodeTypesArrayPath);
-
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, vertexArrays, k_NodeTypesTupleMismatch); tupleResult.invalid())
-    {
-      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
-    }
-  }
-  else
-  {
-    // Validate FaceLabels and SharedFaceList all have the same number of tuples
-    std::vector<NamedArrayPath> faceArrays;
-    faceArrays.emplace_back("Triangle Geometry face list", triangleGeom.getFaces()->getDataPaths().front());
-    faceArrays.emplace_back("Face Labels Array", faceLabelsArrayPath);
-
-    if(auto tupleResult = ValidateSameTupleCount(dataStructure, faceArrays, -2072); tupleResult.invalid())
-    {
-      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
-    }
-  }
-
-  ShapeType cDims(1, 1);
-
-  // Create Geometry
-  usize numFaces = triangleGeom.getNumberOfFaces();
-  usize numVertices = triangleGeom.getNumberOfVertices();
-  auto createInternalTrianglesAction = std::make_unique<CreateTriangleGeometryActionType>(internalTrianglesGeomPath, numFaces, numVertices, vertexDataName, faceDataName,
+  const auto pending = TupleShapeType::ExecutionDependent();
+  auto createInternalTrianglesAction = std::make_unique<CreateTriangleGeometryActionType>(internalTrianglesGeomPath, pending, pending, vertexDataName, faceDataName,
                                                                                           TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, triangleGeom.getUnits());
-  DataPath internalVertexDataPath = createInternalTrianglesAction->getVertexDataPath();
-  DataPath internalFaceDataPath = createInternalTrianglesAction->getFaceDataPath();
-  actions.appendAction(std::move(createInternalTrianglesAction));
+  const auto internalVertexDataPath = createInternalTrianglesAction->getVertexDataPath();
+  const auto internalFaceDataPath = createInternalTrianglesAction->getFaceDataPath();
+  actions.value().appendAction(std::move(createInternalTrianglesAction));
 
-  ShapeType tDims(1, 0);
-  std::list<std::string> tempDataArrayList;
-
-  // Create arrays and check number of tuples match their respective face or vertex attribute matrix
-  std::vector<NamedArrayPath> copiedArrays;
-  copiedArrays.emplace_back("Triangle Geometry vertex list", triangleGeom.getVertices()->getDataPaths().front());
-  for(const auto& dataArray : copyVertexPaths)
+  auto& criterionPaths = criterionMode == 0 ? copyVertexPaths : copyTrianglePaths;
+  criterionPaths.push_back(criterionMode == 0 ? nodeTypesArrayPath : faceLabelsArrayPath);
+  auto verticesResult = ValidateMeshTupleCounts(dataStructure, triangleGeomPath, triangleGeom.getVerticesRef(), triangleGeom.getVertexAttributeMatrix(), copyVertexPaths, k_VertexCopyTupleMismatch);
+  if(verticesResult.invalid())
   {
-    copiedArrays.emplace_back("Copy Vertex Arrays", dataArray);
-    const auto& targetDataArrayPtr = dataStructure.getDataRefAs<IDataArray>(dataArray);
-
-    DataType type = targetDataArrayPtr.getDataType();
-    DataPath copyPath = internalVertexDataPath.createChildPath(dataArray.getTargetName());
-    auto numTuples = targetDataArrayPtr.getNumberOfTuples();
-    auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action =
-        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
-    actions.appendAction(std::move(action));
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(verticesResult))};
   }
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, k_VertexCopyTupleMismatch); tupleResult.invalid())
+  auto facesResult = ValidateMeshTupleCounts(dataStructure, triangleGeomPath, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), copyTrianglePaths, k_TriangleCopyTupleMismatch);
+  if(facesResult.invalid())
   {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(facesResult))};
   }
-
-  copiedArrays.clear();
-  copiedArrays.emplace_back("Triangle Geometry face list", triangleGeom.getFaces()->getDataPaths().front());
-  for(const auto& dataArray : copyTrianglePaths)
-  {
-    copiedArrays.emplace_back("Copy Face Arrays", dataArray);
-    const auto& targetDataArrayPtr = dataStructure.getDataRefAs<IDataArray>(dataArray);
-
-    DataType type = targetDataArrayPtr.getDataType();
-    DataPath copyPath = internalFaceDataPath.createChildPath(dataArray.getTargetName());
-    auto numTuples = targetDataArrayPtr.getNumberOfTuples();
-    auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action =
-        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
-    actions.appendAction(std::move(action));
-  }
-  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, k_TriangleCopyTupleMismatch); tupleResult.invalid())
-  {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
-  }
-
-  return {.output_actions = {std::move(actions)}};
+  criterionPaths.pop_back();
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, copyVertexPaths, internalVertexDataPath, actions);
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, copyTrianglePaths, internalFaceDataPath, actions);
+  return {.output_actions = std::move(actions)};
 }
 
 //------------------------------------------------------------------------------

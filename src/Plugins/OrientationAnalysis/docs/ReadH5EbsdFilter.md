@@ -63,6 +63,8 @@ Once the reference frames are correct, the imported Euler angles (three angles, 
 
 ### Header validation
 
+The phase table in the file header determines the ensemble dimensions. Row 0 is reserved for unindexed cells. If the phase inventory changes before the file is read again, the ensemble matrix and all three phase arrays take the updated row count together.
+
 The file must contain supported phase Symmetry or Laue Group values. Max X Points and Max Y Points must be positive. When the recommended sample rotation is active, SampleTransformationAxis must normalize to finite, nonzero float32 values. Preflight reports invalid header values before it creates geometry actions.
 
 The selected start and end slices must be within the inclusive slice range stored in the file.

@@ -96,7 +96,7 @@ void INodeGeometry1D::setEdgeListId(const std::optional<IdType>& edgeList)
 
 Result<> INodeGeometry1D::resizeEdgeList(usize size)
 {
-  Result<> resizeResult = getEdgesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getEdgesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its edge list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -340,25 +340,58 @@ uint32 INodeGeometry1D::getUnitDimensionality() const
   return 1;
 }
 
+Result<> INodeGeometry1D::validateConnectivity(const MeshIndexArrayType* listPtr, const AttributeMatrix* matrixPtr, usize width, std::string_view element) const
+{
+  constexpr int32 k_MissingConnectivity = -4512;
+  constexpr int32 k_ConnectivityComponents = -4513;
+  constexpr int32 k_ElementsWithoutVertices = -4514;
+  if(listPtr == nullptr)
+  {
+    return MakeErrorResult(k_MissingConnectivity, fmt::format("Geometry '{}' needs a {} connectivity list with {} vertex indices per element.", getName(), element, width));
+  }
+  if(listPtr->getNumberOfComponents() != width)
+  {
+    return MakeErrorResult(k_ConnectivityComponents, fmt::format("The {} list '{}' of geometry '{}' has {} components. Each {} needs {} vertex indices.", element, listPtr->getName(), getName(),
+                                                                 listPtr->getNumberOfComponents(), element, width));
+  }
+
+  const auto elements = listPtr->getNumberOfTuples();
+  if(!elements.has_value())
+  {
+    return {};
+  }
+  const auto* verticesPtr = getVertices();
+  if(elements->value != 0 && verticesPtr != nullptr)
+  {
+    const auto vertices = verticesPtr->getNumberOfTuples();
+    if(vertices.has_value() && vertices->value == 0)
+    {
+      return MakeErrorResult(k_ElementsWithoutVertices,
+                             fmt::format("Geometry '{}' has {} entries in its {} list but no vertices. Supply the referenced vertices.", getName(), elements->value, element));
+    }
+  }
+  if(matrixPtr != nullptr)
+  {
+    const auto rows = matrixPtr->getNumberOfTuples();
+    if(rows.has_value() && rows->value != elements->value)
+    {
+      return MakeErrorResult(
+          -4501, fmt::format("Geometry '{}' has {} entries in its {} list but the Attribute Matrix '{}' has {} tuples.", getName(), elements->value, element, matrixPtr->getName(), rows->value));
+    }
+  }
+  return {};
+}
+
 Result<> INodeGeometry1D::validate() const
 {
-  // Validate the next lower dimension geometry
-  Result<> result = INodeGeometry0D::validate();
-
-  usize numTuples = getNumberOfEdges();
-  const AttributeMatrix* amPtr = getEdgeAttributeMatrix();
-  if(nullptr == amPtr)
+  auto result = INodeGeometry0D::validate();
+  // Surface and volume meshes need not have a derived edge list.
+  const auto* edgesPtr = getEdges();
+  if(getGeomType() != Type::Edge && edgesPtr == nullptr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
-
-  if(numTuples != amNumTuples)
-  {
-    return MergeResults(
-        result, MakeErrorResult(-4501, fmt::format("Edge Geometry '{}' has {} edges but the edge Attribute Matrix '{}' has {} total tuples.", getName(), numTuples, amPtr->getName(), amNumTuples)));
-  }
-  return result;
+  return MergeResults(std::move(result), validateConnectivity(edgesPtr, getEdgeAttributeMatrix(), getNumberOfVerticesPerEdge(), "edge"));
 }
 
 } // namespace nx::core

@@ -2,6 +2,8 @@
 
 #include "SimplnxCore/Filters/Algorithms/ComputeVertexToTriangleDistances.hpp"
 
+#include "simplnx/Common/TupleShapeType.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
@@ -9,17 +11,18 @@
 #include "simplnx/Filter/Actions/DeleteDataAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
-
-#include "simplnx/Utilities/SIMPLConversion.hpp"
-
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
+#include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_MissingVertexMatrix = -86900;
+constexpr int32 k_NormalCountMismatch = -86901;
 constexpr StringLiteralType k_TriangleBounds("Triangle Bounds");
-}
+} // namespace
 
 namespace nx::core
 {
@@ -96,35 +99,37 @@ IFilter::PreflightResult ComputeVertexToTriangleDistancesFilter::preflightImpl(c
   auto pDistancesDataName = filterArgs.value<std::string>(k_DistancesArrayName_Key);
   auto pClosestTriangleIdDataName = filterArgs.value<std::string>(k_ClosestTriangleIdArrayName_Key);
 
-  PreflightResult preflightResult;
-
-  nx::core::Result<OutputActions> resultOutputActions;
-
-  std::vector<PreflightValue> preflightUpdatedValues;
-
   const auto& vertexGeom = dataStructure.getDataRefAs<VertexGeom>(pVertexGeometryDataPath);
+  const auto* vertexDataPtr = vertexGeom.getVertexAttributeMatrix();
+  if(vertexDataPtr == nullptr)
+  {
+    return MakePreflightErrorResult(k_MissingVertexMatrix,
+                                    fmt::format("Source Vertex Geometry '{}' needs a Vertex Attribute Matrix for the distances and closest triangle IDs.", pVertexGeometryDataPath.toString()));
+  }
+
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryDataPath);
+  const auto& faces = triangleGeom.getFacesRef();
+  auto normalsResult = ValidateMeshTupleCount(dataStructure, pTriangleGeometryDataPath, faces, triangleGeom.getFaceAttributeMatrix(), pTriangleNormalsArrayDataPath, k_NormalCountMismatch);
+  if(normalsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(normalsResult))};
+  }
 
-  const DataPath vertexDataPath = pVertexGeometryDataPath.createChildPath(vertexGeom.getVertexAttributeMatrix()->getName());
+  Result<OutputActions> resultOutputActions;
+  const DataPath vertexDataPath = pVertexGeometryDataPath.createChildPath(vertexDataPtr->getName());
+  const auto& queryShape = vertexDataPtr->getShape();
+  resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, queryShape, ShapeType{1}, vertexDataPath.createChildPath(pDistancesDataName)));
+  resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, queryShape, ShapeType{1}, vertexDataPath.createChildPath(pClosestTriangleIdDataName)));
 
-  auto createDistancesArrayAction =
-      std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({vertexGeom.getNumberOfVertices()}), std::vector<usize>{1}, vertexDataPath.createChildPath(pDistancesDataName));
-  resultOutputActions.value().appendAction(std::move(createDistancesArrayAction));
-
-  auto createClosestTriangleIdArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int64, TupleShapeType({vertexGeom.getNumberOfVertices()}), std::vector<usize>{1},
-                                                                                vertexDataPath.createChildPath(pClosestTriangleIdDataName));
-  resultOutputActions.value().appendAction(std::move(createClosestTriangleIdArrayAction));
-
-  // Create temp array then deferred delete
-  auto tempTriBoundsDataPath = DataPath({::k_TriangleBounds});
-  auto createTriBoundsArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({triangleGeom.getNumberOfFaces()}), std::vector<usize>{6}, tempTriBoundsDataPath);
+  // Temporary bounds have one row per target face, independent of the query layout.
+  const DataPath tempTriBoundsDataPath({k_TriangleBounds});
+  auto createTriBoundsArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, faces.getTupleShape(), ShapeType{6}, tempTriBoundsDataPath);
   resultOutputActions.value().appendAction(std::move(createTriBoundsArrayAction));
 
   auto removeTempArrayAction = std::make_unique<DeleteDataAction>(tempTriBoundsDataPath);
   resultOutputActions.value().appendDeferredAction(std::move(removeTempArrayAction));
 
-  // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
-  return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 
 //------------------------------------------------------------------------------
@@ -137,8 +142,8 @@ Result<> ComputeVertexToTriangleDistancesFilter::executeImpl(DataStructure& data
   inputValues.triangle_data_container = filterArgs.value<DataPath>(k_SelectedTriangleGeometryPath_Key);
   inputValues.triangle_normals_array_path = filterArgs.value<DataPath>(k_TriangleNormalsArrayPath_Key);
 
-  auto vertexGeom = dataStructure.getDataRefAs<VertexGeom>(inputValues.vertex_data_container);
-  const DataPath vertexDataPath = inputValues.vertex_data_container.createChildPath(vertexGeom.getVertexAttributeMatrix()->getName());
+  const auto& vertexGeom = dataStructure.getDataRefAs<VertexGeom>(inputValues.vertex_data_container);
+  const DataPath vertexDataPath = inputValues.vertex_data_container.createChildPath(vertexGeom.getVertexAttributeMatrixRef().getName());
   inputValues.distances_array_path = vertexDataPath.createChildPath(filterArgs.value<std::string>(k_DistancesArrayName_Key));
   inputValues.closest_triangle_id_array_path = vertexDataPath.createChildPath(filterArgs.value<std::string>(k_ClosestTriangleIdArrayName_Key));
 

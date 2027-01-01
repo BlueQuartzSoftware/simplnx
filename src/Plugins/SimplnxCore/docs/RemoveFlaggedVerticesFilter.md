@@ -8,7 +8,7 @@ Data Cleanup (Geometry)
 
 This **Filter** removes **Vertices** from the supplied **Vertex Geometry** that are flagged as **TRUE** by a boolean mask array. A new reduced **Vertex Geometry** is created that contains all the remaining **Vertices**. It is unknown until run time how many **Vertices** will be removed from the **Geometry**. Therefore, this **Filter** creates a new **Vertex Geometry** (at the user-supplied path) to hold the reduced result rather than modifying the input in place. The selected **Feature Attribute Matrix** is cleared by default. Other **Attribute Matrices**, including **Ensemble** data, are copied unchanged. Additionally, *all **Vertex** data will be copied*, with tuples *removed* for any **Vertices** removed by the **Filter**. The user must supply a name for the reduced **Vertex Geometry**, but all other copied objects (**Attribute Matrices** and **Attribute Arrays**) will retain the same names as the original source, even when those names contain the source geometry's name. With clearing off, copying `Geom/Geom Feature Data/Geom Values` to `Geom Out` creates `Geom Out/Geom Feature Data/Geom Values`.
 
-*Note:* Preflight uses the source vertex count for the new geometry and its **Vertex** data. Execution resizes them to the number of retained vertices.
+The mask must have one tuple per input vertex. Preflight leaves the output vertex count undetermined. Execution sizes the vertex list, its Attribute Matrix and the copied arrays to match the retained vertices. When renumbering is enabled, the number of rows in the cleared Feature Attribute Matrix also depends on execution.
 
 ## Feature Attribute Matrix
 

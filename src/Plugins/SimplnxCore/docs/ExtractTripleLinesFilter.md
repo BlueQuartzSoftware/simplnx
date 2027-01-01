@@ -8,6 +8,8 @@ Surface Meshing (Generation)
 
 This **Filter** finds the *triple lines* in a surface mesh and saves them as a new **Edge Geometry**.
 
+Preflight declares the edge and vertex lists with undetermined counts. The *Number of Features* array has one tuple per extracted edge. If *Copy Node Types* is enabled, the copied array follows the extracted vertices.
+
 ### What is a Triple Line?
 
 A **Feature** is one region of the microstructure, for example one grain. Each Feature has a number, its
@@ -90,6 +92,11 @@ which edges are triple lines.
   **Face Labels** must have one tuple for each triangle.
 - **Node Types** (only when *Copy Node Types* is on) -- produced by the same surface meshing filters.
   It must have one tuple for each vertex of the **Triangle Geometry**.
+
+Preflight compares the available counts for each input. For example, if the number of triangles
+depends on execution, the **Face Attribute Matrix** can still give the required number of **Face Labels**
+tuples. The filter checks the final counts before it reads the mesh. A mismatch gives error **-57402**
+for **Face Labels** or **-57403** for **Node Types** when *Copy Node Types* is on.
 
 ### Created Outputs
 

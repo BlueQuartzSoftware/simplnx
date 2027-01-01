@@ -21,8 +21,8 @@
 class SIMPLNXCORE_EXPORT MMCellMap
 {
 public:
-  // Basic cell map containing tissue-type labels
-  MMCellMap(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], const float voxelSize[3]);
+  /** @brief Borrows the vertex array so classification can resolve its size before accessing its store. */
+  MMCellMap(TriangleGeom::SharedVertexListType& vertices, Int32ArrayType* labels, size_t arraySize[3], const float voxelSize[3]);
 
   ~MMCellMap();
 
@@ -88,7 +88,7 @@ private:
   Cell* m_CellArray{nullptr};
 
   std::vector<Vertex> m_VertexArray;
-  TriangleGeom::SharedVertexListType::StoreType& m_VerticesStoreRef;
+  TriangleGeom::SharedVertexListType& m_Vertices;
   Int32ArrayType* m_NxLabelsPtr = nullptr;
 
   /**

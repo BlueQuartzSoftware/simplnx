@@ -9,6 +9,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 
+#include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
@@ -111,7 +112,7 @@ IFilter::PreflightResult ComputeTriangleAreasFilter::preflightImpl(const DataStr
   }
   {
     DataPath createArrayDataPath = pTriangleGeometryDataPath.createChildPath(faceAttributeMatrixPtr->getName()).createChildPath(pCalculatedAreasName);
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({triangleGeomPtr->getNumberOfFaces()}), std::vector<usize>{1}, createArrayDataPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, faceAttributeMatrixPtr->getShape(), std::vector<usize>{1}, createArrayDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -126,6 +127,11 @@ Result<> ComputeTriangleAreasFilter::executeImpl(DataStructure& dataStructure, c
   auto pTriangleGeometryDataPath = filterArgs.value<DataPath>(k_TriangleGeometryDataPath_Key);
 
   const TriangleGeom* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(pTriangleGeometryDataPath);
+  auto faceCountResult = meshing_utilities::ResolveFaceOutputCount(*triangleGeomPtr);
+  if(faceCountResult.invalid())
+  {
+    return ConvertResult(std::move(faceCountResult));
+  }
   const AttributeMatrix* faceAttributeMatrixPtr = triangleGeomPtr->getFaceAttributeMatrix();
 
   DataPath pCalculatedAreasDataPath = pTriangleGeometryDataPath.createChildPath(faceAttributeMatrixPtr->getName()).createChildPath(pCalculatedAreasName);
@@ -135,7 +141,7 @@ Result<> ComputeTriangleAreasFilter::executeImpl(DataStructure& dataStructure, c
   const auto& vertStore = triangleGeomPtr->getVertices()->getDataStoreRef();
   const DataPath trianglePath = pTriangleGeometryDataPath.createChildPath(triangleGeomPtr->getFaces()->getName());
   const DataPath vertexPath = pTriangleGeometryDataPath.createChildPath(triangleGeomPtr->getVertices()->getName());
-  const usize numTris = triangleGeomPtr->getNumberOfFaces();
+  const usize numTris = faceCountResult.value();
 
   const auto addIoContext = [](Result<> result, const DataPath& path, usize offset, usize count, const char* operation) {
     for(auto& error : result.errors())

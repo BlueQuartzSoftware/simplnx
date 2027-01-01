@@ -1191,7 +1191,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Shared Cell Paths and Sele
   const auto ignoreParent = useAliasForIds ? Fixture::k_CellPath : Fixture::k_AliasCellPath;
   args.insertOrAssign(RequireMinNumNeighborsFilter::k_IgnoredVoxelArrays_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{ignoreParent.createChildPath("Ignored")}));
   const auto preflight = filter.preflight(dataStructure, args);
-  Fixture::CheckModifiedPaths(preflight);
+  Fixture::CheckCompactionPreview(dataStructure, preflight);
   const auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   Fixture::CheckCompaction(dataStructure);

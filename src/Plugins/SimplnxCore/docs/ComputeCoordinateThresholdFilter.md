@@ -8,6 +8,8 @@ Geometry
 
 This filter produces a mask that marks cells that fall inside or outside a given bounding shape within a supplied geometry. The filter outputs a mask to provide the greatest flexibility, while leveraging existing algorithms. This filter doesn't modify the input geometry in any way; if you wish to modify the data within the bounding box, consider using one of the cleanup filters on the marked values. See [Remove Flagged Vertices](RemoveFlaggedVerticesFilter.md), [Remove Flagged Edges](RemoveFlaggedEdgesFilter.md), or [Remove Flagged Triangles](RemoveFlaggedTrianglesFilter.md) for examples of potential followup filters.
 
+For a node geometry, the mask has one tuple per vertex, edge or face according to the geometry type. A mask inside an Attribute Matrix uses that matrix’s tuple dimensions. A standalone mask can have an undetermined size until an earlier filter creates the mesh.
+
 All threshold bounds (the rectangle minimum/maximum coordinates and the sphere center/radius) are specified in **physical coordinates** — the same length units as the input geometry's vertex positions (or, for an **Image Geometry**, its origin and spacing) — not in cell/voxel indices.
 
 ### Coordinate Container Shape

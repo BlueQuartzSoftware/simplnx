@@ -506,6 +506,11 @@ Result<> ExtractFeatureBoundaries2D::operator()()
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->input_image_geometry_path);
   auto& edgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->output_edge_geometry_path);
   const auto& featureIdsArray = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->feature_ids_array_path);
+  auto count = ResolveTupleCount(featureIdsArray.getNumberOfTuples(), featureIdsArray.getName());
+  if(count.invalid())
+  {
+    return ConvertResult(std::move(count));
+  }
 
   const DataType dataType = featureIdsArray.getDataType();
 

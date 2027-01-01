@@ -8,6 +8,7 @@
 #include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Core/Application.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/IFilter.hpp"
@@ -90,31 +91,17 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
     return phaseIndexResult;
   }
 
-  // Reserve index zero for invalid phase data.
-  ShapeType tDims = {phases.size() + 1};
-
-  nx::core::DataPath cellEnsembleMatrixPath = mInputValues->cell_ensemble_matrix_path;
-
-  nx::core::DataPath xtalDataPath = cellEnsembleMatrixPath.createChildPath(nx::core::h5_ebsd_ensemble_data::k_CrystalStructures);
-  auto& xtalData = mDataStructure.getDataRefAs<nx::core::UInt32ArrayType>(xtalDataPath);
-  if(nx::core::Result<> resizeResult = xtalData.getIDataStore()->resizeTuples(tDims); resizeResult.invalid())
+  // The inventory can change since preflight. Keep all three arrays aligned with the ensemble matrix.
+  const auto& path = mInputValues->cell_ensemble_matrix_path;
+  auto& ensemble = mDataStructure.getDataRefAs<nx::core::AttributeMatrix>(path);
+  auto resizeResult = ensemble.resizeTuples({phases.size() + 1});
+  if(resizeResult.invalid())
   {
-    return nx::core::ConvertResult(std::move(resizeResult));
+    return resizeResult;
   }
-
-  nx::core::DataPath latticeDataPath = cellEnsembleMatrixPath.createChildPath(nx::core::h5_ebsd_ensemble_data::k_LatticeConstants);
-  auto& latticData = mDataStructure.getDataRefAs<nx::core::Float32ArrayType>(latticeDataPath);
-  if(nx::core::Result<> resizeResult = latticData.getIDataStore()->resizeTuples(tDims); resizeResult.invalid())
-  {
-    return nx::core::ConvertResult(std::move(resizeResult));
-  }
-
-  nx::core::DataPath matNamesDataath = cellEnsembleMatrixPath.createChildPath(nx::core::h5_ebsd_ensemble_data::k_MaterialName);
-  auto& matNameData = mDataStructure.getDataRefAs<nx::core::StringArray>(matNamesDataath);
-  if(nx::core::Result<> resizeResult = matNameData.resizeTuples(tDims); resizeResult.invalid())
-  {
-    return nx::core::ConvertResult(std::move(resizeResult));
-  }
+  auto& xtalData = mDataStructure.getDataRefAs<nx::core::UInt32ArrayType>(path.createChildPath(nx::core::h5_ebsd_ensemble_data::k_CrystalStructures));
+  auto& latticData = mDataStructure.getDataRefAs<nx::core::Float32ArrayType>(path.createChildPath(nx::core::h5_ebsd_ensemble_data::k_LatticeConstants));
+  auto& matNameData = mDataStructure.getDataRefAs<nx::core::StringArray>(path.createChildPath(nx::core::h5_ebsd_ensemble_data::k_MaterialName));
 
   // Index zero represents cells without a valid phase.
   xtalData[0] = ebsdlib::CrystalStructure::UnknownCrystalStructure;
@@ -140,7 +127,7 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
     latticData[phaseID * 6ULL + 5] = latticeConstant[5];
   }
 
-  return {};
+  return resizeResult;
 }
 
 /**

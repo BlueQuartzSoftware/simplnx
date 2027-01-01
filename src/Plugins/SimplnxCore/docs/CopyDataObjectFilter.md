@@ -12,6 +12,10 @@ During preflight, each array copy has the same type and dimensions as the origin
 
 **Copied Object(s) Suffix** applies only to the selected objects. For example, if you select *A* and use the suffix `_copy`, the path `A/A child/x` becomes `A_copy/A child/x`.
 
+### Output size during preflight
+
+When copying an array to an Attribute Matrix, preflight can show the destination path while either tuple count is **Execution-dependent**. A copy keeps the source component dimensions. The final tuple count must agree with the destination matrix.
+
 ### Required Input Sources
 
 Select one or more existing objects under **Objects to copy**. By default, the copies stay under the same parent and require a nonempty suffix.

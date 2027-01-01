@@ -4,15 +4,19 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -839,4 +843,126 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter: Empty split dimension", "[S
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   CHECK(result.result.errors().front().code == -65410);
+}
+
+TEST_CASE("SimplnxCore::SplitDataArrayByTuple: explicit split paths survive pending input", "[SimplnxCore][SplitDataArrayByTuple][TupleShape]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  SplitDataArrayByTupleFilter filter;
+  auto args = filter.getDefaultArguments();
+  const DataPath source({"Input"});
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(source));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer, std::make_any<uint64>(0));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<uint64>(0));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_NewDataGroupPath, std::make_any<DataPath>(DataPath({"Split"})));
+  const auto counts = [&](float64 first, float64 second) {
+    args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimensionCounts_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{first}, {second}}));
+  };
+  DataStructure pending;
+  const CreateArrayAction action(DataType::int32, TupleShapeType::ExecutionDependent(), {1}, source);
+  const auto created = action.apply(pending, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  counts(0, 3);
+  const auto zero = filter.preflight(pending, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(zero.output_actions);
+  counts(std::ldexp(1.0, 63), std::ldexp(1.0, 63));
+  const auto overflow = filter.preflight(pending, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(overflow.output_actions);
+  counts(2, 3);
+  const auto result = filter.preflight(pending, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  const auto applied = result.output_actions.value().applyAll(pending, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const DataPath left({"Split", MakeArrayName("Input", 1, 2)});
+  const DataPath right({"Split", MakeArrayName("Input", 2, 2)});
+  for(const auto& path : {left, right})
+  {
+    CHECK_FALSE(unit_test::GetRequiredData<Int32ArrayType>(pending, path).getNumberOfTuples().has_value());
+  }
+  const usize extent = GENERATE(4U, 5U);
+  DataStructure live;
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(live, "Input", {extent}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  for(usize i = 0; i < extent; ++i)
+  {
+    (*valuesPtr)[i] = static_cast<int32>(i + 1);
+  }
+  if(extent == 4)
+  {
+    const auto mismatch = filter.preflight(live, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(mismatch.output_actions);
+    CHECK(mismatch.output_actions.errors().front().code == to_underlying(SplitDataArrayByTuple::ErrorCodes::SplitCountSumNotEqual));
+    return;
+  }
+  const auto executed = scope.executeFilter(filter, live, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  const auto& first = unit_test::GetRequiredData<Int32ArrayType>(live, left);
+  const auto& second = unit_test::GetRequiredData<Int32ArrayType>(live, right);
+  REQUIRE(RequireTupleCount(first.getNumberOfTuples()) == 2);
+  REQUIRE(RequireTupleCount(second.getNumberOfTuples()) == 3);
+  CHECK(first[1] == 2);
+  CHECK(second[0] == 3);
+  CHECK(second[2] == 5);
+}
+
+TEST_CASE("SimplnxCore::SplitDataArrayByTuple: saved ratio split needs known output names", "[SimplnxCore][SplitDataArrayByTuple][TupleShape]")
+{
+  unit_test::LoadPlugins();
+  SplitDataArrayByTupleFilter filter;
+  auto args = filter.getDefaultArguments();
+  const DataPath source({"Input"});
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(source));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer, std::make_any<uint64>(2));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<uint64>(0));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_NewAttributeMatrixPath, std::make_any<DataPath>(DataPath({"Split"})));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_AttrMatrixTupleShape_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{2}}));
+  Pipeline pipeline;
+  REQUIRE(pipeline.push_back(std::make_unique<SplitDataArrayByTupleFilter>(), args));
+  auto restored = Pipeline::FromJson(nlohmann::json::parse(pipeline.toJson().dump()));
+  SIMPLNX_RESULT_REQUIRE_VALID(restored);
+  DataStructure pending;
+  const CreateArrayAction action(DataType::int32, TupleShapeType::ExecutionDependent(), {1}, source);
+  const auto setup = action.apply(pending, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(setup);
+  REQUIRE_FALSE(restored.value().preflight(pending, false));
+  const auto* nodePtr = dynamic_cast<const PipelineFilter*>(restored.value().at(0));
+  REQUIRE(nodePtr != nullptr);
+  const auto errors = nodePtr->getErrors();
+  REQUIRE(errors.size() == 1);
+  CHECK(errors.front().code == to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier));
+  CHECK(errors.front().message.find("Split Dimension Counts") != std::string::npos);
+  CHECK_FALSE(pending.containsData(DataPath({"Split"})));
+  for(const usize rows : {6U, 8U})
+  {
+    DataStructure known;
+    REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(known, "Input", {rows}, {1}) != nullptr);
+    REQUIRE(restored.value().preflight(known, false));
+    const auto& matrix = unit_test::GetRequiredData<AttributeMatrix>(known, DataPath({"Split"}));
+    CHECK(matrix.getSize() == rows / 2);
+    CHECK(known.containsData(DataPath({"Split", "Input_4"})) == (rows == 8));
+  }
+}
+
+TEST_CASE("SimplnxCore::SplitDataArrayByTuple: reject a split count beyond the name index range", "[SimplnxCore][SplitDataArrayByTuple][TupleShape]")
+{
+  DataStructure data;
+  constexpr usize k_TooMany = static_cast<usize>(std::numeric_limits<int32>::max()) + 1;
+  const CreateArrayAction input(DataType::uint8, TupleShapeType({k_TooMany}), {1}, DataPath({"Input"}));
+  const auto created = input.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  REQUIRE(AttributeMatrix::Create(data, "Destination", TupleShapeType({1})) != nullptr);
+  SplitDataArrayByTupleFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_DataArrayPath_Key, std::make_any<DataPath>(DataPath({"Input"})));
+  const auto container = GENERATE(2ULL, 3ULL);
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_OutputContainer, std::make_any<uint64>(container));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_NewAttributeMatrixPath, std::make_any<DataPath>(DataPath({"New"})));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_AttrMatrixTupleShape_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableParameter::ValueType{{1}}));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_SplitDimension_Key, std::make_any<uint64>(0));
+  args.insertOrAssign(SplitDataArrayByTupleFilter::k_ExistingAttributeMatrixPath, std::make_any<DataPath>(DataPath({"Destination"})));
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  CHECK(result.output_actions.errors().front().code == to_underlying(SplitDataArrayByTuple::ErrorCodes::AttrMatrixTupleShapeNoCommonMultiplier));
+  CHECK(data.containsData(DataPath({"Input"})));
 }

@@ -13,7 +13,6 @@
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry1D.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
-#include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
@@ -27,8 +26,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
-
-#include <fmt/format.h>
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include <atomic>
 #include <memory>
@@ -140,45 +138,35 @@ IFilter::PreflightResult ExtractTripleLinesFilter::preflightImpl(const DataStruc
   std::vector<PreflightValue> preflightUpdatedValues;
 
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryPath);
-  const auto& faceLabels = dataStructure.getDataRefAs<IDataArray>(pFaceLabelsArrayPath);
-
-  // The selection parameters guarantee these arrays exist with the right type and component shape,
-  // but not that they are sized to this particular geometry. Executing with a mismatch would read
-  // past the end of one of them, so check here where the user still gets an actionable message.
-  const auto faceLabelsCount = faceLabels.getNumberOfTuples();
-  if(faceLabelsCount.has_value() && faceLabelsCount->value != triangleGeom.getNumberOfFaces())
+  auto labelsResult = ValidateMeshTupleCount(dataStructure, pTriangleGeometryPath, triangleGeom.getFacesRef(), triangleGeom.getFaceAttributeMatrix(), pFaceLabelsArrayPath, -57402);
+  if(labelsResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-57402, fmt::format("Face Labels array '{}' has {} tuples but Triangle Geometry '{}' has {} faces. They must match.", pFaceLabelsArrayPath.toString(),
-                                                                   faceLabelsCount->value, pTriangleGeometryPath.toString(), triangleGeom.getNumberOfFaces()))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(labelsResult))};
   }
   if(copyNodeTypes)
   {
-    const auto& nodeTypes = dataStructure.getDataRefAs<IDataArray>(pNodeTypesArrayPath);
-    const auto nodeTypesCount = nodeTypes.getNumberOfTuples();
-    if(nodeTypesCount.has_value() && nodeTypesCount->value != triangleGeom.getNumberOfVertices())
+    auto nodesResult = ValidateMeshTupleCount(dataStructure, pTriangleGeometryPath, triangleGeom.getVerticesRef(), triangleGeom.getVertexAttributeMatrix(), pNodeTypesArrayPath, -57403);
+    if(nodesResult.invalid())
     {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-57403, fmt::format("Node Types array '{}' has {} tuples but Triangle Geometry '{}' has {} vertices. They must match.", pNodeTypesArrayPath.toString(),
-                                                                     nodeTypesCount->value, pTriangleGeometryPath.toString(), triangleGeom.getNumberOfVertices()))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(nodesResult))};
     }
   }
 
-  // Edge and vertex counts depend on the mesh scan. Create an empty geometry and resize it during execution.
+  const auto pending = TupleShapeType::ExecutionDependent();
   {
-    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, 0, 0, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName,
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, pending, pending, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName,
                                                                                EdgeGeom::k_SharedEdgeListName, triangleGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   {
-    auto createNumFeaturesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
-                                                                       pTripleLineGeometryPath.createChildPath(pEdgeDataName).createChildPath(pNumFeaturesName));
+    auto createNumFeaturesAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pTripleLineGeometryPath.createChildPath(pEdgeDataName).createChildPath(pNumFeaturesName));
     resultOutputActions.value().appendAction(std::move(createNumFeaturesAction));
   }
   if(copyNodeTypes)
   {
-    auto createNodeTypesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
-                                                                     pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(pNodeTypesName));
+    auto createNodeTypesAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createNodeTypesAction));
   }
 
@@ -203,7 +191,7 @@ Result<> ExtractTripleLinesFilter::executeImpl(DataStructure& dataStructure, con
   {
     inputValues.source_node_types = &dataStructure.getDataRefAs<Int8ArrayType>(filterArgs.value<DataPath>(k_NodeTypesArrayPath_Key)).getDataStoreRef();
     inputValues.destination_node_types =
-        &dataStructure.getDataRefAs<Int8ArrayType>(pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(filterArgs.value<std::string>(k_NodeTypesArrayName_Key))).getDataStoreRef();
+        &dataStructure.getDataRefAs<Int8ArrayType>(pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(filterArgs.value<std::string>(k_NodeTypesArrayName_Key)));
   }
   return ExtractTripleLines(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

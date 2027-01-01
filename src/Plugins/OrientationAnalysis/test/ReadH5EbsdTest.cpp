@@ -387,8 +387,25 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL hex correction is independent of
     DataStructure dataStructure;
     const auto preflight = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    // Two phases in the header plus the reserved phase-zero row.
+    const auto checkEnsemble = [](const DataStructure& snapshot) {
+      const auto& ensemble = unit_test::GetRequiredData<AttributeMatrix>(snapshot, constants::k_CellEnsembleAttributeMatrixPath);
+      REQUIRE(ensemble.getShape().copyDimensions() == ShapeType{3});
+      REQUIRE(ensemble.getSize() == 3);
+      for(const auto& [id, child] : ensemble)
+      {
+        const auto* arrayPtr = dynamic_cast<const IArray*>(child.get());
+        REQUIRE(arrayPtr != nullptr);
+        CHECK(arrayPtr->getTupleShape().compareShape(ensemble.getShape()) == ShapeComparison::Equal);
+      }
+    };
+    DataStructure preview(dataStructure);
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    checkEnsemble(preview);
     const auto result = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    checkEnsemble(dataStructure);
     const auto eulerPath = constants::k_CellAttributeMatrix.createChildPath(constants::k_EulerAngles);
     const auto phasePath = constants::k_CellAttributeMatrix.createChildPath(constants::k_Phases);
     CHECK(dataStructure.containsData(eulerPath) == hasEuler);
@@ -840,6 +857,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
     fs::remove(inputPath, errorCode);
   });
 
+  bool addPhase = false;
   int32 expectedCode = 0;
   std::string expectedText;
   {
@@ -854,6 +872,10 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
       // EbsdLib rejects a LatticeConstants dataset without 6 values (-90350), so the reader returns no phases.
       expectedCode = -50027;
       expectedText = "-90350";
+    }
+    SECTION("A phase added after preflight changes the entire ensemble table")
+    {
+      addPhase = true;
     }
     SECTION("Phase index past the phase count")
     {
@@ -876,6 +898,33 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
   ReadH5EbsdFilter filter;
   DataStructure dataStructure;
+  if(addPhase)
+  {
+    // Update only this test's file when the last ensemble action has been applied.
+    bool changed = false;
+    const auto& table = constants::k_CellEnsembleAttributeMatrixPath;
+    const nod::scoped_connection connection(dataStructure.getSignal().connect([&](DataStructure*, const std::shared_ptr<AbstractDataStructureMessage>&) {
+      const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(table);
+      if(changed || matrixPtr == nullptr || matrixPtr->getSize() != 3)
+      {
+        return;
+      }
+      REQUIRE(RequireTupleCount(matrixPtr->getNumberOfTuples()) == 3);
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
+      REQUIRE(fileId >= 0);
+      const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+      REQUIRE(H5Ocopy(fileId, "0/Header/Phases/2", fileId, "0/Header/Phases/3", H5P_DEFAULT, H5P_DEFAULT) >= 0);
+      changed = true;
+    }));
+    const auto loaded = filter.execute(dataStructure, args);
+    REQUIRE(changed);
+    SIMPLNX_RESULT_REQUIRE_VALID(loaded.result);
+    const auto& ensemble = unit_test::GetRequiredData<AttributeMatrix>(dataStructure, table);
+    CHECK(RequireTupleCount(ensemble.getNumberOfTuples()) == 4);
+    unit_test::CheckArraysInheritTupleDims(dataStructure);
+    return;
+  }
   if(expectedCode == -50029)
   {
     // Preflight reads the phase table and rejects the index before execute allocates the Ensemble arrays.

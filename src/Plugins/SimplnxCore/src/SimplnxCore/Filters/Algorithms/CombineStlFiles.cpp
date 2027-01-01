@@ -1,6 +1,7 @@
 #include "CombineStlFiles.hpp"
 
 #include "SimplnxCore/Filters/ReadStlFileFilter.hpp"
+#include "SimplnxCore/utils/StlUtilities.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -104,6 +106,16 @@ Result<> CombineStlFiles::operator()()
   auto activeArrayPath = pCellFeatureAttributeMatrixPath.createChildPath(m_InputValues->active_array_name);
   auto fileListPath = pCellFeatureAttributeMatrixPath.createChildPath(m_InputValues->file_list_array_name);
 
+  // Recheck the directory cardinality before indexing arrays created during preflight.
+  auto& fileMatrix = m_DataStructure.getDataRefAs<AttributeMatrix>(pCellFeatureAttributeMatrixPath);
+  if(RequireTupleCount(fileMatrix.getNumberOfTuples()) != paths.size() + 1)
+  {
+    auto resized = fileMatrix.resizeTuples({paths.size() + 1});
+    if(resized.invalid())
+    {
+      return resized;
+    }
+  }
   auto activeArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(activeArrayPath);
   activeArray[0] = 0;
   auto fileListStrArray = m_DataStructure.getDataRefAs<StringArray>(fileListPath);
@@ -141,6 +153,10 @@ Result<> CombineStlFiles::operator()()
   // Preserve the sorted file read order used by File List.
   for(const auto* triangleGeomPtr : stlGeometries)
   {
+    if(triangleGeomPtr->getNumberOfFaces() > std::numeric_limits<usize>::max() - totalTriangles || triangleGeomPtr->getNumberOfVertices() > std::numeric_limits<usize>::max() - totalVertices)
+    {
+      return MakeErrorResult(stl_constants::k_MeshSizeOverflow, "The combined STL mesh exceeds the supported size. Combine fewer files.");
+    }
     totalTriangles += triangleGeomPtr->getNumberOfFaces();
     totalVertices += triangleGeomPtr->getNumberOfVertices();
   }

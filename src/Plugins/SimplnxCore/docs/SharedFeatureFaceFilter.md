@@ -19,6 +19,10 @@ The filter therefore also creates a **Feature Attribute Matrix** (a table holdin
 
 This process can be viewed as a **segmentation** in which each unique Id is the shared boundary between two features.
 
+### Output size during preflight
+
+Each triangle has one face ID. The number of distinct pairs of feature labels determines how many boundary rows are needed. Preflight shows **Execution-dependent** for the boundary table, label pairs and triangle counts. Each label pair has two components.
+
 ### Randomize Face IDs
 
 The *Randomize Face IDs* parameter shuffles the assigned boundary Id values. The grouping of triangles is unchanged; only the numeric Id labels are permuted. This is purely a visualization aid: with sequential Ids, neighboring boundaries can map to similar colors and blend together, whereas randomized Ids spread adjacent boundaries across the color map so they are easier to tell apart. The two figures below illustrate the difference.

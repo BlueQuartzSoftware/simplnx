@@ -439,9 +439,16 @@ Result<> CreateAMScanPaths::operator()()
   auto& cadLayers = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->cad_slice_data_container_name);
   INodeGeometry1D::SharedEdgeListType& outlineEdges = cadLayers.getEdgesRef();
   INodeGeometry0D::SharedVertexListType& outlineVertices = cadLayers.getVerticesRef();
-  auto& cadSliceIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cad_slice_ids_array_path)->getDataStoreRef();
-  auto& cadRegionIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cad_region_ids_array_path)->getDataStoreRef();
-  usize numCADLayerEdges = cadLayers.getNumberOfEdges();
+  const auto& sliceIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cad_slice_ids_array_path);
+  const auto& regionIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cad_region_ids_array_path);
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(std::array{outlineEdges.getId(), outlineVertices.getId(), sliceIds.getId(), regionIds.getId()});
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const auto& cadSliceIds = sliceIds.getDataStoreRef();
+  const auto& cadRegionIds = regionIds.getDataStoreRef();
+  const usize numCADLayerEdges = cadLayers.getNumberOfEdges();
 
   // Slice Ids and Region Ids index the edge buckets below, so a negative value has no bucket.
   int32 maxSliceId = 0;
@@ -472,23 +479,9 @@ Result<> CreateAMScanPaths::operator()()
   const usize numCADRegions = static_cast<usize>(maxRegionId) + 1;
 
   auto& hatchesEdgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->hatch_data_container_name);
-  Result<> resizeResult = hatchesEdgeGeom.resizeEdgeList(0ULL);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = hatchesEdgeGeom.resizeVertexList(0ULL);
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
-  AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>& hatchVertsDataStore = hatchesEdgeGeom.getVertices()->getDataStoreRef();
-  AbstractDataStore<INodeGeometry1D::SharedEdgeListType::value_type>& hatchesDataStore = hatchesEdgeGeom.getEdges()->getDataStoreRef();
-
   const DataPath hatchAttributeMatrixPath = m_InputValues->hatch_data_container_name.createChildPath(m_InputValues->hatch_attribute_matrix_name);
-  auto& hatchSliceIdsDataStore = m_DataStructure.getDataAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->cad_slice_ids_array_path.getTargetName()))->getDataStoreRef();
-  auto& hatchRegionIdsDataStore = m_DataStructure.getDataAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->region_ids_array_name))->getDataStoreRef();
+  usize currentNumVerts = 0;
+  usize currentNumEdges = 0;
 
   // Bucket each CAD edge once by region and slice. Ascending insertion preserves
   // its edge order and prevents each region-slice pair from rescanning all edges.
@@ -530,18 +523,6 @@ Result<> CreateAMScanPaths::operator()()
       angle = angle + m_InputValues->slice_hatch_rotation_angle;
     }
 
-    auto currentNumVertsResult = ResolveTupleCount(hatchVertsDataStore.getNumberOfTuples(), "hatch vertices");
-    if(currentNumVertsResult.invalid())
-    {
-      return ConvertResult(std::move(currentNumVertsResult));
-    }
-    usize currentNumVerts = currentNumVertsResult.value();
-    auto currentNumEdgesResult = ResolveTupleCount(hatchesDataStore.getNumberOfTuples(), "hatches");
-    if(currentNumEdgesResult.invalid())
-    {
-      return ConvertResult(std::move(currentNumEdgesResult));
-    }
-    usize currentNumEdges = currentNumEdgesResult.value();
     usize vertStartOffset = currentNumVerts;
     usize edgeStartOffset = currentNumEdges;
 
@@ -550,7 +531,7 @@ Result<> CreateAMScanPaths::operator()()
       currentNumVerts = currentNumVerts + lineSegmentVector.size() * 2;
       currentNumEdges = currentNumEdges + lineSegmentVector.size();
     }
-    resizeResult = hatchesEdgeGeom.resizeVertexList(currentNumVerts);
+    auto resizeResult = hatchesEdgeGeom.resizeVertexList(currentNumVerts);
     if(resizeResult.invalid())
     {
       return resizeResult;
@@ -571,6 +552,10 @@ Result<> CreateAMScanPaths::operator()()
       return resizeResult;
     }
 
+    auto& hatchVertsDataStore = hatchesEdgeGeom.getVerticesRef().getDataStoreRef();
+    auto& hatchesDataStore = hatchesEdgeGeom.getEdgesRef().getDataStoreRef();
+    auto& hatchSliceIdsDataStore = m_DataStructure.getDataRefAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->cad_slice_ids_array_path.getTargetName())).getDataStoreRef();
+    auto& hatchRegionIdsDataStore = m_DataStructure.getDataRefAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->region_ids_array_name)).getDataStoreRef();
     // Current output writes use per-value store access and can be slow for
     // disk-backed hatch arrays.
     for(usize sliceId = 0; sliceId < regionHatches.size(); ++sliceId)

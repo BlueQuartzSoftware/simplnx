@@ -87,6 +87,27 @@ Result<> RemoveFlaggedEdges::operator()()
 {
   // Remove Edges from reduced according to removeEdgesIndex
   const auto& originalEdgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->edge_geometry);
+  const auto elementArrays = m_InputValues->edge_data_handling == detail::k_CopyAllEdgeArraysIdx ?
+                                 GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->edge_attribute_matrix_path).value_or(std::vector<DataPath>{}) :
+                                 m_InputValues->selected_edge_data;
+  const auto vertexArrays = m_InputValues->vertex_data_handling == detail::k_CopyAllVertexArraysIdx ?
+                                GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->vertex_attribute_matrix_path).value_or(std::vector<DataPath>{}) :
+                                m_InputValues->selected_vertex_data;
+  std::vector<DataObject::IdType> requiredIds = {originalEdgeGeom.getVerticesRef().getId(), originalEdgeGeom.getEdgesRef().getId(),
+                                                 m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->mask_array_path).getId()};
+  for(const auto* pathsPtr : {&elementArrays, &vertexArrays})
+  {
+    for(const auto& path : *pathsPtr)
+    {
+      requiredIds.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+    }
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   try
   {
@@ -193,38 +214,8 @@ Result<> RemoveFlaggedEdges::operator()()
   dataAlg.setRange(0, size);
   dataAlg.execute(PopulateReducedGeometryEdgesImpl(originalEdgeGeom, reducedEdgeGeom, newEdgesIndexList, vertexListIndices));
 
-  /** This section will copy any user defined Edge Data Arrays from the old to the reduced edge geometry **/
-  if(m_InputValues->edge_data_handling == detail::k_CopySelectedEdgeArraysIdx)
-  {
-    transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getEdgeAttributeMatrixRef(), m_InputValues->selected_edge_data, newEdgesIndexList, m_ShouldCancel,
-                                                        m_MessageHandler);
-  }
-  else if(m_InputValues->edge_data_handling == detail::k_CopyAllEdgeArraysIdx)
-  {
-    std::vector<DataPath> ignorePaths;
-    auto getChildrenResult = GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->edge_attribute_matrix_path, ignorePaths);
-    if(getChildrenResult.has_value())
-    {
-      transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getEdgeAttributeMatrixRef(), getChildrenResult.value(), newEdgesIndexList, m_ShouldCancel, m_MessageHandler);
-    }
-  }
-
-  /** This section will copy any user defined Vertex Data Arrays from the old to the reduced Vertex geometry **/
-  if(m_InputValues->vertex_data_handling == detail::k_CopySelectedVertexArraysIdx)
-  {
-    transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getVertexAttributeMatrixRef(), m_InputValues->selected_vertex_data, vertexListIndices, m_ShouldCancel,
-                                                        m_MessageHandler);
-  }
-  else if(m_InputValues->vertex_data_handling == detail::k_CopyAllVertexArraysIdx)
-  {
-    std::vector<DataPath> ignorePaths;
-    auto getChildrenResult = GetAllChildArrayDataPaths(m_DataStructure, m_InputValues->vertex_attribute_matrix_path, ignorePaths);
-    if(getChildrenResult.has_value())
-    {
-      transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getVertexAttributeMatrixRef(), getChildrenResult.value(), vertexListIndices, m_ShouldCancel,
-                                                          m_MessageHandler);
-    }
-  }
+  transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getEdgeAttributeMatrixRef(), elementArrays, newEdgesIndexList, m_ShouldCancel, m_MessageHandler);
+  transfer_geometry_element_data::TransferElementData(m_DataStructure, reducedEdgeGeom.getVertexAttributeMatrixRef(), vertexArrays, vertexListIndices, m_ShouldCancel, m_MessageHandler);
 
   return {};
 }

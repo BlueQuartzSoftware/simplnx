@@ -577,6 +577,8 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
     }
     if(inputValues.renumber_features)
     {
+      const auto& finalImagePath = inputValues.remove_original_image_geom ? srcImagePath : destImagePath;
+      resultOutputActions.value().appendExecutionDependentPath(finalImagePath.createChildPath(cellFeatureAttributeMatrixPath.getTargetName()));
       message += "\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the resample.";
     }
     preflightUpdatedValues.push_back({"Cleared Feature Data", std::move(message)});

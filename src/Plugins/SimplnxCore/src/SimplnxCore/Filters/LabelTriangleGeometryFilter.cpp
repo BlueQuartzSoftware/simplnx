@@ -2,6 +2,8 @@
 
 #include "SimplnxCore/Filters/Algorithms/LabelTriangleGeometry.hpp"
 
+#include "simplnx/Common/TupleShapeType.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
@@ -13,7 +15,14 @@
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <array>
+
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_RegionCountMismatch = -34511;
+} // namespace
 
 namespace nx::core
 {
@@ -86,25 +95,34 @@ IFilter::PreflightResult LabelTriangleGeometryFilter::preflightImpl(const DataSt
                                                                     const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   auto pTriangleGeomPathValue = filterArgs.value<DataPath>(k_TriangleGeomPath_Key);
-  auto pRegionIdsNameValue = filterArgs.value<DataPath>(k_CreatedRegionIdsPath_Key);
+  auto regionIdsPath = filterArgs.value<DataPath>(k_CreatedRegionIdsPath_Key);
   auto pTriangleAMNameValue = filterArgs.value<std::string>(k_TriangleAttributeMatrixName_Key);
   auto pNumTrianglesNameValue = filterArgs.value<std::string>(k_NumTrianglesName_Key);
 
-  Result<OutputActions> resultOutputActions;
-
+  const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeomPathValue);
+  const auto faceShape = geometry.getFacesRef().getTupleShape();
+  const auto* destinationPtr = dataStructure.getDataAs<AttributeMatrix>(regionIdsPath.getParent());
+  if(destinationPtr != nullptr)
   {
-    const auto* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(pTriangleGeomPathValue);
-    if(triangleGeomPtr == nullptr)
+    const auto* faceDataPtr = geometry.getFaceAttributeMatrix();
+    const auto faceCount = faceShape.getNumberOfTuples();
+    const auto matrixCount = faceDataPtr != nullptr ? faceDataPtr->getNumberOfTuples() : std::nullopt;
+    const auto destinationCount = destinationPtr->getNumberOfTuples();
+    if(CompareTupleCounts(std::array{faceCount, matrixCount, destinationCount}) == ShapeComparison::Different)
     {
-      return MakePreflightErrorResult(-34510, fmt::format("{} is not a valid Triangle Geometry", pTriangleGeomPathValue.toString()));
+      return MakePreflightErrorResult(k_RegionCountMismatch,
+                                      fmt::format("The destination matrix '{}' has {} tuples. Triangle Geometry '{}' requires {}. Select a destination with one row per triangle.",
+                                                  regionIdsPath.getParent().toString(), FormatTupleCount(destinationCount), pTriangleGeomPathValue.toString(),
+                                                  FormatTupleCount(faceCount.has_value() ? faceCount : matrixCount)));
     }
-    usize numTris = triangleGeomPtr->getNumberOfFaces();
-    auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::int32, TupleShapeType({numTris}), std::vector<usize>{1}, pRegionIdsNameValue);
-    resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
+  Result<OutputActions> resultOutputActions;
+  const auto& regionShape = destinationPtr != nullptr ? destinationPtr->getShape() : faceShape;
+  resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int32, regionShape, ShapeType{1}, regionIdsPath));
+
   DataPath triAMPath = pTriangleGeomPathValue.createChildPath(pTriangleAMNameValue);
-  const TupleShapeType tDims({1});
+  const auto tDims = TupleShapeType::ExecutionDependent();
   {
     auto createAMAction = std::make_unique<CreateAttributeMatrixAction>(triAMPath, tDims);
     resultOutputActions.value().appendAction(std::move(createAMAction));
@@ -116,7 +134,6 @@ IFilter::PreflightResult LabelTriangleGeometryFilter::preflightImpl(const DataSt
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
-  // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
   return {.output_actions = std::move(resultOutputActions)};
 }
 

@@ -108,6 +108,12 @@ public:
   };
 
   /**
+   * @brief Checks the inclusive Feature ID span used to size the output matrix and its children.
+   * @return The row count, or an error when the bounds are reversed or the index range is too large.
+   */
+  [[nodiscard]] static Result<usize> ComputeGroupCount(int32 firstFeatureId, int32 lastFeatureId);
+
+  /**
    * @brief Resolves the requested feature layout and dispatches the resident or
    * bounded algorithm according to the participating stores.
    * @return The first validation, storage, or reduction error; cancellation is

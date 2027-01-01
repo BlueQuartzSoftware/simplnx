@@ -241,6 +241,7 @@ public:
   bool isPlaceholder() const;
 
 protected:
+  friend class IArray;
   StringArray(DataStructure& dataStructure, std::string name);
   StringArray(DataStructure& dataStructure, std::string name, const ShapeType& tupleShape, CollectionType strings);
   StringArray(DataStructure& dataStructure, std::string name, std::shared_ptr<StoreType>& store);

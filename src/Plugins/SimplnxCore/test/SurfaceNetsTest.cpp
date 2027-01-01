@@ -1,7 +1,9 @@
 #include "SimplnxCore/Filters/Algorithms/SurfaceNets.hpp"
 #include "SimplnxCore/Filters/Algorithms/SurfaceNetsScanline.hpp"
 #include "SimplnxCore/Filters/Algorithms/TupleTransfer.hpp"
+#include "SimplnxCore/Filters/QuickSurfaceMeshFilter.hpp"
 #include "SimplnxCore/Filters/SurfaceNetsFilter.hpp"
+#include "SimplnxCore/Filters/TriangleNormalFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -9,13 +11,16 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Output.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
+#include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 
 #include <catch2/catch.hpp>
 
@@ -403,7 +408,26 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Feature DataArray tuple bounds", "[Si
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors().size() == 1);
   REQUIRE(executeResult.result.errors()[0].code == -62073);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  // Direct validation can reject the feature ID before either matrix is sized.
+  const auto* meshPtr = dataStructure.getDataAs<TriangleGeom>(k_SmallOutputPath);
+  REQUIRE(meshPtr != nullptr);
+  for(const auto* matrixPtr : {meshPtr->getVertexAttributeMatrix(), meshPtr->getFaceAttributeMatrix()})
+  {
+    REQUIRE(matrixPtr != nullptr);
+    for(const auto& [id, child] : *matrixPtr)
+    {
+      const auto* arrayPtr = dynamic_cast<const IDataArray*>(child.get());
+      REQUIRE(arrayPtr != nullptr);
+      if(matrixPtr->getNumberOfTuples().has_value())
+      {
+        CHECK(matrixPtr->getShape().compareShape(arrayPtr->getTupleShape()) == ShapeComparison::Equal);
+      }
+      else
+      {
+        CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+      }
+    }
+  }
 }
 
 TEST_CASE("SimplnxCore::SurfaceNetsFilter: Cell Data tuple count validation", "[SimplnxCore][SurfaceNetsFilter]")
@@ -623,10 +647,15 @@ TEST_CASE("SimplnxCore::SurfaceNets: scanline bulk failures propagate", "[Simpln
     const Arguments args = SurfaceNetsFixture::ArgumentsFor(false);
     CreateOutputs(dataStructure, args);
     const auto outputPath = k_SmallOutputPath.createChildPath(k_FaceDataGroupName).createChildPath("CellInt");
-    const auto& faceData = dataStructure.getDataRefAs<AttributeMatrix>(k_SmallOutputPath.createChildPath(k_FaceDataGroupName));
-    dataStructure.removeData(outputPath);
-    auto store = std::make_shared<SurfaceNetsFailingWriteStore<int32>>(ShapeType{0}, ShapeType{2, 2}, int32{0}, k_WriteError);
-    REQUIRE(Int32ArrayType::Create(dataStructure, "CellInt", store, faceData.getId()) != nullptr);
+    // Materialize the test matrix before installing the failing store. First resolution replaces pending stores.
+    auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(outputPath.getParent());
+    REQUIRE(matrixPtr != nullptr);
+    const auto materialized = matrixPtr->resizeTuples({0});
+    SIMPLNX_RESULT_REQUIRE_VALID(materialized);
+    auto* outputPtr = dataStructure.getDataAs<Int32ArrayType>(outputPath);
+    REQUIRE(outputPtr != nullptr);
+    const auto installed = outputPtr->setDataStore(std::make_shared<SurfaceNetsFailingWriteStore<int32>>(ShapeType{0}, ShapeType{2, 2}, int32{0}, k_WriteError));
+    SIMPLNX_RESULT_REQUIRE_VALID(installed);
     auto values = CreateInputValues(args);
     std::atomic_bool shouldCancel = false;
     auto result = SurfaceNetsScanline(dataStructure, {}, shouldCancel, &values)();
@@ -647,8 +676,10 @@ TEST_CASE("SimplnxCore::SurfaceNets: pre-cancelled scanline does not write", "[S
   auto result = SurfaceNetsScanline(dataStructure, {}, shouldCancel, &values)();
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(k_SmallOutputPath);
-  REQUIRE(RequireTupleCount(geometry.getVertices()->getNumberOfTuples()) == 1);
-  REQUIRE(RequireTupleCount(geometry.getFaces()->getNumberOfTuples()) == 0);
+  CHECK_FALSE(geometry.getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(geometry.getFacesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(geometry.getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(geometry.getFaceAttributeMatrixRef().getNumberOfTuples().has_value());
 }
 
 TEST_CASE("SimplnxCore::TupleTransfer: large-component direct fallback", "[SimplnxCore][SurfaceNetsFilter][OOC]")
@@ -1170,4 +1201,120 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Winding Smoothing", "[SimplnxCore][Su
   CompareExemplarToGenerateAttributeMatrix(dataStructure, exemplarVertexAttrMatPath, dataStructure, vertexGroupDataPath, true);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::Surface mesh preview defers topology and all transferred arrays", "[SimplnxCore][QuickSurfaceMeshFilter][SurfaceNetsFilter]", QuickSurfaceMeshFilter,
+                   SurfaceNetsFilter)
+{
+  const auto scenario = GENERATE(from_range(SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool empty = GENERATE(false, true);
+  CAPTURE(scenario, empty);
+  AlgorithmTestScope scope(scenario);
+  DataStructure data;
+  SurfaceNetsFixture::Create(data, false);
+  const TestType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(TestType::k_GridGeometryDataPath_Key, k_SmallGeomPath);
+  args.insertOrAssign(TestType::k_CellFeatureIdsArrayPath_Key, k_SmallFeatureIdsPath);
+  args.insertOrAssign(TestType::k_SelectedDataArrayPaths_Key, std::vector<DataPath>{k_SmallCellIntPath});
+  args.insertOrAssign(TestType::k_SelectedFeatureDataArrayPaths_Key, std::vector<DataPath>{k_SmallFeatureVectorPath});
+  args.insertOrAssign(TestType::k_CreatedTriangleGeometryPath_Key, k_SmallOutputPath);
+  args.insertOrAssign(TestType::k_VertexDataGroupName_Key, std::string("Points"));
+  args.insertOrAssign(TestType::k_FaceDataGroupName_Key, std::string("Polygons"));
+  args.insertOrAssign(TestType::k_NodeTypesArrayName_Key, std::string("Kinds"));
+  args.insertOrAssign(TestType::k_FaceLabelsArrayName_Key, std::string("Sides"));
+  if(empty)
+  {
+    auto* idsPtr = data.getDataAs<Int32ArrayType>(k_SmallFeatureIdsPath);
+    REQUIRE(idsPtr != nullptr);
+    idsPtr->fill(0);
+    args.insertOrAssign(TestType::k_BoundingBoxSkinMode_Key, ChoicesParameter::ValueType{bounding_box_skin_mode::k_BackgroundBackedWallsOnly});
+  }
+  const auto vertices = k_SmallOutputPath.createChildPath("Points");
+  const auto faces = k_SmallOutputPath.createChildPath("Polygons");
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  DataStructure snapshot = data;
+  const auto applied = preview.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const auto* meshPtr = snapshot.getDataAs<TriangleGeom>(k_SmallOutputPath);
+  REQUIRE(meshPtr != nullptr);
+  CHECK_FALSE(meshPtr->getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(meshPtr->getFacesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(meshPtr->getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(meshPtr->getFaceAttributeMatrixRef().getNumberOfTuples().has_value());
+  const auto checkPending = [&](const DataPath& path, const ShapeType& components) {
+    const auto* arrayPtr = snapshot.getDataAs<IDataArray>(path);
+    REQUIRE(arrayPtr != nullptr);
+    CHECK_FALSE(arrayPtr->getNumberOfTuples().has_value());
+    CHECK(arrayPtr->getComponentShape() == components);
+  };
+  checkPending(vertices.createChildPath("Kinds"), {1});
+  checkPending(faces.createChildPath("Sides"), {2});
+  checkPending(faces.createChildPath("CellInt"), {2, 2});
+  checkPending(faces.createChildPath("FeatureVector"), {2, 3});
+
+  Arguments normals;
+  normals.insertOrAssign(TriangleNormalFilter::k_TriGeometryDataPath_Key, k_SmallOutputPath);
+  normals.insertOrAssign(TriangleNormalFilter::k_SurfaceMeshTriangleNormalsArrayName_Key, std::string("Normals"));
+  const auto downstream = TriangleNormalFilter{}.preflight(snapshot, normals);
+  SIMPLNX_RESULT_REQUIRE_VALID(downstream.output_actions);
+  const auto normalActions = downstream.output_actions.value().applyAll(snapshot, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(normalActions);
+  checkPending(faces.createChildPath("Normals"), {3});
+
+  const auto result = scope.executeFilter(filter, data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* finalPtr = data.getDataAs<TriangleGeom>(k_SmallOutputPath);
+  REQUIRE(finalPtr != nullptr);
+  CHECK((finalPtr->getNumberOfVertices() == 0) == empty);
+  CHECK((finalPtr->getNumberOfFaces() == 0) == empty);
+  if(empty)
+  {
+    REQUIRE(result.result.warnings().size() == 1);
+    CHECK(result.result.warnings().front().code == meshing_utilities::k_EmptyMeshAfterSkinRemovalWarning);
+  }
+  CHECK(RequireTupleCount(finalPtr->getVertexAttributeMatrixRef().getNumberOfTuples()) == finalPtr->getNumberOfVertices());
+  CHECK(RequireTupleCount(finalPtr->getFaceAttributeMatrixRef().getNumberOfTuples()) == finalPtr->getNumberOfFaces());
+  unit_test::CheckArraysInheritTupleDims(data);
+  CHECK_FALSE(meshPtr->getFacesRef().getNumberOfTuples().has_value());
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::Surface mesh preview accepts pending inputs and execution requires them", "[SimplnxCore][QuickSurfaceMeshFilter][SurfaceNetsFilter]", QuickSurfaceMeshFilter,
+                   SurfaceNetsFilter)
+{
+  DataStructure data;
+  SurfaceNetsFixture::Create(data, false);
+  const DataPath pending({"Pending"});
+  const auto created = CreateArrayAction(DataType::int32, TupleShapeType::ExecutionDependent(), {1}, pending).apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const TestType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(TestType::k_GridGeometryDataPath_Key, k_SmallGeomPath);
+  args.insertOrAssign(TestType::k_CellFeatureIdsArrayPath_Key, k_SmallFeatureIdsPath);
+  args.insertOrAssign(TestType::k_CreatedTriangleGeometryPath_Key, k_SmallOutputPath);
+  SECTION("Feature IDs")
+  {
+    if constexpr(std::is_same_v<TestType, QuickSurfaceMeshFilter>)
+    {
+      args.insertOrAssign(TestType::k_FixProblemVoxels_Key, false);
+    }
+    args.insertOrAssign(TestType::k_CellFeatureIdsArrayPath_Key, pending);
+  }
+  SECTION("Cell data")
+  {
+    args.insertOrAssign(TestType::k_SelectedDataArrayPaths_Key, std::vector<DataPath>{pending});
+  }
+  SECTION("Feature data")
+  {
+    args.insertOrAssign(TestType::k_SelectedFeatureDataArrayPaths_Key, std::vector<DataPath>{pending});
+  }
+  const auto preview = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview.output_actions);
+  // Unresolved inputs stop the filter before algorithm dispatch.
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(result.result.errors().front().message.find("Pending") != std::string::npos);
 }

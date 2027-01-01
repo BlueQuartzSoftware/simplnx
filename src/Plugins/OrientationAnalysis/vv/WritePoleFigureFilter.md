@@ -41,6 +41,8 @@ The shared pole-figure projection math (modified Lambert for Color, stereographi
 
 ## Oracle
 
+The two-phase storage fixture checks a pending metadata array with known count-image dimensions during preflight. Execution produces three metadata rows including the reserved row. With all cells assigned to phase zero it produces zero rows.
+
 *Class:* **5 (Expert-visual)** primary, **4 (Invariant)** companion.
 
 *Justification for Class 5:* the filter's output is a rasterized pole-figure image whose correctness is inherently visual; legacy DREAM3D emits **only PDFs** (no numeric ground truth to diff), and the pixel-level rendering is owned and byte-tested by EbsdLib upstream. No Class 1–3 oracle fully specifies the rendered image. The analytically-checkable part (pole positions) and the simplnx-unique wiring are covered by the Class 4 invariants below.

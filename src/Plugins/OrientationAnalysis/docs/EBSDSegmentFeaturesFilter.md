@@ -10,6 +10,10 @@ This **Filter** groups neighboring **Cells** (voxels) that have similar crystal 
 
 For segmentation based only on C-axis alignment in hexagonal materials, see [Segment Features (C-Axis Misalignment)](CAxisSegmentFeaturesFilter.md). For segmentation based on a scalar value rather than orientation, see [Segment Features (Scalar)](../SimplnxCore/ScalarSegmentFeaturesFilter.md).
 
+### Output size during preflight
+
+The *Feature Ids* array has one value per cell and keeps the dimensions of the geometry’s cell data. Preflight shows **Execution-dependent** for the Feature Attribute Matrix and *Active*. After labeling, each has one row per feature plus row 0 for background. Active is zero for background and one for every detected feature.
+
 ### What is Misorientation-Based Segmentation?
 
 A **grain** in a polycrystalline material is a region of crystal with a nearly-uniform lattice orientation. At grain boundaries the lattice rotates abruptly -- typically by many degrees -- from one grain to the next. Within a grain, orientation changes are small (sub-degree to a few degrees), due to noise, elastic strain, or mild plastic deformation.

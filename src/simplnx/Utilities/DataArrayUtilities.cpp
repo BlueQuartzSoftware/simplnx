@@ -18,6 +18,7 @@
 #include "simplnx/Utilities/TemplateHelpers.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -230,6 +231,47 @@ Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_
     arrays.emplace_back(parameterName, arrayPath);
   }
   return ValidateSameTupleCount(dataStructure, arrays, errorCode);
+}
+
+Result<> ValidateMeshTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr, const DataPath& arrayPath,
+                                int32 errorCode)
+{
+  return ValidateMeshTupleCounts(dataStructure, geometryPath, elementList, elementMatrixPtr, {&arrayPath, 1}, errorCode);
+}
+
+Result<> ValidateMeshTupleCounts(const DataStructure& dataStructure, const DataPath& geometryPath, const IDataArray& elementList, const AttributeMatrix* elementMatrixPtr,
+                                 nonstd::span<const DataPath> arrayPaths, int32 errorCode)
+{
+  auto expected = elementList.getNumberOfTuples();
+  if(!expected.has_value() && elementMatrixPtr != nullptr)
+  {
+    expected = elementMatrixPtr->getNumberOfTuples();
+  }
+  const DataPath* referencePtr = nullptr;
+  for(const auto& path : arrayPaths)
+  {
+    const auto count = dataStructure.getDataRefAs<IArray>(path).getNumberOfTuples();
+    if(!count.has_value())
+    {
+      continue;
+    }
+    if(!expected.has_value())
+    {
+      expected = count;
+      referencePtr = &path;
+    }
+    else if(expected->value != count->value)
+    {
+      if(referencePtr != nullptr)
+      {
+        return MakeErrorResult(errorCode, fmt::format("Array '{}' has {} tuples and '{}' has {}. Select one tuple per entry in '{}' of geometry '{}' for both arrays.", referencePtr->toString(),
+                                                      expected->value, path.toString(), count->value, elementList.getName(), geometryPath.toString()));
+      }
+      return MakeErrorResult(errorCode, fmt::format("The selected array '{}' has {} tuples. Geometry '{}' requires {} tuples, one per entry in '{}'.", path.toString(), count->value,
+                                                    geometryPath.toString(), expected->value, elementList.getName()));
+    }
+  }
+  return {};
 }
 
 bool IsChildOfAttributeMatrix(const DataStructure& dataStructure, const DataPath& arrayPath, const AttributeMatrix& attributeMatrix)
@@ -679,7 +721,7 @@ void TransferElementData(DataStructure& m_DataStructure, AttributeMatrix& destCe
   taskRunner.wait();
 }
 
-void CreateDataArrayActions(const DataStructure& dataStructure, const AttributeMatrix* sourceAttrMatPtr, const MultiArraySelectionParameter::ValueType& selectedArrayPaths,
+void CreateDataArrayActions(const DataStructure& dataStructure, const TupleShapeType& destinationShape, const MultiArraySelectionParameter::ValueType& selectedArrayPaths,
                             const DataPath& reducedGeometryPathAttrMatPath, Result<OutputActions>& resultOutputActions)
 {
   // Preserve each source value type and component shape in the destination action.
@@ -689,8 +731,14 @@ void CreateDataArrayActions(const DataStructure& dataStructure, const AttributeM
     DataType dataType = srcArray.getDataType();
     ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
     DataPath dataArrayPath = reducedGeometryPathAttrMatPath.createChildPath(srcArray.getName());
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, sourceAttrMatPtr->getShape(), std::move(componentShape), dataArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, destinationShape, std::move(componentShape), dataArrayPath));
   }
+}
+
+void CreateDataArrayActions(const DataStructure& dataStructure, const AttributeMatrix* sourceAttrMatPtr, const MultiArraySelectionParameter::ValueType& selectedArrayPaths,
+                            const DataPath& reducedGeometryPathAttrMatPath, Result<OutputActions>& resultOutputActions)
+{
+  CreateDataArrayActions(dataStructure, sourceAttrMatPtr->getShape(), selectedArrayPaths, reducedGeometryPathAttrMatPath, resultOutputActions);
 }
 } // namespace transfer_geometry_element_data
 } // namespace nx::core

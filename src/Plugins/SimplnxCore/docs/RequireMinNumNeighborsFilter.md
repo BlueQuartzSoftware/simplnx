@@ -20,6 +20,10 @@ Cells belonging to removed **Features**, along with cells that already have a ne
 
 After coarsening completes, inactive feature tuples are removed from the feature **Attribute Matrix** and the remaining Feature IDs are remapped.
 
+### Output size during preflight
+
+The number of surviving features depends on the input values. After this step, preflight shows **Execution-dependent** for the Feature Attribute Matrix and the arrays that remain in it. The number of cells stays the same.
+
 ## Required Input Sources
 
 - **Cell Feature Ids** -- produced by a segmentation filter such as [Segment Features (Misorientation)](../OrientationAnalysis/EBSDSegmentFeaturesFilter.md) or [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md).

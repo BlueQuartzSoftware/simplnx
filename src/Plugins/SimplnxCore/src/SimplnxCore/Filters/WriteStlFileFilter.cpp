@@ -4,19 +4,48 @@
 
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
-#include "simplnx/Filter/Actions/EmptyAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <array>
 #include <filesystem>
+#include <limits>
+#include <vector>
+
 namespace fs = std::filesystem;
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_FaceCountMismatch = -27888;
+constexpr int32 k_GroupingCountMismatch = -27889;
+constexpr int32 k_SingleFileOverflow = -27871;
+constexpr int32 k_GroupedFileOverflow = -27875;
+
+// Only the selected grouping determines which arrays the writer indexes by face.
+std::vector<DataPath> GetGroupingPaths(const Arguments& args, GroupingType grouping)
+{
+  switch(grouping)
+  {
+  case GroupingType::Features:
+    return {args.value<DataPath>(WriteStlFileFilter::k_FeatureIdsPath_Key)};
+  case GroupingType::FeaturesAndPhases:
+    return {args.value<DataPath>(WriteStlFileFilter::k_FeatureIdsPath_Key), args.value<DataPath>(WriteStlFileFilter::k_FeaturePhasesPath_Key)};
+  case GroupingType::PartNumber:
+    return {args.value<DataPath>(WriteStlFileFilter::k_PartNumberPath_Key)};
+  case GroupingType::SingleFile:
+    return {};
+  }
+  return {};
+}
+} // namespace
 
 namespace nx::core
 {
@@ -120,72 +149,42 @@ IFilter::UniquePointerType WriteStlFileFilter::clone() const
 IFilter::PreflightResult WriteStlFileFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                            const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  auto pGroupingTypeValue = static_cast<GroupingType>(filterArgs.value<ChoicesParameter::ValueType>(k_GroupingType_Key));
-  auto pTriangleGeomPathValue = filterArgs.value<DataPath>(k_TriangleGeomPath_Key);
-  auto pFeatureIdsPathValue = filterArgs.value<DataPath>(k_FeatureIdsPath_Key);
-  auto pFeaturePhasesPathValue = filterArgs.value<DataPath>(k_FeaturePhasesPath_Key);
-  auto pPartNumberPathValue = filterArgs.value<DataPath>(k_PartNumberPath_Key);
-
-  nx::core::Result<OutputActions> resultOutputActions;
-
-  const auto* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(pTriangleGeomPathValue);
-  if(triangleGeomPtr == nullptr)
+  const auto grouping = static_cast<GroupingType>(filterArgs.value<ChoicesParameter::ValueType>(k_GroupingType_Key));
+  const auto geometryPath = filterArgs.value<DataPath>(k_TriangleGeomPath_Key);
+  const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(geometryPath);
+  const auto& faces = geometry.getFacesRef();
+  const auto paths = GetGroupingPaths(filterArgs, grouping);
+  for(const auto& path : paths)
   {
-    return MakePreflightErrorResult(-27870, fmt::format("Triangle Geometry doesn't exist at: {}", pTriangleGeomPathValue.toString()));
-  }
-
-  if(triangleGeomPtr->getNumberOfFaces() > std::numeric_limits<int32>::max())
-  {
-    if(pGroupingTypeValue == GroupingType::SingleFile)
+    auto result = ValidateMeshTupleCount(dataStructure, geometryPath, faces, geometry.getFaceAttributeMatrix(), path, k_FaceCountMismatch);
+    if(result.invalid())
     {
-      std::string ss =
-          fmt::format("The number of triangles is {}, but the STL specification only supports triangle counts up to {}. Since single file was selected this means overflow files WILL be generated.",
-                      triangleGeomPtr->getNumberOfFaces(), std::numeric_limits<int32>::max());
-      resultOutputActions.warnings().emplace_back(Warning{.code = -27871, .message = ss});
-    }
-    else
-    {
-      std::string ss = fmt::format("The number of triangles is {}, but the STL specification only supports triangle counts up to {}. This MAY cause some groups to generate overflow files.",
-                                   triangleGeomPtr->getNumberOfFaces(), std::numeric_limits<int32>::max());
-      resultOutputActions.warnings().emplace_back(Warning{.code = -27875, .message = ss});
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
     }
   }
 
-  if(pGroupingTypeValue == GroupingType::Features || pGroupingTypeValue == GroupingType::FeaturesAndPhases)
+  // A pending face list without a known matrix count still permits comparing the two arrays.
+  if(grouping == GroupingType::FeaturesAndPhases)
   {
-    const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsPathValue);
-    const auto featureIdsCount = featureIds.getNumberOfTuples();
-    if(featureIdsCount.has_value() && featureIdsCount->value != triangleGeomPtr->getNumberOfFaces())
+    const auto labelCount = dataStructure.getDataRefAs<Int32ArrayType>(paths.front()).getNumberOfTuples();
+    const auto phaseCount = dataStructure.getDataRefAs<Int32ArrayType>(paths.back()).getNumberOfTuples();
+    if(CompareTupleCounts(std::array{labelCount, phaseCount}) == ShapeComparison::Different)
     {
-      return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pFeatureIdsPathValue.toString(),
-                                                          featureIdsCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
+      return MakePreflightErrorResult(k_GroupingCountMismatch, fmt::format("Face Labels '{}' has {} tuples and Face Phases '{}' has {}. Select one tuple per triangle in both arrays.",
+                                                                           paths.front().toString(), FormatTupleCount(labelCount), paths.back().toString(), FormatTupleCount(phaseCount)));
     }
   }
 
-  if(pGroupingTypeValue == GroupingType::FeaturesAndPhases)
+  Result<OutputActions> actions;
+  constexpr usize k_FileLimit = std::numeric_limits<int32>::max();
+  if(const auto count = faces.getNumberOfTuples(); count.has_value() && count->value > k_FileLimit)
   {
-    const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesPathValue);
-    const auto featurePhasesCount = featurePhases.getNumberOfTuples();
-    if(featurePhasesCount.has_value() && featurePhasesCount->value != triangleGeomPtr->getNumberOfFaces())
-    {
-      return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pFeaturePhasesPathValue.toString(),
-                                                          featurePhasesCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
-    }
+    const bool singleFile = grouping == GroupingType::SingleFile;
+    actions.warnings().push_back({.code = singleFile ? k_SingleFileOverflow : k_GroupedFileOverflow,
+                                  .message = fmt::format("Triangle Geometry '{}' has {} triangles. This writer limits each file to {} triangles. {}", geometryPath.toString(), count->value,
+                                                         k_FileLimit, singleFile ? "The writer will create overflow files." : "The writer may create overflow files for large groups.")});
   }
-
-  if(pGroupingTypeValue == GroupingType::PartNumber)
-  {
-    const auto& partNumbers = dataStructure.getDataRefAs<Int32ArrayType>(pPartNumberPathValue);
-    const auto partNumbersCount = partNumbers.getNumberOfTuples();
-    if(partNumbersCount.has_value() && partNumbersCount->value != triangleGeomPtr->getNumberOfFaces())
-    {
-      return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pPartNumberPathValue.toString(),
-                                                          partNumbersCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
-    }
-  }
-
-  // Return both the resultOutputActions via std::move()
-  return {.output_actions = std::move(resultOutputActions)};
+  return {.output_actions = std::move(actions)};
 }
 
 //------------------------------------------------------------------------------
@@ -202,6 +201,19 @@ Result<> WriteStlFileFilter::executeImpl(DataStructure& dataStructure, const Arg
   inputValues.feature_phases_path = filterArgs.value<DataPath>(k_FeaturePhasesPath_Key);
   inputValues.triangle_geom_path = filterArgs.value<DataPath>(k_TriangleGeomPath_Key);
   inputValues.part_number_path = filterArgs.value<DataPath>(k_PartNumberPath_Key);
+
+  // Check before the writer creates an output directory or opens any files.
+  const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(inputValues.triangle_geom_path);
+  std::vector<DataObject::IdType> requiredIds = {geometry.getVerticesRef().getId(), geometry.getFacesRef().getId()};
+  for(const auto& path : GetGroupingPaths(filterArgs, static_cast<GroupingType>(inputValues.grouping_type)))
+  {
+    requiredIds.push_back(dataStructure.getDataRefAs<Int32ArrayType>(path).getId());
+  }
+  auto resolved = dataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
 
   return WriteStlFile(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

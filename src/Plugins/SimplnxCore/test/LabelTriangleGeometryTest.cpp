@@ -212,6 +212,12 @@ void CheckLabelSuccess(bool incidence, bool neighbors, bool cancelled, bool save
   {
     const auto preflight = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    DataStructure preview(dataStructure);
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, k_MeshFeaturePath).getNumberOfTuples().has_value());
+    CHECK_FALSE(unit_test::GetRequiredData<UInt64ArrayType>(preview, k_TriangleCountPath).getNumberOfTuples().has_value());
+    CHECK(RequireTupleCount(unit_test::GetRequiredData<Int32ArrayType>(preview, k_RegionIdsPath).getNumberOfTuples()) == 1);
     const auto result = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   }
@@ -257,6 +263,11 @@ TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: cleanup on resize failure",
   const auto incidenceBefore = CaptureSupportSnapshot(dataStructure, SupportKind::VertexIncidence);
   const auto neighborsBefore = CaptureSupportSnapshot(dataStructure, SupportKind::FaceNeighbors);
   ApplySupportFixtureActions(dataStructure, LabelTriangleGeometryFilter{}, args);
+  // Resolve a real row first. This test injects a failure on a later resize of an existing store.
+  auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(k_MeshFeaturePath);
+  REQUIRE(matrixPtr != nullptr);
+  const auto initialized = matrixPtr->resizeTuples({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(initialized);
   auto store = std::make_shared<InjectedFailureStore<uint64>>(ShapeType{1}, ShapeType{1}, 73);
   store->reject_resize = true;
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(k_TriangleCountPath));
@@ -302,7 +313,9 @@ TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: support creation failure", 
   RequireSupportSnapshot(dataStructure, SupportKind::VertexIncidence, incidenceBefore);
   RequireSupportSnapshot(dataStructure, SupportKind::FaceNeighbors, {});
   CheckLabelInputs(dataStructure);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(dataStructure, k_MeshFeaturePath).getNumberOfTuples().has_value());
+  CHECK_FALSE(unit_test::GetRequiredData<UInt64ArrayType>(dataStructure, k_TriangleCountPath).getNumberOfTuples().has_value());
+  unit_test::CheckArraysInheritTupleDims(dataStructure, {k_TriangleCountPath});
 }
 
 TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: unassociated named child", "[SimplnxCore][LabelTriangleGeometryFilter]")
@@ -324,7 +337,9 @@ TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: unassociated named child", 
   RequireSupportSnapshot(dataStructure, SupportKind::VertexIncidence, incidenceBefore);
   RequireSupportSnapshot(dataStructure, SupportKind::FaceNeighbors, neighborsBefore);
   CheckLabelInputs(dataStructure);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(dataStructure, k_MeshFeaturePath).getNumberOfTuples().has_value());
+  CHECK_FALSE(unit_test::GetRequiredData<UInt64ArrayType>(dataStructure, k_TriangleCountPath).getNumberOfTuples().has_value());
+  unit_test::CheckArraysInheritTupleDims(dataStructure, {k_TriangleCountPath});
 }
 
 TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: retained support save compatibility", "[SimplnxCore][LabelTriangleGeometryFilter]")

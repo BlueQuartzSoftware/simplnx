@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/Algorithms/ComputeFeatureSizes.hpp"
 #include "SimplnxCore/Filters/Algorithms/ComputeFeatureSizesScanline.hpp"
 #include "SimplnxCore/Filters/ComputeFeatureSizesFilter.hpp"
+#include "SimplnxCore/Filters/KeepRemoveRankedFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -950,6 +951,49 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: real OOC multi-block output writes"
   REQUIRE(equivalentDiameters.getDataFormat() == "HDF5-OOC");
   test::ValidateFeatureOutputFixture(dataStructure, test::FeatureOutputGeometry::Image3D, test::k_MultiBlockFeatureCount);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ComputeFeatureSizes: Preserve the feature matrix shape in preflight", "[SimplnxCore][ComputeFeatureSizes][KeepRemoveRankedFeatures]")
+{
+  const auto shape = GENERATE(TupleShapeType::ExecutionDependent(), TupleShapeType({1}), TupleShapeType({2, 3}));
+  DataStructure data;
+  auto* imagePtr = ImageGeom::Create(data, test::k_ImageGeomName);
+  unit_test::SetGridDimensionsAndCellData(imagePtr, {3, 2, 1}, {1, 2, 3});
+  const auto featureIdsPath = imagePtr->getCellDataPath().createChildPath(test::k_FeatureIdsName);
+  unit_test::CreateTestDataArray<int32>(data, test::k_FeatureIdsName, {1, 2, 3}, {1}, imagePtr->getCellData()->getId());
+  REQUIRE(AttributeMatrix::Create(data, test::k_FeatureAMName, shape, imagePtr->getId()) != nullptr);
+  Arguments args;
+  args.insertOrAssign(ComputeFeatureSizesFilter::k_GeometryPath_Key, std::make_any<DataPath>(test::k_ImageGeomPath));
+  args.insertOrAssign(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
+  args.insertOrAssign(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(test::k_FeatureAMPath));
+  const auto sizes = ComputeFeatureSizesFilter().preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(sizes.output_actions);
+  const auto applied = sizes.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  for(const auto& path : {test::k_NumElementsPath, test::k_VolumesPath, test::k_EquivalentDiametersPath})
+  {
+    const auto& output = unit_test::GetRequiredData<IDataArray>(data, path);
+    if(shape.getNumberOfTuples().has_value())
+    {
+      REQUIRE(output.getTupleShape().compareShape(shape) == ShapeComparison::Equal);
+    }
+    else
+    {
+      REQUIRE_FALSE(output.getNumberOfTuples().has_value());
+    }
+  }
+
+  if(shape.compareShape(TupleShapeType({1})) == ShapeComparison::Equal)
+  {
+    Arguments rank;
+    rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(test::k_ImageGeomPath));
+    rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
+    rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_RankingArrayPath_Key, std::make_any<DataPath>(test::k_VolumesPath));
+    const auto result = KeepRemoveRankedFeaturesFilter().preflight(data, rank);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    REQUIRE(result.output_actions.errors().front().code == -78101);
+  }
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureSizes: Valid: Image 2D", "[SimplnxCore][ComputeFeatureSizes]")

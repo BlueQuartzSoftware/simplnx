@@ -510,24 +510,34 @@ const std::atomic_bool& VerifyTriangleWinding::getCancel()
 // -----------------------------------------------------------------------------
 Result<> VerifyTriangleWinding::operator()()
 {
-
-  // Sort Vertices For Merging
-  Result<> result = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path).validate();
-  if(result.invalid())
+  auto& triGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path);
+  Result<> result = triGeom.validate();
+  if(result.invalid() || m_ShouldCancel)
   {
     return result;
   }
 
+  // Resolve every active array before sorting vertices or reversing any faces.
+  const auto& labels = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->labels_path);
+  std::vector<DataObject::IdType> requiredIds = {triGeom.getVerticesRef().getId(), triGeom.getFacesRef().getId(), labels.getId()};
+  if(m_InputValues->repair_normals)
+  {
+    requiredIds.push_back(m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->triangle_normals_path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(requiredIds);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   m_MessageHandler.sendInfoMessage("Checking for duplicates - sorting vertices");
-  const meshing_utilities::SortedVerticesList sortedVerticesList =
-      meshing_utilities::OrderSharedVertices(m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path), m_ShouldCancel);
+  const meshing_utilities::SortedVerticesList sortedVerticesList = meshing_utilities::OrderSharedVertices(triGeom, m_ShouldCancel);
   if(m_ShouldCancel)
   {
     return {};
   }
 
   m_MessageHandler.sendInfoMessage("Checking for duplicates - validating");
-  auto& triGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path);
   if(meshing_utilities::HasDuplicateVertices(triGeom.getVertices()->getDataStoreRef(), sortedVerticesList))
   {
     // Remove duplicates
@@ -537,7 +547,7 @@ Result<> VerifyTriangleWinding::operator()()
   TriangleGeom::SharedFaceListType::StoreType& triangles = triGeom.getFaces()->getDataStoreRef();
 
   // Load mesh grouping (face labels or regions)
-  const Int32AbstractDataStoreType& idsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->labels_path)->getDataStoreRef();
+  const Int32AbstractDataStoreType& idsStore = labels.getDataStoreRef();
 
   // Cleanup removes only invocation-created connectivity before volume assessment.
   Result<> windingResult = {};

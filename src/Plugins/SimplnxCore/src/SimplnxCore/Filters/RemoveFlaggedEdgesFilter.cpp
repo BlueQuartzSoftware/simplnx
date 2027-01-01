@@ -119,84 +119,60 @@ IFilter::PreflightResult RemoveFlaggedEdgesFilter::preflightImpl(const DataStruc
 
   Result<OutputActions> resultOutputActions;
 
-  const auto* initialGeomPtr = dataStructure.getDataAs<INodeGeometry1D>(pInitialGeometryPathValue);
-
-  std::string reducedVertexAttributeMatrixName = (initialGeomPtr->getVertexAttributeMatrix() == nullptr ? "Vertex Data" : initialGeomPtr->getVertexAttributeMatrix()->getName());
-  std::string reducedEdgeAttributeMatrixName = (initialGeomPtr->getEdgeAttributeMatrix() == nullptr ? "Edge Data" : initialGeomPtr->getEdgeAttributeMatrix()->getName());
-
-  DataPath reducedVertexAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedVertexAttributeMatrixName);
-  DataPath reducedEdgeAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedEdgeAttributeMatrixName);
-
-  std::vector<usize> edgeDataShape = {initialGeomPtr->getNumberOfEdges()};
-  std::vector<usize> vertexDataShape = {initialGeomPtr->getNumberOfVertices()};
-
-  if(initialGeomPtr->getGeomType() == IGeometry::Type::Edge)
+  const auto& geometry = dataStructure.getDataRefAs<EdgeGeom>(pInitialGeometryPathValue);
+  const auto* vertexDataPtr = geometry.getVertexAttributeMatrix();
+  const auto* elementDataPtr = geometry.getEdgeAttributeMatrix();
+  const auto& elements = geometry.getEdgesRef();
+  const auto& vertices = geometry.getVerticesRef();
+  constexpr int32 k_MaskCountMismatch = -56550;
+  const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
+  auto maskResult = ValidateMeshTupleCount(dataStructure, pInitialGeometryPathValue, elements, elementDataPtr, maskPath, k_MaskCountMismatch);
+  if(maskResult.invalid())
   {
-    auto createGeometryAction =
-        std::make_unique<CreateGeometry1DAction<EdgeGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfEdges(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                           reducedEdgeAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getEdges()->getName(), initialGeomPtr->getUnits());
-    resultOutputActions.value().appendAction(std::move(createGeometryAction));
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(maskResult))};
   }
 
-  /** This section is for copying the Edge Data ***/
-  // This _could_ be nullptr. We are going to hold off doing that check until inside each of the
-  // conditional blocks below.
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const std::string vertexName = vertexDataPtr != nullptr ? vertexDataPtr->getName() : "Vertex Data";
+  const std::string elementName = elementDataPtr != nullptr ? elementDataPtr->getName() : "Edge Data";
+  resultOutputActions.value().appendAction(
+      std::make_unique<CreateEdgeGeometryActionType>(pReducedGeometryPathValue, pending, pending, vertexName, elementName, vertices.getName(), elements.getName(), geometry.getUnits()));
+
+  const bool allEdgeData = pEdgeArrayHandling == detail::k_CopyAllEdgeArraysIdx;
+  if(elementDataPtr == nullptr && (allEdgeData || !selectedEdgeArrays.empty()))
   {
-    const AttributeMatrix* srcEdgeAttrMatPtr = initialGeomPtr->getEdgeAttributeMatrix();
-    if(pEdgeArrayHandling == detail::k_CopySelectedEdgeArraysIdx)
-    {
-      if(!selectedEdgeArrays.empty() && nullptr == srcEdgeAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5651, fmt::format("'{}' must have edge data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcEdgeAttrMatPtr, selectedEdgeArrays, reducedEdgeAttributeMatrixPath, resultOutputActions);
-    }
-    else if(pEdgeArrayHandling == detail::k_CopyAllEdgeArraysIdx)
-    {
-      if(nullptr == srcEdgeAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5652, fmt::format("'{}' must have edge data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      std::vector<DataPath> ignorePaths;
-
-      auto getChildrenResult = GetAllChildArrayDataPaths(dataStructure, selectedEdgeAttrMatPath, ignorePaths);
-      if(getChildrenResult.has_value())
-      {
-        selectedEdgeArrays = getChildrenResult.value();
-        transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcEdgeAttrMatPtr, selectedEdgeArrays, reducedEdgeAttributeMatrixPath, resultOutputActions);
-      }
-    }
+    return MakePreflightErrorResult(allEdgeData ? -5652 : -5651, fmt::format("'{}' must have an Edge Attribute Matrix to copy edge data.", pInitialGeometryPathValue.toString()));
   }
-
-  /** This section is for copying the Vertex Data ***/
-  // This _could_ be nullptr. We are going to hold off doing that check until inside each of the
-  // conditional blocks below.
+  if(allEdgeData)
   {
-    const AttributeMatrix* srcVertexAttrMatPtr = initialGeomPtr->getVertexAttributeMatrix();
-    if(pVertexArrayHandling == detail::k_CopySelectedVertexArraysIdx)
-    {
-      if(!selectedVertexArrays.empty() && nullptr == srcVertexAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5653, fmt::format("'{}' must have Vertex data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcVertexAttrMatPtr, selectedVertexArrays, reducedVertexAttributeMatrixPath, resultOutputActions);
-    }
-    else if(pVertexArrayHandling == detail::k_CopyAllVertexArraysIdx)
-    {
-      if(nullptr == srcVertexAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5654, fmt::format("'{}' must have Vertex data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      std::vector<DataPath> ignorePaths;
-
-      auto getChildrenResult = GetAllChildArrayDataPaths(dataStructure, selectedVertexAttrMatPath, ignorePaths);
-      if(getChildrenResult.has_value())
-      {
-        selectedVertexArrays = getChildrenResult.value();
-        transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcVertexAttrMatPtr, selectedVertexArrays, reducedVertexAttributeMatrixPath, resultOutputActions);
-      }
-    }
+    selectedEdgeArrays = GetAllChildArrayDataPaths(dataStructure, selectedEdgeAttrMatPath).value_or(std::vector<DataPath>{});
   }
+  constexpr int32 k_EdgeCountMismatch = -56551;
+  selectedEdgeArrays.push_back(maskPath);
+  auto elementResult = ValidateMeshTupleCounts(dataStructure, pInitialGeometryPathValue, elements, elementDataPtr, selectedEdgeArrays, k_EdgeCountMismatch);
+  if(elementResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(elementResult))};
+  }
+  selectedEdgeArrays.pop_back();
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, selectedEdgeArrays, pReducedGeometryPathValue.createChildPath(elementName), resultOutputActions);
+
+  const bool allVertexData = pVertexArrayHandling == detail::k_CopyAllVertexArraysIdx;
+  if(vertexDataPtr == nullptr && (allVertexData || !selectedVertexArrays.empty()))
+  {
+    return MakePreflightErrorResult(allVertexData ? -5654 : -5653, fmt::format("'{}' must have a Vertex Attribute Matrix to copy vertex data.", pInitialGeometryPathValue.toString()));
+  }
+  if(allVertexData)
+  {
+    selectedVertexArrays = GetAllChildArrayDataPaths(dataStructure, selectedVertexAttrMatPath).value_or(std::vector<DataPath>{});
+  }
+  constexpr int32 k_VertexCountMismatch = -56552;
+  auto vertexResult = ValidateMeshTupleCounts(dataStructure, pInitialGeometryPathValue, vertices, vertexDataPtr, selectedVertexArrays, k_VertexCountMismatch);
+  if(vertexResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexResult))};
+  }
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, selectedVertexArrays, pReducedGeometryPathValue.createChildPath(vertexName), resultOutputActions);
 
   // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
   return {.output_actions = std::move(resultOutputActions)};

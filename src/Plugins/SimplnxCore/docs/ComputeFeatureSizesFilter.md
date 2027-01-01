@@ -18,6 +18,10 @@ Note here that **Image Geometry** will always be faster than its equivalent **Re
 
 During the computation of the **Feature** sizes, the size of each individual **Element** is computed and stored in the corresponding **Geometry**. By default, these sizes are deleted after executing the **Filter** to save memory. If you wish to store the **Element** sizes, select the *Generate Missing Element Sizes* option. The sizes will be stored within the **Geometry** definition itself, not as a separate **Attribute Array**.
 
+### Output size during preflight
+
+The three size arrays inherit the tuple dimensions of the selected Feature Attribute Matrix. When [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md) creates that matrix in the same pipeline, the number of rows is **Execution-dependent** until segmentation finishes. You can select a size array in [Keep/Remove Ranked Features](KeepRemoveRankedFeaturesFilter.md) during preflight.
+
 ## Algorithm
 
 ### What the filter computes

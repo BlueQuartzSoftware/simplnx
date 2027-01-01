@@ -211,25 +211,25 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  // The number of vertices and faces is not known until execute; create empty and resize in the algorithm.
-  constexpr usize k_NumElements = 0;
+  // The classification pass determines both counts.
+  const auto pending = TupleShapeType::ExecutionDependent();
 
   // Create the Triangle Geometry
   {
-    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, k_NumElements, pVertexGroupDataName, pFaceGroupDataName,
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, pending, pending, pVertexGroupDataName, pFaceGroupDataName,
                                                                                            TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
   }
   // NodeTypes (int8, 1 component) on the vertex AttributeMatrix
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({k_NumElements}), std::vector<usize>{1},
-                                                                 pTriangleGeometryPath.createChildPath(pVertexGroupDataName).createChildPath(pNodeTypesName));
+    auto createArrayAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int8, pending, std::vector<usize>{1}, pTriangleGeometryPath.createChildPath(pVertexGroupDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
   // FaceLabels (int32, 2 components) on the face AttributeMatrix
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({k_NumElements}), std::vector<usize>{2},
-                                                                 pTriangleGeometryPath.createChildPath(pFaceGroupDataName).createChildPath(pFaceLabelsName));
+    auto createArrayAction =
+        std::make_unique<CreateArrayAction>(nx::core::DataType::int32, pending, std::vector<usize>{2}, pTriangleGeometryPath.createChildPath(pFaceGroupDataName).createChildPath(pFaceLabelsName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -240,8 +240,7 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
     const auto& iDataArray = dataStructure.getDataRefAs<IDataArray>(selectedDataPath);
     auto compShape = iDataArray.getComponentShape();
     compShape.insert(compShape.begin(), 2);
-    auto createArrayAction =
-        std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, pFaceGroupDataPath.createChildPath(selectedDataPath.getTargetName()));
+    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), pending, compShape, pFaceGroupDataPath.createChildPath(selectedDataPath.getTargetName()));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
   for(const auto& selectedDataPath : pFeatureDataPaths)
@@ -249,8 +248,7 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
     const auto& iDataArray = dataStructure.getDataRefAs<IDataArray>(selectedDataPath);
     auto compShape = iDataArray.getComponentShape();
     compShape.insert(compShape.begin(), 2);
-    auto createArrayAction =
-        std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, pFaceGroupDataPath.createChildPath(selectedDataPath.getTargetName()));
+    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), pending, compShape, pFaceGroupDataPath.createChildPath(selectedDataPath.getTargetName()));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 

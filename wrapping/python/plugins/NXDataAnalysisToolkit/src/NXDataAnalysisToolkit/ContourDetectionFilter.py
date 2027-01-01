@@ -111,23 +111,13 @@ class ContourDetectionFilter:
 
     output_actions = nx.OutputActions()
 
-    # *************************************************************************
-    # This section starts the creation of the Feature Attribute Matrix and the pair of Attribute Arrays
-    # that are going to be inserted. Since we do not know during preflight how many contours are going
-    # to be generated, we use a default value of "0" for the tuple dimensions. This will eventually get
-    # changed during the actual execute method.
-    default_feature_tuple_dims = [0]
-    # We don't know how many contours there are yet, so set the attribute matrix dimensions to (0)
-    output_actions.append_action(nx.CreateAttributeMatrixAction(feature_attr_matrix_path, default_feature_tuple_dims))
-
-    # Create the perimeters feature array
+    # OpenCV determines the number of contours during execution. Each measurement is a scalar.
+    output_actions.append_action(nx.CreateAttributeMatrixAction(feature_attr_matrix_path, None))
     perimeters_array_path = feature_attr_matrix_path.create_child_path(perimeters_array_name)
-    output_actions.append_action(nx.CreateArrayAction(nx.DataType.float64, default_feature_tuple_dims, [1], perimeters_array_path))
-
-    # Create the areas feature array
     areas_array_path = feature_attr_matrix_path.create_child_path(areas_array_name)
-    output_actions.append_action(nx.CreateArrayAction(nx.DataType.uint64, default_feature_tuple_dims, [1], areas_array_path))
-  
+    output_actions.append_action(nx.CreateArrayAction(nx.DataType.float64, None, [1], perimeters_array_path))
+    output_actions.append_action(nx.CreateArrayAction(nx.DataType.uint64, None, [1], areas_array_path))
+
     # *************************************************************************
     # This section will create the Feature Ids array at the Cell Level
     # Get the input_image_data_array so that we can copy the tuple dimensions from that array into our new array
@@ -175,10 +165,9 @@ class ContourDetectionFilter:
     contour_count = len(contours)
     message_handler(nx.IFilter.Message(nx.IFilter.Message.Type.Info, f'{contour_count} contours found.'))
 
-    # Get a reference to the feature attribute matrix and feature arrays from the data structure
+    # Resolving the matrix materializes both child stores, including a real zero-row result.
     feature_attr_matrix: nx.AttributeMatrix = data_structure[feature_attr_matrix_path]
-    perimeters_array: nx.IDataArray = data_structure[perimeters_array_path]
-    areas_array: nx.IDataArray = data_structure[areas_array_path]
+    feature_attr_matrix.resize_tuples([contour_count])
 
     feature_id_array = data_structure[feature_id_array_path].npview()
     # Remove any dimensions that are [1]. DREAM3D Image Geometry is always a 3D array, there are always
@@ -191,14 +180,8 @@ class ContourDetectionFilter:
     # Note: i+1 is used because 0 label is for background
       cv2.drawContours(feature_id_array, [contour], -1, color=(i), thickness=cv2.FILLED)
 
-    # Resize the feature attribute matrix and feature arrays
-    feature_attr_matrix.resize_tuples([contour_count])
-    perimeters_array.resize_tuples([contour_count])
-    areas_array.resize_tuples([contour_count])
-
-    # Get numpy views of the feature arrays
-    perimeters_data = perimeters_array.npview()
-    areas_data = areas_array.npview()
+    perimeters_data = data_structure[perimeters_array_path].npview()
+    areas_data = data_structure[areas_array_path].npview()
 
     # Do the calculations and copy the data into the feature arrays
     # The data needs to be reshaped because the simplnx data array is expecting dimensions with a trailing 1.

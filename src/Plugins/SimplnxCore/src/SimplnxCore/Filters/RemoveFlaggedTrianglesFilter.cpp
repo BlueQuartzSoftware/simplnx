@@ -119,77 +119,60 @@ IFilter::PreflightResult RemoveFlaggedTrianglesFilter::preflightImpl(const DataS
 
   Result<OutputActions> resultOutputActions;
 
-  const auto* initialGeomPtr = dataStructure.getDataAs<INodeGeometry2D>(pInitialGeometryPathValue);
+  const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(pInitialGeometryPathValue);
+  const auto* vertexDataPtr = geometry.getVertexAttributeMatrix();
+  const auto* elementDataPtr = geometry.getFaceAttributeMatrix();
+  const auto& elements = geometry.getFacesRef();
+  const auto& vertices = geometry.getVerticesRef();
+  constexpr int32 k_MaskCountMismatch = -52550;
+  const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
+  auto maskResult = ValidateMeshTupleCount(dataStructure, pInitialGeometryPathValue, elements, elementDataPtr, maskPath, k_MaskCountMismatch);
+  if(maskResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(maskResult))};
+  }
 
-  std::string reducedVertexAttributeMatrixName = (initialGeomPtr->getVertexAttributeMatrix() == nullptr ? "Vertex Data" : initialGeomPtr->getVertexAttributeMatrix()->getName());
-  std::string reducedFaceAttributeMatrixName = (initialGeomPtr->getFaceAttributeMatrix() == nullptr ? "Face Data" : initialGeomPtr->getFaceAttributeMatrix()->getName());
-
-  DataPath reducedVertexAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedVertexAttributeMatrixName);
-  DataPath reducedFaceAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedFaceAttributeMatrixName);
-
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const std::string vertexName = vertexDataPtr != nullptr ? vertexDataPtr->getName() : "Vertex Data";
+  const std::string elementName = elementDataPtr != nullptr ? elementDataPtr->getName() : "Face Data";
   resultOutputActions.value().appendAction(
-      std::make_unique<CreateTriangleGeometryActionType>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                         reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName(), initialGeomPtr->getUnits()));
+      std::make_unique<CreateTriangleGeometryActionType>(pReducedGeometryPathValue, pending, pending, vertexName, elementName, vertices.getName(), elements.getName(), geometry.getUnits()));
 
-  /** This section is for copying the Face Data ***/
-  // This _could_ be nullptr. We are going to hold off doing that check until inside each of the
-  // conditional blocks below.
+  const bool allTriangleData = pTriangleArrayHandling == detail::k_CopyAllTriangleArraysIdx;
+  if(elementDataPtr == nullptr && (allTriangleData || !selectedTriangleArrays.empty()))
   {
-    const AttributeMatrix* srcTriangleAttrMatPtr = initialGeomPtr->getFaceAttributeMatrix();
-    if(pTriangleArrayHandling == detail::k_CopySelectedTriangleArraysIdx)
-    {
-      if(!selectedTriangleArrays.empty() && nullptr == srcTriangleAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5251, fmt::format("'{}' must have face data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcTriangleAttrMatPtr, selectedTriangleArrays, reducedFaceAttributeMatrixPath, resultOutputActions);
-    }
-    else if(pTriangleArrayHandling == detail::k_CopyAllTriangleArraysIdx)
-    {
-      if(nullptr == srcTriangleAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5252, fmt::format("'{}' must have face data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      std::vector<DataPath> ignorePaths;
-
-      auto getChildrenResult = GetAllChildArrayDataPaths(dataStructure, selectedTriangleAttrMatPath, ignorePaths);
-      if(getChildrenResult.has_value())
-      {
-        selectedTriangleArrays = getChildrenResult.value();
-        transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcTriangleAttrMatPtr, selectedTriangleArrays, reducedFaceAttributeMatrixPath, resultOutputActions);
-      }
-    }
+    return MakePreflightErrorResult(allTriangleData ? -5252 : -5251, fmt::format("'{}' must have a Face Attribute Matrix to copy face data.", pInitialGeometryPathValue.toString()));
   }
-
-  /** This section is for copying the Vertex Data ***/
-  // This _could_ be nullptr. We are going to hold off doing that check until inside each of the
-  // conditional blocks below.
+  if(allTriangleData)
   {
-    const AttributeMatrix* srcVertexAttrMatPtr = initialGeomPtr->getVertexAttributeMatrix();
-    if(pVertexArrayHandling == detail::k_CopySelectedVertexArraysIdx)
-    {
-      if(!selectedVertexArrays.empty() && nullptr == srcVertexAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5553, fmt::format("'{}' must have Vertex data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcVertexAttrMatPtr, selectedVertexArrays, reducedVertexAttributeMatrixPath, resultOutputActions);
-    }
-    else if(pVertexArrayHandling == detail::k_CopyAllVertexArraysIdx)
-    {
-      if(nullptr == srcVertexAttrMatPtr)
-      {
-        return {.output_actions = MakeErrorResult<OutputActions>(-5554, fmt::format("'{}' must have Vertex data attribute matrix", pInitialGeometryPathValue.toString()))};
-      }
-      std::vector<DataPath> ignorePaths;
-
-      auto getChildrenResult = GetAllChildArrayDataPaths(dataStructure, selectedVertexAttrMatPath, ignorePaths);
-      if(getChildrenResult.has_value())
-      {
-        selectedVertexArrays = getChildrenResult.value();
-        transfer_geometry_element_data::CreateDataArrayActions(dataStructure, srcVertexAttrMatPtr, selectedVertexArrays, reducedVertexAttributeMatrixPath, resultOutputActions);
-      }
-    }
+    selectedTriangleArrays = GetAllChildArrayDataPaths(dataStructure, selectedTriangleAttrMatPath).value_or(std::vector<DataPath>{});
   }
+  constexpr int32 k_TriangleCountMismatch = -52551;
+  selectedTriangleArrays.push_back(maskPath);
+  auto elementResult = ValidateMeshTupleCounts(dataStructure, pInitialGeometryPathValue, elements, elementDataPtr, selectedTriangleArrays, k_TriangleCountMismatch);
+  if(elementResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(elementResult))};
+  }
+  selectedTriangleArrays.pop_back();
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, selectedTriangleArrays, pReducedGeometryPathValue.createChildPath(elementName), resultOutputActions);
+
+  const bool allVertexData = pVertexArrayHandling == detail::k_CopyAllVertexArraysIdx;
+  if(vertexDataPtr == nullptr && (allVertexData || !selectedVertexArrays.empty()))
+  {
+    return MakePreflightErrorResult(allVertexData ? -5554 : -5553, fmt::format("'{}' must have a Vertex Attribute Matrix to copy vertex data.", pInitialGeometryPathValue.toString()));
+  }
+  if(allVertexData)
+  {
+    selectedVertexArrays = GetAllChildArrayDataPaths(dataStructure, selectedVertexAttrMatPath).value_or(std::vector<DataPath>{});
+  }
+  constexpr int32 k_VertexCountMismatch = -52552;
+  auto vertexResult = ValidateMeshTupleCounts(dataStructure, pInitialGeometryPathValue, vertices, vertexDataPtr, selectedVertexArrays, k_VertexCountMismatch);
+  if(vertexResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexResult))};
+  }
+  transfer_geometry_element_data::CreateDataArrayActions(dataStructure, pending, selectedVertexArrays, pReducedGeometryPathValue.createChildPath(vertexName), resultOutputActions);
 
   // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
   return {.output_actions = std::move(resultOutputActions)};

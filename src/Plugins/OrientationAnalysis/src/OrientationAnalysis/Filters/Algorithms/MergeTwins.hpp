@@ -98,9 +98,9 @@ private:
   /**
    * @brief Selects and initializes one unassigned feature seed.
    * @param newFid Parent feature identifier assigned to the seed.
-   * @return Seed index, or the first feature-matrix resize error.
+   * @return Seed index, or -1 if all features have a parent.
    */
-  Result<int32> getSeed(int32 newFid);
+  int32 getSeed(int32 newFid);
 
   /**
    * @brief Determines whether an eligible neighboring feature is a sigma-3 twin.

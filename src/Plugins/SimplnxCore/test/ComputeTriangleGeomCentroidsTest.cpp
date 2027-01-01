@@ -175,6 +175,11 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomCentroids: Periodic Minimum-Image Ora
   DYNAMIC_SECTION("IsPeriodic = " << (isPeriodic ? "true" : "false"))
   {
     DataStructure dataStructure = BuildPeriodicToyMesh();
+    auto* featuresPtr = dataStructure.getDataAs<AttributeMatrix>(k_FeatureAttributeMatrixPath);
+    REQUIRE(featuresPtr != nullptr);
+    const auto initialRows = GENERATE(usize{1}, usize{5});
+    const auto resized = featuresPtr->resizeTuples({initialRows});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
 
     ComputeTriangleGeomCentroidsFilter filter;
     Arguments args;
@@ -187,12 +192,21 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomCentroids: Periodic Minimum-Image Ora
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
+    DataStructure preview(dataStructure);
+    const auto applied = preflightResult.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAttributeMatrixPath).getNumberOfTuples().has_value());
+    const auto& projected = unit_test::GetRequiredData<Float32ArrayType>(preview, centroidsPath);
+    CHECK_FALSE(projected.getNumberOfTuples().has_value());
+    CHECK(projected.getNumberOfComponents() == 3);
+    CHECK(RequireTupleCount(featuresPtr->getNumberOfTuples()) == initialRows);
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(centroidsPath));
     const auto& centroids = dataStructure.getDataRefAs<Float32ArrayType>(centroidsPath);
 
+    REQUIRE(RequireTupleCount(centroids.getNumberOfTuples()) == expected.size());
     const auto& boundingBox = dataStructure.getDataRefAs<TriangleGeom>(k_GeometryPath).getBoundingBox();
 
     for(usize feature = 0; feature < expected.size(); feature++)

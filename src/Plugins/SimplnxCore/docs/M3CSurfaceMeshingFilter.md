@@ -12,6 +12,8 @@ together with a **Cell** **Feature Ids** **Data Array** that assigns every
 **Voxel** to a **Feature** (for example a grain). The output is a **Triangle Geometry** whose faces
 tile every internal **Feature**–**Feature** interface as well as the outer boundary of the volume.
 
+The feature boundaries determine the mesh size. Preflight declares the vertex and triangle counts as undetermined. Node Types receives one tuple per output vertex. Face Labels and each transferred array receive one tuple per triangle.
+
 Classic marching cubes extracts the surface between exactly two regions. A segmented microstructure,
 however, has many **Feature** labels that meet along triple lines and at quadruple points. M3C
 generalizes marching cubes to the multi-material case: mesh vertices are placed on the **Cell** edges

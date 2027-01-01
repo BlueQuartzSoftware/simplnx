@@ -1865,3 +1865,68 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Function result indexing", "[Simp
   unit_test::CheckArraysInheritTupleDims(preview);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: expression shape follows only unindexed arrays", "[SimplnxCore][ArrayCalculatorFilter][TupleShape]")
+{
+  DataStructure data;
+  const DataPath resultPath({"Table", "Result"});
+  REQUIRE(AttributeMatrix::Create(data, "Table", TupleShapeType({3})) != nullptr);
+  auto* onePtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "One", {1}, {1});
+  auto* threePtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Three", {3}, {1});
+  REQUIRE(onePtr != nullptr);
+  REQUIRE(threePtr != nullptr);
+  onePtr->fill(4);
+  threePtr->fill(7);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Empty", {0}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  const ArrayCalculatorFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ArrayCalculatorFilter::k_CalculatedArray_Key, std::make_any<DataPath>(resultPath));
+  const auto setEquation = [&](const std::string& equation) {
+    args.insertOrAssign(ArrayCalculatorFilter::k_CalculatorParameter_Key,
+                        std::make_any<CalculatorParameter::ValueType>(CalculatorParameter::ValueType{.m_selected_group = DataPath{}, .equation = equation, .m_units = CalculatorParameter::Radians}));
+  };
+  SECTION("Only scalars broadcast to the destination")
+  {
+    const std::string equation = GENERATE("One + 2", "2 + One", "(One)[0]", "One + Three", "Three + One");
+    CAPTURE(equation);
+    setEquation(equation);
+    const auto invalid = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(invalid.result);
+    const int32 code = equation.find("Three") == std::string::npos ? -268 : static_cast<int32>(CalculatorErrorCode::InconsistentTuples);
+    REQUIRE(invalid.result.errors().front().code == code);
+    CHECK_FALSE(data.containsData(resultPath));
+  }
+  SECTION("Tuple extraction reduces a whole subtree to a scalar")
+  {
+    const std::string equation = GENERATE("11", "One[0,0] + 7", "(One + 0)[0,0] + Three", "Three + (One + 0)[0,0]");
+    CAPTURE(equation);
+    setEquation(equation);
+    const auto result = filter.execute(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    const auto& values = unit_test::GetRequiredData<Float64ArrayType>(data, resultPath);
+    REQUIRE(RequireTupleCount(values.getNumberOfTuples()) == 3);
+    for(usize i = 0; i < 3; ++i)
+    {
+      CHECK(values[i] == 11.0);
+    }
+  }
+  SECTION("A deferred operand can produce a preview under a known parent")
+  {
+    const std::string equation = GENERATE("Pending + 2", "2 + Pending");
+    setEquation(equation);
+    const auto preflight = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    const auto applied = preflight.output_actions.value().applyAll(data, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    CHECK_FALSE(unit_test::GetRequiredData<IArray>(data, resultPath).getNumberOfTuples().has_value());
+  }
+  SECTION("An empty array already rules out index zero")
+  {
+    const std::string equation = GENERATE("Empty[0,0]", "(Empty + Pending)[0,0]", "(Pending + Empty)[0,0]");
+    setEquation(equation);
+    const auto invalid = filter.preflight(data, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+    REQUIRE(invalid.output_actions.errors().front().code == static_cast<int32>(CalculatorErrorCode::TupleOutOfRange));
+  }
+}

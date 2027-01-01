@@ -1,6 +1,11 @@
 #include "SimplnxCore/Filters/Algorithms/ScalarSegmentFeatures.hpp"
+#include "SimplnxCore/Filters/ComputeFeatureCentroidsFilter.hpp"
+#include "SimplnxCore/Filters/ComputeFeatureSizesFilter.hpp"
+#include "SimplnxCore/Filters/CreateGeometryFilter.hpp"
+#include "SimplnxCore/Filters/KeepRemoveRankedFeaturesFilter.hpp"
 #include "SimplnxCore/Filters/ScalarSegmentFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -9,6 +14,8 @@
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/SegmentFeaturesTestUtils.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -20,7 +27,9 @@
 #include <catch2/catch.hpp>
 
 #include <array>
+#include <cmath>
 #include <limits>
+#include <numbers>
 #include <set>
 
 using namespace nx::core;
@@ -99,6 +108,131 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: preflight reports an overflowing 
   REQUIRE(result.output_actions.errors().size() == 1);
   CHECK(result.output_actions.errors().front().code == -79001);
   CHECK(result.output_actions.errors().front().message.find("Image") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Rank features by size after segmentation", "[SimplnxCore][ScalarSegmentFeatures][ComputeFeatureSizes][KeepRemoveRankedFeatures]")
+{
+  const auto scenario = GENERATE(from_range(SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool excludeAll = GENERATE(false, true);
+  CAPTURE(scenario, excludeAll);
+  AlgorithmTestScope scope(scenario);
+
+  DataStructure data;
+  const auto* cellsPtr = BuildSegmentFeaturesTestGeometry(data, {3, 2, 1}, std::string(k_GeomName), std::string(k_CellDataName));
+  const ShapeType cellShape = {1, 2, 3};
+  auto* signalPtr = CreateTestDataArray<int32>(data, "ScalarData", cellShape, {1}, cellsPtr->getId());
+  constexpr std::array<int32, 6> k_Signal = {10, 10, 90, 10, 10, 90};
+  const auto written = signalPtr->getDataStoreRef().copyFromBuffer(0, k_Signal);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  if(excludeAll)
+  {
+    CreateTestDataArray<uint8>(data, "Mask", cellShape, {1}, cellsPtr->getId())->fill(0);
+  }
+
+  const auto featuresPath = k_ActivePath.getParent();
+  const auto volumesPath = featuresPath.createChildPath("Volumes");
+  const auto diametersPath = featuresPath.createChildPath("EquivalentDiameters");
+  const auto countsPath = featuresPath.createChildPath("NumElements");
+  Pipeline pipeline;
+  Arguments segment;
+  SetupArgs(segment, excludeAll, false, 1);
+  REQUIRE(pipeline.push_back(std::make_unique<ScalarSegmentFeaturesFilter>(), segment));
+  Arguments sizes;
+  sizes.insertOrAssign(ComputeFeatureSizesFilter::k_GeometryPath_Key, std::make_any<DataPath>(k_GeomPath));
+  sizes.insertOrAssign(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  sizes.insertOrAssign(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(featuresPath));
+  REQUIRE(pipeline.push_back(std::make_unique<ComputeFeatureSizesFilter>(), sizes));
+  Arguments rank;
+  rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(k_GeomPath));
+  rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_RankingArrayPath_Key, std::make_any<DataPath>(volumesPath));
+  rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_NumFeatures_Key, std::make_any<uint64>(1));
+  rank.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_FillRemovedFeatures_Key, std::make_any<bool>(false));
+  REQUIRE(pipeline.push_back(std::make_unique<KeepRemoveRankedFeaturesFilter>(), rank));
+
+  DataStructure preview = data;
+  REQUIRE(pipeline.preflight(preview, false));
+  const auto checkPreviews = [&] {
+    for(usize index = 0; index < pipeline.size(); ++index)
+    {
+      CAPTURE(index);
+      const auto& snapshot = pipeline.at(index)->getPreflightStructure();
+      REQUIRE(GetRequiredData<Int32ArrayType>(snapshot, k_FeatureIdsPath).getTupleShape().copyDimensions() == cellShape);
+      REQUIRE_FALSE(GetRequiredData<AttributeMatrix>(snapshot, featuresPath).getNumberOfTuples().has_value());
+      for(const auto& path : {k_ActivePath, volumesPath, diametersPath, countsPath})
+      {
+        if(index == 0 && path != k_ActivePath)
+        {
+          REQUIRE_FALSE(snapshot.containsData(path));
+          continue;
+        }
+        const auto& output = GetRequiredData<IDataArray>(snapshot, path);
+        REQUIRE_FALSE(output.getNumberOfTuples().has_value());
+        REQUIRE(output.getComponentShape() == ShapeType{1});
+        REQUIRE(output.getStoreType() == IDataStore::StoreType::Empty);
+      }
+    }
+  };
+  checkPreviews();
+
+  // Execute the actual pipeline nodes separately to witness each dispatch and inspect values before compaction.
+  const bool segmented = scope.executeFilter(*pipeline.at(0), data, false);
+  if(excludeAll)
+  {
+    REQUIRE_FALSE(segmented);
+    const auto errors = dynamic_cast<PipelineFilter&>(*pipeline.at(0)).getErrors();
+    REQUIRE(errors.size() == 1);
+    REQUIRE(errors.front().code == -87000);
+    return;
+  }
+  REQUIRE(segmented);
+  const auto checkLabels = [&](const DataStructure& snapshot, bool ranked) {
+    const ShapeType rows = {ranked ? 2U : 3U};
+    REQUIRE(GetRequiredData<AttributeMatrix>(snapshot, featuresPath).getShape().requireDimensions() == rows);
+    const auto& active = GetRequiredData<UInt8ArrayType>(snapshot, k_ActivePath);
+    REQUIRE(active.getTupleShape().copyDimensions() == rows);
+    REQUIRE(active[0] == 0);
+    REQUIRE(active[1] == 1);
+    if(!ranked)
+    {
+      REQUIRE(active[2] == 1);
+    }
+    const auto& ids = GetRequiredData<Int32ArrayType>(snapshot, k_FeatureIdsPath);
+    REQUIRE(ids.getTupleShape().copyDimensions() == cellShape);
+    const int32 rightColumnLabel = ranked ? 0 : 2;
+    for(usize i = 0; i < k_Signal.size(); ++i)
+    {
+      const int32 expected = k_Signal[i] == 10 ? 1 : rightColumnLabel;
+      REQUIRE(ids[i] == expected);
+    }
+  };
+  checkLabels(pipeline.at(0)->getDataStructure(), false);
+  REQUIRE(scope.executeFilter(*pipeline.at(1), data, false));
+  const auto checkSizes = [&](const DataStructure& snapshot, bool ranked) {
+    checkLabels(snapshot, ranked);
+    const auto& counts = GetRequiredData<Int32ArrayType>(snapshot, countsPath);
+    const auto& volumes = GetRequiredData<Float32ArrayType>(snapshot, volumesPath);
+    const auto& diameters = GetRequiredData<Float32ArrayType>(snapshot, diametersPath);
+    CheckArraysInheritTupleDims(snapshot);
+    constexpr std::array<int32, 3> k_Areas = {0, 4, 2};
+    for(usize row = 0; row < (ranked ? 2U : 3U); ++row)
+    {
+      REQUIRE(counts[row] == k_Areas[row]);
+      REQUIRE(volumes[row] == static_cast<float32>(k_Areas[row]));
+      REQUIRE(diameters[row] == Approx(2.0 * std::sqrt(k_Areas[row] / std::numbers::pi)).margin(1.0e-6));
+    }
+  };
+  checkSizes(pipeline.at(1)->getDataStructure(), false);
+  REQUIRE(pipeline.at(2)->execute(data, false));
+  checkSizes(pipeline.at(2)->getDataStructure(), true);
+  checkPreviews();
+
+  const auto file = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "RankedScalarFeatures.dream3d";
+  const auto saved = dream3d::WriteFile(file, data);
+  SIMPLNX_RESULT_REQUIRE_VALID(saved);
+  const auto reloaded = dream3d::LoadDataStructure(file);
+  SIMPLNX_RESULT_REQUIRE_VALID(reloaded);
+  checkSizes(reloaded.value(), true);
 }
 
 TEST_CASE("SimplnxCore::ScalarSegmentFeatures: FaceEdgeVertex Connectivity", "[SimplnxCore][ScalarSegmentFeatures]")
@@ -803,4 +937,56 @@ TEMPLATE_TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Exact 64-bit Integer Dif
       unit_test::CheckArraysInheritTupleDims(dataStructure);
     }
   }
+}
+
+TEST_CASE("SimplnxCore::Mesh actions create a point cloud from segmentation centroids", "[SimplnxCore][ScalarSegmentFeatures][ComputeFeatureCentroids][CreateGeometry]")
+{
+  const auto scenario = GENERATE(from_range(SelectAlgorithmTestScenariosForInMemoryStores()));
+  AlgorithmTestScope scope(scenario);
+  DataStructure data;
+  const auto* cellsPtr = BuildSegmentFeaturesTestGeometry(data, {3, 2, 1}, std::string(k_GeomName), std::string(k_CellDataName));
+  auto* signalPtr = CreateTestDataArray<int32>(data, "ScalarData", {1, 2, 3}, {1}, cellsPtr->getId());
+  constexpr std::array<int32, 6> k_Signal = {10, 10, 90, 10, 10, 90};
+  const auto written = signalPtr->getDataStoreRef().copyFromBuffer(0, k_Signal);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  const DataPath cloud({"Points"});
+  const auto features = k_ActivePath.getParent();
+  const auto xyz = features.createChildPath("Centroids");
+
+  Pipeline pipeline;
+  Arguments segment;
+  SetupArgs(segment, false, false, 1);
+  REQUIRE(pipeline.push_back(std::make_unique<ScalarSegmentFeaturesFilter>(), segment));
+  Arguments centroids;
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, k_GeomPath);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, k_FeatureIdsPath);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_FeatureAttributeMatrixPath_Key, features);
+  centroids.insertOrAssign(ComputeFeatureCentroidsFilter::k_CentroidsArrayName_Key, std::string("Centroids"));
+  REQUIRE(pipeline.push_back(std::make_unique<ComputeFeatureCentroidsFilter>(), centroids));
+  Arguments points;
+  points.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, ChoicesParameter::ValueType{CreateGeometryFilter::k_VertexGeometry});
+  points.insertOrAssign(CreateGeometryFilter::k_ArrayHandling_Key, ChoicesParameter::ValueType{CreateGeometryFilter::k_CopyArray});
+  points.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, cloud);
+  points.insertOrAssign(CreateGeometryFilter::k_VertexListPath_Key, xyz);
+  points.insertOrAssign(CreateGeometryFilter::k_VertexAttributeMatrixName_Key, std::string("Vertex Data"));
+  REQUIRE(pipeline.push_back(std::make_unique<CreateGeometryFilter>(), points));
+
+  DataStructure preview = data;
+  REQUIRE(pipeline.preflight(preview, false));
+  const auto& staged = GetRequiredData<VertexGeom>(preview, cloud);
+  CHECK_FALSE(staged.getVerticesRef().getNumberOfTuples().has_value());
+  CHECK_FALSE(staged.getVertexAttributeMatrixRef().getNumberOfTuples().has_value());
+  REQUIRE(scope.executeFilter(*pipeline.at(0), data, false));
+  REQUIRE(pipeline.at(1)->execute(data, false));
+  REQUIRE(pipeline.at(2)->execute(data, false));
+  const auto& output = GetRequiredData<VertexGeom>(data, cloud);
+  REQUIRE(output.getNumberOfVertices() == 3);
+  CHECK(RequireTupleCount(output.getVertexAttributeMatrixRef().getNumberOfTuples()) == 3);
+  const auto& source = GetRequiredData<Float32ArrayType>(data, xyz);
+  CHECK(source.getId() != output.getVerticesRef().getId());
+  for(usize i = 3; i < 9; ++i)
+  {
+    CHECK(source[i] == output.getVerticesRef()[i]);
+  }
+  CHECK_FALSE(staged.getVerticesRef().getNumberOfTuples().has_value());
 }

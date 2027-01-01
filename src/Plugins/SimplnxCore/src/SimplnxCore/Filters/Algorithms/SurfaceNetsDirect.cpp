@@ -173,15 +173,13 @@ Result<> SurfaceNetsDirect::operator()()
   auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->grid_geom_data_path);
 
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
-  auto* triangleGeomPtr = m_DataStructure.getDataAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
 
   auto gridDimensions = imageGeom.getDimensions();
   auto voxelSize = imageGeom.getSpacing();
   auto origin = imageGeom.getOrigin();
 
   // MMSurfaceNet classifies the complete padded grid through direct Feature ID reads.
-  MMSurfaceNet surfaceNet(triangleGeomPtr->getVerticesRef().getDataStoreRef(), m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path), gridDimensions.data(),
-                          voxelSize.data());
+  MMSurfaceNet surfaceNet(triangleGeom.getVerticesRef(), m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path), gridDimensions.data(), voxelSize.data());
   Result<> initializationResult = surfaceNet.takeInitializationResult();
   if(initializationResult.invalid())
   {
@@ -221,11 +219,6 @@ Result<> SurfaceNetsDirect::operator()()
   }
 
   auto& nodeTypes = m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->node_types_data_path)->getDataStoreRef();
-  resizeResult = nodeTypes.resizeTuples({static_cast<usize>(nodeCount)});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
 
   // Transform local cell positions and assign junction-count node types.
   FloatVec3Type position = {0.0f, 0.0f, 0.0f};
@@ -307,11 +300,6 @@ Result<> SurfaceNetsDirect::operator()()
   }
 
   auto& faceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef();
-  resizeResult = faceLabels.resizeTuples({triangleCount});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
 
   // Match each selected cell array with its created two-sided face array.
   std::vector<std::shared_ptr<AbstractTupleTransfer>> tupleTransferFunctions;
@@ -564,11 +552,6 @@ Result<> SurfaceNetsDirect::operator()()
         return resizeResult;
       }
       resizeResult = triangleGeom.getVertexAttributeMatrix()->resizeTuples({survivingVertexCount});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-      resizeResult = nodeTypes.resizeTuples({survivingVertexCount});
       if(resizeResult.invalid())
       {
         return resizeResult;

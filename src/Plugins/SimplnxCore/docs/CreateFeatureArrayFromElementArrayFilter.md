@@ -22,6 +22,10 @@ For situations where you want a meaningful per-Feature summary (mean, max, min, 
 - Copying a uniform-within-feature cell-level array (cell phases, cell ensemble labels) to its Feature-level equivalent.
 - Quick "any one example" extraction for diagnostic purposes.
 
+### Output size during preflight
+
+A Feature Id that exceeds the current table capacity can add rows to every array in the selected Feature Attribute Matrix. Preflight shows **Execution-dependent** for the resulting table size. The new feature array keeps the component dimensions of the selected element array.
+
 ### Required Input Sources
 
 - **Cell Array to Copy** -- a cell-level array whose values are uniform within each Feature.

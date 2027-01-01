@@ -173,7 +173,17 @@ PointSampleEdgeGeometry::PointSampleEdgeGeometry(DataStructure& dataStructure, P
 Result<> PointSampleEdgeGeometry::operator()()
 {
   auto& edgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->scan_vector_geometry_path);
-  auto numEdges = edgeGeom.getNumberOfEdges();
+  std::vector<DataObject::IdType> required = {edgeGeom.getVerticesRef().getId(), edgeGeom.getEdgesRef().getId()};
+  for(const auto& path : m_InputValues->p_selected_data_array_paths)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+  const auto numEdges = edgeGeom.getNumberOfEdges();
   if(numEdges == 0)
   {
     constexpr int32 k_EmptyEdgeGeometry = -86224;
@@ -181,18 +191,6 @@ Result<> PointSampleEdgeGeometry::operator()()
   }
 
   auto& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->sampled_vertex_geometry_path);
-
-  DataPath vertexEdgeIdsDataPath = m_InputValues->sampled_vertex_geometry_path.createChildPath(VertexGeom::k_VertexAttributeMatrixName).createChildPath(m_InputValues->edge_ids_array_name);
-  auto* vertexEdgeIdsDataArrayPtr = m_DataStructure.getDataAs<UInt64ArrayType>(vertexEdgeIdsDataPath);
-
-  auto& vertexEdgeIdsDataStore = vertexEdgeIdsDataArrayPtr->getDataStoreRef();
-
-  Float32ArrayType* cumulativeSampleDistArrayPtr = nullptr;
-  if(m_InputValues->calculate_cumulative_sample_distance)
-  {
-    cumulativeSampleDistArrayPtr = m_DataStructure.getDataAs<Float32ArrayType>(
-        m_InputValues->sampled_vertex_geometry_path.createChildPath(VertexGeom::k_VertexAttributeMatrixName).createChildPath(m_InputValues->cumulative_sample_distance_array_name));
-  }
 
   // --- Step 1: Count how many total sample points to generate ---
   m_MessageHandler.sendInfoMessage("Computing total sampling points...");
@@ -267,6 +265,22 @@ Result<> PointSampleEdgeGeometry::operator()()
   if(resizeResult.invalid())
   {
     return resizeResult;
+  }
+
+  if(numVertices == 0)
+  {
+    return {};
+  }
+
+  DataPath vertexEdgeIdsDataPath = vertexGeom.getVertexAttributeMatrixDataPath().createChildPath(m_InputValues->edge_ids_array_name);
+  auto* vertexEdgeIdsDataArrayPtr = m_DataStructure.getDataAs<UInt64ArrayType>(vertexEdgeIdsDataPath);
+
+  auto& vertexEdgeIdsDataStore = vertexEdgeIdsDataArrayPtr->getDataStoreRef();
+
+  Float32ArrayType* cumulativeSampleDistArrayPtr = nullptr;
+  if(m_InputValues->calculate_cumulative_sample_distance)
+  {
+    cumulativeSampleDistArrayPtr = m_DataStructure.getDataAs<Float32ArrayType>(vertexGeom.getVertexAttributeMatrixDataPath().createChildPath(m_InputValues->cumulative_sample_distance_array_name));
   }
 
   // --- Step 2: Generate and write each sampled point ---

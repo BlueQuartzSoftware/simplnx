@@ -17,6 +17,7 @@
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <algorithm>
+#include <array>
 #include <nonstd/span.hpp>
 
 #include <cstring>
@@ -820,22 +821,6 @@ Result<> GenerateScanlineHistogram(const IDataArray& inputArray, IDataArray& bin
         -23804, fmt::format("ComputeArrayHistogramByFeature: output shape for input array '{}' overflows the platform size type ({} features, {} bins).", inputArray.getName(), numFeatures, bins));
   }
 
-  Result<> resizeResult = binRangesArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = countsArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-  resizeResult = mostPopulatedArray.resizeTuples({numFeatures});
-  if(resizeResult.invalid())
-  {
-    return resizeResult;
-  }
-
   const auto& inputStore = inputArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   auto& binRangesStore = binRangesArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   auto& countsStore = countsArray.getDataStoreRef();
@@ -1112,11 +1097,6 @@ Result<> GenerateScanlineHistogram(const IDataArray& inputArray, IDataArray& bin
     if(modalBinRanges != nullptr)
     {
       auto& typedModalBinRanges = *dynamic_cast<NeighborList<T>*>(modalBinRanges);
-      resizeResult = typedModalBinRanges.resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
       for(usize feature = 0; feature < numFeatures; ++feature)
       {
         if(lengths[feature] > 0 && std::fabs(increments[feature]) < 1.0E-10F)
@@ -1409,11 +1389,12 @@ Result<> ComputeArrayHistogramByFeature::operator()()
 
   const IFilter::MessageHandler& messageHandler = m_MessageHandler;
 
+  Result<> result;
   for(int32 i = 0; i < selectedArrayPaths.size(); i++)
   {
     if(m_ShouldCancel)
     {
-      return {};
+      return result;
     }
 
     const auto* inputDataPtr = m_DataStructure.getDataAs<IDataArray>(selectedArrayPaths[i]);
@@ -1426,24 +1407,22 @@ Result<> ComputeArrayHistogramByFeature::operator()()
       modalBinRangesPtr = m_DataStructure.getDataAs<INeighborList>(m_InputValues->created_bin_modal_ranges_data_paths->at(i));
     }
 
+    // Store selection depends on the resolved byte count. Dispatch must see the actual output stores.
+    const std::array<IArray*, 4> outputs = {binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr};
+    for(auto* outputPtr : outputs)
+    {
+      if(outputPtr != nullptr)
+      {
+        result = MergeResults(std::move(result), outputPtr->resizeTuples({numFeatures}));
+        if(result.invalid() || m_ShouldCancel)
+        {
+          return result;
+        }
+      }
+    }
+
     std::atomic<usize> overflow = 0;
     const std::function<Result<>()> executeDirect = [&]() -> Result<> {
-      Result<> resizeResult = binRangesPtr->resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-      resizeResult = countsArrayPtr->resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-      resizeResult = mostPopulatedArrayPtr->resizeTuples({numFeatures});
-      if(resizeResult.invalid())
-      {
-        return resizeResult;
-      }
-
       auto& counts = countsArrayPtr->getDataStoreRef();
       auto& mostPopulated = mostPopulatedArrayPtr->getDataStoreRef();
       std::unique_ptr<mask_compare_utilities::MaskCompare> mask = nullptr;
@@ -1461,11 +1440,6 @@ Result<> ComputeArrayHistogramByFeature::operator()()
 
       if(m_InputValues->created_bin_modal_ranges_data_paths.has_value())
       {
-        resizeResult = modalBinRangesPtr->resizeTuples({numFeatures});
-        if(resizeResult.invalid())
-        {
-          return resizeResult;
-        }
         ExecuteParallelFunctor<InstantiateHistogramByFeatureImplFunctor, NoBooleanType>(InstantiateHistogramByFeatureImplFunctor{}, inputDataPtr->getDataType(), dataAlg, modalBinRangesPtr,
                                                                                         inputDataPtr, binRangesPtr, featureIdsStore, m_InputValues->min_range, m_InputValues->max_range, histFullRange,
                                                                                         m_ShouldCancel, numBins, counts, mostPopulated, mask, overflow, reportProgress, taskResult);
@@ -1478,36 +1452,14 @@ Result<> ComputeArrayHistogramByFeature::operator()()
       return taskResult.takeResult();
     };
 
-    // Every read and created write target participates in storage-based dispatch.
-    // A disk-backed participant requires the bounded implementation.
-    Result<> executeResult;
-    if(maskArrayPtr != nullptr && modalBinRangesPtr != nullptr)
+    const AlgorithmArrayTargets targets{inputDataPtr, &featureIdsArray, maskArrayPtr, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr};
+    auto executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(targets, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore,
+                                                                                                                         maskArrayPtr, *countsArrayPtr, *mostPopulatedArrayPtr, modalBinRangesPtr,
+                                                                                                                         *m_InputValues, numFeatures, overflow, m_ShouldCancel);
+    result = MergeResults(std::move(result), std::move(executeResult));
+    if(result.invalid())
     {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, maskArrayPtr, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr}, executeDirect, *inputDataPtr, *binRangesPtr,
-          featureIdsStore, maskArrayPtr, *countsArrayPtr, *mostPopulatedArrayPtr, modalBinRangesPtr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else if(maskArrayPtr != nullptr)
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, maskArrayPtr, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore,
-          maskArrayPtr, *countsArrayPtr, *mostPopulatedArrayPtr, nullptr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else if(modalBinRangesPtr != nullptr)
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr, modalBinRangesPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore,
-          nullptr, *countsArrayPtr, *mostPopulatedArrayPtr, modalBinRangesPtr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    else
-    {
-      executeResult = DispatchAlgorithm<ComputeArrayHistogramByFeatureDirect, ComputeArrayHistogramByFeatureScanline>(
-          AlgorithmArrayTargets{inputDataPtr, &featureIdsArray, binRangesPtr, countsArrayPtr, mostPopulatedArrayPtr}, executeDirect, *inputDataPtr, *binRangesPtr, featureIdsStore, nullptr,
-          *countsArrayPtr, *mostPopulatedArrayPtr, nullptr, *m_InputValues, numFeatures, overflow, m_ShouldCancel);
-    }
-    if(executeResult.invalid())
-    {
-      return executeResult;
+      return result;
     }
 
     messageHandler.sendInfoMessage(fmt::format("Calculated {} feature histograms!", numFeatures));
@@ -1518,7 +1470,7 @@ Result<> ComputeArrayHistogramByFeature::operator()()
     }
   }
 
-  return {};
+  return result;
 }
 
 void ComputeArrayHistogramByFeature::sendThreadSafeProgressMessage(usize counter)

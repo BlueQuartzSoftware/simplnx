@@ -203,7 +203,8 @@ public:
   void setPolyhedraAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief validates that linkages between shared node lists and their associated Attribute Matrix is correct.
+   * @brief Checks vertices and cell connectivity without requiring derived edges or faces.
+   * Associated Attribute Matrices are optional. Compare counts as soon as both are known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

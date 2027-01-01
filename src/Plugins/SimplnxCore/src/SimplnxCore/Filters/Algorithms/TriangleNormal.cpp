@@ -24,6 +24,11 @@ Result<> TriangleNormal::operator()()
   auto pNormalsName = m_InputValues->output_normals_array_name;
 
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometryDataPath);
+  auto faceCountResult = meshing_utilities::ResolveFaceOutputCount(triangleGeom);
+  if(faceCountResult.invalid())
+  {
+    return ConvertResult(std::move(faceCountResult));
+  }
   const AttributeMatrix* faceAttributeMatrixPtr = triangleGeom.getFaceAttributeMatrix();
 
   DataPath pNormalsArrayPath = pTriangleGeometryDataPath.createChildPath(faceAttributeMatrixPtr->getName()).createChildPath(pNormalsName);

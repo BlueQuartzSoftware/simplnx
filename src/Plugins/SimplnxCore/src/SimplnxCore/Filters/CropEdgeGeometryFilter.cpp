@@ -30,6 +30,9 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_MissingVertexMatrix = -67415;
+constexpr int32 k_MissingEdgeMatrix = -67416;
+
 void CreateCroppedArrayActions(const AttributeMatrix& source, const DataPath& destination, OutputActions& actions)
 {
   for(const auto& [identifier, object] : source)
@@ -37,15 +40,15 @@ void CreateCroppedArrayActions(const AttributeMatrix& source, const DataPath& de
     const auto path = destination.createChildPath(object->getName());
     if(const auto* arrayPtr = dynamic_cast<const IDataArray*>(object.get()); arrayPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), TupleShapeType({1}), arrayPtr->getIDataStoreRef().getComponentShape(), path));
+      actions.appendAction(std::make_unique<CreateArrayAction>(arrayPtr->getDataType(), TupleShapeType::ExecutionDependent(), arrayPtr->getIDataStoreRef().getComponentShape(), path));
     }
     else if(dynamic_cast<const StringArray*>(object.get()) != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({1}), path));
+      actions.appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType::ExecutionDependent(), path));
     }
     else if(const auto* neighborsPtr = dynamic_cast<const INeighborList*>(object.get()); neighborsPtr != nullptr)
     {
-      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), TupleShapeType({1}), path));
+      actions.appendAction(std::make_unique<CreateNeighborListAction>(neighborsPtr->getDataType(), TupleShapeType::ExecutionDependent(), path));
     }
   }
 }
@@ -201,6 +204,18 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(CropEdgeGeometry::ErrorCodes::ZMinLargerThanZMax), errMsg)};
   }
 
+  // Cropping copies both sets of attributes. A valid edge mesh can lack either matrix.
+  const auto* vertexDataPtr = srcEdgeGeom.getVertexAttributeMatrix();
+  if(vertexDataPtr == nullptr)
+  {
+    return MakePreflightErrorResult(k_MissingVertexMatrix, fmt::format("Cropping Edge Geometry '{}' requires a Vertex Attribute Matrix. Assign one before cropping.", srcEdgeGeomPath.toString()));
+  }
+  const auto* edgeDataPtr = srcEdgeGeom.getEdgeAttributeMatrix();
+  if(edgeDataPtr == nullptr)
+  {
+    return MakePreflightErrorResult(k_MissingEdgeMatrix, fmt::format("Cropping Edge Geometry '{}' requires an Edge Attribute Matrix. Assign one before cropping.", srcEdgeGeomPath.toString()));
+  }
+
   std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
 
   if(pRemoveOriginalGeometry)
@@ -224,20 +239,15 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
   // Output actions create the Vertex and Edge Attribute Matrices and their arrays.
   // The ignore paths exclude these objects from the separate child-copy actions.
   {
-    // Get the name of the Edge Attribute Matrix, so we can use that in the CreateEdgeGeometryAction
-    const auto* srcEdgeGeomPtr = dataStructure.getDataAs<EdgeGeom>(srcEdgeGeomPath);
-    const AttributeMatrix& selectedVertexData = *srcEdgeGeomPtr->getVertexAttributeMatrix();
-    const AttributeMatrix& selectedEdgeData = *srcEdgeGeomPtr->getEdgeAttributeMatrix();
     {
-      const auto& vertexAttrMatrix = srcEdgeGeom.getVertexAttributeMatrixRef();
-      const auto& edgeAttrMatrix = srcEdgeGeom.getEdgeAttributeMatrixRef();
       const auto& verticesArray = srcEdgeGeom.getVerticesRef();
       const auto& edgesArray = srcEdgeGeom.getEdgesRef();
-      resultOutputActions.value().appendAction(std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, 1, 1, vertexAttrMatrix.getName(), edgeAttrMatrix.getName(), verticesArray.getName(),
-                                                                                              edgesArray.getName(), srcEdgeGeom.getUnits()));
+      resultOutputActions.value().appendAction(std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, TupleShapeType::ExecutionDependent(), TupleShapeType::ExecutionDependent(),
+                                                                                              vertexDataPtr->getName(), edgeDataPtr->getName(), verticesArray.getName(), edgesArray.getName(),
+                                                                                              srcEdgeGeom.getUnits()));
 
-      auto vertexAttrMatDataPaths = vertexAttrMatrix.getDataPaths();
-      auto edgeAttrMatDataPaths = edgeAttrMatrix.getDataPaths();
+      auto vertexAttrMatDataPaths = vertexDataPtr->getDataPaths();
+      auto edgeAttrMatDataPaths = edgeDataPtr->getDataPaths();
       auto verticesArrayDataPaths = verticesArray.getDataPaths();
       auto edgesArrayDataPaths = edgesArray.getDataPaths();
       ignorePaths.insert(ignorePaths.end(), vertexAttrMatDataPaths.begin(), vertexAttrMatDataPaths.end());
@@ -246,14 +256,14 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
       ignorePaths.insert(ignorePaths.end(), edgesArrayDataPaths.begin(), edgesArrayDataPaths.end());
     }
 
-    // The output arrays start with one tuple; execution resizes them to the retained number of edges.
-    DataPath newEdgeAttributeMatrixPath = destEdgeGeomPath.createChildPath(selectedEdgeData.getName());
-    CreateCroppedArrayActions(selectedEdgeData, newEdgeAttributeMatrixPath, resultOutputActions.value());
+    // Execution counts the retained edges before allocating the copied arrays.
+    DataPath newEdgeAttributeMatrixPath = destEdgeGeomPath.createChildPath(edgeDataPtr->getName());
+    CreateCroppedArrayActions(*edgeDataPtr, newEdgeAttributeMatrixPath, resultOutputActions.value());
 
     // Execution resizes the vertex arrays to include retained vertices and distinct clip points.
-    DataPath newVertexAttributeMatrixPath = destEdgeGeomPath.createChildPath(selectedVertexData.getName());
+    DataPath newVertexAttributeMatrixPath = destEdgeGeomPath.createChildPath(vertexDataPtr->getName());
 
-    auto vertexArraysResult = selectedVertexData.findAllChildrenOfType<IDataArray>();
+    auto vertexArraysResult = vertexDataPtr->findAllChildrenOfType<IDataArray>();
     if(!vertexArraysResult.empty())
     {
       // Detected at least one vertex array, throw a warning
@@ -261,7 +271,7 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
                                                       "copied from the source vertex, including for duplicated vertices, and are not interpolated."});
     }
 
-    CreateCroppedArrayActions(selectedVertexData, newVertexAttributeMatrixPath, resultOutputActions.value());
+    CreateCroppedArrayActions(*vertexDataPtr, newVertexAttributeMatrixPath, resultOutputActions.value());
 
     // Store the preflight updated value(s) into the preflightUpdatedValues vector using the appropriate methods.
     std::string cropOptionsStr = "This filter will crop the edge geometry in the following dimension(s):  ";
@@ -283,7 +293,7 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
                                       featureAmPath.toString(), srcEdgeGeomPath.toString())),
               .output_values = preflightUpdatedValues};
     }
-    if(srcEdgeGeom.getEdgeAttributeMatrix() == srcFeatureDataPtr || srcEdgeGeom.getVertexAttributeMatrix() == srcFeatureDataPtr)
+    if(edgeDataPtr == srcFeatureDataPtr || vertexDataPtr == srcFeatureDataPtr)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -67412, fmt::format("The Feature Attribute Matrix '{}' is the Edge or Vertex Attribute Matrix of '{}'. Select the Attribute Matrix that holds Feature data, or turn "
@@ -296,30 +306,30 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(elementDataResult))};
     }
-    if(shouldRenumberFeatures && !IsChildOfAttributeMatrix(dataStructure, featureIdsPath, *srcEdgeGeom.getEdgeAttributeMatrix()))
+    if(shouldRenumberFeatures && !IsChildOfAttributeMatrix(dataStructure, featureIdsPath, *edgeDataPtr))
     {
       return {
           .output_actions = MakeErrorResult<OutputActions>(
               -67413, fmt::format("**Edge Feature Ids** DataArray '{}' must be in the Edge Attribute Matrix '{}' of the selected Edge Geometry '{}'. Select the DataArray from that Attribute Matrix.",
-                                  featureIdsPath.toString(), srcEdgeGeomPath.createChildPath(srcEdgeGeom.getEdgeAttributeMatrix()->getName()).toString(), srcEdgeGeomPath.toString())),
+                                  featureIdsPath.toString(), srcEdgeGeomPath.createChildPath(edgeDataPtr->getName()).toString(), srcEdgeGeomPath.toString())),
           .output_values = preflightUpdatedValues};
     }
     if(shouldRenumberFeatures)
     {
-      const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath);
-      const auto featureIdsCount = featureIds.getNumberOfTuples();
-      if(featureIdsCount.has_value() && featureIdsCount->value != srcEdgeGeom.getNumberOfEdges())
+      auto idsResult = ValidateMeshTupleCount(dataStructure, srcEdgeGeomPath, srcEdgeGeom.getEdgesRef(), edgeDataPtr, featureIdsPath, -67414);
+      if(idsResult.invalid())
       {
-        return {.output_actions = MakeErrorResult<OutputActions>(
-                    -67414, fmt::format("**Edge Feature Ids** DataArray '{}' has {} tuples, but the selected Edge Geometry '{}' has {} edges. Select a DataArray with one tuple per edge.",
-                                        featureIdsPath.toString(), featureIdsCount->value, srcEdgeGeomPath.toString(), srcEdgeGeom.getNumberOfEdges())),
-                .output_values = preflightUpdatedValues};
+        return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(idsResult))), .output_values = std::move(preflightUpdatedValues)};
       }
     }
     const auto featureAmPaths = srcFeatureDataPtr->getDataPaths();
     ignorePaths.insert(ignorePaths.end(), featureAmPaths.begin(), featureAmPaths.end());
     const DataPath destFeatureAmPath = destEdgeGeomPath.createChildPath(featureAmPath.getTargetName());
     resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(destFeatureAmPath, srcFeatureDataPtr->getShape()));
+    if(shouldRenumberFeatures)
+    {
+      resultOutputActions.value().appendExecutionDependentPath((pRemoveOriginalGeometry ? srcEdgeGeomPath : destEdgeGeomPath).createChildPath(featureAmPath.getTargetName()));
+    }
 
     std::string clearedList;
     for(const auto& [identifier, object] : *srcFeatureDataPtr)

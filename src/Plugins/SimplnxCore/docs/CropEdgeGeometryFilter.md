@@ -8,6 +8,8 @@ Core (Conversion)
 
 The **Crop Geometry (Edge) Filter** allows users to crop a region of interest (ROI) from an **Edge Geometry**. This filter is essential for isolating specific portions of edge-based data structures. For cropping voxel-based data instead, see [Crop Geometry (Image)](CropImageGeometryFilter.md).
 
+The number of retained edges, original vertices and new boundary points depends on the intersection tests. Their counts and the sizes of the copied arrays remain undetermined during preflight. When renumbering is enabled, the cleared feature table also takes its final size during execution.
+
 Copied child objects retain their names, including Attribute Matrix and DataArray names that contain the source geometry's name. For example, copying `Geom/Geom Feature Data/Geom Values` to `Geom Out` creates `Geom Out/Geom Feature Data/Geom Values`. The output uses the complete destination path, including its parent DataGroup.
 
 Users can selectively crop specific dimensions of the **Edge Geometry** by toggling **Crop X Dimension**, **Crop Y Dimension**, and **Crop Z Dimension** ON or OFF. Only dimensions that are turned ON will be cropped.
@@ -62,12 +64,14 @@ The preflight value **Cleared Feature Data** lists the full paths of the arrays 
 
 Warning **-4041** lists the source paths of Attribute Matrices that this filter copies unchanged. The list excludes the registered Vertex and Edge Attribute Matrices and any Feature Attribute Matrix that the filter clears. Recompute Feature values in the listed matrices for the output geometry. Ensemble arrays retain their stored values. Recompute any Ensemble statistics that depend on the geometry's cells or elements.
 
+The filter copies vertex and edge data. Assign both a Vertex Attribute Matrix and an Edge Attribute Matrix to the input geometry before cropping. Either matrix can contain no arrays. A missing Vertex Attribute Matrix gives error **-67415**. A missing Edge Attribute Matrix gives error **-67416**.
+
 When Clear is on, the selected Feature Attribute Matrix must be a direct child of *Selected Edge Geometry*. It must not be the geometry's Edge or Vertex Attribute Matrix.
 
 - **-67411**: The Feature Attribute Matrix is not a direct child of the selected geometry. Select an Attribute Matrix that is a direct child of the geometry, or turn off 'Clear Feature Attribute Matrix'.
 - **-67412**: The selected matrix is the geometry's Edge or Vertex Attribute Matrix. Select the matrix that holds feature data, or turn Clear off.
 - **-67413**: With Renumber on, Edge Feature Ids must be in the selected geometry's Edge Attribute Matrix. Select the array from that matrix.
-- **-67414**: With Renumber on, Edge Feature Ids must have one tuple per edge. Select an array with the same tuple count as the edge count.
+- **-67414**: With Renumber on, Edge Feature Ids must have one tuple per edge. If the edge count depends on execution, preflight still checks the array against the known row count of the Edge Attribute Matrix. The filter checks the final counts before cropping.
 
 ## Examples
 In the following examples, an edge geometry with bounds (-1, 1), (-1, 1), (0, 1) is being used:

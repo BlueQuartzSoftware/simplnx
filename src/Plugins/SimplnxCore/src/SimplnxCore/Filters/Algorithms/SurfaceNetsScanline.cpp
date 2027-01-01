@@ -461,7 +461,7 @@ Result<> SurfaceNetsScanline::operator()()
     std::swap(slice0Z, slice1Z);
   }
 
-  // Resize vertex output after classification gives the exact count.
+  // Finish classification before relaxing the cached surface cells.
   auto cacheFlushResult = m_SurfaceCellCache->flush(m_ShouldCancel);
   if(cacheFlushResult.invalid())
   {
@@ -469,40 +469,6 @@ Result<> SurfaceNetsScanline::operator()()
   }
 
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
-  auto& verticesStore = triangleGeom.getVerticesRef().getDataStoreRef();
-  auto& nodeTypes = m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->node_types_data_path)->getDataStoreRef();
-  if(numVertices > std::numeric_limits<usize>::max() / 3)
-  {
-    return MakeErrorResult(-56336, "SurfaceNets vertex value count exceeds the supported tuple range.");
-  }
-  try
-  {
-    Result<> resizeResult = verticesStore.resizeTuples(ShapeType{numVertices});
-    if(resizeResult.invalid())
-    {
-      return resizeResult;
-    }
-    resizeResult = triangleGeom.getVertexAttributeMatrix()->resizeTuples({numVertices});
-    if(resizeResult.invalid())
-    {
-      return resizeResult;
-    }
-    resizeResult = nodeTypes.resizeTuples({numVertices});
-    if(resizeResult.invalid())
-    {
-      return resizeResult;
-    }
-  } catch(const std::bad_alloc&)
-  {
-    return MakeErrorResult(-56333, "SurfaceNets could not resize its vertex outputs.");
-  } catch(const std::length_error&)
-  {
-    return MakeErrorResult(-56333, "SurfaceNets could not resize its vertex outputs.");
-  } catch(const std::exception& exception)
-  {
-    return MakeErrorResult(-56333, fmt::format("SurfaceNets could not resize its vertex outputs: {}", exception.what()));
-  }
-
   // Relax in the same padded raster order as MMSurfaceNet. Surface vertices use
   // crossed faces. Junction vertices use only junction-crossed faces. Each local
   // coordinate blends toward the neighbor mean and remains within the clamp.
@@ -824,7 +790,16 @@ Result<> SurfaceNetsScanline::operator()()
       }
     }
     numVertices = survivingVertexCount;
-    Result<> resizeResult = verticesStore.resizeTuples(ShapeType{numVertices});
+  }
+
+  // Pruning can change the vertex count. Resolve the list and matrix once before borrowing their stores.
+  if(numVertices > std::numeric_limits<usize>::max() / 3)
+  {
+    return MakeErrorResult(-56336, "SurfaceNets vertex value count exceeds the supported tuple range.");
+  }
+  try
+  {
+    Result<> resizeResult = triangleGeom.resizeVertexList(numVertices);
     if(resizeResult.invalid())
     {
       return resizeResult;
@@ -834,12 +809,19 @@ Result<> SurfaceNetsScanline::operator()()
     {
       return resizeResult;
     }
-    resizeResult = nodeTypes.resizeTuples({numVertices});
-    if(resizeResult.invalid())
-    {
-      return resizeResult;
-    }
+  } catch(const std::bad_alloc&)
+  {
+    return MakeErrorResult(-56333, "SurfaceNets could not resize its vertex outputs.");
+  } catch(const std::length_error&)
+  {
+    return MakeErrorResult(-56333, "SurfaceNets could not resize its vertex outputs.");
+  } catch(const std::exception& exception)
+  {
+    return MakeErrorResult(-56333, fmt::format("SurfaceNets could not resize its vertex outputs: {}", exception.what()));
   }
+
+  auto& verticesStore = triangleGeom.getVerticesRef().getDataStoreRef();
+  auto& nodeTypes = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->node_types_data_path).getDataStoreRef();
 
   auto recordFlushResult = m_SurfaceCellCache->flush(m_ShouldCancel);
   if(recordFlushResult.invalid())
@@ -939,7 +921,6 @@ Result<> SurfaceNetsScanline::operator()()
   {
     return MakeErrorResult(-56337, "SurfaceNets face value count exceeds the supported tuple range.");
   }
-  auto& faceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef();
   try
   {
     Result<> resizeResult = triangleGeom.resizeFaceList(triangleCount);
@@ -948,11 +929,6 @@ Result<> SurfaceNetsScanline::operator()()
       return resizeResult;
     }
     resizeResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples({triangleCount});
-    if(resizeResult.invalid())
-    {
-      return resizeResult;
-    }
-    resizeResult = faceLabels.resizeTuples({triangleCount});
     if(resizeResult.invalid())
     {
       return resizeResult;
@@ -982,6 +958,7 @@ Result<> SurfaceNetsScanline::operator()()
 
   using MeshIndexType = IGeometry::MeshIndexType;
   auto& facesStore = triangleGeom.getFacesRef().getDataStoreRef();
+  auto& faceLabels = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_data_path).getDataStoreRef();
   std::vector<MeshIndexType> faceBuffer;
   std::vector<int32> faceLabelBuffer;
   std::vector<SurfaceNetsTransferData> transferBuffer;

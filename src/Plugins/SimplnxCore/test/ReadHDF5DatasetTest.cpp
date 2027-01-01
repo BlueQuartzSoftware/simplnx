@@ -753,6 +753,50 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
     info.data_set_path = "/Empty";
     info.tuple_dimensions = "0";
   }
+  SECTION("A pending parent delays only the size comparison")
+  {
+    const DataPath table({"Parent"});
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType::ExecutionDependent()) != nullptr);
+    const auto check = [&](const DataStructure& ds, const std::string& components) {
+      auto inputInfo = info;
+      inputInfo.component_dimensions = components;
+      ReadHDF5DatasetParameter::ValueType request = {.parent = table, .input_file = input.string(), .datasets = {inputInfo}};
+      auto args = filter.getDefaultArguments();
+      args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key, std::make_any<ReadHDF5DatasetParameter::ValueType>(request));
+      return filter.preflight(ds, args);
+    };
+    const auto pending = check(dataStructure, "3");
+    SIMPLNX_RESULT_REQUIRE_VALID(pending.output_actions);
+    const auto applied = pending.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto& array = unit_test::GetRequiredData<Int32ArrayType>(dataStructure, table.createChildPath("Values"));
+    CHECK_FALSE(array.getNumberOfTuples().has_value());
+    CHECK(array.getNumberOfComponents() == 3);
+    DataStructure preview;
+    REQUIRE(AttributeMatrix::Create(preview, "Parent", TupleShapeType::ExecutionDependent()) != nullptr);
+    const auto indivisible = check(preview, "4");
+    SIMPLNX_RESULT_REQUIRE_INVALID(indivisible.output_actions);
+    CHECK(indivisible.output_actions.errors().front().code == -20013);
+    const auto malformed = check(preview, "3x");
+    SIMPLNX_RESULT_REQUIRE_INVALID(malformed.output_actions);
+    CHECK(malformed.output_actions.errors().front().code == -20010);
+    for(const usize rows : {2U, 3U})
+    {
+      DataStructure resolved;
+      REQUIRE(AttributeMatrix::Create(resolved, "Parent", TupleShapeType({rows})) != nullptr);
+      const auto final = check(resolved, "3");
+      if(rows == 2)
+      {
+        SIMPLNX_RESULT_REQUIRE_VALID(final.output_actions);
+      }
+      else
+      {
+        SIMPLNX_RESULT_REQUIRE_INVALID(final.output_actions);
+        CHECK(final.output_actions.errors().front().code == -20013);
+      }
+    }
+    return;
+  }
   SECTION("Ignored tuple string and inherited zero tuples")
   {
     const bool empty = GENERATE(false, true);

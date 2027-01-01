@@ -41,6 +41,9 @@ public:
    * @param mode Preflight or execute action mode.
    * @return An error if the parent is missing, the shape is invalid or insertion fails.
    * @warning On failure, the data structure may be inconsistent.
+   *
+   * Execution-dependent output starts with metadata only. The first resize of the owning
+   * matrix or standalone array resolves its dimensions. Only execute mode allocates values.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override;
 

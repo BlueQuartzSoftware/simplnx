@@ -104,26 +104,24 @@ private:
    * @brief Counts mesh vertices and triangles with rolling node planes.
    * @param[out] nodeCount Receives the number of unique mesh vertices.
    * @param[out] triangleCount Receives the number of generated triangles.
-   * @param[out] numFeatures Receives the greatest observed Feature ID.
+   * @param[out] suppressedFaceCount Receives the number of omitted exterior faces.
    * @return Valid result on completion or cancellation. Returns a Feature ID bulk-I/O error otherwise.
    *
    * Later cells cannot reference a retired Z plane. The rolling planes avoid a
    * volume-sized node-ID map.
    */
-  Result<> countActiveNodesAndTriangles(MeshIndexType& nodeCount, MeshIndexType& triangleCount, usize& numFeatures, MeshIndexType& suppressedFaceCount);
+  Result<> countActiveNodesAndTriangles(MeshIndexType& nodeCount, MeshIndexType& triangleCount, MeshIndexType& suppressedFaceCount);
 
   /**
    * @brief Generates mesh output with external node records and per-slice buffers.
    * @param nodeCount Exact vertex count from the counting pass.
-   * @param triangleCount Exact triangle count from the counting pass.
-   * @param numFeatures Greatest Feature ID from the counting pass.
    * @return Valid result on completion or cancellation. Returns a temporary-record,
    * bulk-I/O, or tuple-transfer error otherwise.
    *
    * OOC execution keeps mesh-sized node ownership in temporary records. Per-slice
    * output buffers avoid per-triangle storage I/O.
    */
-  Result<> createNodesAndTriangles(MeshIndexType nodeCount, MeshIndexType triangleCount, usize numFeatures);
+  Result<> createNodesAndTriangles(MeshIndexType nodeCount);
 
   DataStructure& m_DataStructure;
   const QuickSurfaceMeshInputValues* m_InputValues = nullptr;

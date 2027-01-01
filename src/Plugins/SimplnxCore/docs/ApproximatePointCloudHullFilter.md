@@ -15,6 +15,8 @@ This **Filter** determines a set of points that approximates the surface (or *hu
     2. If the number of empty neighbors exceeds a user-defined threshold, the voxel is flagged as a "surface voxel".
 4. For each voxel flagged as a "surface voxel", the coordinates of the points in that voxel are averaged to produce a new point that is inserted into the hull.
 
+The number of hull vertices depends on the occupied voxels. Preflight leaves the output vertex count undetermined. Execution sets the size of the vertex list and the Vertex Attribute Matrix together.
+
 The above algorithm is significantly faster than other geometric approaches for determining a point cloud surface, but yields only an approximate solution.  Note that this approach is capable of handling concavities in the point cloud, assuming the grid resolution is small enough to resolve any concavities.  In general, a grid resolution should be chosen small enough to resolve any surface features of interest.  The algorithm is also sensitive to the minimum number of empty neighbors parameter: consider modifying this parameter if the resulting hull is unsatisfactory.
 
 ### Parameter Guidance

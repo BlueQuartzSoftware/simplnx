@@ -71,6 +71,10 @@ There are several mathematical operators available for usage in an infix express
 
 The direct trigonometric operators (**sin**, **cos** and **tan**) can operate on either radians or degrees, which can be selected by the user from the **Filter** interface.  Similarly, the inverse trigonometric operators (**asin**, **acos** and **atan**) will return either radians or degrees depending on the selection in the **Filter** interface. Note that by default, DREAM3D-NX **Filters** generally assume angle values are in radians. The Convert Angles to Degrees or Radians can be used to convert arrays from radians to degrees and vice versa.
 
+### Output size during preflight
+
+An expression that produces a scalar fills the selected Attribute Matrix. A one-tuple array remains an array. To repeat its value, select a tuple and component. For example, `(A + 1)[0, 0] + B` uses one value from the expression in parentheses and keeps the shape of *B*. If a tuple count is **Execution-dependent**, preflight still checks component indices and every known tuple bound. An empty array has no tuple at index 0.
+
 ### Using Arrays in Expressions
 
 Any **Attribute Array** available in the selected **Attribute Matrix** is eligible to be used in the infix expression and multiple arrays may be used in the same expression, but all arrays in any given expression must have the same number of components.  Arrays may be entered into the infix expression by typing their exact name, or by using the dropdown menus in the interface labeled *Scalars* (for single component arrays) or *Vectors* (for multi-component arrays). Operations on arrays are computed tuple-by-tuple. For example, consider a single component **Attribute Array** named *Foo* that has five tuples, with the values stored being the first 5 prime numbers. The array *Foo* then looks as follows:

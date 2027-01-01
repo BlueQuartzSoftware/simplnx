@@ -304,6 +304,10 @@ public:
    */
   std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override
   {
+    if(hasDeferredStore())
+    {
+      return copyDeferred(copyPath);
+    }
     DataStructure& dataStruct = getDataStructureRef();
     if(dataStruct.containsData(copyPath))
     {
@@ -678,7 +682,7 @@ public:
       const std::string location = paths.empty() ? getName() : paths.front().toString();
       return MakeErrorResult(k_NullStoreError, fmt::format("Cannot replace the data store for numeric array '{}': the prepared store is null.", location));
     }
-    m_DataStore = std::move(store);
+    publishStore(std::move(store));
     return {};
   }
 
@@ -750,6 +754,7 @@ public:
     {
       return *this;
     }
+    inheritDeferredStore(rhs);
     m_DataStore = rhs.m_DataStore;
     return *this;
   }
@@ -761,7 +766,9 @@ public:
    */
   DataArray& operator=(DataArray&& rhs) noexcept
   {
+    inheritDeferredStore(rhs);
     m_DataStore = std::move(rhs.m_DataStore);
+    rhs.resetDeferredStore();
     return *this;
   }
 
@@ -860,6 +867,7 @@ public:
   }
 
 protected:
+  friend class IArray;
   /**
    * @brief Creates an array with a shared data store.
    * @param dataStructure Parent data structure.
@@ -886,6 +894,13 @@ protected:
   }
 
 private:
+  // Both the public setter and first materialization validate the replacement before publishing it.
+  void publishStore(std::shared_ptr<StoreType> store) noexcept
+  {
+    m_DataStore = std::move(store);
+    resetDeferredStore();
+  }
+
   static constexpr int32 k_PlannedPathError = -10610;
   static constexpr int32 k_PlannedCreationError = -10611;
   static constexpr int32 k_PlannedInsertionError = -10612;

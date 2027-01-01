@@ -18,6 +18,10 @@ Segmentation groups cells that "belong together" into discrete regions. Each reg
 
 ![Fig. 1: DREAM3D-NX groups cells into features (grains) via the FeatureIds array, and features into ensembles (phases). Per-feature data lives in the Cell Feature Data attribute matrix; per-phase data lives in Cell Ensemble Data.](Images/DataModel_CellFeatureEnsemble.png)
 
+### Output size during preflight
+
+The *Feature Ids* array has one value per cell. The number of features depends on the scalar values, so preflight shows **Execution-dependent** for the Feature Attribute Matrix and its *Active* array. After labeling, the matrix has one row per feature plus row 0 for background. For example, two features require three rows. You can connect [Compute Feature Sizes](ComputeFeatureSizesFilter.md) directly to these outputs.
+
 ### How This Filter Works
 
 This filter uses a standard *burn algorithm* to grow each feature outward from a seed cell:

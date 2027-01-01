@@ -22,6 +22,11 @@ Centroid coordinates are reported in the **geometry length units** of the **Tria
 
 - **Triangle Geometry** -- a surface mesh, typically produced by a surface-meshing filter such as [Create Surface Mesh (Surface Nets)](SurfaceNetsFilter.md) or [Create Surface Mesh (QuickMesh)](QuickSurfaceMeshFilter.md).
 
+The mesh must have XYZ coordinates for each vertex and three vertex indices per triangle.
+The filter writes its result to the **Face Attribute Matrix**. This matrix must have one tuple per triangle.
+The output keeps the matrix’s tuple dimensions in the same order. If the dimensions depend on execution,
+preflight defers the count comparison until both counts are known.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

@@ -337,6 +337,12 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry matrix contract", "[Simpln
       (*verticesPtr)[i] = k_Coordinates.at(i);
     }
     geometryPtr->setVertices(*verticesPtr);
+    auto* facePtr = unit_test::CreateTestDataArray<uint64>(dataStructure, "Faces", {1}, {3}, geometryPtr->getId());
+    REQUIRE(facePtr != nullptr);
+    (*facePtr)[0] = 0;
+    (*facePtr)[1] = 1;
+    (*facePtr)[2] = 2;
+    geometryPtr->setFaceList(*facePtr);
   };
   const auto makeArgs = [&]() {
     Arguments args = filter.getDefaultArguments();
@@ -2049,6 +2055,20 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM prefligh
   auto ds = CreateTransformFeatureFixture();
   ApplyTransformationToGeometryFilter filter;
 
+  SECTION("The final feature table preview depends on renumbering")
+  {
+    const bool renumber = GENERATE(true, false);
+    const uint64 transform = GENERATE(3, 4);
+    const auto preflight = filter.preflight(ds, MakeTransformFeatureArgs(true, renumber, transform));
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    DataStructure preview(ds);
+    const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    const auto& matrix = unit_test::GetRequiredData<AttributeMatrix>(preview, k_FeatureAMPath);
+    CHECK(matrix.getNumberOfTuples().has_value() == !renumber);
+    CHECK(unit_test::GetRequiredData<AttributeMatrix>(ds, k_FeatureAMPath).getShape().copyDimensions() == ShapeType{2, 3});
+  }
+
   SECTION("Feature AM information for replacement geometry")
   {
     const bool clear = GENERATE(true, false);
@@ -2134,7 +2154,8 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM errors",
     REQUIRE(elementsPtr != nullptr);
     auto resize = elementsPtr->resizeTuples({2});
     SIMPLNX_RESULT_REQUIRE_VALID(resize);
-    expectedCode = -67454;
+    // Selection catches a node geometry's matrix mismatch before the filter checks Feature Ids.
+    expectedCode = node ? -4500 : -67454;
   }
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.preflight(ds, args);
@@ -2146,6 +2167,19 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM errors",
     CHECK(result.output_actions.errors()[0].message.find("Select an Attribute Matrix that is a direct child of the geometry, or turn off 'Clear Feature Attribute Matrix'.") != std::string::npos);
   }
   unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature Ids must match a valid vertex list", "[SimplnxCore][ApplyTransformationToGeometryFilter][ClearFeatureAM]")
+{
+  auto ds = CreateTransformFeatureFixture(true);
+  auto* idsPtr = ds.getDataAs<Int32ArrayType>(k_TransformFeatureIdsPath);
+  REQUIRE(idsPtr != nullptr);
+  const auto resized = idsPtr->resizeTuples({2});
+  SIMPLNX_RESULT_REQUIRE_VALID(resized);
+  const auto result = ApplyTransformationToGeometryFilter{}.preflight(ds, MakeTransformFeatureArgs(true, true, 4, true));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -67454);
 }
 
 TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM shared parent", "[SimplnxCore][ApplyTransformationToGeometryFilter][ClearFeatureAM]")

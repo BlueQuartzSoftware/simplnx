@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
@@ -109,6 +110,18 @@ Result<> GeometrySelectionParameter::validatePath(const DataStructure& dataStruc
   // Look for the actual geometry type that the user selected in the allowed set
   if(m_AllowedTypes.contains(geometryPtr->getGeomType()))
   {
+    if(const auto* meshPtr = dynamic_cast<const INodeGeometry0D*>(geometryPtr); meshPtr != nullptr)
+    {
+      auto result = meshPtr->validate();
+      if(result.invalid())
+      {
+        for(auto& error : result.errors())
+        {
+          error.message = fmt::format("{}Geometry at '{}': {}", prefix, value.toString(), error.message);
+        }
+      }
+      return result;
+    }
     return {};
   }
 

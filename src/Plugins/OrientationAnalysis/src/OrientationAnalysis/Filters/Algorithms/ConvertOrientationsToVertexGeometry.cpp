@@ -108,11 +108,28 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
     return {};
   }
 
+  const auto& orientations = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->input_orientation_array_path);
+  std::vector<DataObject::IdType> required = {orientations.getId()};
+  if(m_InputValues->convert_to_fundamental_zone)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getId());
+    required.push_back(m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path).getId());
+  }
+  for(const auto& path : m_InputValues->data_path_copy_sources)
+  {
+    required.push_back(m_DataStructure.getDataRefAs<IDataArray>(path).getId());
+  }
+  auto resolved = m_DataStructure.validateResolvedTupleShapes(required);
+  if(resolved.invalid())
+  {
+    return resolved;
+  }
+
   auto* inputArrayF32Ptr = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->input_orientation_array_path);
   auto* inputArrayF64Ptr = (inputArrayF32Ptr != nullptr) ? nullptr : m_DataStructure.getDataAs<Float64ArrayType>(m_InputValues->input_orientation_array_path);
 
-  const usize numTuples = (inputArrayF32Ptr != nullptr) ? RequireTupleCount(inputArrayF32Ptr->getNumberOfTuples()) : RequireTupleCount(inputArrayF64Ptr->getNumberOfTuples());
-  const usize inNumComps = (inputArrayF32Ptr != nullptr) ? inputArrayF32Ptr->getNumberOfComponents() : inputArrayF64Ptr->getNumberOfComponents();
+  const usize numTuples = RequireTupleCount(orientations.getNumberOfTuples());
+  const usize inNumComps = orientations.getNumberOfComponents();
 
   auto* cellPhasesArrayPtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   auto* crystalStructuresArrayPtr = m_DataStructure.getDataAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
@@ -226,7 +243,6 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
 
   // Copy over the DataArrays to the new Vertex Geometry. This already uses a bulk copyFrom()
   // (see CopyDataFunctor above), so it is not part of the chunked streaming above.
-  ShapeType verticesTupleShape = vertices.getTupleShape().copyDimensions();
   DataPath vertexAttrMatrixPath = m_InputValues->output_vertex_geometry_path.createChildPath(m_InputValues->output_vertex_attr_matrix_name);
   for(const auto& sourceDataPath : m_InputValues->data_path_copy_sources)
   {
@@ -234,12 +250,6 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
     DataPath destinationDataPath = vertexAttrMatrixPath.createChildPath(sourceDataArrayPtr->getName());
     auto* destinationDataArrayPtr = m_DataStructure.getDataAs<IDataArray>(destinationDataPath);
     ExecuteDataFunction(CopyDataFunctor{}, sourceDataArrayPtr->getDataType(), sourceDataArrayPtr, destinationDataArrayPtr);
-    // This does not resize anything (at least it had better not), but is
-    // a round-about way to set the Tuple Shape on the destination array
-    if(Result<> resizeResult = destinationDataArrayPtr->resizeTuples(verticesTupleShape); resizeResult.invalid())
-    {
-      return ConvertResult(std::move(resizeResult));
-    }
   }
 
   return {};
