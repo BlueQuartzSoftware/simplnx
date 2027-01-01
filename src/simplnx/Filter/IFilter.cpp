@@ -1,7 +1,9 @@
 #include "IFilter.hpp"
 
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/Filter/DataParameter.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include <exception>
+#include <iterator>
 #include <new>
 #include <sstream>
 #include <vector>
@@ -17,6 +20,23 @@ using namespace nx::core;
 
 namespace
 {
+// Capture IDs once per action list. Paths can change or be reused before completion, and
+// resolving each created path by name would repeatedly scan large groups of sibling arrays.
+Result<> ApplyExecutionActions(nonstd::span<const AnyDataActionType> actions, DataStructure& dataStructure, std::vector<DataObject::IdType>& outputIds)
+{
+  if(actions.empty())
+  {
+    return {};
+  }
+  const auto previousIds = dataStructure.getAllDataObjectIds();
+  auto result = OutputActions::ApplyActions(actions, dataStructure, IDataAction::Mode::Execute);
+  if(result.valid())
+  {
+    std::ranges::set_difference(dataStructure.getAllDataObjectIds(), previousIds, std::back_inserter(outputIds));
+  }
+  return result;
+}
+
 /**
  * @brief Computes the integer percent used to drive a progress bar, clamped to [0, 100]. A zero
  * denominator yields 0 rather than dividing by zero.
@@ -298,7 +318,8 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
 
   Result<> outputActionsResult = ConvertResult(std::move(preflightResult.output_actions));
 
-  Result<> actionsResult = outputActions.applyRegular(dataStructure, IDataAction::Mode::Execute);
+  std::vector<DataObject::IdType> outputIds;
+  Result<> actionsResult = ApplyExecutionActions(outputActions.actions, dataStructure, outputIds);
 
   Result<> preflightActionsResult = MergeResults(std::move(outputActionsResult), std::move(actionsResult));
 
@@ -378,8 +399,12 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
   {
     return ExecuteResult{.result = std::move(preflightActionsExecuteResult), .output_values = std::move(preflightResult.output_values)};
   }
-  Result<> deferredActionsResult = outputActions.applyDeferred(dataStructure, IDataAction::Mode::Execute);
+  Result<> deferredActionsResult = ApplyExecutionActions(outputActions.deferred_actions, dataStructure, outputIds);
   Result<> postDeferredResult = MergeResults(std::move(preflightActionsExecuteResult), std::move(deferredActionsResult));
+  if(shouldCancel && postDeferredResult.valid())
+  {
+    postDeferredResult = MergeResults(std::move(postDeferredResult), MakeErrorResult(-1, "Filter cancelled"));
+  }
   if(postDeferredResult.invalid())
   {
     return ExecuteResult{.result = std::move(postDeferredResult), .output_values = std::move(preflightResult.output_values)};
@@ -388,6 +413,28 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
   Result<> geometryValidationResult = dataStructure.validateGeometries();
   Result<> attributeMatrixValidationResult = dataStructure.validateAttributeMatrices();
   Result<> validationResult = MergeResults(std::move(geometryValidationResult), std::move(attributeMatrixValidationResult));
+  if(validationResult.valid())
+  {
+    for(const auto& path : outputActions.execution_dependent_paths)
+    {
+      const auto* objectPtr = dataStructure.getData(path);
+      const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(objectPtr);
+      if(matrixPtr == nullptr && dynamic_cast<const IArray*>(objectPtr) == nullptr)
+      {
+        validationResult = MakeErrorResult(TupleShapeType::k_InvalidArray, fmt::format("Expected a final array or attribute matrix at '{}'.", path.toString()));
+        break;
+      }
+      outputIds.push_back(objectPtr->getId());
+      if(matrixPtr != nullptr)
+      {
+        for(const auto& [id, child] : matrixPtr->getDataMap())
+        {
+          outputIds.push_back(id);
+        }
+      }
+    }
+    validationResult = MergeResults(std::move(validationResult), dataStructure.validateResolvedTupleShapes(outputIds));
+  }
 
   Result<> finalResult = MergeResults(std::move(postDeferredResult), std::move(validationResult));
 

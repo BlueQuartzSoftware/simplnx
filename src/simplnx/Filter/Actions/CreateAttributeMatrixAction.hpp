@@ -37,6 +37,9 @@ public:
    * @param dataStructure The DataStructure to modify
    * @param mode The mode (Preflight or Execute)
    * @return Result<> Result with any errors or warnings
+   *
+   * Execution-dependent output starts with metadata only. The first resize of the owning
+   * matrix or standalone array resolves its dimensions. Only execute mode allocates values.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override;
 

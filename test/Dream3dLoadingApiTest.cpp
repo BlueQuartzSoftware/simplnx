@@ -20,8 +20,10 @@
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataIOManager.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/Filter/Actions/CreateStringArrayAction.hpp"
 #include "simplnx/Filter/Actions/ImportH5ObjectPathsAction.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -914,6 +916,14 @@ template <typename T>
 bool ContainsWarning(const Result<T>& result, int32 code)
 {
   return std::any_of(result.warnings().cbegin(), result.warnings().cend(), [code](const Warning& warning) { return warning.code == code; });
+}
+
+void CheckUnresolvedShape(const Result<>& result, const DataPath& path)
+{
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE_FALSE(result.errors().empty());
+  CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  CHECK(result.errors().front().message.find(path.toString()) != std::string::npos);
 }
 } // namespace
 
@@ -2182,6 +2192,109 @@ TEST_CASE("ImportH5ObjectPathsAction selection semantics", "[simplnx][Dream3dLoa
     }
   }
   CHECK(collection.getManager("HDF5") == originalManager);
+}
+
+TEST_CASE("Dream3dLoadingApi: reject unresolved tuple shapes before writing", "[simplnx][Dream3dLoadingApi][TupleShape]")
+{
+  const bool writePipeline = GENERATE(false, true);
+  DataStructure source;
+  const auto* groupPtr = DataGroup::Create(source, k_GroupName);
+  REQUIRE(groupPtr != nullptr);
+  REQUIRE(AttributeMatrix::Create(source, k_SmallAttrMatName, TupleShapeType::ExecutionDependent(), groupPtr->getId()) != nullptr);
+
+  ScopedTempFile file{GetTestOutputDir() / "Dream3dLoadingApiTest_Pending.dream3d"};
+  SECTION("A path-based writer preserves the existing file")
+  {
+    DataStructure original;
+    REQUIRE(AttributeMatrix::Create(original, "Empty", TupleShapeType({2, 0})) != nullptr);
+    const auto saved = dream3d::WriteFile(file.path, original);
+    SIMPLNX_RESULT_REQUIRE_VALID(saved);
+
+    const auto rejected = writePipeline ? dream3d::WriteFile(file.path, source) : hdf5::DataStructureWriter::WriteFile(source, file.path);
+    CheckUnresolvedShape(rejected, k_SmallAMPath);
+
+    const auto loaded = dream3d::LoadDataStructure(file.path);
+    SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+    const auto* emptyPtr = loaded.value().getDataAs<AttributeMatrix>(DataPath({"Empty"}));
+    REQUIRE(emptyPtr != nullptr);
+    CHECK(emptyPtr->getShape().compareShape(TupleShapeType({2, 0})) == ShapeComparison::Equal);
+  }
+
+  SECTION("A caller-owned file receives no groups or version attribute")
+  {
+    auto writer = hdf5::H5FileIO::WriteFile(file.path);
+    REQUIRE(writer.isValid());
+    const auto rejected = writePipeline ? dream3d::WriteFile(writer, {}, source) : hdf5::DataStructureWriter::WriteFile(source, writer);
+    CheckUnresolvedShape(rejected, k_SmallAMPath);
+    CHECK(writer.getNumChildren() == 0);
+    CHECK_FALSE(writer.hasAttribute("FileVersion"));
+  }
+}
+
+TEST_CASE("Dream3dLoadingApi: validate only the tuple shapes being persisted", "[simplnx][Dream3dLoadingApi][TupleShape]")
+{
+  DataStructure source;
+  const DataPath path({"Names"});
+  const CreateStringArrayAction names(TupleShapeType::ExecutionDependent(), path, "sample");
+  const auto created = names.apply(source, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto ids = source.getAllDataObjectIds();
+  const auto check = source.validateResolvedTupleShapes(ids);
+  CheckUnresolvedShape(check, path);
+
+  SECTION("Full recovery and XDMF exports reject unresolved arrays before file creation")
+  {
+    ScopedTempFile recovery{GetTestOutputDir() / "Dream3dLoadingApiTest_RecoveryPending.dream3d"};
+    const auto rejected = dream3d::WriteRecoveryFile(recovery.path, source);
+    CheckUnresolvedShape(rejected, path);
+    CHECK_FALSE(fs::exists(recovery.path));
+    ScopedTempFile xdmf{GetTestOutputDir() / "Dream3dLoadingApiTest_Pending.xdmf"};
+    const auto sidecar = dream3d::WriteXdmf(xdmf.path, source, recovery.path.string());
+    CheckUnresolvedShape(sidecar, path);
+    CHECK_FALSE(fs::exists(xdmf.path));
+  }
+
+  SECTION("Direct object writes do not access pending values")
+  {
+    ScopedTempFile file{GetTestOutputDir() / "Dream3dLoadingApiTest_ObjectPending.dream3d"};
+    auto destination = hdf5::H5FileIO::WriteFile(file.path);
+    REQUIRE(destination.isValid());
+    hdf5::DataStructureWriter writer;
+    const auto rejected = writer.writeDataObject(&source.getDataRef(path), destination);
+    CheckUnresolvedShape(rejected, path);
+    CHECK(destination.getNumChildren() == 0);
+  }
+
+  SECTION("Only the subtree selected for append must be resolved")
+  {
+    ScopedTempFile file{WriteTestFile({}, "Dream3dLoadingApiTest_AppendPending.dream3d")};
+    REQUIRE(DataGroup::Create(source, k_GroupName) != nullptr);
+    const auto appendGroup = dream3d::AppendFile(file.path, source, k_GroupPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(appendGroup);
+    const auto rejected = dream3d::AppendFile(file.path, source, path);
+    CheckUnresolvedShape(rejected, path);
+
+    auto& strings = source.getDataRefAs<StringArray>(path);
+    const auto resized = strings.resizeTuples({1});
+    SIMPLNX_RESULT_REQUIRE_VALID(resized);
+    const auto appendArray = dream3d::AppendFile(file.path, source, path);
+    SIMPLNX_RESULT_REQUIRE_VALID(appendArray);
+    const auto loaded = dream3d::LoadDataStructure(file.path);
+    SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+    CHECK(loaded.value().containsData(k_GroupPath));
+    const auto& restored = loaded.value().getDataRefAs<StringArray>(path);
+    REQUIRE(restored.getTupleShape().compareShape(TupleShapeType({1})) == ShapeComparison::Equal);
+    CHECK(restored.at(0) == "sample");
+  }
+
+  SECTION("An object kept alive outside the hierarchy is no longer an output")
+  {
+    const auto retained = source.getSharedData(path);
+    REQUIRE(source.removeData(path));
+    REQUIRE(retained != nullptr);
+    const auto removed = source.validateResolvedTupleShapes(ids);
+    SIMPLNX_RESULT_REQUIRE_VALID(removed);
+  }
 }
 
 TEST_CASE("Dream3dLoadingApi: Recovery file with user data path redirect")

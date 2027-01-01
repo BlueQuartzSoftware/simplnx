@@ -53,45 +53,15 @@ SIMPLNX_EXPORT bool CheckMemoryRequirement(const DataStructure& dataStructure, u
 [[nodiscard]] SIMPLNX_EXPORT bool WouldExceedAvailableMemory(uint64 currentUsageBytes, uint64 requiredMemory, uint64 availableBytes);
 
 /**
- * @brief Creates a DataArray with resolved backing storage.
- * @tparam T Element type.
- * @param dataStructure Receives the DataArray.
- * @param tupleShape Tuple dimensions.
- * @param compShape Component dimensions.
- * @param path New DataArray path.
- * @param mode Metadata-only preflight or backing-store execution.
- * @param dataFormat Explicit format, or an empty name for automatic selection.
- * @param fillValue Optional value text validated for `T`.
- * @param chunkShapeHint Optional tuple-space chunk dimensions for the selected store factory.
- * @param initializationMode Initial physical-storage policy for the selected store factory.
- * @return Valid result with warnings, or a validation, memory, format, conversion, or insertion error.
- * @throws std::runtime_error If `mode` is not valid.
- * @pre Shape products and the byte count fit in `usize` and `uint64`.
+ * @brief Prepares a numeric store without inserting an array or modifying the caller's existing store.
+ * @param reservedBytes Tracks resident bytes already staged by this matrix resize.
+ * @param store Receives the checked store on success.
  */
 template <class T>
-Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, const ShapeType& compShape, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat = "",
-                     const std::string& fillValue = "", const std::optional<ShapeType>& chunkShapeHint = {}, DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default)
+Result<> PrepareNumericStore(DataStructure& dataStructure, const ShapeType& tupleShape, const ShapeType& compShape, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat,
+                             const std::string& fillValue, const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode, uint64& reservedBytes,
+                             std::shared_ptr<AbstractDataStore<T>>& store)
 {
-  auto parentPath = path.getParent();
-
-  std::optional<DataObject::IdType> dataObjectId;
-
-  DataObject* parentObjectPtr = nullptr;
-  if(parentPath.getLength() != 0)
-  {
-    parentObjectPtr = dataStructure.getData(parentPath);
-    if(parentObjectPtr == nullptr)
-    {
-      return MakeErrorResult(-260, fmt::format("CreateArray: Parent object '{}' does not exist", parentPath.toString()));
-    }
-
-    if(auto result = array_creation_utilities::ValidateTupleParent(parentObjectPtr, parentPath); result.invalid())
-    {
-      return result;
-    }
-    dataObjectId = parentObjectPtr->getId();
-  }
-
   if(tupleShape.empty())
   {
     return MakeErrorResult(-261, fmt::format("CreateArray: Tuple Shape was empty. Please set the number of tuples."));
@@ -106,10 +76,6 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
   {
     return MakeErrorResult(-263, fmt::format("CreateArray: Number of components is ZERO. Please set the number of components."));
   }
-
-  const usize last = path.getLength() - 1;
-
-  std::string name = path[last];
 
   uint64 requiredMemory = 0;
   try
@@ -143,24 +109,24 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
   if(mode == IDataAction::Mode::Execute)
   {
     // Execute rejects an in-memory array whose projected use reaches total physical memory.
-    if(isInCore && !CheckMemoryRequirement(dataStructure, requiredMemory))
+    if(isInCore)
     {
-      const auto memory = dataStructure.getMemoryUsageEstimate();
-      if(!memory.has_value())
-      {
-        return returnFailure(MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot estimate memory for '{}' until input tuple counts are resolved.", path.toString())));
-      }
-      if(*memory > std::numeric_limits<uint64>::max() - requiredMemory)
+      const uint64 memory = dataStructure.allocatedMemoryUsage();
+      if(requiredMemory > std::numeric_limits<uint64>::max() - reservedBytes || memory > std::numeric_limits<uint64>::max() - reservedBytes - requiredMemory)
       {
         return returnFailure(MakeErrorResult(-264, fmt::format("The projected memory for '{}' exceeds the addressable size. Use disk-backed storage.", path.toString())));
       }
-      const uint64 totalMemory = requiredMemory + *memory;
+      const uint64 totalMemory = requiredMemory + memory + reservedBytes;
       uint64 availableMemory = memory_utilities::GetTotalMemory();
-      return returnFailure(MakeErrorResult(-264, fmt::format("Cannot create array '{}': the DataStructure would require {} bytes total, "
-                                                             "but only {} bytes of RAM are available. Consider enabling out-of-core "
-                                                             "storage or lowering the size thresholds in Preferences so that large "
-                                                             "arrays are stored on disk instead of in memory.",
-                                                             path.toString(), totalMemory, availableMemory)));
+      if(totalMemory >= availableMemory)
+      {
+        return returnFailure(MakeErrorResult(-264, fmt::format("Cannot create array '{}': the DataStructure would require {} bytes total, "
+                                                               "but only {} bytes of RAM are available. Consider enabling out-of-core "
+                                                               "storage or lowering the size thresholds in Preferences so that large "
+                                                               "arrays are stored on disk instead of in memory.",
+                                                               path.toString(), totalMemory, availableMemory)));
+      }
+      reservedBytes += requiredMemory;
     }
   }
   else
@@ -186,7 +152,6 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
   }
 
   // Preflight creates metadata only. Execute passes the resolved format to its registered manager.
-  std::shared_ptr<AbstractDataStore<T>> store;
   const DataStoreInitializationMode effectiveInitializationMode = fillValue.empty() ? initializationMode : DataStoreInitializationMode::Default;
   switch(mode)
   {
@@ -255,6 +220,59 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
       store->setInitValue(conversionResult.value());
     }
   }
+
+  return result;
+}
+
+/**
+ * @brief Creates a DataArray with resolved backing storage.
+ * @tparam T Element type.
+ * @param dataStructure Receives the DataArray.
+ * @param tupleShape Tuple dimensions.
+ * @param compShape Component dimensions.
+ * @param path New DataArray path.
+ * @param mode Metadata-only preflight or backing-store execution.
+ * @param dataFormat Explicit format, or an empty name for automatic selection.
+ * @param fillValue Optional value text validated for `T`.
+ * @param chunkShapeHint Optional tuple-space chunk dimensions for the selected store factory.
+ * @param initializationMode Initial physical-storage policy for the selected store factory.
+ * @return Valid result with warnings, or a validation, memory, format, conversion, or insertion error.
+ * @throws std::runtime_error If `mode` is not valid.
+ * @pre Shape products and the byte count fit in `usize` and `uint64`.
+ */
+template <class T>
+Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, const ShapeType& compShape, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat = "",
+                     const std::string& fillValue = "", const std::optional<ShapeType>& chunkShapeHint = {}, DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default)
+{
+  auto parentPath = path.getParent();
+
+  std::optional<DataObject::IdType> dataObjectId;
+
+  DataObject* parentObjectPtr = nullptr;
+  if(parentPath.getLength() != 0)
+  {
+    parentObjectPtr = dataStructure.getData(parentPath);
+    if(parentObjectPtr == nullptr)
+    {
+      return MakeErrorResult(-260, fmt::format("CreateArray: Parent object '{}' does not exist", parentPath.toString()));
+    }
+
+    if(auto result = array_creation_utilities::ValidateTupleParent(parentObjectPtr, parentPath); result.invalid())
+    {
+      return result;
+    }
+    dataObjectId = parentObjectPtr->getId();
+  }
+
+  const auto name = path.getTargetName();
+  uint64 reservedBytes = 0;
+  std::shared_ptr<AbstractDataStore<T>> store;
+  auto result = PrepareNumericStore<T>(dataStructure, tupleShape, compShape, path, mode, dataFormat, fillValue, chunkShapeHint, initializationMode, reservedBytes, store);
+  if(result.invalid())
+  {
+    return result;
+  }
+  auto returnFailure = [&result](Result<> failure) { return MergeResults(std::move(result), std::move(failure)); };
 
   auto dataArrayPtr = DataArray<T>::Create(dataStructure, name, store, dataObjectId);
   if(dataArrayPtr == nullptr)

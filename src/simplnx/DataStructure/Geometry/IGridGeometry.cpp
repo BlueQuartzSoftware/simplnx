@@ -122,13 +122,18 @@ Result<> IGridGeometry::validate() const
   // Validate the next lower dimension geometry
   Result<> result;
 
-  usize numTuples = getNumberOfCells();
   const AttributeMatrix* amPtr = getCellData();
   if(nullptr == amPtr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
+  const auto matrixCount = amPtr->getNumberOfTuples();
+  if(!matrixCount.has_value())
+  {
+    return result;
+  }
+  const usize numTuples = getNumberOfCells();
+  const usize amNumTuples = matrixCount->value;
 
   if(numTuples != amNumTuples)
   {

@@ -3,6 +3,7 @@
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry1D.hpp"
+#include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/DataStructure/INeighborList.hpp"
 #include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataIOManager.hpp"
@@ -84,12 +85,16 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, cons
 
 Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options)
 {
+  if(auto result = dataStructure.validateResolvedTupleShapes(dataStructure.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
   auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filepath);
   if(!fileWriter.isValid())
   {
     return MakeErrorResult(-8054, fmt::format("Failed to create file at path {}", filepath.string()));
   }
-  auto result = WriteFile(dataStructure, fileWriter, options);
+  auto result = writer_detail::WriteResolvedDataStructure(dataStructure, fileWriter, options);
   AppendWriteResult(result, fileWriter.close());
   return result;
 }
@@ -100,6 +105,15 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::
 }
 
 Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::H5FileIO& fileWriter, const WriteOptions& options)
+{
+  if(auto result = dataStructure.validateResolvedTupleShapes(dataStructure.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
+  return writer_detail::WriteResolvedDataStructure(dataStructure, fileWriter, options);
+}
+
+Result<> writer_detail::WriteResolvedDataStructure(const DataStructure& dataStructure, H5FileIO& fileWriter, const DataStructureWriter::WriteOptions& options)
 {
   hdf5::DataStructureWriter dataStructureWriter;
   dataStructureWriter.setWriteOptions(options);
@@ -195,6 +209,10 @@ Result<> DataStructureWriter::AppendFile(H5FileIO& file, const DataStructure& da
     }
   }
 
+  if(auto result = dataStructureShallowCopy.validateResolvedTupleShapes(dataStructureShallowCopy.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
   dataStructureShallowCopy.resetIds(nextObjectId);
 
   auto writeNextIdResult = dataStructureGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructureShallowCopy.getNextId());
@@ -230,6 +248,12 @@ Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, 
 
 Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
+  // Direct group writes can bypass the file-level checks.
+  if(const auto* arrayPtr = dynamic_cast<const IArray*>(dataObject); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Resolve the tuple shape of '{}' before writing the array.", arrayPtr->getName()));
+  }
+
   // Connectivity caches are rebuilt from the geometry on demand and have no file representation.
   if(isOmittedConnectivity(dataObject->getId()))
   {

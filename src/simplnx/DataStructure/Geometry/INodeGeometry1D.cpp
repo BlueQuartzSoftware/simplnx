@@ -96,7 +96,7 @@ void INodeGeometry1D::setEdgeListId(const std::optional<IdType>& edgeList)
 
 Result<> INodeGeometry1D::resizeEdgeList(usize size)
 {
-  Result<> resizeResult = getEdgesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getEdgesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its edge list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -345,13 +345,19 @@ Result<> INodeGeometry1D::validate() const
   // Validate the next lower dimension geometry
   Result<> result = INodeGeometry0D::validate();
 
-  usize numTuples = getNumberOfEdges();
   const AttributeMatrix* amPtr = getEdgeAttributeMatrix();
   if(nullptr == amPtr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
+  const auto matrixCount = amPtr->getNumberOfTuples();
+  const auto* listPtr = getEdges();
+  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
+  {
+    return result;
+  }
+  const usize numTuples = getNumberOfEdges();
+  const usize amNumTuples = matrixCount->value;
 
   if(numTuples != amNumTuples)
   {

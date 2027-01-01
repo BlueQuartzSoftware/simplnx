@@ -151,6 +151,10 @@ public:
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
+    if(hasDeferredStore())
+    {
+      return resolveStore(tupleShape);
+    }
     return getIDataStoreRef().resizeTuples(tupleShape);
   }
 

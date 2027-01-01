@@ -27,7 +27,7 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
 {
   if(!m_Dims.getNumberOfTuples().has_value())
   {
-    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot create '{}' before its tuple shape is resolved.", getCreatedPath().toString()));
+    return IArray::Declare(dataStructure, {.path = getCreatedPath(), .allocate = mode == Mode::Execute, .fill = m_InitializeValue}, IArray::ArrayType::StringArray, std::nullopt, {1});
   }
 
   static constexpr StringLiteralType k_Prefix = "CreateStringArrayAction: ";

@@ -1,7 +1,10 @@
 #include "CopyDataObjectAction.hpp"
+#include "simplnx/DataStructure/BaseGroup.hpp"
+#include "simplnx/DataStructure/IArray.hpp"
 
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/Utilities/DataGroupUtilities.hpp"
 
 #include <fmt/core.h>
 
@@ -35,11 +38,32 @@ Result<> CopyDataObjectAction::apply(DataStructure& dataStructure, Mode mode) co
     return MakeErrorResult(-5101, fmt::format("{}Data already exists at path '{}'", k_Prefix, newPath().toString()));
   }
 
-  if(CopyDataObject(*sourcePtr, newPath(), mode) == nullptr)
+  auto copied = CopyDataObject(*sourcePtr, newPath(), mode);
+  if(copied == nullptr)
   {
     return MakeErrorResult(-5102, fmt::format("{}Failed to copy data from '{}' to '{}'", k_Prefix, path().toString(), newPath().toString()));
   }
 
+  // A copy may be created in a different mode than its source.
+  const auto setMode = [mode](IArray& array) {
+    if(array.hasDeferredStore() && array.m_DeferredStore->allocate != (mode == Mode::Execute))
+    {
+      auto plan = std::make_shared<IArray::DeferredStore>(*array.m_DeferredStore);
+      plan->allocate = mode == Mode::Execute;
+      array.m_DeferredStore = std::move(plan);
+    }
+  };
+  if(auto* arrayPtr = dynamic_cast<IArray*>(copied.get()); arrayPtr != nullptr)
+  {
+    setMode(*arrayPtr);
+  }
+  else if(auto* groupPtr = dynamic_cast<BaseGroup*>(copied.get()); groupPtr != nullptr)
+  {
+    for(const auto& child : groupPtr->findAllChildrenOfType<IArray>(true))
+    {
+      setMode(*child);
+    }
+  }
   return {};
 }
 

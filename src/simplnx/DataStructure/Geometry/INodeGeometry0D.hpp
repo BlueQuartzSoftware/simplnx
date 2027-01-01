@@ -184,7 +184,7 @@ public:
   void setVertexAttributeMatrix(const AttributeMatrix& attributeMatrix);
 
   /**
-   * @brief validates that linkages between shared node lists and their associated Attribute Matrix is correct.
+   * @brief Checks node list and Attribute Matrix counts, deferring only comparisons with an execution-dependent count.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

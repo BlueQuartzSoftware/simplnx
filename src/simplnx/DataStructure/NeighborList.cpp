@@ -129,10 +129,18 @@ NeighborList<T>& NeighborList<T>::operator=(const NeighborList<T>& rhs)
   {
     throw std::runtime_error("NeighborList assignment to '" + getName() + "' requires an available destination array path");
   }
-  // Tuple count supplies the existing lower-bound estimate without reading any list values.
-  const auto bytes = CalculateStoreCopyBytes(rhs.getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
-  const auto format = array_creation_utilities::ResolveStorageFormat(*destinationPtr, paths.front(), GetDataType<T>(), bytes, "");
-  m_Store = rhs.m_Store->deepCopy(format);
+  if(rhs.hasDeferredStore())
+  {
+    m_Store = EmptyListStore<T>::CreateDeferred();
+  }
+  else
+  {
+    // Tuple count supplies the existing lower-bound estimate without reading any list values.
+    const auto bytes = CalculateStoreCopyBytes(rhs.getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
+    const auto format = array_creation_utilities::ResolveStorageFormat(*destinationPtr, paths.front(), GetDataType<T>(), bytes, "");
+    m_Store = rhs.m_Store->deepCopy(format);
+  }
+  inheritDeferredStore(rhs);
   m_IsAllocated = rhs.m_IsAllocated;
   m_InitValue = rhs.m_InitValue;
 
@@ -142,7 +150,9 @@ NeighborList<T>& NeighborList<T>::operator=(const NeighborList<T>& rhs)
 template <typename T>
 NeighborList<T>& NeighborList<T>::operator=(NeighborList<T>&& rhs) noexcept
 {
+  inheritDeferredStore(rhs);
   m_Store = std::move(rhs.m_Store);
+  rhs.resetDeferredStore();
   m_IsAllocated = rhs.m_IsAllocated; // trivially copyable, move does nothing
   m_InitValue = std::move(rhs.m_InitValue);
 
@@ -158,6 +168,10 @@ DataObject* NeighborList<T>::shallowCopy()
 template <typename T>
 std::shared_ptr<DataObject> NeighborList<T>::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
+  if(hasDeferredStore())
+  {
+    return copyDeferred(copyPath);
+  }
   auto& dataStruct = getDataStructureRef();
   if(dataStruct.containsData(copyPath))
   {
@@ -501,6 +515,7 @@ template <typename T>
 void NeighborList<T>::setStore(const std::shared_ptr<StoreType>& store)
 {
   m_Store = store;
+  resetDeferredStore();
 }
 
 template <typename T>

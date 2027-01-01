@@ -131,7 +131,12 @@ public:
    * @param tupleShape New tuple dimensions in slowest-to-fastest order.
    * @return Valid on success. The first child failure includes that child's path and propagates its error code.
    *
-   * The method stops at the first failure. The matrix and each earlier child retain the new shape. Later children retain their prior shapes.
+   * For an execution-dependent matrix, prepare all child stores before publishing any of them. Failed
+   * preparation leaves every declaration intact for retry. Preflight changes metadata only. Execution
+   * allocates values at the actual dimensions. Reacquire store references after successful resolution.
+   *
+   * An ordinary resize stops at the first failure. The matrix and each earlier child retain the new shape.
+   * Later children retain their prior shapes.
    */
   [[nodiscard]] Result<> resizeTuples(ShapeType tupleShape);
 
@@ -172,6 +177,7 @@ protected:
   bool canInsert(const DataObject* obj) const override;
 
 private:
+  friend class DataStructure;
   TupleShapeType m_TupleShape;
 };
 } // namespace nx::core

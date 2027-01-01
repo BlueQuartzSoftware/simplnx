@@ -24,7 +24,7 @@ Result<> CreateNeighborListAction::apply(DataStructure& dataStructure, Mode mode
 {
   if(!m_TupleShape.getNumberOfTuples().has_value())
   {
-    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot create '{}' before its tuple shape is resolved.", getCreatedPath().toString()));
+    return IArray::Declare(dataStructure, {.path = getCreatedPath(), .allocate = mode == Mode::Execute, .format = m_DataFormat}, IArray::ArrayType::NeighborListArray, m_Type, {1});
   }
 
   // CreateNeighbors applies the requested format and resolver. An empty format

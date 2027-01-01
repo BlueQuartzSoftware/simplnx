@@ -29,6 +29,8 @@ class H5ObjectIO;
  * Only importable objects become hard-link targets. A helper dataset such as
  * NeighborList counts is never recorded, so it cannot take the place of a
  * source object with the same identifier.
+ * WriteFile rejects unresolved tuple shapes before replacing a file or creating
+ * any groups. AppendFile checks only the selected subtree before updating the file.
  *
  * Geometry connectivity caches are not written. A cache is a DynamicListArray that an INodeGeometry1D references
  * as its vertex incidence (getElementContainingVertId()) or element neighbors (getElementNeighborsId()). Edge,
@@ -237,6 +239,12 @@ private:
   std::set<DataObject::IdType> m_OmittedConnectivityIds;
   std::shared_ptr<DataIOManager> m_IOManager;
 };
+
+namespace writer_detail
+{
+/** @brief Writes the HDF5 data group after the file writer has validated all tuple shapes. */
+Result<> WriteResolvedDataStructure(const DataStructure& dataStructure, H5FileIO& fileWriter, const DataStructureWriter::WriteOptions& options);
+} // namespace writer_detail
 
 } // namespace hdf5
 } // namespace nx::core
