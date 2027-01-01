@@ -94,10 +94,10 @@ float32 SmoothingLambda(int8 nodeType, const LaplacianSmoothingInputValues& inpu
   }
 }
 
-Result<> ReadSmoothingLambdas(const Int8AbstractDataStoreType& nodes, std::vector<float32>& lambdas, const LaplacianSmoothingInputValues& input)
+/** @brief Reads one smoothing coefficient per vertex into a buffer sized to the validated node count. */
+Result<> ReadSmoothingLambdas(const Int8AbstractDataStoreType& nodes, nonstd::span<float32> lambdas, const LaplacianSmoothingInputValues& input)
 {
-  const usize count = nodes.getNumberOfTuples();
-  lambdas.assign(count, 0.0F);
+  const usize count = lambdas.size();
   if(count == 0)
   {
     return {};
@@ -162,8 +162,18 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
   constexpr usize k_VertexUnit = 3 * sizeof(float32);
   constexpr usize k_EdgeUnit = 2 * sizeof(SmoothingIndexType);
   constexpr usize k_GatherUnit = k_EdgeUnit + (2 * sizeof(usize)) + (12 * sizeof(float32));
-  const usize vertexCount = vertices.getNumberOfTuples();
-  const usize edgeCount = edges.getNumberOfTuples();
+  auto vertexCountResult = ResolveTupleCount(vertices.getNumberOfTuples(), "vertices");
+  if(vertexCountResult.invalid())
+  {
+    return ConvertResult(std::move(vertexCountResult));
+  }
+  const usize vertexCount = vertexCountResult.value();
+  auto edgeCountResult = ResolveTupleCount(edges.getNumberOfTuples(), "edges");
+  if(edgeCountResult.invalid())
+  {
+    return ConvertResult(std::move(edgeCountResult));
+  }
+  const usize edgeCount = edgeCountResult.value();
   if(vertexCount > k_Maximum / k_VertexUnit || edgeCount > k_Maximum / k_EdgeUnit || vertexCount * k_VertexUnit > k_Maximum - edgeCount * k_EdgeUnit)
   {
     return MakeErrorResult(-566, "Smoothing coordinates and edges exceed the addressable buffer size. Reduce the mesh size.");
@@ -258,7 +268,12 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
 
 Result<> AccumulateSmoothingDeltas(SmoothingWorkspace& work, const AbstractDataStore<SmoothingIndexType>& edges, usize vertexCount, std::vector<double>& deltas, std::vector<int32>& connections)
 {
-  const usize edgeCount = edges.getNumberOfTuples();
+  auto edgeCountResult = ResolveTupleCount(edges.getNumberOfTuples(), "edges");
+  if(edgeCountResult.invalid())
+  {
+    return ConvertResult(std::move(edgeCountResult));
+  }
+  const usize edgeCount = edgeCountResult.value();
   Result<> result;
   for(usize first = 0; first < edgeCount;)
   {
@@ -388,7 +403,12 @@ Result<> ReadPublicationCoordinates(ITemporaryRecordStore* temporaryPtr, std::sp
  */
 Result<> PublishSmoothedCoordinates(SmoothingWorkspace& work, Float32AbstractDataStoreType& vertices, std::vector<double> terminalDelta)
 {
-  const usize vertexCount = vertices.getNumberOfTuples();
+  auto vertexCountResult = ResolveTupleCount(vertices.getNumberOfTuples(), "vertices");
+  if(vertexCountResult.invalid())
+  {
+    return ConvertResult(std::move(vertexCountResult));
+  }
+  const usize vertexCount = vertexCountResult.value();
   constexpr usize k_Maximum = std::numeric_limits<usize>::max();
   if(vertexCount == 0)
   {
@@ -473,13 +493,19 @@ Result<> SmoothOutOfCoreMesh(DataStructure& dataStructure, const LaplacianSmooth
     auto& geometry = dataStructure.getDataRefAs<INodeGeometry1D>(input.p_triangle_geometry_data_path);
     auto& vertices = geometry.getVertices()->getDataStoreRef();
     auto& nodes = dataStructure.getDataRefAs<Int8ArrayType>(input.p_surface_mesh_node_type_array_path).getDataStoreRef();
-    const usize vertexCount = vertices.getNumberOfTuples();
+    auto vertexCountResult = ResolveTupleCount(vertices.getNumberOfTuples(), "vertices");
+    if(vertexCountResult.invalid())
+    {
+      return ConvertResult(std::move(vertexCountResult));
+    }
+    const usize vertexCount = vertexCountResult.value();
     constexpr usize k_Maximum = std::numeric_limits<usize>::max();
-    if(vertices.getNumberOfComponents() != 3 || nodes.getNumberOfComponents() != 1 || nodes.getNumberOfTuples() != vertexCount || vertexCount > k_Maximum / (3 * sizeof(double)))
+    const auto nodeCount = nodes.getNumberOfTuples();
+    if(vertices.getNumberOfComponents() != 3 || nodes.getNumberOfComponents() != 1 || !nodeCount.has_value() || nodeCount->value != vertexCount || vertexCount > k_Maximum / (3 * sizeof(double)))
     {
       return MakeErrorResult(-576, "Smoothing requires addressable XYZ vertices and one node classification per vertex. Repair the array shapes or reduce the mesh size.");
     }
-    std::vector<float32> lambdas;
+    std::vector<float32> lambdas(vertexCount, 0.0F);
     result = meshing_utilities::detail::MergeTransferResult(result, ReadSmoothingLambdas(nodes, lambdas, input));
     if(result.invalid())
     {
@@ -645,7 +671,7 @@ Result<> LaplacianSmoothing::edgeBasedSmoothing()
   }
 
   const AbstractDataStore<IGeometry::SharedEdgeListType::value_type>& edgeDataStore = nodeGeom1DRef.getEdges()->getDataStoreRef();
-  const IGeometry::MeshIndexType numEdges = edgeDataStore.getNumberOfTuples();
+  const IGeometry::MeshIndexType numEdges = RequireTupleCount(edgeDataStore.getNumberOfTuples());
 
   // Cache coordinates and edges once to avoid per-element OOC I/O in every iteration.
   // The edge list adds 2 * numEdges * sizeof(MeshIndexType) bytes; scratch memory remains O(mesh size), like the existing vertex arrays.
@@ -778,7 +804,12 @@ Result<> LaplacianSmoothing::generateLambdaArray(std::vector<float>& lambdas) co
 {
   auto& surfaceMeshNode = m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->p_surface_mesh_node_type_array_path)->getDataStoreRef();
 
-  size_t numNodes = surfaceMeshNode.getNumberOfTuples();
+  auto numNodesResult = ResolveTupleCount(surfaceMeshNode.getNumberOfTuples(), "surface mesh nodes");
+  if(numNodesResult.invalid())
+  {
+    return ConvertResult(std::move(numNodesResult));
+  }
+  const usize numNodes = numNodesResult.value();
 
   std::vector<int8> nodeTypes(numNodes);
   Result<> result = surfaceMeshNode.copyIntoBuffer(0, nonstd::span<int8>(nodeTypes.data(), nodeTypes.size()));

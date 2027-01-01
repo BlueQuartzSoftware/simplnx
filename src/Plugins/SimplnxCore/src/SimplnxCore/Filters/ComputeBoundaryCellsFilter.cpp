@@ -99,9 +99,9 @@ IFilter::PreflightResult ComputeBoundaryCellsFilter::preflightImpl(const DataStr
   std::vector<PreflightValue> preflightUpdatedValues;
 
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
-  const usize numFeatureIds = featureIds.getSize();
+  const auto numFeatureIds = featureIds.getElementCount();
   const usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPath).getNumberOfCells();
-  if(numFeatureIds != numCells)
+  if(numFeatureIds.has_value() && *numFeatureIds != numCells)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -5320,

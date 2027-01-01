@@ -46,7 +46,7 @@ SyntheticFeatureData BuildSyntheticFeatures(usize numFeatures, const std::vector
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
 
-  auto* featureAmPtr = AttributeMatrix::Create(out.data_structure, out.feature_am_path.getTargetName(), std::vector<usize>{numFeatures}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(out.data_structure, out.feature_am_path.getTargetName(), TupleShapeType({numFeatures}), imageGeomPtr->getId());
 
   auto* centroidsPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(out.data_structure, out.centroids_path.getTargetName(), {numFeatures}, {3}, featureAmPtr->getId());
   for(usize i = 0; i < numFeatures; i++)
@@ -411,7 +411,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods: real HDF5 list-chunk oracle", "[Si
   const auto& neighbors = fixture.data_structure.getDataRefAs<Int32NeighborListType>(listPath);
   REQUIRE(counts.getDataStoreRef().getDataFormat() == "HDF5-OOC");
   REQUIRE(neighbors.getStore()->isOutOfCore());
-  REQUIRE(neighbors.getTupleShape() == ShapeType{3, 1, 3});
+  REQUIRE(neighbors.getTupleShape().copyDimensions() == ShapeType{3, 1, 3});
   // The output list crosses its three-tuple HDF5 chunk boundary at features 2/3.
   std::vector<std::vector<int32>> expected(9);
   expected[2] = {3};

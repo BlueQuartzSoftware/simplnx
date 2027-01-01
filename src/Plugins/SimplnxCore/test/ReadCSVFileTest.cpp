@@ -20,6 +20,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <regex>
 #include <system_error>
@@ -574,6 +575,31 @@ TEST_CASE("SimplnxCore::ReadCSVFileFilter (Case 5): Invalid filter execution - I
                                 k_InconsistentCols);
 }
 
+TEST_CASE("SimplnxCore::ReadCSVFileFilter: Existing matrix overrides nonzero overflowing dimensions", "[SimplnxCore][ReadCSVFileFilter]")
+{
+  DataStructure data;
+  REQUIRE(AttributeMatrix::Create(data, "Existing", TupleShapeType({2})) != nullptr);
+  std::vector<std::string> values = {"7", "11"};
+  fs::create_directories(k_TestInput.parent_path());
+  CreateTestDataFile(k_TestInput, values, {"Column"});
+
+  const ReadCSVFileFilter filter;
+  const auto preflight = [&](const ShapeType& dimensions) {
+    auto args = CreateArguments(k_TestInput.string(), 2, ReadCSVData::HeaderMode::LINE, 1, {','}, {"Column"}, {CSVType::int32}, {false}, dimensions, values, "Unused");
+    args.insertOrAssign(ReadCSVFileFilter::k_UseExistingGroup_Key, std::make_any<bool>(true));
+    args.insertOrAssign(ReadCSVFileFilter::k_SelectedAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Existing"})));
+    return filter.preflight(data, args);
+  };
+  const auto ignored = preflight({std::numeric_limits<usize>::max(), 2});
+  SIMPLNX_RESULT_REQUIRE_VALID(ignored.output_actions);
+  REQUIRE(ignored.output_actions.warnings().size() == 1);
+  CHECK(ignored.output_actions.warnings().front().code == to_underlying(ReadCSVFile::IssueCodes::IGNORED_TUPLE_DIMS));
+
+  const auto zero = preflight({0, 2});
+  SIMPLNX_RESULT_REQUIRE_INVALID(zero.output_actions);
+  CHECK(zero.output_actions.errors().front().code == k_IncorrectTuples);
+}
+
 TEST_CASE("SimplnxCore::ReadCSVFileFilter (Case 6): Invalid filter execution - Blank Lines")
 {
   unit_test::LoadPlugins();
@@ -889,6 +915,23 @@ TEST_CASE("SimplnxCore::ReadCSVFileFilter: Empty fields warn while consecutive d
   });
   ReadCSVFileFilter filter;
   DataStructure dataStructure;
+
+  SECTION("Tuple dimension failures retain the earlier empty-field warning")
+  {
+    WriteDelimiterInput(inputPath, "A,B,C\n1,,3\n");
+    auto data = CreateDelimiterData(inputPath, ReadCSVData::HeaderMode::LINE, {','}, false);
+    const bool overflow = GENERATE(false, true);
+    data.tuple_dims = overflow ? ShapeType{std::numeric_limits<usize>::max(), 2} : ShapeType{0};
+    const auto result = filter.preflight(dataStructure, CreateDelimiterArguments(data));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors().front().code == (overflow ? -79001 : -113));
+    CHECK(HasWarningCode(result.output_actions.warnings(), -201));
+    if(overflow)
+    {
+      CHECK(result.output_actions.errors().front().message.find(inputPath.filename().string()) != std::string::npos);
+    }
+  }
 
   SECTION("First import row")
   {

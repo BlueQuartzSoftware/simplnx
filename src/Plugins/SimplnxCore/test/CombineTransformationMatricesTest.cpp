@@ -81,7 +81,7 @@ void CreateTestImageGeometry(DataStructure& dataStructure, const std::string& ge
 
   auto dimsVec = dims.toContainer<std::vector<usize>>();
   auto amDims = std::vector<usize>(dimsVec.rbegin(), dimsVec.rend());
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, amDims, geomPtr->getId());
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellAttrMatrixName, TupleShapeType::FromStorage(amDims), geomPtr->getId());
   geomPtr->setCellData(*amPtr);
   UInt32ArrayType* testArrayPtr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_CellArrayName, amDims, cDims, amPtr->getId());
 
@@ -96,7 +96,7 @@ void CreateTestVertexGeometry(DataStructure& dataStructure, const std::string& g
   Float32ArrayType* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, VertexGeom::k_SharedVertexListName, {16}, {3}, geomPtr->getId());
   std::iota(verticesPtr->begin(), verticesPtr->end(), 0.0f);
   geomPtr->setVertices(*verticesPtr);
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, VertexGeom::k_VertexAttributeMatrixName, {16}, geomPtr->getId());
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, VertexGeom::k_VertexAttributeMatrixName, TupleShapeType({16}), geomPtr->getId());
   geomPtr->setVertexAttributeMatrix(*amPtr);
   Int64ArrayType* testArrayPtr = Int64ArrayType::CreateWithStore<Int64DataStoreType>(dataStructure, k_CellArrayName, {16}, {2}, amPtr->getId());
   std::iota(testArrayPtr->begin(), testArrayPtr->end(), static_cast<int64_t>(0));
@@ -112,7 +112,7 @@ void CompareGeometries(const DataStructure& dataStructure, const DataPath& exemp
   REQUIRE_NOTHROW(resultGeomPtr->getCellDataRef());
   auto exemplaryAM = exemplaryGeomPtr->getCellDataRef();
   auto resultAM = resultGeomPtr->getCellDataRef();
-  REQUIRE(exemplaryAM.getShape() == resultAM.getShape());
+  REQUIRE(exemplaryAM.getShape().requireDimensions() == resultAM.getShape().requireDimensions());
 
   auto exemplaryCellArrayPath = exemplaryGeomPath.createChildPath(k_CellAttrMatrixName).createChildPath(k_CellArrayName);
   auto resultCellArrayPath = resultGeomPath.createChildPath(k_CellAttrMatrixName).createChildPath(k_CellArrayName);
@@ -199,7 +199,7 @@ TEST_CASE("SimplnxCore::CombineTransformationMatricesFilter: Image Geometries - 
   REQUIRE_NOTHROW(combinedGeomPtr->getCellDataRef());
   auto stepByStepAM = stepByStepGeomPtr->getCellDataRef();
   auto combinedAM = combinedGeomPtr->getCellDataRef();
-  REQUIRE(stepByStepAM.getShape() == combinedAM.getShape());
+  REQUIRE(stepByStepAM.getShape().requireDimensions() == combinedAM.getShape().requireDimensions());
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_StepByStepCellArrayPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_CombinedCellArrayPath));
@@ -444,7 +444,7 @@ TEST_CASE("SimplnxCore::CombineTransformationMatricesFilter: Vertex Geometries",
   REQUIRE_NOTHROW(combinedGeomPtr->getVertexAttributeMatrixRef());
   auto stepByStepAM = stepByStepGeomPtr->getVertexAttributeMatrixRef();
   auto combinedAM = combinedGeomPtr->getVertexAttributeMatrixRef();
-  REQUIRE(stepByStepAM.getShape() == combinedAM.getShape());
+  REQUIRE(stepByStepAM.getShape().requireDimensions() == combinedAM.getShape().requireDimensions());
 
   REQUIRE_NOTHROW(stepByStepGeomPtr->getVerticesRef());
   REQUIRE_NOTHROW(combinedGeomPtr->getVerticesRef());

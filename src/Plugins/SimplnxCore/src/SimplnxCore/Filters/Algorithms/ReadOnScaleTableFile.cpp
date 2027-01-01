@@ -430,10 +430,10 @@ Result<> ReadOnScaleTableFile::operator()()
     if(section >= Section::XBounds && section <= Section::ZBounds)
     {
       const usize axis = AxisIndex(section);
-      if(count != boundsArrays[axis]->getNumberOfTuples())
+      if(count != RequireTupleCount(boundsArrays[axis]->getNumberOfTuples()))
       {
         return MakeErrorResult(k_FileChangedError, fmt::format("The '{}' section in '{}' declares {} bounds, but preflight found {} bounds. The file changed after preflight.", SectionName(section),
-                                                               m_InputValues->input_file.string(), count, boundsArrays[axis]->getNumberOfTuples()));
+                                                               m_InputValues->input_file.string(), count, RequireTupleCount(boundsArrays[axis]->getNumberOfTuples())));
       }
 
       m_MessageHandler.sendInfoMessage(fmt::format("Reading {} bounds", SectionName(section).substr(0, 1)));
@@ -455,10 +455,10 @@ Result<> ReadOnScaleTableFile::operator()()
     }
     else if(section == Section::Names)
     {
-      if(count != names.getNumberOfTuples())
+      if(count != RequireTupleCount(names.getNumberOfTuples()))
       {
         return MakeErrorResult(k_FileChangedError, fmt::format("The 'name' section in '{}' declares {} names, but preflight found {} names. The file changed after preflight.",
-                                                               m_InputValues->input_file.string(), count, names.getNumberOfTuples()));
+                                                               m_InputValues->input_file.string(), count, RequireTupleCount(names.getNumberOfTuples())));
       }
 
       m_MessageHandler.sendInfoMessage("Reading names");
@@ -476,7 +476,7 @@ Result<> ReadOnScaleTableFile::operator()()
     else if(section == Section::Materials)
     {
       foundMaterials = true;
-      const usize numCells = featureIds.getNumberOfTuples();
+      const usize numCells = RequireTupleCount(featureIds.getNumberOfTuples());
       if(count != numCells)
       {
         const std::string message = fmt::format("The 'matr' header in '{}' declares {} values, but the created geometry has {} cells. The reader will use exactly {} values.",

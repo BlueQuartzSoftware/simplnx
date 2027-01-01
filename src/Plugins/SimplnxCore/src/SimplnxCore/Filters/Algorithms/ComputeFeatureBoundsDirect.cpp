@@ -210,7 +210,8 @@ std::vector<float32> ComputeBounds(const GeomT& geom, const Int32AbstractDataSto
   {
     const IGeometry::SharedVertexListType::StoreType& verts = geom.getVerticesRef().getDataStoreRef();
 
-    for(usize i = 0; i < verts.getNumberOfTuples(); i++)
+    const usize vertsTuples = RequireTupleCount(verts.getNumberOfTuples());
+    for(usize i = 0; i < vertsTuples; i++)
     {
       const int32 currentFeatureId = featureIds[i];
       if(currentFeatureId < 0)
@@ -238,7 +239,8 @@ std::vector<float32> ComputeBounds(const GeomT& geom, const Int32AbstractDataSto
     const IGeometry::SharedEdgeListType::StoreType& edges = geom.getEdgesRef().getDataStoreRef();
 
     const usize numComp = edges.getNumberOfComponents();
-    for(usize i = 0; i < edges.getNumberOfTuples(); i++)
+    const usize edgesTuples = RequireTupleCount(edges.getNumberOfTuples());
+    for(usize i = 0; i < edgesTuples; i++)
     {
       const int32 currentFeatureId = featureIds[i];
       if(currentFeatureId < 0)
@@ -270,7 +272,8 @@ std::vector<float32> ComputeBounds(const GeomT& geom, const Int32AbstractDataSto
     const IGeometry::SharedFaceListType::StoreType& faces = geom.getFacesRef().getDataStoreRef();
 
     const usize numComp = faces.getNumberOfComponents();
-    for(usize i = 0; i < faces.getNumberOfTuples(); i++)
+    const usize facesTuples = RequireTupleCount(faces.getNumberOfTuples());
+    for(usize i = 0; i < facesTuples; i++)
     {
       const int32 currentFeatureId = featureIds[i];
       if(currentFeatureId < 0)
@@ -356,11 +359,17 @@ Result<> ComputeFeatureBoundsDirect::operator()()
     return {};
   }
 
+  auto featureAMTuplesResult = ResolveTupleCount(featureAM.getNumberOfTuples(), featureAM.getName());
+  if(featureAMTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(featureAMTuplesResult));
+  }
+  const usize featureAMTuples = featureAMTuplesResult.value();
   int32 numFeatures = 0;
   std::vector<float32> bounds;
   if(geom.getGeomType() == IGeometry::Type::Image && inMemoryFeatureIdsPtr != nullptr)
   {
-    ImageBoundsResult imageBounds = ComputeImageBounds(dynamic_cast<const ImageGeom&>(geom), inMemoryFeatureIdsPtr->data(), featureAM.getNumberOfTuples());
+    ImageBoundsResult imageBounds = ComputeImageBounds(dynamic_cast<const ImageGeom&>(geom), inMemoryFeatureIdsPtr->data(), featureAMTuples);
     numFeatures = imageBounds.num_features;
     bounds = std::move(imageBounds.bounds);
   }
@@ -371,15 +380,15 @@ Result<> ComputeFeatureBoundsDirect::operator()()
     numFeatures = maxFeatureId + 1;
   }
 
-  if(numFeatures > featureAM.getNumberOfTuples())
+  if(numFeatures > featureAMTuples)
   {
-    return MakeErrorResult(-89471, fmt::format("{} Attribute Matrix size ({}) doesn't align with number of features ({}) in {} array", m_InputValues->feature_am_path.getTargetName(),
-                                               featureAM.getNumberOfTuples(), numFeatures, m_InputValues->feature_ids_array_path.getTargetName()));
+    return MakeErrorResult(-89471, fmt::format("{} Attribute Matrix size ({}) doesn't align with number of features ({}) in {} array", m_InputValues->feature_am_path.getTargetName(), featureAMTuples,
+                                               numFeatures, m_InputValues->feature_ids_array_path.getTargetName()));
   }
 
   if(bounds.empty())
   {
-    bounds = ExecuteComputeBounds(geom, featureIds, featureAM.getNumberOfTuples());
+    bounds = ExecuteComputeBounds(geom, featureIds, featureAMTuples);
   }
   if(bounds.empty())
   {
@@ -391,7 +400,13 @@ Result<> ComputeFeatureBoundsDirect::operator()()
   case ComputeFeatureBounds::OutputDataType::Split: {
     auto& minBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->min_array_path).getDataStoreRef();
     auto& maxBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->max_array_path).getDataStoreRef();
-    for(usize i = 0; i < minBounds.getNumberOfTuples(); i++)
+    auto minBoundsTuplesResult = ResolveTupleCount(minBounds.getNumberOfTuples(), "min bounds");
+    if(minBoundsTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(minBoundsTuplesResult));
+    }
+    const usize minBoundsTuples = minBoundsTuplesResult.value();
+    for(usize i = 0; i < minBoundsTuples; i++)
     {
       const usize activeIndex = i * 6;
       minBounds.setValue((i * 3) + 0, bounds[activeIndex + 0]);
@@ -406,7 +421,13 @@ Result<> ComputeFeatureBoundsDirect::operator()()
   }
   case ComputeFeatureBounds::OutputDataType::Unified: {
     auto& unifiedBounds = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->unified_array_path).getDataStoreRef();
-    for(usize i = 0; i < unifiedBounds.getNumberOfTuples(); i++)
+    auto unifiedBoundsTuplesResult = ResolveTupleCount(unifiedBounds.getNumberOfTuples(), "unified bounds");
+    if(unifiedBoundsTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(unifiedBoundsTuplesResult));
+    }
+    const usize unifiedBoundsTuples = unifiedBoundsTuplesResult.value();
+    for(usize i = 0; i < unifiedBoundsTuples; i++)
     {
       const usize activeIndex = i * 6;
       unifiedBounds.setValue(activeIndex + 0, bounds[activeIndex + 0]);

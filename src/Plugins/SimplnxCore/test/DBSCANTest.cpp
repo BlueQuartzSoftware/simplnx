@@ -97,7 +97,7 @@ void CheckClusterInvariants(const DataStructure& dataStructure, const DataPath& 
 
   // Invariant 3: AM tuple count equals maxId + 1
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(amPath));
-  REQUIRE(static_cast<usize>(maxId + 1) == dataStructure.getDataRefAs<AttributeMatrix>(amPath).getNumberOfTuples());
+  REQUIRE(static_cast<usize>(maxId + 1) == RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(amPath).getNumberOfTuples()));
 }
 
 void LDFTestCase2D(const DataPath& targetPath, float32 epsilonVal, int32 minPtsVal, const DataPath& exemplarClusterIds)
@@ -139,7 +139,7 @@ void LDFTestCase2D(const DataPath& targetPath, float32 epsilonVal, int32 minPtsV
   const int32 maxVal = *std::ranges::max_element(generatedIds) + 1;
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath));
-  REQUIRE(maxVal == dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples());
+  REQUIRE(maxVal == RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples()));
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(exemplarClusterIds));
   unit_test::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath), dataStructure.getDataRefAs<Int32ArrayType>(exemplarClusterIds));
@@ -219,7 +219,7 @@ void RandomTestCase2D(const DataPath& targetPath, float32 epsilonVal, int32 minP
   REQUIRE_FALSE(generatedBins.empty());
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath));
-  REQUIRE(generatedBins.size() == dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples());
+  REQUIRE(generatedBins.size() == RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples()));
 
   // SeededRandom is deterministic so its output can be compared against the LDF exemplar.
   // Random uses a time-based seed: border-grid assignment is order-dependent, so cluster sizes
@@ -551,7 +551,7 @@ TEST_CASE("SimplnxCore::DBSCAN: 3D Test (LowDensityFirst)", "[SimplnxCore][DBSCA
   int32 maxVal = *std::ranges::max_element(generatedIds) + 1;
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath));
-  REQUIRE(maxVal == dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples());
+  REQUIRE(maxVal == RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples()));
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(exemplarClusterIds));
   unit_test::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath), dataStructure.getDataRefAs<Int32ArrayType>(exemplarClusterIds));
@@ -615,7 +615,7 @@ TEST_CASE("SimplnxCore::DBSCAN: Analytical Fixture F1 - No Clusters Warning", "[
     REQUIRE(id == 0);
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath));
-  REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples()) == 1);
 
   ::CheckClusterInvariants(dataStructure, clusterIdsPath, featureAMPath);
 
@@ -683,7 +683,7 @@ TEST_CASE("SimplnxCore::DBSCAN: Analytical Fixture F2 - Mask Exclusion", "[Simpl
   REQUIRE(clusterIds[1] == 1); // P1 -> Cluster 1
   REQUIRE(clusterIds[2] == 0); // P2 masked -> noise
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath));
-  REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples()) == 2);
 
   ::CheckClusterInvariants(dataStructure, clusterIdsPath, featureAMPath);
 
@@ -755,7 +755,7 @@ TEST_CASE("SimplnxCore::DBSCAN: Analytical Fixture F3 - All Points Masked", "[Si
     REQUIRE(id == 0);
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath));
-  REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath).getNumberOfTuples()) == 1);
 
   ::CheckClusterInvariants(dataStructure, clusterIdsPath, featureAMPath);
 
@@ -829,7 +829,7 @@ TEST_CASE("SimplnxCore::DBSCAN: genuine HDF5 65536-batch tail oracle", "[Simplnx
     REQUIRE(actual[pointIdx] == (pointIdx >= k_BatchTuples - 2 ? 1 : 0));
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featurePath));
-  REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(featurePath).getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(featurePath).getNumberOfTuples()) == 2);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -1168,7 +1168,7 @@ TEST_CASE("SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate", "[Simp
   unit_test::AlgorithmTestScope scope(scenario);
   DataStructure dataStructure;
   Float32ArrayType& points = CreateCornerPoints(dataStructure, dimensions);
-  const usize pointCount = points.getNumberOfTuples();
+  const usize pointCount = RequireTupleCount(points.getNumberOfTuples());
   DBSCANFilter filter;
   // The corners are 1000 apart, so Epsilon 100 keeps each one its own cluster
   // and the valid run's grid small (21 cells per axis in 3D).

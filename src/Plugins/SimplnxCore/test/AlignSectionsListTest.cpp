@@ -66,11 +66,11 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Relative Shifts execution", "[S
   const DataPath newShiftsPath = DataPath({constants::k_RelativeShiftsArrayName});
   REQUIRE_NOTHROW(exemplarDataStructure.getDataRefAs<Int64ArrayType>(k_AlignmentAMPath.createChildPath(constants::k_RelativeShiftsArrayName)));
   auto& exemplarShifts = exemplarDataStructure.getDataRefAs<Int64ArrayType>(k_AlignmentAMPath.createChildPath(constants::k_RelativeShiftsArrayName));
-  unit_test::CreateTestDataArray<int64>(dataStructure, constants::k_RelativeShiftsArrayName, exemplarShifts.getTupleShape(), exemplarShifts.getComponentShape());
+  unit_test::CreateTestDataArray<int64>(dataStructure, constants::k_RelativeShiftsArrayName, exemplarShifts.getTupleShape().copyDimensions(), exemplarShifts.getComponentShape());
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(newShiftsPath));
   auto& newShifts = dataStructure.getDataRefAs<Int64ArrayType>(newShiftsPath);
-  auto newShiftsCopyResult = copy_from_array::CopyData(exemplarShifts, newShifts, 0ULL, 0ULL, exemplarShifts.getNumberOfTuples());
+  auto newShiftsCopyResult = copy_from_array::CopyData(exemplarShifts, newShifts, 0ULL, 0ULL, RequireTupleCount(exemplarShifts.getNumberOfTuples()));
   SIMPLNX_RESULT_REQUIRE_VALID(newShiftsCopyResult);
 
   // Apply the mask filter before alignment.
@@ -143,11 +143,11 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Cumulative Shifts execution", "
   const DataPath newShiftsPath = DataPath({constants::k_CumulativeShiftsArrayName});
   REQUIRE_NOTHROW(exemplarDataStructure.getDataRefAs<Int64ArrayType>(k_AlignmentAMPath.createChildPath(constants::k_CumulativeShiftsArrayName)));
   auto& exemplarShifts = exemplarDataStructure.getDataRefAs<Int64ArrayType>(k_AlignmentAMPath.createChildPath(constants::k_CumulativeShiftsArrayName));
-  unit_test::CreateTestDataArray<int64>(dataStructure, constants::k_CumulativeShiftsArrayName, exemplarShifts.getTupleShape(), exemplarShifts.getComponentShape());
+  unit_test::CreateTestDataArray<int64>(dataStructure, constants::k_CumulativeShiftsArrayName, exemplarShifts.getTupleShape().copyDimensions(), exemplarShifts.getComponentShape());
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(newShiftsPath));
   auto& newShifts = dataStructure.getDataRefAs<Int64ArrayType>(newShiftsPath);
-  auto newShiftsCopyResult = copy_from_array::CopyData(exemplarShifts, newShifts, 0ULL, 0ULL, exemplarShifts.getNumberOfTuples());
+  auto newShiftsCopyResult = copy_from_array::CopyData(exemplarShifts, newShifts, 0ULL, 0ULL, RequireTupleCount(exemplarShifts.getNumberOfTuples()));
   SIMPLNX_RESULT_REQUIRE_VALID(newShiftsCopyResult);
 
   // Apply the mask filter before alignment.
@@ -226,7 +226,7 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Legacy cumulative file requires
   geometryPtr->setDimensions({5, 5, 4});
   REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   geometryPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {4, 5, 5}, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({4, 5, 5}), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(*cellsPtr);
   auto* valuesPtr =

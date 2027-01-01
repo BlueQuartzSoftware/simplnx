@@ -87,11 +87,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Uniform Phases", "[Si
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{7});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({7}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({4}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     const std::array<int32, 7> fids = {1, 1, 2, 2, 2, 3, 3};
     const std::array<int32, 7> cphases = {1, 1, 2, 2, 2, 1, 1};
@@ -122,7 +122,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Uniform Phases", "[Si
   // Validation
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath));
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath);
-  REQUIRE(featurePhases.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(featurePhases.getNumberOfTuples()) == 4);
 
   const std::array<int32, 4> expected = {0, 1, 2, 1};
   for(usize i = 0; i < 4; i++)
@@ -145,11 +145,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Feature 0 Skip", "[Si
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{6});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{3});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({6}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     const std::array<int32, 6> fids = {0, 0, 1, 1, 2, 2};
     const std::array<int32, 6> cphases = {2, 2, 1, 1, 2, 2};
@@ -180,7 +180,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Feature 0 Skip", "[Si
   // Validation
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath));
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath);
-  REQUIRE(featurePhases.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(featurePhases.getNumberOfTuples()) == 3);
 
   REQUIRE(featurePhases[0] == 0); // Must be zero since it is ignored
   REQUIRE(featurePhases[1] == 1);
@@ -201,11 +201,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Mixed Phase Warning",
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{2});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{2});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({2}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     (*featureIdsPtr)[0] = 1;
     (*featureIdsPtr)[1] = 1;
@@ -257,11 +257,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Truncated Mixed Featu
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{k_NumCells});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{k_NumFeatures + 1});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({k_NumCells}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({k_NumFeatures + 1}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     // Each feature f (1..16) gets cells at indices (f-1)*2 and (f-1)*2+1 with phases 1 and 2.
     for(usize feature = 1; feature <= k_NumFeatures; feature++)
@@ -317,11 +317,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Invalid: FeatureId Out Of Bo
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{2});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{3});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({2}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     (*featureIdsPtr)[0] = 1;
     (*featureIdsPtr)[1] = 5;
@@ -364,12 +364,12 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Invalid: Cell Array Size Mis
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellFeatIdsAmPtr = AttributeMatrix::Create(dataStructure, kCellFeatIdsAmName, ShapeType{4});
-    auto* cellPhasesAmPtr = AttributeMatrix::Create(dataStructure, kCellPhasesAmName, ShapeType{5});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{3});
+    auto* cellFeatIdsAmPtr = AttributeMatrix::Create(dataStructure, kCellFeatIdsAmName, TupleShapeType({4}));
+    auto* cellPhasesAmPtr = AttributeMatrix::Create(dataStructure, kCellPhasesAmName, TupleShapeType({5}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellFeatIdsAmPtr->getShape(), ShapeType{1}, cellFeatIdsAmPtr->getId());
-    Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellPhasesAmPtr->getShape(), ShapeType{1}, cellPhasesAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellFeatIdsAmPtr->getShape().requireDimensions(), ShapeType{1}, cellFeatIdsAmPtr->getId());
+    Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellPhasesAmPtr->getShape().requireDimensions(), ShapeType{1}, cellPhasesAmPtr->getId());
 
     (*featureIdsPtr)[0] = 1;
     (*featureIdsPtr)[1] = 1;
@@ -406,11 +406,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Invalid: Negative Cell Phase
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{2});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{2});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({2}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     (*featureIdsPtr)[0] = 1;
     (*featureIdsPtr)[1] = 1;
@@ -450,11 +450,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Invalid: Negative FeatureId"
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{2});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{3});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({2}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({3}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     (*featureIdsPtr)[0] = -1;
     (*featureIdsPtr)[1] = 1;
@@ -495,11 +495,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Gap Feature Stays Zer
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{4});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{5});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({4}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({5}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     const std::array<int32, 4> fids = {1, 1, 3, 3};
     const std::array<int32, 4> cphases = {1, 1, 2, 2};
@@ -530,7 +530,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Gap Feature Stays Zer
   // Validation
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath));
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath);
-  REQUIRE(featurePhases.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(featurePhases.getNumberOfTuples()) == 5);
 
   const std::array<int32, 5> expected = {0, 1, 0, 2, 0};
   for(usize i = 0; i < 5; i++)
@@ -554,11 +554,11 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Negative Cell Phase O
   DataStructure dataStructure;
   // Construction
   {
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, ShapeType{3});
-    AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{2});
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellAMName, TupleShapeType({3}));
+    AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({2}));
 
-    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
+    auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
+    auto* cellPhasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_CellPhasesName, cellAmPtr->getShape().requireDimensions(), ShapeType{1}, cellAmPtr->getId());
 
     const std::array<int32, 3> fids = {0, 1, 1};
     const std::array<int32, 3> cphases = {-5, 2, 2};
@@ -589,7 +589,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesFilter: Valid: Negative Cell Phase O
   // Validation
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath));
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath);
-  REQUIRE(featurePhases.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(featurePhases.getNumberOfTuples()) == 2);
 
   REQUIRE(featurePhases[0] == 0); // Background feature never written
   REQUIRE(featurePhases[1] == 2);

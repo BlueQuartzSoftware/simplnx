@@ -26,8 +26,8 @@ constexpr usize k_OutputComponents = 4;
 
 usize CalculateChunkTuples(const AbstractDataStore<float32>& inputOrientationsRef)
 {
-  const usize totalTuples = inputOrientationsRef.getNumberOfTuples();
-  const ShapeType& tupleShape = inputOrientationsRef.getTupleShape();
+  const usize totalTuples = RequireTupleCount(inputOrientationsRef.getNumberOfTuples());
+  const ShapeType& tupleShape = inputOrientationsRef.getTupleShape().requireDimensions();
   if(totalTuples == 0 || tupleShape.size() <= 1 || tupleShape.front() == 0)
   {
     return std::max<usize>(1, std::min(k_MaxChunkTuples, totalTuples));
@@ -165,7 +165,12 @@ Result<> ComputeMisorientationChunks(DataStructure& dataStructure, const Compute
     return {};
   }
 
-  const usize numCrystalStructures = crystalStructuresStoreRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStoreRef.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   Result<> result = crystalStructuresStoreRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), crystalStructuresCache.size()));
   if(result.invalid())
@@ -174,7 +179,12 @@ Result<> ComputeMisorientationChunks(DataStructure& dataStructure, const Compute
   }
 
   const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  const usize totalTuples = inputOrientationsStoreRef.getNumberOfTuples();
+  auto totalTuplesResult = ResolveTupleCount(inputOrientationsStoreRef.getNumberOfTuples(), "input orientations");
+  if(totalTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(totalTuplesResult));
+  }
+  const usize totalTuples = totalTuplesResult.value();
   if(totalTuples == 0)
   {
     return {};

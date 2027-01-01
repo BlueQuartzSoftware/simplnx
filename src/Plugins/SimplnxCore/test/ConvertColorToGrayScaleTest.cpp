@@ -416,7 +416,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Multiple input arrays", "[Simpl
   for(usize arrayIndex = 0; arrayIndex < colors.size(); ++arrayIndex)
   {
     const usize tupleCount = expectedGray[arrayIndex].size();
-    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixNames[arrayIndex], {tupleCount});
+    auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixNames[arrayIndex], TupleShapeType({tupleCount}));
     REQUIRE(matrixPtr != nullptr);
     auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB", {tupleCount}, {3}, matrixPtr->getId());
     REQUIRE(inputPtr != nullptr);
@@ -442,7 +442,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Multiple input arrays", "[Simpl
     CAPTURE(outputPath.toString());
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-    REQUIRE(output.getNumberOfTuples() == expectedGray[arrayIndex].size());
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == expectedGray[arrayIndex].size());
     REQUIRE(output.getNumberOfComponents() == 1);
     for(usize tuple = 0; tuple < expectedGray[arrayIndex].size(); ++tuple)
     {
@@ -505,7 +505,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Normalizes luminosity weights",
   const DataPath outputPath({"Gray_RGB"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
   const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-  REQUIRE(output.getNumberOfTuples() == weightCase.expected.size());
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == weightCase.expected.size());
   for(usize i = 0; i < weightCase.expected.size(); i++)
   {
     CHECK(output[i] == weightCase.expected[i]);
@@ -550,7 +550,7 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Normalizes near-unity luminosit
     const DataPath outputPath({name});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-    REQUIRE(output.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 4);
     REQUIRE(output.getNumberOfComponents() == 1);
     for(usize i = 0; i < expected.size(); i++)
     {

@@ -36,7 +36,12 @@ constexpr usize k_MaxListedEmptyFeatures = 10;
 Result<> ValidateFeatureIds(const Int32AbstractDataStoreType& featureIds, usize totalCells, usize totalFeatures, const DataPath& featureIdsPath, const DataPath& flaggedFeaturesPath,
                             const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   if(totalPoints != totalCells)
   {
     return MakeErrorResult(
@@ -199,7 +204,7 @@ bool IdentifyNeighbors(ImageGeom& imageGeom, Int32AbstractDataStoreType& feature
 std::vector<bool> FlagFeatures(Int32AbstractDataStoreType& featureIds, std::unique_ptr<mask_compare_utilities::MaskCompare>& flaggedFeatures, const bool fillRemovedFeatures)
 {
   bool good = false;
-  usize totalPoints = featureIds.getNumberOfTuples();
+  usize totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
   usize totalFeatures = flaggedFeatures->getNumberOfTuples();
   std::vector<bool> activeObjects(totalFeatures, true);
   for(usize i = 1; i < totalFeatures; i++)
@@ -245,7 +250,7 @@ std::vector<bool> FlagFeatures(Int32AbstractDataStoreType& featureIds, std::uniq
  */
 usize FindVoxelArrays(const Int32AbstractDataStoreType& featureIds, const std::vector<int32>& neighbors, std::vector<std::shared_ptr<IDataArray>>& voxelArrays, const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  const usize totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
   usize filledCellCount = 0;
 
   int32 featureName = 0;
@@ -482,7 +487,7 @@ Result<> RemoveFlaggedFeaturesDirect::operator()()
   {
     m_MessageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::Message::Type::Info, fmt::format("Beginning Feature Removal")});
 
-    std::vector<int32> neighbors((featureIds.getNumberOfTuples() * featureIds.getNumberOfComponents()), -1);
+    std::vector<int32> neighbors((RequireTupleCount(featureIds.getNumberOfTuples()) * featureIds.getNumberOfComponents()), -1);
     std::vector<bool> activeObjects = FlagFeatures(featureIds, flaggedFeatures, m_InputValues->fill_removed_features);
     if(activeObjects.empty())
     {

@@ -32,7 +32,12 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
   auto* boundaryCellsStorePtr = m_InputValues->store_boundary_cells ? m_DataStructure.getDataAs<Int8ArrayType>(m_InputValues->boundary_cells_path)->getDataStore() : nullptr;
   auto* surfaceFeaturesPtr = m_InputValues->store_surface_features ? m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->surface_features_path)->getDataStore() : nullptr;
 
-  usize totalFeatures = numNeighbors.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(numNeighbors.getNumberOfTuples(), "neighbor counts");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
 
   auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->input_image_geometry_path);
   SizeVec3Type uDims = imageGeom.getDimensions();

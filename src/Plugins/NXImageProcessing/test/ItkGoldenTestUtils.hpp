@@ -188,7 +188,7 @@ inline Result<> CompareImages(DataStructure& dataStructure, const DataPath& base
     return MakeErrorResult(-15, fmt::format("Image Dimensions do not match. Output: {} Baseline: {}", string_utilities::FormatDimensions3D(outputImageGeomPtr->getDimensions()),
                                             string_utilities::FormatDimensions3D(baselineImageGeomPtr->getDimensions())));
   }
-  if(baselineDataArrayPtr->getIDataStoreRef().getTupleShape() != outputDataArrayPtr->getIDataStoreRef().getTupleShape())
+  if(baselineDataArrayPtr->getIDataStoreRef().getTupleShape().copyDimensions() != outputDataArrayPtr->getIDataStoreRef().getTupleShape().copyDimensions())
   {
     return MakeErrorResult(-16, "Tuple Shape does not match between Output and Baseline");
   }

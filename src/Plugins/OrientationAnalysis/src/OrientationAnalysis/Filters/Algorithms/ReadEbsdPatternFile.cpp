@@ -62,12 +62,13 @@ Result<> ReadEbsdPatternFile::operator()()
       expectedTupleShape = {static_cast<usize>(*numberOfRows), static_cast<usize>(*numberOfColumns)};
     }
 
-    if(outputArrayRef.getTupleShape() != expectedTupleShape)
+    if(outputArrayRef.getTupleShape().copyDimensions() != expectedTupleShape)
     {
-      return MakeErrorResult(
-          -78045, fmt::format("Output DataArray '{}' has tuple shape [{}], but the current metadata in EBSD pattern file '{}' requires tuple shape [{}]. The file may have changed since "
-                              "preflight.",
-                              m_InputValues.output_array_path.toString(), fmt::join(outputArrayRef.getTupleShape(), ", "), m_InputValues.input_file.string(), fmt::join(expectedTupleShape, ", ")));
+      return MakeErrorResult(-78045,
+                             fmt::format("Output DataArray '{}' has tuple shape [{}], but the current metadata in EBSD pattern file '{}' requires tuple shape [{}]. The file may have changed since "
+                                         "preflight.",
+                                         m_InputValues.output_array_path.toString(), fmt::join(outputArrayRef.getTupleShape().copyDimensions(), ", "), m_InputValues.input_file.string(),
+                                         fmt::join(expectedTupleShape, ", ")));
     }
   }
   Result<> readResult = readerResult.value()->readPatternData(fileInfoResult.value(), outputArrayRef, m_ShouldCancel, m_MessageHandler);

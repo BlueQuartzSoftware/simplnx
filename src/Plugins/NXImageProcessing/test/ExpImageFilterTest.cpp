@@ -48,7 +48,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpImageFilter: integer input produces fl
   const Float64ArrayType* exponentialPtr = nullptr;
   REQUIRE_NOTHROW(exponentialPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
   REQUIRE(exponentialPtr->getDataType() == DataType::float64);
-  REQUIRE(exponentialPtr->getTupleShape() == ShapeType{1, 1, values.size()});
+  REQUIRE(exponentialPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, values.size()});
   REQUIRE(exponentialPtr->getComponentShape() == ShapeType{1});
   REQUIRE(exponentialPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = exponentialPtr->getDataStoreRef();
@@ -116,7 +116,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpImageFilter: floating IEEE values reta
   const DataArray<TestType>* exponentialPtr = nullptr;
   REQUIRE_NOTHROW(exponentialPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
   REQUIRE(exponentialPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(exponentialPtr->getTupleShape() == ShapeType{1, 1, 22});
+  REQUIRE(exponentialPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 22});
   REQUIRE(exponentialPtr->getComponentShape() == ShapeType{1});
   REQUIRE(exponentialPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = exponentialPtr->getDataStoreRef();
@@ -200,7 +200,7 @@ TEST_CASE("NXImageProcessing::ExpImageFilter: promoted output preserves tuples a
   const auto output = ip_test::RunMappedPointwiseFilter<ExpImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
   const Float64ArrayType* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   const auto& store = outputArrayPtr->getDataStoreRef();
   REQUIRE(store.getValue(0) == Approx(0.36787944117144232160).epsilon(1.0e-15));

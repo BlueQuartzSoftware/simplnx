@@ -42,7 +42,12 @@ struct ExecuteFindDifferenceMapFunctor
     const auto& secondStore = secondArray.template getIDataStoreRefAs<StoreTypeType>();
     auto& differenceStore = differenceMap.template getIDataStoreRefAs<StoreTypeType>();
 
-    const usize numTuples = firstStore.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(firstStore.getNumberOfTuples(), "first input");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     const usize numComps = firstStore.getNumberOfComponents();
     const usize chunkTuples = std::max<usize>(1, k_TargetChunkValues / numComps);
     const usize bufferSize = chunkTuples * numComps;

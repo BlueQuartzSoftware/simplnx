@@ -119,7 +119,7 @@ TEST_CASE("SimplnxCore::SurfaceMeshingTestUtils", "[SimplnxCore][SurfaceMeshingT
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath).getDataStoreRef();
 
     std::set<int32> distinctFeatures;
-    for(usize i = 0; i < featureIdsRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(featureIdsRef.getNumberOfTuples()); i++)
     {
       distinctFeatures.insert(featureIdsRef[i]);
     }
@@ -150,7 +150,7 @@ TEST_CASE("SimplnxCore::SurfaceMeshingTestUtils", "[SimplnxCore][SurfaceMeshingT
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath));
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath).getDataStoreRef();
 
-    for(usize i = 0; i < featureIdsRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(featureIdsRef.getNumberOfTuples()); i++)
     {
       REQUIRE(featureIdsRef[i] == 0);
     }

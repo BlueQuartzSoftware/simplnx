@@ -59,10 +59,10 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Face normal tuple c
   const auto [normalCount, findCoherence] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
   CAPTURE(normalCount, findCoherence);
   DataStructure dataStructure;
-  auto* facesPtr = AttributeMatrix::Create(dataStructure, "Faces", {2});
+  auto* facesPtr = AttributeMatrix::Create(dataStructure, "Faces", TupleShapeType({2}));
   REQUIRE(facesPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "Labels", {2}, {2}, facesPtr->getId());
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Faces", {normalCount});
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Faces", TupleShapeType({normalCount}));
   REQUIRE(otherPtr != nullptr);
   unit_test::CreateTestDataArray<float64>(dataStructure, "Normals", {normalCount}, {3}, otherPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {3}, {4});
@@ -189,7 +189,7 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: No Incoherence", "[
     auto& faceNormals = dataStructure.getDataRefAs<Float64ArrayType>(twin_boundaries_constants::k_FaceNormalsPath);
     auto& exemplarBoundaries = dataStructure.getDataRefAs<UInt8ArrayType>(twin_boundaries_constants::k_ExemplarBoundariesPath);
     auto& generatedBoundaries = dataStructure.getDataRefAs<UInt8ArrayType>(twin_boundaries_constants::k_GeneratedBoundariesPath);
-    for(usize i = 0; i < faceNormals.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(faceNormals.getNumberOfTuples()); i++)
     {
       const Eigen::Vector3d normals{faceNormals[3 * i], faceNormals[(3 * i) + 1], faceNormals[(3 * i) + 2]};
 
@@ -242,9 +242,9 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
 
   SECTION("Participating Phase returns an error")
   {
-    for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+    for(usize featureIdx = 1; featureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); featureIdx++)
     {
-      featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+      featurePhasesStoreRef[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     }
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
@@ -254,7 +254,7 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
   SECTION("Face Label equal to the Feature tuple count returns an error")
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(twin_boundaries_constants::k_FaceLabelsPath));
-    dataStructure.getDataRefAs<Int32ArrayType>(twin_boundaries_constants::k_FaceLabelsPath).getDataStoreRef()[1] = static_cast<int32>(featurePhasesStoreRef.getNumberOfTuples());
+    dataStructure.getDataRefAs<Int32ArrayType>(twin_boundaries_constants::k_FaceLabelsPath).getDataStoreRef()[1] = static_cast<int32>(RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     auto executeResult = filter.execute(dataStructure, args);
@@ -264,7 +264,7 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
 
   SECTION("Feature-level arrays with different tuple counts fail preflight")
   {
-    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {featurePhasesStoreRef.getNumberOfTuples() - 1}, {4}) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()) - 1}, {4}) != nullptr);
     args.insertOrAssign(ComputeTwinBoundariesFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortAvgQuats"})));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);

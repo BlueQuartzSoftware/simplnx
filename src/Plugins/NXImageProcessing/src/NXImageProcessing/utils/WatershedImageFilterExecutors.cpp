@@ -140,7 +140,7 @@ struct MorphologicalWatershedFromMarkersExecuteFn
       const AbstractDataStore<T>& inStore = inArray.getDataStoreRef();
       const auto& markerArray = data_structure.getDataRefAs<IDataArray>(marker_array_path);
       const std::string format = inArray.getDataFormat();
-      const std::vector<usize> tupleShape = inArray.getTupleShape();
+      const std::vector<usize> tupleShape = inArray.getTupleShape().copyDimensions();
       auto markerU32 = data_store_utilities::CreateDataStoreWithFormat<uint32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
       auto outU32 = data_store_utilities::CreateDataStoreWithFormat<uint32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
       if(markerU32 == nullptr || outU32 == nullptr)
@@ -205,7 +205,7 @@ struct MorphologicalWatershedExecuteFn
       auto& outArray = data_structure.getDataRefAs<DataArray<uint32>>(output_array_path);
       AbstractDataStore<uint32>& outStore = outArray.getDataStoreRef();
       const std::string format = inArray.getDataFormat();
-      const std::vector<usize> tupleShape = inArray.getTupleShape();
+      const std::vector<usize> tupleShape = inArray.getTupleShape().copyDimensions();
 
       // (1) input2 = (Level != 0) ? HMinima(input, Level) : input. HMinima = BuildReconstructionMarker(PlusHeight) +
       // ApplyMorphologicalReconstruction(Erosion) under the input as mask (the exact HMinimaImageFilter wiring). ITK

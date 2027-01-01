@@ -126,7 +126,7 @@ TEST_CASE("SimplnxCore::AddBadData component contract", "[SimplnxCore][AddBadDat
   imageGeomPtr->setDimensions({4, 3, 2});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   const ShapeType tupleShape{2, 3, 4};
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellAMPtr != nullptr);
   imageGeomPtr->setCellData(*cellAMPtr);
 
@@ -136,8 +136,8 @@ TEST_CASE("SimplnxCore::AddBadData component contract", "[SimplnxCore][AddBadDat
   auto* distancesPtr = Int32ArrayType::Create(dataStructure, "Distances", store, cellAMPtr->getId());
   REQUIRE(distancesPtr != nullptr);
   REQUIRE(imageGeomPtr->getNumberOfCells() == 24);
-  REQUIRE(distancesPtr->getNumberOfTuples() == 24);
-  REQUIRE(distancesPtr->getNumberOfTuples() == imageGeomPtr->getNumberOfCells());
+  REQUIRE(RequireTupleCount(distancesPtr->getNumberOfTuples()) == 24);
+  REQUIRE(RequireTupleCount(distancesPtr->getNumberOfTuples()) == imageGeomPtr->getNumberOfCells());
   REQUIRE(distancesPtr->getNumberOfComponents() == components);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 
@@ -170,7 +170,7 @@ TEST_CASE("SimplnxCore::AddBadData: rejects nonnumeric input arrays", "[SimplnxC
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({2, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Input", {2}, {"one", "two"}) != nullptr);
@@ -200,17 +200,17 @@ TEST_CASE("SimplnxCore::AddBadDataFilter: Reject nonnumeric cell arrays", "[Simp
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({1, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 1}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 1}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Distances", std::make_shared<DataStore<int32>>(ShapeType{1, 1, 1}, ShapeType{1}, 0), cellAmPtr->getId()) != nullptr);
   if(useStrings)
   {
-    REQUIRE(StringArray::CreateWithValues(dataStructure, "Unsupported", cellAmPtr->getShape(), {"label"}, cellAmPtr->getId()) != nullptr);
+    REQUIRE(StringArray::CreateWithValues(dataStructure, "Unsupported", cellAmPtr->getShape().requireDimensions(), {"label"}, cellAmPtr->getId()) != nullptr);
   }
   else
   {
-    REQUIRE(NeighborList<int32>::Create(dataStructure, "Unsupported", cellAmPtr->getShape(), cellAmPtr->getId()) != nullptr);
+    REQUIRE(NeighborList<int32>::Create(dataStructure, "Unsupported", cellAmPtr->getShape().requireDimensions(), cellAmPtr->getId()) != nullptr);
   }
 
   AddBadDataFilter filter;

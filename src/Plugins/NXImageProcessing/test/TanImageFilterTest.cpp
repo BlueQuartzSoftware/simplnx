@@ -58,7 +58,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: integer radians produce s
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const Float32ArrayType* responsesPtr = nullptr;
   REQUIRE_NOTHROW(responsesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
@@ -97,7 +97,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: floating responses retain
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 11});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 11});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const DataArray<TestType>* responsesPtr = nullptr;
   REQUIRE_NOTHROW(responsesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
@@ -142,7 +142,7 @@ TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve sha
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -160,7 +160,7 @@ TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve sha
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   const Float32ArrayType* responsesPtr = nullptr;
   REQUIRE_NOTHROW(responsesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));

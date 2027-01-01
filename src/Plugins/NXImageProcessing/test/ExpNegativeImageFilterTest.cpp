@@ -61,7 +61,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: integer input pro
   const Float64ArrayType* exponentialPtr = nullptr;
   REQUIRE_NOTHROW(exponentialPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
   REQUIRE(exponentialPtr->getDataType() == DataType::float64);
-  REQUIRE(exponentialPtr->getTupleShape() == ShapeType{1, 1, values.size()});
+  REQUIRE(exponentialPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, values.size()});
   REQUIRE(exponentialPtr->getComponentShape() == ShapeType{1});
   REQUIRE(exponentialPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = exponentialPtr->getDataStoreRef();
@@ -128,7 +128,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: floating IEEE val
   const DataArray<TestType>* exponentialPtr = nullptr;
   REQUIRE_NOTHROW(exponentialPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
   REQUIRE(exponentialPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(exponentialPtr->getTupleShape() == ShapeType{1, 1, 22});
+  REQUIRE(exponentialPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 22});
   REQUIRE(exponentialPtr->getComponentShape() == ShapeType{1});
   REQUIRE(exponentialPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = exponentialPtr->getDataStoreRef();
@@ -212,7 +212,7 @@ TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: promoted output preserves 
   const auto output = ip_test::RunMappedPointwiseFilter<ExpNegativeImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
   const Float64ArrayType* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   const auto& store = outputArrayPtr->getDataStoreRef();
   REQUIRE(store.getValue(0) == Approx(2.71828182845904523536).epsilon(1.0e-15));
@@ -258,7 +258,7 @@ void ExecuteMathTestStep(const IFilter& filter, DataStructure& dataStructure, co
   REQUIRE(actionPtr != nullptr);
   REQUIRE(actionPtr->path() == output);
   REQUIRE(actionPtr->type() == type);
-  REQUIRE(actionPtr->dims() == tupleShape);
+  REQUIRE(actionPtr->dims().requireDimensions() == tupleShape);
   REQUIRE(actionPtr->componentDims() == ShapeType{1});
   const auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
@@ -270,7 +270,7 @@ void CheckMathTestArray(const DataStructure& dataStructure, const DataPath& path
   CAPTURE(path.toString());
   const auto* arrayPtr = dataStructure.getDataAs<DataArray<T>>(path);
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{1, 1, expected.size()});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, expected.size()});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   REQUIRE(arrayPtr->getStoreType() == expectedStore);
   if(expectedStore == IDataStore::StoreType::OutOfCore)

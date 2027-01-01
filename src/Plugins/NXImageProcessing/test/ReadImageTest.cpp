@@ -749,7 +749,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: MultiPage_TIFF_ZStack", "[NXImage
 
   const DataPath arrayPath = inputGeometryPath.createChildPath(k_ImageCellDataName).createChildPath(k_ImageDataName);
   const auto& store = dataStructure.getDataRefAs<DataArray<uint8_t>>(arrayPath).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == static_cast<usize>(k_Width) * k_Height * k_NumPages);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == static_cast<usize>(k_Width) * k_Height * k_NumPages);
   for(usize z = 0; z < k_NumPages; ++z)
   {
     for(usize i = 0; i < static_cast<usize>(k_Width) * k_Height; ++i)
@@ -859,7 +859,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Nrrd_Scalar3D", "[NXImageProcessi
 
   const DataPath arrayPath = inputGeometryPath.createChildPath(k_ImageCellDataName).createChildPath(k_ImageDataName);
   const auto& store = dataStructure.getDataRefAs<DataArray<int16_t>>(arrayPath).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_X * k_Y * k_Z);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_X * k_Y * k_Z);
   // No cropping => destination tuple order equals file order, so store[i] == fileValues[i].
   for(usize i = 0; i < fileValues.size(); ++i)
   {
@@ -1497,7 +1497,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_MinBelowOrigi
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(pixelsPath));
   const auto& pixels = dataStructure.getDataRefAs<UInt8ArrayType>(pixelsPath);
   const std::vector<uint8_t> expected = {10, 11, 12, 20, 21, 22};
-  REQUIRE(pixels.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(pixels.getNumberOfTuples()) == expected.size());
   for(usize tupleIdx = 0; tupleIdx < expected.size(); ++tupleIdx)
   {
     REQUIRE(pixels[tupleIdx] == expected[tupleIdx]);
@@ -1626,7 +1626,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_MaxAtBound", 
   REQUIRE(geom.getOrigin()[0] == 1.0F);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(pixelsPath));
   const auto& pixels = dataStructure.getDataRefAs<UInt8ArrayType>(pixelsPath);
-  REQUIRE(pixels.getNumberOfTuples() == 16);
+  REQUIRE(RequireTupleCount(pixels.getNumberOfTuples()) == 16);
   for(usize y = 0; y < 4; ++y)
   {
     for(usize x = 0; x < 4; ++x)

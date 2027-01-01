@@ -96,6 +96,7 @@ IFilter::PreflightResult ConcatenateDataArraysFilter::preflightImpl(const DataSt
   IArray::ArrayType arrayType = IArray::ArrayType::Any;
   std::string arrayTypeName;
   usize numTuples = 0;
+  bool allCountsKnown = true;
   for(usize i = 0; i < inputArrayPaths.size(); ++i)
   {
     const auto& inputDataArray = dataStructure.getDataRefAs<IArray>(inputArrayPaths[i]);
@@ -123,12 +124,20 @@ IFilter::PreflightResult ConcatenateDataArraysFilter::preflightImpl(const DataSt
       arrayTypeName = inputDataArray.getTypeName();
     }
 
-    auto tupleShape = inputDataArray.getTupleShape();
-    numTuples += std::accumulate(tupleShape.begin(), tupleShape.end(), static_cast<usize>(1), std::multiplies<>());
+    const auto count = inputDataArray.getNumberOfTuples();
+    if(!count.has_value())
+    {
+      allCountsKnown = false;
+      continue;
+    }
+    if(count->value > std::numeric_limits<usize>::max() - numTuples)
+    {
+      return MakePreflightErrorResult(dimension_conversion::k_ProductOverflow,
+                                      fmt::format("The concatenated tuple count exceeds {} at '{}'. Select smaller arrays.", std::numeric_limits<usize>::max(), inputArrayPaths[i].toString()));
+    }
+    numTuples += count->value;
   }
-
-  ShapeType tDims = {numTuples};
-
+  const auto tDims = allCountsKnown ? TupleShapeType({numTuples}) : TupleShapeType::ExecutionDependent();
   // Create the output array
   nx::core::Result<OutputActions> resultOutputActions;
 

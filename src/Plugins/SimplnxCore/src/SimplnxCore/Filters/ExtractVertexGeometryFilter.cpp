@@ -143,16 +143,12 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  // Validate the number of tuples in the arrays (if any) and the number of tuples in the input grid geometry (which is also the same
-  // as the output Vertex Geometry
-  if(!tupleCountArrays.empty())
+  for(const auto& selected : tupleCountArrays)
   {
-    const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(tupleCountArrays.front().path);
-    if(dataArray.getNumberOfTuples() != geomElementCount)
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(selected.path);
+    if(auto result = ValidateCellTupleCount(geometry, pInputGeometryPathValue, array.getNumberOfTuples(), selected.path, -2006); result.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
-                                                                                  " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArray.getNumberOfTuples()))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
     }
   }
 
@@ -163,7 +159,9 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
 
     DataPath newDataPath = vertexAttrMatrixPath.createChildPath(dataPath.getTargetName());
-    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), std::vector<usize>{dataArray.getNumberOfTuples()}, dataArray.getComponentShape(), newDataPath);
+    const auto outputCount = dataArray.getNumberOfTuples();
+    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(),
+                                                                 dataArray.getComponentShape(), newDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
 
     if(pArrayHandlingValue == to_underlying(ArrayHandlingType::Move))

@@ -268,7 +268,12 @@ IFilter::PreflightResult RotateSampleRefFrameFilter::preflightImpl(const DataStr
     origin[2] = rotateArgs.output_z_min;
   }
 
-  std::vector<usize> dataArrayShape = {dims[2], dims[1], dims[0]}; // The DataArray shape goes slowest to fastest (ZYX)
+  auto dataArrayShapeResult = TupleShapeType::Create({dims[2], dims[1], dims[0]}, srcImagePath.toString());
+  if(dataArrayShapeResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dataArrayShapeResult))};
+  }
+  const auto& dataArrayShape = dataArrayShapeResult.value(); // The DataArray shape goes slowest to fastest (ZYX)
 
   std::vector<DataPath> ignorePaths; // already copied over so skip these when collecting child paths to finish copying over later
 

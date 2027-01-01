@@ -17,11 +17,21 @@ std::string array_creation_utilities::ResolveStorageFormat(const DataStructure& 
   return dataStructure.formatResolver().resolveFormat(dataStructure, path, numericType, dataSizeBytes);
 }
 
+Result<> array_creation_utilities::ValidateTupleParent(const DataObject* parentPtr, const DataPath& parentPath)
+{
+  const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(parentPtr);
+  if(matrixPtr != nullptr && !matrixPtr->getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Resolve the tuple shape of '{}' before inserting an array.", parentPath.toString()));
+  }
+  return {};
+}
+
 bool array_creation_utilities::CheckMemoryRequirement(const DataStructure& dataStructure, uint64 requiredMemory)
 {
   static const uint64 kAvailableMemory = memory_utilities::GetTotalMemory();
-  const uint64 memoryUsage = dataStructure.memoryUsage() + requiredMemory;
-  return memoryUsage < kAvailableMemory;
+  const auto memoryUsage = dataStructure.getMemoryUsageEstimate();
+  return memoryUsage.has_value() && requiredMemory < kAvailableMemory && *memoryUsage < kAvailableMemory - requiredMemory;
 }
 
 bool array_creation_utilities::WouldExceedAvailableMemory(uint64 currentUsageBytes, uint64 requiredMemory, uint64 availableBytes)

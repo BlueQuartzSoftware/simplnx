@@ -146,8 +146,12 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
 
   // The copied arrays are read with the same tuple index as the orientations, so they must have the same tuple count.
   std::vector<NamedArrayPath> copiedArrays;
-  copiedArrays.reserve(sourceDataPaths.size() + 1);
+  copiedArrays.reserve(sourceDataPaths.size() + 2);
   copiedArrays.emplace_back("Input Orientations", inputOrientationsArrayPath);
+  if(convertToFundamentalZone)
+  {
+    copiedArrays.emplace_back("Input Phases", cellPhasesArrayPath);
+  }
   for(const auto& sourceDataPath : sourceDataPaths)
   {
     copiedArrays.emplace_back("Copy Vertex Arrays", sourceDataPath);
@@ -157,10 +161,15 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
+  auto vertexCount = ResolveTupleCount(inputOrientationsArray.getNumberOfTuples(), inputOrientationsArray.getName());
+  if(vertexCount.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(vertexCount))};
+  }
   // Create the Vertex Geometry
   {
-    auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, inputOrientationsArray.getNumberOfTuples(), outputVertexAttrMatrixName,
-                                                                                   outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
+    auto createVertexGeometryAction =
+        std::make_unique<CreateVertexGeometryAction>(outputVertexGeometryPath, vertexCount.value(), outputVertexAttrMatrixName, outputSharedVertexListName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
   DataPath vertexAttrMatrixPath = outputVertexGeometryPath.createChildPath(outputVertexAttrMatrixName);
@@ -169,13 +178,12 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
     const auto& sourceDataArray = dataStructure.getDataRefAs<IDataArray>(sourceDataPath);
     DataType type = sourceDataArray.getDataType();
     DataPath destinationDataPath = vertexAttrMatrixPath.createChildPath(sourceDataArray.getName());
-    auto numTuples = sourceDataArray.getNumberOfTuples();
     auto components = sourceDataArray.getComponentShape();
 
     // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
     // Copying the source array directly would preserve its tuple shape.
     // Execute copies the values and then updates the destination tuple shape.
-    auto action = std::make_unique<CreateArrayAction>(type, ShapeType{numTuples}, components, destinationDataPath);
+    auto action = std::make_unique<CreateArrayAction>(type, TupleShapeType({vertexCount.value()}), components, destinationDataPath);
     resultOutputActions.value().appendAction(std::move(action));
   }
 

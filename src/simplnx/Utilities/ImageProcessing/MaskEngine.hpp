@@ -29,7 +29,7 @@ template <class T, class MaskT>
 Result<> ApplyTypedMask(const AbstractDataStore<T>& inputStore, AbstractDataStore<T>& outputStore, const AbstractDataStore<MaskT>& maskStore, usize numComponents, T outsideValue,
                         const std::atomic_bool& shouldCancel)
 {
-  const usize numTuples = inputStore.getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(inputStore.getNumberOfTuples());
   if(numComponents == 0)
   {
     return MakeErrorResult(-8106, "Mask input must have at least one component per tuple, but its component count is 0.");
@@ -44,10 +44,10 @@ Result<> ApplyTypedMask(const AbstractDataStore<T>& inputStore, AbstractDataStor
     return MakeErrorResult(-8108, fmt::format("Mask input/output store sizes must both equal the expected value count ({} tuples x {} components = {}). Actual input size: {}; actual output size: {}.",
                                               numTuples, numComponents, numValues, inputStore.getSize(), outputStore.getSize()));
   }
-  if(maskStore.getNumberOfTuples() != numTuples || maskStore.getSize() != numTuples)
+  if(RequireTupleCount(maskStore.getNumberOfTuples()) != numTuples || maskStore.getSize() != numTuples)
   {
     return MakeErrorResult(-8109, fmt::format("Mask store must contain exactly one value for each of the {} input tuples. Actual mask tuple count: {}; actual mask size: {}.", numTuples,
-                                              maskStore.getNumberOfTuples(), maskStore.getSize()));
+                                              RequireTupleCount(maskStore.getNumberOfTuples()), maskStore.getSize()));
   }
   if(numTuples == 0)
   {

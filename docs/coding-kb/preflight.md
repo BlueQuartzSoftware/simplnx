@@ -196,6 +196,10 @@ the application. In preflight:
 - Use non-throwing library calls (`std::filesystem::directory_iterator(path, errorCode)`,
   `nlohmann::json::parse(text, nullptr, false)`), or catch and return an error `Result`.
 - Check `Result::invalid()` and `std::optional::has_value()` before `.value()`.
+- Forward the existing `TupleShapeType` when an output follows a matrix or array. For dimensions computed at
+  runtime use `TupleShapeType::Create(dimensions, path.toString())` and propagate an invalid result. The direct
+  constructor throws for an empty shape or product overflow. Reserve it for constants or already checked extents.
+  `FromStorage({})` describes a rank-zero scalar in storage. Never use it for missing user input.
 - When code walks every child of an Attribute Matrix, handle each array kind (`IDataArray`, `StringArray`,
   `INeighborList`) or return an error that names the array.
 
@@ -207,7 +211,9 @@ the filter reads it as an `IDataArray`. `CropEdgeGeometry` cast every child of a
 **Why:** `getDataRefAs<T>()` throws `std::out_of_range` for a missing path and `std::bad_cast` for another type.
 
 **What to look for:** `getDataRefAs` in `preflightImpl()` where the selection admits a wider array kind or element type,
-a reference cast in a loop over Attribute Matrix children, or an unchecked `getCellData()`.
+a reference cast in a loop over Attribute Matrix children, or an unchecked `getCellData()`. Look for a throwing
+tuple constructor on grid dimensions. An unchecked cell product can wrap to zero and pass an array-length check.
+The overflow cases for Scalar Segment Features and Interpolate Point Cloud to Regular Grid in #2167 exercise this path.
 
 **Pattern to use:** `getDataAs<Int32Array>()` with a `nullptr` check for a derived path, as
 `RequireMinNumNeighborsFilter` does for remapped Feature Ids. See the mask-size check of `DBSCANFilter`, which reads

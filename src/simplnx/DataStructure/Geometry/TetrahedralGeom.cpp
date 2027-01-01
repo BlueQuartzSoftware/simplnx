@@ -101,7 +101,7 @@ usize TetrahedralGeom::getNumberOfVerticesPerCell() const
 usize TetrahedralGeom::getNumberOfCells() const
 {
   const auto& tets = getPolyhedraRef();
-  return tets.getNumberOfTuples();
+  return RequireTupleCount(tets.getNumberOfTuples());
 }
 
 Result<> TetrahedralGeom::findElementSizes(bool recalculate)

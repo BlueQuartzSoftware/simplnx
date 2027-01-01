@@ -132,7 +132,12 @@ IFilter::PreflightResult PointSampleTriangleGeometryFilter::preflightImpl(const 
     uint64 numTuples = 0;
     if(!pSelectedDataArrayPaths.empty())
     {
-      numTuples = dataStructure.getDataAs<IDataArray>(pSelectedDataArrayPaths[0])->getNumberOfTuples();
+      auto count = ResolveTupleCount(dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPaths[0]).getNumberOfTuples(), pSelectedDataArrayPaths[0].toString());
+      if(count.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(count))};
+      }
+      numTuples = count.value();
     }
 
     const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometry);
@@ -150,7 +155,7 @@ IFilter::PreflightResult PointSampleTriangleGeometryFilter::preflightImpl(const 
   }
 
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

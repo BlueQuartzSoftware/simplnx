@@ -124,7 +124,12 @@ Result<> RemoveInactiveObjects(DataStructure& dataStructure, const DataPath& fea
     std::shared_ptr<IDataArray> dataArray = std::dynamic_pointer_cast<IDataArray>(dataObject);
     if(nullptr != dataArray)
     {
-      if(dataArray->getNumberOfTuples() == activeObjects.size())
+      auto count = ResolveTupleCount(dataArray->getNumberOfTuples(), dataArray->getName());
+      if(count.invalid())
+      {
+        return ConvertResult(std::move(count));
+      }
+      if(count.value() == activeObjects.size())
       {
         matchingDataArrayPtrs.push_back(dataArray);
       }
@@ -142,6 +147,16 @@ Result<> RemoveInactiveObjects(DataStructure& dataStructure, const DataPath& fea
     std::vector<usize> newShape = {keepList.size() + 1};
     if(renumbering.any_removed)
     {
+      usize totalPoints = 0;
+      if(!cellFeatureIdsRenumbered)
+      {
+        auto cellCount = ResolveTupleCount(cellFeatureIds.getNumberOfTuples(), "Cell Feature Ids");
+        if(cellCount.invalid())
+        {
+          return ConvertResult(std::move(cellCount));
+        }
+        totalPoints = cellCount.value();
+      }
       for(const auto& dataArray : matchingDataArrayPtrs)
       {
         if(shouldCancel)
@@ -166,7 +181,6 @@ Result<> RemoveInactiveObjects(DataStructure& dataStructure, const DataPath& fea
       {
         // Fixed-size bulk transfers avoid one disk-backed access for each cell.
         constexpr size_t k_ChunkSize = 65536;
-        size_t totalPoints = cellFeatureIds.getNumberOfTuples();
         auto chunkBuf = std::make_unique<int32_t[]>(k_ChunkSize);
         for(size_t offset = 0; offset < totalPoints; offset += k_ChunkSize)
         {

@@ -174,8 +174,9 @@ WriteStatus WriteImageCoordinates(std::ofstream& output, std::string_view label,
 WriteStatus WriteRectGridCoordinates(std::ofstream& output, std::string_view label, const Float32ArrayType& bounds)
 {
   fmt::memory_buffer buffer;
-  fmt::format_to(std::back_inserter(buffer), "{} {}\n", label, bounds.getNumberOfTuples());
-  WriteEntries(buffer, bounds.getNumberOfTuples(), 6, [&bounds](usize index) { return fmt::format("{:.8E}", bounds[index]); });
+  const usize boundsCount = RequireTupleCount(bounds.getNumberOfTuples());
+  fmt::format_to(std::back_inserter(buffer), "{} {}\n", label, boundsCount);
+  WriteEntries(buffer, boundsCount, 6, [&bounds](usize index) { return fmt::format("{:.8E}", bounds[index]); });
   fmt::format_to(std::back_inserter(buffer), "\n");
   return FlushBuffer(output, buffer);
 }
@@ -231,7 +232,8 @@ struct CopyFeatureIds
     }
 
     FeatureIdStats stats;
-    for(usize index = 0; index < typedSource.getNumberOfTuples(); index++)
+    const usize typedSourceTuples = RequireTupleCount(typedSource.getNumberOfTuples());
+    for(usize index = 0; index < typedSourceTuples; index++)
     {
       const T value = typedSource[index];
       (*destinationArrayPtr)[index] = value;
@@ -294,7 +296,7 @@ Result<> WriteOnScaleTableFile::operator()()
   const auto& inputFeatureIds = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->feature_ids_array_path);
   const auto& phaseNames = m_DataStructure.getDataRefAs<StringArray>(m_InputValues->phase_names_array_path);
 
-  if(inputFeatureIds.getNumberOfTuples() == 0)
+  if(RequireTupleCount(inputFeatureIds.getNumberOfTuples()) == 0)
   {
     return MakeErrorResult(-12027, fmt::format("The feature IDs array '{}' has 0 tuples. Select an array with at least one tuple.", m_InputValues->feature_ids_array_path.toString()));
   }
@@ -329,7 +331,7 @@ Result<> WriteOnScaleTableFile::operator()()
     }
 
     const ShapeType scratchCellShape = {inputDimensions[2], inputDimensions[1], inputDimensions[0]};
-    auto* scratchCellDataPtr = AttributeMatrix::Create(rotatedDataStructure, k_ScratchCellDataPath.getTargetName(), scratchCellShape, scratchGeometryPtr->getId());
+    auto* scratchCellDataPtr = AttributeMatrix::Create(rotatedDataStructure, k_ScratchCellDataPath.getTargetName(), TupleShapeType::FromStorage(scratchCellShape), scratchGeometryPtr->getId());
     if(scratchCellDataPtr == nullptr)
     {
       return MakeErrorResult(-12029, "Failed to create the scratch Cell Data Attribute Matrix for the Rotate Sample Reference Frame sub-filter.");
@@ -495,7 +497,7 @@ Result<> WriteOnScaleTableFile::operator()()
   }
   m_MessageHandler.sendInfoMessage(fmt::format("Writing {} OnScale phase names...", maxGrainId));
   output << "name " << maxGrainId << '\n';
-  const usize phaseNameCount = phaseNames.getNumberOfTuples();
+  const usize phaseNameCount = RequireTupleCount(phaseNames.getNumberOfTuples());
   usize namesWritten = 0;
   // ProgressEstimator converts remainingSeconds * 1000 to unsigned long long without a range check (#2129).
   // Scale progress to reduce overflow risk for very large feature IDs at low write rates.

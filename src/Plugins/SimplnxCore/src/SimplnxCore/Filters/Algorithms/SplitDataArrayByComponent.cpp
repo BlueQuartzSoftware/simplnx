@@ -53,7 +53,12 @@ Result<> SplitArraysInChunks(DataStructure& dataStructure, const IDataArray& inp
   using StoreType = AbstractDataStore<T>;
 
   const auto& inputStore = inputIDataArray.template getIDataStoreRefAs<StoreType>();
-  const usize numTuples = inputStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(inputStore.getNumberOfTuples(), "input");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   const usize numComponents = inputStore.getNumberOfComponents();
   if(numTuples == 0 || inputValues.extract_components.empty())
   {
@@ -215,7 +220,12 @@ struct SplitArraysDirectFunctor
       outputData.push_back(contiguousOutputStorePtr->data());
     }
 
-    const usize numTuples = contiguousInputStorePtr->getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(contiguousInputStorePtr->getNumberOfTuples(), "contiguous input");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     if(numTuples == 0 || outputData.empty() || shouldCancel)
     {
       return {};

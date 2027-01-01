@@ -113,8 +113,8 @@ DataStructure MeshData(const ShapeMesh& mesh, const PointType& centroid, const F
       (*facesPtr)[3 * i + axis] = mesh.faces[i][axis];
     }
   }
-  auto* faceDataPtr = AttributeMatrix::Create(data, "Face Data", {mesh.faces.size()}, geometryPtr->getId());
-  auto* featureDataPtr = AttributeMatrix::Create(data, "Feature Data", {2}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(data, "Face Data", TupleShapeType({mesh.faces.size()}), geometryPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(data, "Feature Data", TupleShapeType({2}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   REQUIRE(featureDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
@@ -200,7 +200,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeomFilter: Centroid tuple 
   const usize centroidCount = GENERATE(1, 2, 3);
   CAPTURE(centroidCount);
   auto dataStructure = MeshData(Frustum(), {0, 0, 17.0 / 28.0});
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Features", {centroidCount});
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Features", TupleShapeType({centroidCount}));
   REQUIRE(otherPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {centroidCount}, {3}, otherPtr->getId());
 
@@ -408,13 +408,13 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Face Feature Centroid
   (*facesPtr)[1] = 1;
   (*facesPtr)[2] = 2;
   triangleGeomPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {1}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", TupleShapeType({1}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Face Labels", {1}, {2}, faceDataPtr->getId());
   (*labelsPtr)[0] = 1;
   (*labelsPtr)[1] = 0;
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", {2}, triangleGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), triangleGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {2}, {1}, featureDataPtr->getId());
 

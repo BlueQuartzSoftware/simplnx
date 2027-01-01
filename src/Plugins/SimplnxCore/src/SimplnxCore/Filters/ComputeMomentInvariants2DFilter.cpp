@@ -127,17 +127,17 @@ IFilter::PreflightResult ComputeMomentInvariants2DFilter::preflightImpl(const Da
 
   ShapeType componentDims(1, 1);
   const auto& cellFeatureAttributeMatrix = dataStructure.getDataRefAs<AttributeMatrix>(pFeatureAttributeMatrixPathValue);
-  const usize rectCount = dataStructure.getDataRefAs<IArray>(pFeatureRectArrayPathValue).getNumberOfTuples();
-  const usize featureCount = cellFeatureAttributeMatrix.getNumberOfTuples();
-  if(rectCount != featureCount)
+  const auto rectCount = dataStructure.getDataRefAs<IArray>(pFeatureRectArrayPathValue).getNumberOfTuples();
+  const auto featureCount = cellFeatureAttributeMatrix.getNumberOfTuples();
+  if(rectCount.has_value() && featureCount.has_value() && rectCount->value != featureCount->value)
   {
     constexpr int32 k_FeatureRectTupleCountMismatch = -95900;
     return MakePreflightErrorResult(k_FeatureRectTupleCountMismatch,
                                     fmt::format("The Feature Rect array '{}' has {} tuples, but Feature Attribute Matrix '{}' has {} tuples. Select one rectangle per feature.",
-                                                pFeatureRectArrayPathValue.toString(), rectCount, pFeatureAttributeMatrixPathValue.toString(), featureCount));
+                                                pFeatureRectArrayPathValue.toString(), rectCount->value, pFeatureAttributeMatrixPathValue.toString(), featureCount->value));
   }
 
-  const ShapeType& tupleDims = cellFeatureAttributeMatrix.getShape();
+  const TupleShapeType& tupleDims = cellFeatureAttributeMatrix.getShape();
 
   {
     auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, tupleDims, componentDims, omega1Path);

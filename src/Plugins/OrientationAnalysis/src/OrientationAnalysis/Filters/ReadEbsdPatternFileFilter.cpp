@@ -118,18 +118,19 @@ IFilter::PreflightResult ReadEbsdPatternFileFilter::preflightImpl(const DataStru
 
   Result<OutputActions> outputActions;
   outputActions.warnings() = std::move(fileInfoResult.warnings());
-  ShapeType tupleShape;
+  auto tupleShape = TupleShapeType::ExecutionDependent();
   const auto* parentAttributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(outputArrayPath.getParent());
   if(parentAttributeMatrixPtr != nullptr)
   {
     tupleShape = parentAttributeMatrixPtr->getShape();
-    if(parentAttributeMatrixPtr->getNumberOfTuples() != fileInfo.number_of_patterns)
+    const auto parentAttributeMatrixCount = parentAttributeMatrixPtr->getNumberOfTuples();
+    if(parentAttributeMatrixCount.has_value() && parentAttributeMatrixCount->value != fileInfo.number_of_patterns)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -78040,
-                  fmt::format("Output Attribute Matrix '{}' has {} tuples, but EBSD pattern file '{}' contains {} importable patterns. Select an Attribute Matrix with exactly {} tuples or create "
-                              "the output array outside an Attribute Matrix.",
-                              outputArrayPath.getParent().toString(), parentAttributeMatrixPtr->getNumberOfTuples(), inputFile.string(), fileInfo.number_of_patterns, fileInfo.number_of_patterns))};
+      return {
+          .output_actions = MakeErrorResult<OutputActions>(
+              -78040, fmt::format("Output Attribute Matrix '{}' has {} tuples, but EBSD pattern file '{}' contains {} importable patterns. Select an Attribute Matrix with exactly {} tuples or create "
+                                  "the output array outside an Attribute Matrix.",
+                                  outputArrayPath.getParent().toString(), parentAttributeMatrixCount->value, inputFile.string(), fileInfo.number_of_patterns, fileInfo.number_of_patterns))};
     }
     if(setScanDimensions)
     {
@@ -157,11 +158,11 @@ IFilter::PreflightResult ReadEbsdPatternFileFilter::preflightImpl(const DataStru
                                       "patterns.",
                                       inputFile.string(), patternCountResult.value(), numberOfRows, numberOfColumns, fileInfo.number_of_patterns))};
     }
-    tupleShape = {static_cast<usize>(numberOfRows), static_cast<usize>(numberOfColumns)};
+    tupleShape = TupleShapeType({static_cast<usize>(numberOfRows), static_cast<usize>(numberOfColumns)});
   }
   else if(fileInfo.header_version == 1)
   {
-    tupleShape = {patternCountSizeResult.value()};
+    tupleShape = TupleShapeType({patternCountSizeResult.value()});
   }
   else if(!fileInfo.number_of_rows.has_value() || !fileInfo.number_of_columns.has_value())
   {
@@ -180,7 +181,7 @@ IFilter::PreflightResult ReadEbsdPatternFileFilter::preflightImpl(const DataStru
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(numberOfColumnsSizeResult))};
     }
-    tupleShape = {numberOfRowsSizeResult.value(), numberOfColumnsSizeResult.value()};
+    tupleShape = TupleShapeType({numberOfRowsSizeResult.value(), numberOfColumnsSizeResult.value()});
     if(setScanDimensions)
     {
       outputActions.warnings().push_back({-78044, fmt::format("Version 1 scan dimensions were supplied for EBSD pattern file '{}', but header version {} stores its own scan dimensions. The file "
@@ -206,7 +207,8 @@ IFilter::PreflightResult ReadEbsdPatternFileFilter::preflightImpl(const DataStru
   {
     fileSummary += fmt::format("\nSkipped Extra Patterns: {}", fileInfo.extra_patterns);
   }
-  fileSummary += fmt::format("\nOutput Tuple Shape: [{}]\nOutput Component Shape: [{}]", fmt::join(tupleShape, ", "), fmt::join(componentShape, ", "));
+  fileSummary += fmt::format("\nOutput Tuple Shape: [{}]\nOutput Component Shape: [{}]",
+                             tupleShape.getNumberOfTuples().has_value() ? fmt::format("{}", fmt::join(tupleShape.requireDimensions(), ", ")) : "Execution-dependent", fmt::join(componentShape, ", "));
   updatedValues.push_back({"EBSD Pattern File Information", std::move(fileSummary)});
   return {.output_actions = std::move(outputActions), .output_values = std::move(updatedValues)};
 }

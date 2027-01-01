@@ -137,7 +137,7 @@ Result<> ReadFile(const std::filesystem::path& filename, AbstractDataStore<T>& d
     }
   }
 
-  size_t numTuples = data.getNumberOfTuples();
+  size_t numTuples = RequireTupleCount(data.getNumberOfTuples());
   int scalarNumComp = data.getNumberOfComponents();
 
   size_t totalSize = numTuples * static_cast<size_t>(scalarNumComp);
@@ -270,7 +270,7 @@ Result<> ReadFile(const std::filesystem::path& filename, AbstractDataStore<T>& d
     }
   }
 
-  size_t numTuples = data.getNumberOfTuples();
+  size_t numTuples = RequireTupleCount(data.getNumberOfTuples());
   int scalarNumComp = data.getNumberOfComponents();
 
   size_t totalSize = numTuples * static_cast<size_t>(scalarNumComp);

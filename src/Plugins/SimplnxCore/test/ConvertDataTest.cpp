@@ -34,7 +34,7 @@ template <typename T>
 void CreateDataStructure(DataStructure& dataStructure)
 {
   const std::vector<size_t> tdims = {k_TupleDim};
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, tdims);
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, TupleShapeType::FromStorage(tdims));
   std::vector<size_t> cdims = {k_ComponentDim};
   DataArray<T>* daPtr = DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, k_DataArrayName, tdims, cdims, amPtr->getId());
   daPtr->fill(static_cast<T>(0.0));
@@ -60,9 +60,9 @@ void CheckConvertedArray(DataArray<T>* originalDataArray, DataArray<U>* converte
   REQUIRE(originalDataArray->getNumberOfComponents() == convertedDataArray->getNumberOfComponents());
 
   size_t numComponents = originalDataArray->getNumberOfComponents();
-  int componentDims = static_cast<int>(originalDataArray->getNumberOfTuples()) / numComponents;
+  int componentDims = static_cast<int>(RequireTupleCount(originalDataArray->getNumberOfTuples())) / numComponents;
 
-  for(size_t i = 0; i < originalDataArray->getNumberOfTuples(); i++)
+  for(size_t i = 0; i < RequireTupleCount(originalDataArray->getNumberOfTuples()); i++)
   {
     for(int j = 0; j < componentDims; j++)
     {

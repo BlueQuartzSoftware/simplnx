@@ -38,9 +38,11 @@
 #include <catch2/catch.hpp>
 
 #include <H5Dpublic.h>
+#include <H5Fpublic.h>
 #include <H5Spublic.h>
 #include <H5Tpublic.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 
 #include <filesystem>
@@ -466,7 +468,7 @@ DataStructure CreateSimpleTestDataStructure()
   REQUIRE(groupPtr != nullptr);
 
   // SmallAM holds SmallArray (10 tuples)
-  auto* smallAmPtr = AttributeMatrix::Create(dataStructure, k_SmallAttrMatName, {k_SmallArraySize}, groupPtr->getId());
+  auto* smallAmPtr = AttributeMatrix::Create(dataStructure, k_SmallAttrMatName, TupleShapeType({k_SmallArraySize}), groupPtr->getId());
   REQUIRE(smallAmPtr != nullptr);
 
   auto smallStore = std::make_unique<DataStore<int32>>(std::vector<usize>{k_SmallArraySize}, std::vector<usize>{1}, static_cast<int32>(0));
@@ -478,7 +480,7 @@ DataStructure CreateSimpleTestDataStructure()
   REQUIRE(smallArrayPtr != nullptr);
 
   // LargeAM holds LargeArray (100 tuples)
-  auto* largeAmPtr = AttributeMatrix::Create(dataStructure, k_LargeAttrMatName, {k_LargeArraySize}, groupPtr->getId());
+  auto* largeAmPtr = AttributeMatrix::Create(dataStructure, k_LargeAttrMatName, TupleShapeType({k_LargeArraySize}), groupPtr->getId());
   REQUIRE(largeAmPtr != nullptr);
 
   auto largeStore = std::make_unique<DataStore<float32>>(std::vector<usize>{k_LargeArraySize}, std::vector<usize>{1}, static_cast<float32>(0));
@@ -797,7 +799,7 @@ DataStructure CreateMultiGroupTestDataStructure()
 
   auto* groupAPtr = DataGroup::Create(dataStructure, k_GroupAName);
   REQUIRE(groupAPtr != nullptr);
-  auto* attrMatAPtr = AttributeMatrix::Create(dataStructure, k_AttrMatAName, {k_PruneArraySize}, groupAPtr->getId());
+  auto* attrMatAPtr = AttributeMatrix::Create(dataStructure, k_AttrMatAName, TupleShapeType({k_PruneArraySize}), groupAPtr->getId());
   REQUIRE(attrMatAPtr != nullptr);
 
   auto storeA1 = std::make_unique<DataStore<int32>>(std::vector<usize>{k_PruneArraySize}, std::vector<usize>{1}, static_cast<int32>(0));
@@ -818,7 +820,7 @@ DataStructure CreateMultiGroupTestDataStructure()
 
   auto* groupBPtr = DataGroup::Create(dataStructure, k_GroupBName);
   REQUIRE(groupBPtr != nullptr);
-  auto* attrMatBPtr = AttributeMatrix::Create(dataStructure, k_AttrMatBName, {k_PruneArraySize}, groupBPtr->getId());
+  auto* attrMatBPtr = AttributeMatrix::Create(dataStructure, k_AttrMatBName, TupleShapeType({k_PruneArraySize}), groupBPtr->getId());
   REQUIRE(attrMatBPtr != nullptr);
 
   auto storeB1 = std::make_unique<DataStore<float32>>(std::vector<usize>{k_PruneArraySize}, std::vector<usize>{1}, static_cast<float32>(0));
@@ -850,7 +852,7 @@ DataStructure CreateNonnumericSelectionTestDataStructure()
 
   auto* groupPtr = DataGroup::Create(dataStructure, k_NonnumericGroupName);
   REQUIRE(groupPtr != nullptr);
-  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, k_NonnumericAttrMatName, {k_NonnumericTupleCount}, groupPtr->getId());
+  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, k_NonnumericAttrMatName, TupleShapeType({k_NonnumericTupleCount}), groupPtr->getId());
   REQUIRE(attrMatPtr != nullptr);
 
   auto numericStore = std::make_unique<DataStore<int32>>(std::vector<usize>{k_NonnumericTupleCount}, std::vector<usize>{1}, 0);
@@ -935,11 +937,11 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructure loads all arrays")
   // Both arrays must exist
   const auto* smallArrayPtr = dataStructure.getDataAs<Int32ArrayType>(smallPath);
   REQUIRE(smallArrayPtr != nullptr);
-  REQUIRE(smallArrayPtr->getNumberOfTuples() == k_SmallArraySize);
+  REQUIRE(RequireTupleCount(smallArrayPtr->getNumberOfTuples()) == k_SmallArraySize);
 
   const auto* largeArrayPtr = dataStructure.getDataAs<Float32ArrayType>(largePath);
   REQUIRE(largeArrayPtr != nullptr);
-  REQUIRE(largeArrayPtr->getNumberOfTuples() == k_LargeArraySize);
+  REQUIRE(RequireTupleCount(largeArrayPtr->getNumberOfTuples()) == k_LargeArraySize);
 
   // Verify SmallArray values
   const auto& smallStore = smallArrayPtr->getDataStoreRef();
@@ -972,7 +974,7 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructureArrays loads only requested array
   // SmallArray must exist with correct data
   const auto* smallArrayPtr = dataStructure.getDataAs<Int32ArrayType>(smallPath);
   REQUIRE(smallArrayPtr != nullptr);
-  REQUIRE(smallArrayPtr->getNumberOfTuples() == k_SmallArraySize);
+  REQUIRE(RequireTupleCount(smallArrayPtr->getNumberOfTuples()) == k_SmallArraySize);
 
   const auto& smallStore = smallArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_SmallArraySize; ++i)
@@ -1061,9 +1063,9 @@ TEST_CASE("StorageFormatPlan: current metadata preserves an empty component shap
   const DataPath arrayPath({"ScalarComponents"});
   const auto* metadataArrayPtr = metadataResult.value().getDataAs<Int32ArrayType>(arrayPath);
   REQUIRE(metadataArrayPtr != nullptr);
-  REQUIRE(metadataArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(metadataArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(metadataArrayPtr->getComponentShape().empty());
-  REQUIRE(metadataArrayPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(metadataArrayPtr->getNumberOfTuples()) == 3);
   REQUIRE(metadataArrayPtr->getNumberOfComponents() == 1);
   REQUIRE(metadataArrayPtr->getStoreType() == IDataStore::StoreType::Empty);
   REQUIRE(resolver->paths == std::vector<DataPath>{arrayPath});
@@ -1074,7 +1076,7 @@ TEST_CASE("StorageFormatPlan: current metadata preserves an empty component shap
   SIMPLNX_RESULT_REQUIRE_VALID(loadedResult);
   const auto* loadedArrayPtr = loadedResult.value().getDataAs<Int32ArrayType>(arrayPath);
   REQUIRE(loadedArrayPtr != nullptr);
-  REQUIRE(loadedArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(loadedArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(loadedArrayPtr->getComponentShape().empty());
   REQUIRE(loadedArrayPtr->getSize() == 3);
   CHECK(loadedArrayPtr->getDataStoreRef().getValue(0) == 11);
@@ -1366,7 +1368,7 @@ TEST_CASE("StorageFormatPlan: legacy dataset metadata receives a validated plan"
   const auto* arrayPtr = result.value().getDataAs<Float32ArrayType>(arrayPath);
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(arrayPtr->getStoreType() == IDataStore::StoreType::Empty);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{1});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{1});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   const auto pathIter = std::find(resolver->paths.begin(), resolver->paths.end(), arrayPath);
   REQUIRE(pathIter != resolver->paths.end());
@@ -1395,7 +1397,7 @@ TEST_CASE("StorageFormatPlan: legacy Statistics attributes remain eagerly materi
   const auto* attributeArrayPtr = result.value().getDataAs<Float32ArrayType>(attributePath);
   REQUIRE(attributeArrayPtr != nullptr);
   REQUIRE(attributeArrayPtr->getStoreType() == IDataStore::StoreType::InMemory);
-  REQUIRE(attributeArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(attributeArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(attributeArrayPtr->getComponentShape() == ShapeType{1});
   CHECK(attributeArrayPtr->getDataStoreRef().getValue(0) == 4.0F);
   CHECK(attributeArrayPtr->getDataStoreRef().getValue(1) == 5.0F);
@@ -1458,7 +1460,7 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructureArrays prune verification")
   // ArrayA1 and its ancestors must exist
   const auto* arrayA1Ptr = dataStructure.getDataAs<Int32ArrayType>(k_ArrayA1Path);
   REQUIRE(arrayA1Ptr != nullptr);
-  REQUIRE(arrayA1Ptr->getNumberOfTuples() == k_PruneArraySize);
+  REQUIRE(RequireTupleCount(arrayA1Ptr->getNumberOfTuples()) == k_PruneArraySize);
   CHECK(dataStructure.getDataAs<DataGroup>(k_GroupAPath) != nullptr);
   CHECK(dataStructure.getDataAs<AttributeMatrix>(k_AttrMatAPath) != nullptr);
 
@@ -1538,6 +1540,82 @@ TEST_CASE("Dream3dLoadingApi: selected StringArray preserves metadata and values
   unit_test::CheckArraysInheritTupleDims(executeDestination);
 }
 
+TEST_CASE("Dream3dLoadingApi: empty packed values preserve every neighbor list row", "[simplnx][Dream3dLoadingApi][NeighborList]")
+{
+  const bool inMatrix = GENERATE(false, true);
+  const bool selective = GENERATE(false, true);
+  CAPTURE(inMatrix, selective);
+  const auto application = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure source;
+  const DataPath control({"Control"});
+  const DataPath listsPath = inMatrix ? DataPath({"Features", "Lists"}) : DataPath({"Lists"});
+  std::optional<DataObject::IdType> parent;
+  if(inMatrix)
+  {
+    const auto* matrixPtr = AttributeMatrix::Create(source, "Features", TupleShapeType({4}));
+    REQUIRE(matrixPtr != nullptr);
+    parent = matrixPtr->getId();
+  }
+  REQUIRE(NeighborList<int32>::Create(source, "Lists", ShapeType{4}, parent) != nullptr);
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(source, "Control", ShapeType{2}, ShapeType{1});
+  REQUIRE(valuesPtr != nullptr);
+  (*valuesPtr)[0] = 42;
+  (*valuesPtr)[1] = 99;
+  const int32 level = GENERATE(0, 5);
+  CAPTURE(level);
+  const ScopedTempFile file(GetTestOutputDir() / "AllEmptyLists.dream3d");
+  hdf5::DataStructureWriter::WriteOptions options;
+  options.compression_level = level;
+  const auto written = dream3d::WriteFile(file.path, source, Pipeline{}, false, options);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+
+  auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {listsPath, control}) : dream3d::ImportDataStructureFromFile(file.path, false);
+  SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+  const auto* listsPtr = loaded.value().getDataAs<NeighborList<int32>>(listsPath);
+  REQUIRE(listsPtr != nullptr);
+  REQUIRE(listsPtr->getIListStore() != nullptr);
+  CHECK(listsPtr->getTupleShape().compareShape(TupleShapeType({4})) == ShapeComparison::Equal);
+  for(int32 row = 0; row < 4; ++row)
+  {
+    CHECK(listsPtr->getList(row).empty());
+  }
+  const auto* controlPtr = loaded.value().getDataAs<Int32ArrayType>(control);
+  REQUIRE(controlPtr != nullptr);
+  REQUIRE(controlPtr->getSize() == 2);
+  CHECK((*controlPtr)[0] == 42);
+  CHECK((*controlPtr)[1] == 99);
+}
+
+TEST_CASE("Dream3dLoadingApi: invalid neighbor counts cannot describe packed values", "[simplnx][Dream3dLoadingApi][NeighborList]")
+{
+  const int32 firstCount = GENERATE(-1, 0, 2);
+  const bool selective = GENERATE(false, true);
+  CAPTURE(firstCount, selective);
+  const auto application = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure source;
+  auto* listsPtr = NeighborList<int32>::Create(source, "Lists", ShapeType{2});
+  REQUIRE(listsPtr != nullptr);
+  listsPtr->setList(0, std::vector<int32>{7});
+  const ScopedTempFile file(WriteTestFile(source, "InvalidListCounts.dream3d"));
+  {
+    const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(file.path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.isValid());
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Lists_NumNeighbors", H5P_DEFAULT)};
+    REQUIRE(datasetId.isValid());
+    const std::array<int32, 2> counts = {firstCount, 0};
+    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts.data()) >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
+  }
+  auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Lists"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
+  SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
+  REQUIRE(loaded.errors().size() == 1);
+  CHECK(loaded.errors().front().code == (firstCount == 0 ? -150208 : -150205));
+}
+
 TEST_CASE("Dream3dLoadingApi: selected NeighborList preserves metadata and values", "[simplnx][Dream3dLoadingApi][SelectiveImport]")
 {
   unit_test::LoadPlugins();
@@ -1605,7 +1683,7 @@ TEST_CASE("Dream3dLoadingApi: selected NeighborList preserves metadata and value
   unit_test::CheckArraysInheritTupleDims(executeDestination);
 }
 
-TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[simplnx][Dream3dLoadingApi][NeighborList]")
+TEST_CASE("Dream3dLoadingApi: a NeighborList keeps its tuple axes", "[simplnx][Dream3dLoadingApi][NeighborList]")
 {
   const auto app = Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -1614,7 +1692,12 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
   DataStructure source;
   auto* rowsPtr = NeighborList<int32>::Create(source, "Rows", dims);
   REQUIRE(rowsPtr != nullptr);
-  rowsPtr->setList(5, std::vector<int32>{8, 13});
+  const bool populated = GENERATE(false, true);
+  CAPTURE(populated);
+  if(populated)
+  {
+    rowsPtr->setList(5, std::vector<int32>{8, 13});
+  }
   const DataPath path({"Rows"});
   const ScopedTempFile file(WriteTestFile(source, "NeighborListAxes.dream3d"));
 
@@ -1631,9 +1714,20 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
     auto preview = dream3d::LoadDataStructureArraysMetadata(file.path, {path});
     SIMPLNX_RESULT_REQUIRE_VALID(preview);
     const auto& rows = preview.value().getDataRefAs<NeighborList<int32>>(path);
-    CHECK(rows.getTupleShape() == dims);
-    CHECK(rows.getNumberOfTuples() == 6);
+    CHECK(rows.getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
+    CHECK(RequireTupleCount(rows.getNumberOfTuples()) == 6);
     CHECK(dynamic_cast<const EmptyListStore<int32>*>(rows.getIListStore()) != nullptr);
+  }
+
+  SECTION("Metadata loads when the counts omit their component shape")
+  {
+    {
+      auto writer = hdf5::H5FileIO::AppendFile(file.path);
+      writer.openGroup(constants::k_DataStructureTag).openDataset(rowsPtr->getNumNeighborsArrayName()).deleteAttribute(io_constants::k_ComponentShapeTag);
+    }
+    auto preview = dream3d::LoadDataStructureArraysMetadata(file.path, {path});
+    SIMPLNX_RESULT_REQUIRE_VALID(preview);
+    CHECK(preview.value().getDataRefAs<NeighborList<int32>>(path).getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
   }
 
   SECTION("Full and selected imports preserve every row")
@@ -1643,23 +1737,39 @@ TEST_CASE("Dream3dLoadingApi: a populated NeighborList keeps its tuple axes", "[
     auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {path}) : dream3d::ImportDataStructureFromFile(file.path, false);
     SIMPLNX_RESULT_REQUIRE_VALID(loaded);
     const auto& rows = loaded.value().getDataRefAs<NeighborList<int32>>(path);
-    CHECK(rows.getTupleShape() == dims);
-    REQUIRE(rows.getNumberOfTuples() == 6);
+    CHECK(rows.getTupleShape().compareShape(TupleShapeType(dims)) == ShapeComparison::Equal);
+    REQUIRE(RequireTupleCount(rows.getNumberOfTuples()) == 6);
     for(int32 row = 0; row < 5; ++row)
     {
       CHECK(rows.getList(row).empty());
     }
-    CHECK(rows.getList(5) == std::vector<int32>{8, 13});
+    if(populated)
+    {
+      CHECK(rows.getList(5) == std::vector<int32>{8, 13});
+    }
+    else
+    {
+      CHECK(rows.getList(5).empty());
+    }
   }
 }
 
-TEST_CASE("Dream3dLoadingApi: empty packed NeighborList values have a distinct error", "[simplnx][Dream3dLoadingApi][NeighborList]")
+TEST_CASE("Dream3dLoadingApi: empty packed NeighborList values with a nonzero count have a distinct error", "[simplnx][Dream3dLoadingApi][NeighborList]")
 {
   const auto app = Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
   DataStructure source;
   REQUIRE(NeighborList<int32>::Create(source, "Rows", ShapeType{2, 3}) != nullptr);
   const ScopedTempFile file(WriteTestFile(source, "EmptyNeighborListValues.dream3d"));
+  {
+    const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(file.path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.isValid());
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Rows_NumNeighbors", H5P_DEFAULT)};
+    REQUIRE(datasetId.isValid());
+    const std::array<int32, 6> counts = {0, 0, 0, 0, 0, 1};
+    REQUIRE(H5Dwrite(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, counts.data()) >= 0);
+  }
   const bool selective = GENERATE(false, true);
   CAPTURE(selective);
   auto loaded = selective ? dream3d::LoadDataStructureArrays(file.path, {DataPath({"Rows"})}) : dream3d::ImportDataStructureFromFile(file.path, false);
@@ -1689,6 +1799,11 @@ TEST_CASE("Dream3dLoadingApi: invalid NeighborList axes cannot fall back to flat
       CAPTURE(dims, changeCounts);
       const auto result = changeCounts ? group.openDataset(rowsPtr->getNumNeighborsArrayName()).writeVectorAttribute(io_constants::k_TupleShapeTag, dims) :
                                          dataset.writeVectorAttribute("NeighborListTupleDimensions", dims);
+      SIMPLNX_RESULT_REQUIRE_VALID(result);
+    }
+    SECTION("The counts array has multiple components")
+    {
+      const auto result = group.openDataset(rowsPtr->getNumNeighborsArrayName()).writeVectorAttribute(io_constants::k_ComponentShapeTag, ShapeType{2});
       SIMPLNX_RESULT_REQUIRE_VALID(result);
     }
     SECTION("The dimensions have the wrong type")
@@ -2141,7 +2256,7 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray rejects Attribute Matrix count 
   {
     auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
     REQUIRE(arrayPtr != nullptr);
-    INFO("Import incorrectly succeeded with " << arrayPtr->getNumberOfTuples() << " string tuples in a 2-tuple Attribute Matrix");
+    INFO("Import incorrectly succeeded with " << RequireTupleCount(arrayPtr->getNumberOfTuples()) << " string tuples in a 2-tuple Attribute Matrix");
     FAIL("Expected legacy string count mismatch error -4210430");
   }
   SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
@@ -2175,8 +2290,8 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray matching Attribute Matrix count
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
   auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getNumberOfTuples() == 2);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == 2);
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{2});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta"});
   unit_test::CheckArraysInheritTupleDims(loaded.value());
 }
@@ -2198,6 +2313,6 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   auto* arrayPtr = dataStructure.getDataAs<StringArray>(path);
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta", "gamma"});
 }

@@ -100,13 +100,13 @@ IFilter::PreflightResult CombineTransformationMatricesFilter::preflightImpl(cons
   {
     const auto& inputDataArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPaths[i]);
 
-    auto totalElements = inputDataArray.getNumberOfTuples() * inputDataArray.getNumberOfComponents();
-    if(totalElements != 16)
+    const auto totalElements = inputDataArray.getElementCount();
+    if(totalElements.has_value() && *totalElements != 16)
     {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(to_underlying(CombineTransformationMatrices::ErrorCodes::WrongElementCount),
-                                                 fmt::format("Input transformation matrix at path '{}' has {} total elements ({} tuples * {} components), but it MUST have 16 total elements.",
-                                                             inputArrayPaths[i].toString(), totalElements, inputDataArray.getNumberOfTuples(), inputDataArray.getNumberOfComponents()))};
+      return {.output_actions = MakeErrorResult<OutputActions>(
+                  to_underlying(CombineTransformationMatrices::ErrorCodes::WrongElementCount),
+                  fmt::format("Input transformation matrix at path '{}' has {} total elements ({} tuples * {} components), but it MUST have 16 total elements.", inputArrayPaths[i].toString(),
+                              *totalElements, FormatTupleCount(inputDataArray.getNumberOfTuples()), inputDataArray.getNumberOfComponents()))};
     }
 
     if(i + 1 < inputArrayPaths.size() && inputDataArray.getNumberOfComponents() != 1)
@@ -119,7 +119,7 @@ IFilter::PreflightResult CombineTransformationMatricesFilter::preflightImpl(cons
 
   // create the destination array for the calculated results
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, ShapeType{4, 4}, ShapeType{1}, outputArrayPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({4, 4}), ShapeType{1}, outputArrayPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 

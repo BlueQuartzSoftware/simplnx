@@ -162,7 +162,8 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
 
   // A cell Phase is an index into the Ensemble arrays, here and in later filters. Check each one before any cell data is written.
   const DataPath cellEnsembleAttributeMatrixPath = m_InputValues->data_container_name.createChildPath(m_InputValues->cell_ensemble_attribute_matrix_name);
-  const usize ensembleTupleCount = m_DataStructure.getDataRefAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::CrystalStructures)).getNumberOfTuples();
+  const usize ensembleTupleCount =
+      RequireTupleCount(m_DataStructure.getDataRefAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::CrystalStructures)).getNumberOfTuples());
   const auto* rawPhasePtr = static_cast<const uint8*>(reader->getPointerByName(ebsdlib::Ctf::Phase));
   if(rawPhasePtr != nullptr)
   {

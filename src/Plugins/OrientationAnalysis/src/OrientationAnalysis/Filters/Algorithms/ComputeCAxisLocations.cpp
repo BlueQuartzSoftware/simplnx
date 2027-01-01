@@ -57,10 +57,20 @@ Result<> ComputeCAxisLocations::operator()()
   const auto& cellPhasesArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   auto& cAxisLocationsArrayRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->c_axis_locations_array_name);
 
-  const usize totalPoints = quatsArrayRef.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(quatsArrayRef.getNumberOfTuples(), quatsArrayRef.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   // The local ensemble cache avoids repeated cell-loop access.
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   if(Result<> ioResult = crystalStructuresArrayRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures)); ioResult.invalid())
   {

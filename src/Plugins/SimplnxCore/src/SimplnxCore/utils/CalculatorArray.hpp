@@ -70,11 +70,12 @@ public:
       return 0.0;
     }
     auto& array = m_DataStructure.getDataRefAs<Float64Array>(m_ArrayId.value());
-    if(array.getNumberOfTuples() > 1)
+    const usize tupleCount = RequireTupleCount(array.getNumberOfTuples());
+    if(tupleCount > 1)
     {
       return static_cast<double>(array[i]);
     }
-    if(array.getNumberOfTuples() == 1)
+    if(tupleCount == 1)
     {
       return static_cast<double>(array[0]);
     }
@@ -100,10 +101,11 @@ public:
       if(numComponents > 1)
       {
         DataPath reducedArrayPath = GetUniquePathName(m_DataStructure, array->getDataPaths()[0]); // doesn't matter which path since we only use the target name
-        Float64Array* newArray = Float64Array::CreateWithStore<Float64DataStore>(m_DataStructure, reducedArrayPath.getTargetName(), array->getTupleShape(), {1});
+        Float64Array* newArray = Float64Array::CreateWithStore<Float64DataStore>(m_DataStructure, reducedArrayPath.getTargetName(), array->getTupleShape().copyDimensions(), {1});
         if(allocate)
         {
-          for(usize i = 0; i < array->getNumberOfTuples(); i++)
+          const usize tupleCount = RequireTupleCount(array->getNumberOfTuples());
+          for(usize i = 0; i < tupleCount; i++)
           {
             (*newArray)[i] = (*array)[i * numComponents + c];
           }
@@ -138,7 +140,7 @@ protected:
     {
       if(allocate)
       {
-        auto* tempArray = Float64Array::CreateWithStore<Float64DataStore>(dataStructure, dataArray->getName(), dataArray->getTupleShape(), dataArray->getComponentShape());
+        auto* tempArray = Float64Array::CreateWithStore<Float64DataStore>(dataStructure, dataArray->getName(), dataArray->getTupleShape().copyDimensions(), dataArray->getComponentShape());
         for(usize i = 0; i < dataArray->getSize(); i++)
         {
           (*tempArray)[i] = static_cast<double>(dataArray->at(i));
@@ -147,8 +149,8 @@ protected:
       }
       else
       {
-        auto* tempArray =
-            Float64Array::Create(dataStructure, dataArray->getName(), std::make_shared<Float64DataStore>(Float64DataStore(dataArray->getTupleShape(), dataArray->getComponentShape(), {})));
+        auto* tempArray = Float64Array::Create(dataStructure, dataArray->getName(),
+                                               std::make_shared<Float64DataStore>(Float64DataStore(dataArray->getTupleShape().copyDimensions(), dataArray->getComponentShape(), {})));
         m_ArrayId = std::optional{tempArray->getId()};
       }
     }

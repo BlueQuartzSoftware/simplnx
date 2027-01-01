@@ -64,9 +64,9 @@ TEST_CASE("SimplnxCore::ExtractComponentAsArrayFilter: Valid filter execution", 
   const auto& reducedQuatsArray = alteredDs.getDataRefAs<Float32ArrayType>(k_QuatsPath);
   const auto& extractedComponentsArray = alteredDs.getDataRefAs<Float32ArrayType>(k_ExtractedComponentsPath);
 
-  const usize originalTupleCount = originalQuatsArray.getNumberOfTuples();
-  REQUIRE(originalTupleCount == reducedQuatsArray.getNumberOfTuples());
-  REQUIRE(originalTupleCount == extractedComponentsArray.getNumberOfTuples());
+  const usize originalTupleCount = RequireTupleCount(originalQuatsArray.getNumberOfTuples());
+  REQUIRE(originalTupleCount == RequireTupleCount(reducedQuatsArray.getNumberOfTuples()));
+  REQUIRE(originalTupleCount == RequireTupleCount(extractedComponentsArray.getNumberOfTuples()));
 
   const usize originalCompCount = originalQuatsArray.getNumberOfComponents();
   const usize reducedCompCount = reducedQuatsArray.getNumberOfComponents();

@@ -34,7 +34,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Large integer media
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Median"}));
   REQUIRE(mediansPtr != nullptr);
-  REQUIRE(mediansPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(mediansPtr->getNumberOfTuples()) == 3);
   CHECK((*mediansPtr)[0] == 2050000000.0F);
   CHECK((*mediansPtr)[1] == 0.5F);
   CHECK((*mediansPtr)[2] == 0.0F);
@@ -59,7 +59,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Single Int64 median
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Median"}));
   REQUIRE(mediansPtr != nullptr);
-  REQUIRE(mediansPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(mediansPtr->getNumberOfTuples()) == 3);
   CHECK((*mediansPtr)[0] == 0x1p62F);
   CHECK((*mediansPtr)[1] == 0x1p62F);
   CHECK((*mediansPtr)[2] == 0x1.000002p62F);

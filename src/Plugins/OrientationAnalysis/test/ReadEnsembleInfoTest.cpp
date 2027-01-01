@@ -73,14 +73,14 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfoFilter: Valid Filter Execution",
 
   const auto* crystalStructuresPtr = dataStructure.getDataAs<UInt32ArrayType>(DataPath({constants::k_DataContainer, constants::k_EnsembleAttributeMatrix, constants::k_CrystalStructures}));
   REQUIRE(crystalStructuresPtr != nullptr);
-  REQUIRE(crystalStructuresPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(crystalStructuresPtr->getNumberOfTuples()) == 3);
   REQUIRE((*crystalStructuresPtr)[0] == 999);
   REQUIRE((*crystalStructuresPtr)[1] == 1);
   REQUIRE((*crystalStructuresPtr)[2] == 0);
 
   const auto* phaseTypesPtr = dataStructure.getDataAs<UInt32ArrayType>(DataPath({constants::k_DataContainer, constants::k_EnsembleAttributeMatrix, constants::k_Phases}));
   REQUIRE(phaseTypesPtr != nullptr);
-  REQUIRE(phaseTypesPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(phaseTypesPtr->getNumberOfTuples()) == 3);
   REQUIRE((*phaseTypesPtr)[0] == 999);
   REQUIRE((*phaseTypesPtr)[1] == 0);
   REQUIRE((*phaseTypesPtr)[2] == 3);
@@ -257,7 +257,7 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: Direct algorithm clears extra 
   input.phase_types_array_name = DataPath({"Phases"});
   for(const auto& output : {input.crystal_structures_array_name, input.phase_types_array_name})
   {
-    auto created = CreateArrayAction(DataType::uint32, ShapeType{4}, ShapeType{1}, output).apply(ds, IDataAction::Mode::Execute);
+    auto created = CreateArrayAction(DataType::uint32, TupleShapeType({4}), ShapeType{1}, output).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(created);
     auto* arrayPtr = ds.getDataAs<UInt32ArrayType>(output);
     REQUIRE(arrayPtr != nullptr);

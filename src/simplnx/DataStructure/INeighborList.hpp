@@ -116,10 +116,10 @@ public:
   std::string getNumNeighborsArrayName() const;
 
   /**
-   * @brief Returns the number of elements in the internal array.
-   * @return usize
+   * @brief Returns the number of rows, including empty lists.
+   * @return The row count, or std::nullopt when no count is available.
    */
-  usize getNumberOfTuples() const override;
+  TupleCountType getNumberOfTuples() const override;
 
   /**
    * @brief Returns the number of components per tuple.
@@ -129,9 +129,9 @@ public:
 
   /**
    * @brief Returns the tuple shape.
-   * @return ShapeType The shape of the tuples in the neighbor list
+   * @return The row shape, or an execution-dependent shape when the store is missing.
    */
-  ShapeType getTupleShape() const override;
+  TupleShapeType getTupleShape() const override;
 
   /**
    * @brief Returns the component shape.

@@ -137,7 +137,7 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Manual grid with defau
     vertexGeomPtr->setVertexCoordinate(0, {0.0F, 0.0F, 0.0F});
     vertexGeomPtr->setVertexCoordinate(1, {2.0F, 6.0F, 12.0F});
     vertexGeomPtr->setVertexCoordinate(2, {100.0F, 100.0F, 100.0F});
-    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, vertexGeomPtr->getId());
+    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), vertexGeomPtr->getId());
     REQUIRE(vertexDataPtr != nullptr);
     vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
     if(maskType == DataType::boolean)

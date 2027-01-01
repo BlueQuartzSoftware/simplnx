@@ -66,7 +66,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: l
   imageGeomPtr->setDimensions(dims);
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
   auto store = data_store_utilities::CreateDataStore<TestType>(dataStructure, inputPath, cellShape, {1});
@@ -92,7 +92,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: l
   const DataPath outputPath({"Projected Image", "CellData", "Output"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
   const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
-  REQUIRE(output.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 1);
   REQUIRE(output[0] == Approx(k_Step).margin(1.0e-12));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -185,7 +185,7 @@ TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: single-sam
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   const ShapeType cellShape = {1, k_D, k_D}; // tuple shape is ZYX
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
   auto store = data_store_utilities::CreateDataStore<float32>(dataStructure, inputPath, cellShape, {1});
@@ -278,12 +278,12 @@ TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: Warning na
   const DataPath geomPath({"Image Geometry"});
   auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geomPath);
   const DataPath featurePath = geomPath.createChildPath("Cell Feature Data");
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Feature Data", {2}, imageGeom.getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Feature Data", TupleShapeType({2}), imageGeom.getId()) != nullptr);
   const DataPath extraPath = inputPath.getParent().createChildPath(extraName.empty() ? "Extra" : extraName);
   if(!extraName.empty())
   {
     auto& cellAM = dataStructure.getDataRefAs<AttributeMatrix>(inputPath.getParent());
-    auto store = data_store_utilities::CreateDataStore<int16>(dataStructure, extraPath, cellAM.getShape(), {1});
+    auto store = data_store_utilities::CreateDataStore<int16>(dataStructure, extraPath, cellAM.getShape().requireDimensions(), {1});
     REQUIRE(Int16ArrayType::Create(dataStructure, extraName, store, cellAM.getId()) != nullptr);
   }
   StandardDeviationProjectionImageFilter filter;
@@ -320,7 +320,7 @@ TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: Warning na
   }
   REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geomPath).getDimensions() == SizeVec3Type{1, 3, 3});
   const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(inputPath.getParent().createChildPath("Output"));
-  REQUIRE(output.getNumberOfTuples() == 9);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 9);
   for(usize slot = 0; slot < 9; ++slot)
   {
     // X columns are {3*s, 3*s+1, 3*s+2}: sample variance = (1+0+1)/(3-1) = 1.

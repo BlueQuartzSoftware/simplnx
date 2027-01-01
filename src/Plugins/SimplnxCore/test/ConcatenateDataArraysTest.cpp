@@ -47,7 +47,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: DataArrays Valid -
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{2});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{2});
   REQUIRE(outputArray.getNumberOfComponents() == 3);
   REQUIRE(outputArray[0] == 0);
   REQUIRE(outputArray[1] == 1);
@@ -88,7 +88,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: DataArrays Valid -
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{4});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{4});
   REQUIRE(outputArray.getNumberOfComponents() == 2);
   REQUIRE(outputArray[0] == 0);
   REQUIRE(outputArray[1] == 1);
@@ -129,7 +129,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: DataArrays Valid -
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{6});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{6});
   REQUIRE(outputArray.getNumberOfComponents() == 1);
   REQUIRE(outputArray[0] == 0);
   REQUIRE(outputArray[1] == 1);
@@ -170,7 +170,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: DataArrays Valid -
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<DataArray<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{8});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{8});
   REQUIRE(outputArray.getNumberOfComponents() == 1);
   REQUIRE(outputArray[0] == 0);
   REQUIRE(outputArray[1] == 1);
@@ -209,7 +209,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: NeighborLists Vali
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath));
   auto outputNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputNeighborList.getTupleShape() == std::vector<usize>{2});
+  REQUIRE(outputNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{2});
   auto outputList1 = outputNeighborList.getList(0);
   auto outputList2 = outputNeighborList.getList(1);
 
@@ -248,7 +248,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: NeighborLists Vali
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath));
   auto outputNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputNeighborList.getTupleShape() == std::vector<usize>{4});
+  REQUIRE(outputNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{4});
   auto outputList1 = outputNeighborList.getList(0);
   auto outputList2 = outputNeighborList.getList(1);
   auto outputList3 = outputNeighborList.getList(2);
@@ -295,7 +295,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: NeighborLists Vali
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath));
   auto outputNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_OutputArrayPath);
 
-  REQUIRE(outputNeighborList.getTupleShape() == std::vector<usize>{6});
+  REQUIRE(outputNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{6});
   auto outputList1 = outputNeighborList.getList(0);
   auto outputList2 = outputNeighborList.getList(1);
   auto outputList3 = outputNeighborList.getList(2);
@@ -334,7 +334,7 @@ TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: StringArray Valid - 1 Tuple
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{2});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{2});
   REQUIRE(outputArray[0] == value1);
   REQUIRE(outputArray[1] == value2);
 
@@ -366,7 +366,7 @@ TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: StringArray Valid - 2 Tuple
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{4});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{4});
   REQUIRE(outputArray[0] == value1);
   REQUIRE(outputArray[1] == value2);
   REQUIRE(outputArray[2] == value3);
@@ -402,7 +402,7 @@ TEST_CASE("SimplnxCore::ConcatenateDataArraysFilter: StringArray Valid - 3 Tuple
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath));
   auto outputArray = dataStructure.getDataRefAs<StringArray>(k_OutputArrayPath);
 
-  REQUIRE(outputArray.getTupleShape() == std::vector<usize>{6});
+  REQUIRE(outputArray.getTupleShape().copyDimensions() == std::vector<usize>{6});
   REQUIRE(outputArray[0] == value1);
   REQUIRE(outputArray[1] == value2);
   REQUIRE(outputArray[2] == value3);

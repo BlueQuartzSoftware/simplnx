@@ -126,9 +126,9 @@ TEST_CASE("SimplnxCore::ComputeVolumeFractionsFilter: Cell Phase range", "[Simpl
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType(ShapeType{1, 1, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType(ShapeType{3}), imageGeomPtr->getId()) != nullptr);
   auto* cellPhasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1, 1, 4}, {1}, cellDataPtr->getId());
 
   ComputeVolumeFractionsFilter filter;
@@ -171,7 +171,7 @@ TEST_CASE("SimplnxCore::ComputeVolumeFractionsFilter: Cell Phase range", "[Simpl
 
   // Three of the four cells have phase 1 and one has phase 2.
   const auto& volumeFractions = dataStructure.getDataRefAs<Float32ArrayType>(ensemblePath.createChildPath(k_VolumeFractions));
-  REQUIRE(volumeFractions.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(volumeFractions.getNumberOfTuples()) == 3);
   CHECK(volumeFractions[0] == 0.0F);
   CHECK(volumeFractions[1] == 0.75F);
   CHECK(volumeFractions[2] == 0.25F);

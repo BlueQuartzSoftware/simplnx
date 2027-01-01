@@ -384,7 +384,7 @@ public:
   Result<> operator()() const
   {
     const usize numComponents = m_InputColorData.getNumberOfComponents();
-    const usize totalPoints = m_InputColorData.getNumberOfTuples();
+    const usize totalPoints = RequireTupleCount(m_InputColorData.getNumberOfTuples());
 
     const auto* contiguousInputStorePtr = dynamic_cast<const UInt8DataStoreType*>(&m_InputColorData);
     auto* contiguousOutputStorePtr = dynamic_cast<UInt8DataStoreType*>(&m_OutputGrayData);
@@ -517,7 +517,7 @@ public:
   Result<> operator()() const
   {
     const usize numComponents = m_InputColorData.getNumberOfComponents();
-    const usize totalPoints = m_InputColorData.getNumberOfTuples();
+    const usize totalPoints = RequireTupleCount(m_InputColorData.getNumberOfTuples());
     if(totalPoints == 0)
     {
       return {};

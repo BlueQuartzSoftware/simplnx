@@ -86,7 +86,12 @@ Result<> ReadStringDataArray::operator()()
     }
   }
 
-  usize numTuples = data.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(data.getNumberOfTuples(), data.getName());
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   usize scalarNumComp = data.getNumberOfComponents();
 
   usize totalSize = numTuples * scalarNumComp;

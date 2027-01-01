@@ -123,11 +123,12 @@ IFilter::PreflightResult VerifyTriangleWindingFilter::preflightImpl(const DataSt
 
     // The normals parameter guarantees a float64 DataArray with three components. Replace it when its tuple count does not match the faces.
     const auto& existingNormals = dataStructure.getDataRefAs<Float64ArrayType>(pNormalsArrayPath);
-    if(existingNormals.getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces())
+    const auto existingNormalsCount = existingNormals.getNumberOfTuples();
+    if(existingNormalsCount.has_value() && existingNormalsCount->value != triangleGeomPtr->getNumberOfFaces())
     {
       resultOutputActions.value().appendAction(std::make_unique<RenameDataAction>(pNormalsArrayPath, ::k_TempName));
       resultOutputActions.value().appendAction(
-          std::make_unique<CreateArrayAction>(nx::core::DataType::float64, std::vector<usize>{triangleGeomPtr->getNumberOfFaces()}, std::vector<usize>{3}, pNormalsArrayPath));
+          std::make_unique<CreateArrayAction>(nx::core::DataType::float64, TupleShapeType({triangleGeomPtr->getNumberOfFaces()}), std::vector<usize>{3}, pNormalsArrayPath));
       resultOutputActions.value().appendDeferredAction(std::make_unique<DeleteDataAction>(pNormalsArrayPath.getParent().createChildPath(::k_TempName)));
     }
 

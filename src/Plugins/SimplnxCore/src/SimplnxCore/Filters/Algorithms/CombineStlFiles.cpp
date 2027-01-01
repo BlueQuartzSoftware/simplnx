@@ -242,7 +242,12 @@ Result<> CombineStlFiles::operator()()
   if(m_InputValues->create_face_labels)
   {
     auto* faceLabelDataStorePtr = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_label_index_array_path).getDataStore();
-    usize numTuples = faceLabelDataStorePtr->getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(faceLabelDataStorePtr->getNumberOfTuples(), "face labels");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     AbstractDataStore<int32>* partNumberDataStorePtr = nullptr;
     if(m_InputValues->create_part_numbers)
     {

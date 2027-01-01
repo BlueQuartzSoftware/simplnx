@@ -146,7 +146,7 @@ IFilter::PreflightResult ComputeKMeansFilter::preflightImpl(const DataStructure&
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 
-  auto tupDims = std::vector<usize>{pInitClustersValue + 1};
+  const TupleShapeType tupDims({pInitClustersValue + 1});
   {
     auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, tupDims);
     resultOutputActions.value().appendAction(std::move(createAction));
@@ -157,7 +157,7 @@ IFilter::PreflightResult ComputeKMeansFilter::preflightImpl(const DataStructure&
   }
 
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

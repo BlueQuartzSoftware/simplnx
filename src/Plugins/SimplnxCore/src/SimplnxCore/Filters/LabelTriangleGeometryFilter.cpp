@@ -99,12 +99,12 @@ IFilter::PreflightResult LabelTriangleGeometryFilter::preflightImpl(const DataSt
       return MakePreflightErrorResult(-34510, fmt::format("{} is not a valid Triangle Geometry", pTriangleGeomPathValue.toString()));
     }
     usize numTris = triangleGeomPtr->getNumberOfFaces();
-    auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::int32, std::vector<usize>{numTris}, std::vector<usize>{1}, pRegionIdsNameValue);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::int32, TupleShapeType({numTris}), std::vector<usize>{1}, pRegionIdsNameValue);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
   DataPath triAMPath = pTriangleGeomPathValue.createChildPath(pTriangleAMNameValue);
-  ShapeType tDims(1, 1);
+  const TupleShapeType tDims({1});
   {
     auto createAMAction = std::make_unique<CreateAttributeMatrixAction>(triAMPath, tDims);
     resultOutputActions.value().appendAction(std::move(createAMAction));

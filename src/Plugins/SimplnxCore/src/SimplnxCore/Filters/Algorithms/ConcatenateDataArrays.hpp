@@ -43,12 +43,17 @@ requires IsConcatenatableArrayType<ArrayType>::value
 
     messageHandler.sendInfoMessage(fmt::format("Concatenating array '{}'...", inputArrayPath.toString()));
     const auto& inputDataArray = dataStructure.getDataRefAs<ArrayType>(inputArrayPath);
-    auto result = copy_from_array::CopyData(inputDataArray, outputDataArray, destTupleOffset, 0, inputDataArray.getNumberOfTuples());
+    auto count = ResolveTupleCount(inputDataArray.getNumberOfTuples(), inputArrayPath.toString());
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
+    auto result = copy_from_array::CopyData(inputDataArray, outputDataArray, destTupleOffset, 0, count.value());
     if(result.invalid())
     {
       return result;
     }
-    destTupleOffset += inputDataArray.getNumberOfTuples();
+    destTupleOffset += count.value();
   }
 
   return {};

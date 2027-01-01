@@ -85,7 +85,7 @@ void CheckDisabledNormalsArray(const DataStructure& dataStructure, const DataPat
   REQUIRE(array.getId() == expectedId);
   REQUIRE(array.getDataStore() == expectedStorePtr);
   REQUIRE(array.getDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
-  REQUIRE(array.getTupleShape() == ShapeType{4});
+  REQUIRE(array.getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(array.getComponentShape() == componentShape);
   REQUIRE(array.getSize() == expectedValues.size());
   std::vector<T> actualValues(expectedValues.size(), T{});
@@ -135,7 +135,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Valid Face Labels Execution
     auto& triGeom = dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath);
     auto& triangles = triGeom.getFacesRef();
 
-    for(usize i = 0; i < triangles.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(triangles.getNumberOfTuples()); i++)
     {
       if(i % 4 == 0)
       {
@@ -168,7 +168,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Valid Face Labels Execution
     // copy region ids into the surface labels
     auto& faceLabels = dataStructure.getDataRefAs<Int32ArrayType>(k_FaceDataPath.createChildPath(constants::k_FaceLabels));
     auto& regionIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FaceDataPath.createChildPath(constants::k_FeatureIds));
-    for(usize i = 0; i < faceLabels.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(faceLabels.getNumberOfTuples()); i++)
     {
       faceLabels[(i * 2) + 0] = 0;
       faceLabels[(i * 2) + 1] = regionIds[i];
@@ -286,7 +286,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Valid Region Ids Execution"
     auto& triGeom = dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath);
     auto& triangles = triGeom.getFacesRef();
 
-    for(usize i = 0; i < triangles.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(triangles.getNumberOfTuples()); i++)
     {
       if(i % 4 == 0)
       {
@@ -497,8 +497,8 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: winding repair preserves di
     auto* triangleGeomPtr = TriangleGeom::Create(dataStructure, geometryPath.getTargetName());
     REQUIRE(triangleGeomPtr != nullptr);
     const auto geometryId = triangleGeomPtr->getId();
-    auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), {4}, geometryId);
-    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, vertexDataPath.getTargetName(), {4}, geometryId);
+    auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), TupleShapeType({4}), geometryId);
+    auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, vertexDataPath.getTargetName(), TupleShapeType({4}), geometryId);
     REQUIRE(faceDataPtr != nullptr);
     REQUIRE(vertexDataPtr != nullptr);
     triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
@@ -535,8 +535,8 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: winding repair preserves di
       REQUIRE(geometry.getVertexAttributeMatrix() == vertexDataPtr);
       REQUIRE(dataStructure.getData(faceDataPath) == faceDataPtr);
       REQUIRE(dataStructure.getData(vertexDataPath) == vertexDataPtr);
-      REQUIRE(geometry.getFaceAttributeMatrix()->getShape() == ShapeType{4});
-      REQUIRE(geometry.getVertexAttributeMatrix()->getShape() == ShapeType{4});
+      REQUIRE(geometry.getFaceAttributeMatrix()->getShape().requireDimensions() == ShapeType{4});
+      REQUIRE(geometry.getVertexAttributeMatrix()->getShape().requireDimensions() == ShapeType{4});
       CheckDisabledNormalsArray<float32>(dataStructure, verticesPath, verticesId, verticesStorePtr, ShapeType{3}, nonstd::span<const float32>(k_Vertices.data(), k_Vertices.size()));
       CheckDisabledNormalsArray<int32>(dataStructure, idsPath, idsId, idsStorePtr, idComponentShape, nonstd::span<const int32>(expectedIds.data(), expectedIds.size()));
       if(hasNormals)
@@ -632,7 +632,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: resident late phase equival
   DataStructure dataStructure;
   auto* geometryPtr = TriangleGeom::Create(dataStructure, geometryPath.getTargetName());
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), {4}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), TupleShapeType({4}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* vertexArrayPtr = CreateDisabledNormalsArray<float32>(dataStructure, verticesPath, ShapeType{3}, {k_Vertices.data(), k_Vertices.size()});
@@ -673,7 +673,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: resident late phase equival
     const auto& normals = dataStructure.getDataRefAs<Float64ArrayType>(normalsPath);
     REQUIRE(normals.getId() == normalsId);
     REQUIRE(normals.getDataStore() == normalsStorePtr);
-    REQUIRE(normals.getTupleShape() == ShapeType{4});
+    REQUIRE(normals.getTupleShape().copyDimensions() == ShapeType{4});
     REQUIRE(normals.getComponentShape() == ShapeType{3});
     // NOLINTNEXTLINE(modernize-use-std-numbers) The quotient can differ from std::numbers::inv_sqrt3 by one ulp.
     const float64 diagonal = 1.0 / std::sqrt(3.0);
@@ -740,7 +740,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: float32 volume accumulation
   DataStructure dataStructure;
   auto* geometryPtr = TriangleGeom::Create(dataStructure, geometryPath.getTargetName());
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), {3}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, faceDataPath.getTargetName(), TupleShapeType({3}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto vertexStore = std::make_shared<DataStore<float32>>(ShapeType{9}, ShapeType{3}, 0.0f);
@@ -940,7 +940,7 @@ Arguments CreateSupportFixture(DataStructure& dataStructure, bool incidence, boo
 {
   auto* triGeomPtr = TriangleGeom::Create(dataStructure, k_SupportGeometryPath.getTargetName());
   REQUIRE(triGeomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {4}, triGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({4}), triGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto& verticesRef = CreateMeshArray<float32>(dataStructure, k_SupportVerticesPath, 4, 3, triGeomPtr->getId());
@@ -1289,7 +1289,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: normals repair replaces nor
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const auto& normals = dataStructure.getDataRefAs<Float64ArrayType>(selectedNormalsPath);
-  REQUIRE(normals.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(normals.getNumberOfTuples()) == 4);
   REQUIRE(ComponentCount(normals.getComponentShape()) == 3);
   const auto& geometry = dataStructure.getDataRefAs<TriangleGeom>(k_SupportGeometryPath);
   const auto& faces = geometry.getFacesRef();

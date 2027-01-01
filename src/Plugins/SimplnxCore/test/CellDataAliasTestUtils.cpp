@@ -14,11 +14,11 @@ AttributeMatrix& BuildStrictInput(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_StrictGeometry.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", shape, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Data", shape, imageGeomPtr->getId());
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), imageGeomPtr->getId()) != nullptr);
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(otherPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Feature Ids", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), cellsPtr->getId()) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Other Values", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), otherPtr->getId()) != nullptr);
@@ -47,7 +47,7 @@ void BuildAliasInput(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_AliasGeometry.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
   auto* alternateParentPtr = DataGroup::Create(dataStructure, "Alternate Parent");

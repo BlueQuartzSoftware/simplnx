@@ -31,15 +31,18 @@ FloatVec3Type ExtractOrigin(const IGeometry& geometry)
     const auto& yBounds = rectGrid.getYBounds()->getDataStoreRef();
     const auto& zBounds = rectGrid.getZBounds()->getDataStoreRef();
     FloatVec3Type origin(std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max());
-    for(size_t i = 0; i < xBounds.getNumberOfTuples(); i++)
+    const usize xBoundsTuples = RequireTupleCount(xBounds.getNumberOfTuples());
+    for(size_t i = 0; i < xBoundsTuples; i++)
     {
       origin[0] = std::min(xBounds[i], origin[0]);
     }
-    for(size_t i = 0; i < yBounds.getNumberOfTuples(); i++)
+    const usize yBoundsTuples = RequireTupleCount(yBounds.getNumberOfTuples());
+    for(size_t i = 0; i < yBoundsTuples; i++)
     {
       origin[1] = std::min(yBounds[i], origin[1]);
     }
-    for(size_t i = 0; i < zBounds.getNumberOfTuples(); i++)
+    const usize zBoundsTuples = RequireTupleCount(zBounds.getNumberOfTuples());
+    for(size_t i = 0; i < zBoundsTuples; i++)
     {
       origin[2] = std::min(zBounds[i], origin[2]);
     }
@@ -138,17 +141,20 @@ FloatVec3Type ExtractCentroid(const IGeometry& geometry)
     const auto& zBounds = rectGrid.getZBounds()->getDataStoreRef();
     float min[3] = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     float max[3] = {std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
-    for(size_t i = 0; i < xBounds.getNumberOfTuples(); i++)
+    const usize xBoundsTuples = RequireTupleCount(xBounds.getNumberOfTuples());
+    for(size_t i = 0; i < xBoundsTuples; i++)
     {
       min[0] = std::min(xBounds[i], min[0]);
       max[0] = std::max(xBounds[i], max[0]);
     }
-    for(size_t i = 0; i < yBounds.getNumberOfTuples(); i++)
+    const usize yBoundsTuples = RequireTupleCount(yBounds.getNumberOfTuples());
+    for(size_t i = 0; i < yBoundsTuples; i++)
     {
       min[1] = std::min(yBounds[i], min[1]);
       max[1] = std::max(yBounds[i], max[1]);
     }
-    for(size_t i = 0; i < zBounds.getNumberOfTuples(); i++)
+    const usize zBoundsTuples = RequireTupleCount(zBounds.getNumberOfTuples());
+    for(size_t i = 0; i < zBoundsTuples; i++)
     {
       min[2] = std::min(zBounds[i], min[2]);
       max[2] = std::max(zBounds[i], max[2]);
@@ -295,7 +301,13 @@ Result<> TranslateGeometry(IGeometry& geometry, const FloatVec3Type& translation
       {
         continue;
       }
-      for(usize i = 0; i < storePtr->getNumberOfTuples(); ++i)
+      auto storeTuplesResult = ResolveTupleCount(storePtr->getNumberOfTuples(), "input array");
+      if(storeTuplesResult.invalid())
+      {
+        return ConvertResult(std::move(storeTuplesResult));
+      }
+      const usize storeTuples = storeTuplesResult.value();
+      for(usize i = 0; i < storeTuples; ++i)
       {
         (*storePtr)[i] += translation[axis];
       }

@@ -61,11 +61,14 @@ struct GenerateColorArrayScanlineFunctor
 
     const auto& inputStore = dataStructure.getDataRefAs<DataArray<ScalarType>>(inputValues->selected_data_array_path).getDataStoreRef();
     auto& colorStore = dataStructure.getDataRefAs<UInt8ArrayType>(inputValues->rgb_array_path).getDataStoreRef();
-    const usize numTuples = inputStore.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(inputStore.getNumberOfTuples(), inputValues->selected_data_array_path.toString());
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     if(numTuples == 0)
     {
-      // The Direct caller discards the empty-array result. Both paths return
-      // success without writing colors.
       return {};
     }
 
@@ -190,8 +193,7 @@ Result<> CreateColorMapScanline::operator()()
   auto controlPointsResult = color_table_utilities::ExtractControlPoints(m_InputValues->preset_name);
   if(controlPointsResult.invalid())
   {
-    const auto& error = *controlPointsResult.errors().begin();
-    return MakeErrorResult(error.code, error.message);
+    return ConvertResult(std::move(controlPointsResult));
   }
   const auto& controlPoints = controlPointsResult.value();
   if(controlPoints.empty())

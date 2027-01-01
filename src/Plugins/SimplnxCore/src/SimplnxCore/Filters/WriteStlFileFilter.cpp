@@ -154,30 +154,33 @@ IFilter::PreflightResult WriteStlFileFilter::preflightImpl(const DataStructure& 
   if(pGroupingTypeValue == GroupingType::Features || pGroupingTypeValue == GroupingType::FeaturesAndPhases)
   {
     const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsPathValue);
-    if(featureIds.getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces())
+    const auto featureIdsCount = featureIds.getNumberOfTuples();
+    if(featureIdsCount.has_value() && featureIdsCount->value != triangleGeomPtr->getNumberOfFaces())
     {
       return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pFeatureIdsPathValue.toString(),
-                                                          featureIds.getNumberOfTuples(), pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
+                                                          featureIdsCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
     }
   }
 
   if(pGroupingTypeValue == GroupingType::FeaturesAndPhases)
   {
     const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesPathValue);
-    if(featurePhases.getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces())
+    const auto featurePhasesCount = featurePhases.getNumberOfTuples();
+    if(featurePhasesCount.has_value() && featurePhasesCount->value != triangleGeomPtr->getNumberOfFaces())
     {
       return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pFeaturePhasesPathValue.toString(),
-                                                          featurePhases.getNumberOfTuples(), pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
+                                                          featurePhasesCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
     }
   }
 
   if(pGroupingTypeValue == GroupingType::PartNumber)
   {
     const auto& partNumbers = dataStructure.getDataRefAs<Int32ArrayType>(pPartNumberPathValue);
-    if(partNumbers.getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces())
+    const auto partNumbersCount = partNumbers.getNumberOfTuples();
+    if(partNumbersCount.has_value() && partNumbersCount->value != triangleGeomPtr->getNumberOfFaces())
     {
       return MakePreflightErrorResult(-27888, fmt::format("Array '{}' has {} tuples but Triangle Geometry '{}' has {} faces; it must have one tuple per face.", pPartNumberPathValue.toString(),
-                                                          partNumbers.getNumberOfTuples(), pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
+                                                          partNumbersCount->value, pTriangleGeomPathValue.toString(), triangleGeomPtr->getNumberOfFaces()));
     }
   }
 

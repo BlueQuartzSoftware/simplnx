@@ -199,7 +199,7 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Version 1 UP2 Manual 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt16ArrayType>(k_OutputArrayPath));
   const auto& patterns = dataStructure.getDataRefAs<UInt16ArrayType>(k_OutputArrayPath);
-  REQUIRE(patterns.getTupleShape() == ShapeType{2, 2});
+  REQUIRE(patterns.getTupleShape().copyDimensions() == ShapeType{2, 2});
   REQUIRE(patterns.getComponentShape() == ShapeType{12, 12});
   REQUIRE(patterns[0] == 1000);
   REQUIRE(patterns[575] == 1575);
@@ -223,7 +223,7 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Version 3 Header Geom
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath));
   const auto& patterns = dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath);
-  REQUIRE(patterns.getTupleShape() == ShapeType{2, 2});
+  REQUIRE(patterns.getTupleShape().copyDimensions() == ShapeType{2, 2});
   REQUIRE(patterns.getComponentShape() == ShapeType{12, 12});
   REQUIRE(patterns[0] == 17);
   REQUIRE(patterns[575] == static_cast<uint8>((575U + 17U) % 251U));
@@ -276,7 +276,7 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Version 3 Extra Patte
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath));
   const auto& patterns = dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath);
-  REQUIRE(patterns.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(patterns.getNumberOfTuples()) == 4);
   REQUIRE(patterns.getSize() == 576);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -293,7 +293,7 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Attribute Matrix Tupl
   SECTION("Matching tuple count inherits the Attribute Matrix shape")
   {
     DataStructure dataStructure;
-    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 2});
+    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2}));
     REQUIRE(attributeMatrixPtr != nullptr);
 
     const DataPath outputPath({"Cell Data", "Patterns"});
@@ -304,14 +304,14 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Attribute Matrix Tupl
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
     const auto& patterns = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-    REQUIRE(patterns.getTupleShape() == ShapeType{2, 2});
+    REQUIRE(patterns.getTupleShape().copyDimensions() == ShapeType{2, 2});
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 
   SECTION("Mismatching tuple count is rejected")
   {
     DataStructure dataStructure;
-    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{3});
+    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({3}));
     REQUIRE(attributeMatrixPtr != nullptr);
 
     const DataPath outputPath({"Cell Data", "Patterns"});
@@ -545,9 +545,9 @@ TEST_CASE("OrientationAnalysis::ReadEbsdPatternFileFilter: Version 1 Flat Prefli
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath));
   const auto& patterns = dataStructure.getDataRefAs<UInt8ArrayType>(k_OutputArrayPath);
-  REQUIRE(patterns.getTupleShape() == ShapeType{4});
+  REQUIRE(patterns.getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(patterns.getComponentShape() == ShapeType{12, 12});
-  REQUIRE(patterns.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(patterns.getNumberOfTuples()) == 4);
   REQUIRE(patterns.getNumberOfComponents() == 144);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);

@@ -552,7 +552,8 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
         std::unique_ptr<detail::GaussianTemporaryStore<float32>> rawAccumulator = std::move(accumulatorResult.value());
         return ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, *rawAccumulator, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
       }
-      auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      auto work =
+          data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       return ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
     }
     if(usePlaneCascade)
@@ -605,7 +606,7 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), acc.getStoreType(), acc.getDataFormat());
-    const std::vector<usize> tupleShape = inArray.getTupleShape();
+    const std::vector<usize> tupleShape = inArray.getTupleShape().copyDimensions();
     auto workPtr = data_store_utilities::CreateDataStoreWithFormat<float32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
     AbstractDataStore<float32>& work = *workPtr;
 
@@ -857,7 +858,8 @@ struct LaplacianRecursiveGaussianExecuteFn
         std::unique_ptr<detail::GaussianTemporaryStore<float32>> rawAccumulator = std::move(accumulatorResult.value());
         return ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, *rawAccumulator, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
       }
-      auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      auto work =
+          data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       return ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
     }
     if(usePlaneCascade)
@@ -904,7 +906,7 @@ struct LaplacianRecursiveGaussianExecuteFn
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), acc.getStoreType(), acc.getDataFormat());
-    auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(format, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     return ApplyLaplacianRecursiveGaussianResident(inStore, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
   }
 };
@@ -995,7 +997,8 @@ struct SmoothingRecursiveGaussianExecuteFn
             accumulated, ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *workPtr, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler, inputName, outputName));
         return accumulated;
       }
-      auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      auto work =
+          data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       AccumulateTransferResult(accumulated,
                                ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler, inputName, outputName));
       return accumulated;
@@ -1017,7 +1020,7 @@ struct SmoothingRecursiveGaussianExecuteFn
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), outStore.getStoreType(), outStore.getDataFormat());
-    const std::vector<usize> tupleShape = inArray.getTupleShape();
+    const std::vector<usize> tupleShape = inArray.getTupleShape().copyDimensions();
     auto workPtr = data_store_utilities::CreateDataStoreWithFormat<float32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
     AbstractDataStore<float32>& work = *workPtr;
 

@@ -2,6 +2,7 @@
 
 #include "DataStructureReader.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/TupleShapeType.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/EmptyListStore.hpp"
@@ -13,6 +14,7 @@
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -72,13 +74,27 @@ public:
     {
       return MakeErrorResult<StorePtrType>(k_EmptyShape, fmt::format("NeighborList '{}' requires at least one tuple dimension.", dataReader.getObjectPath()));
     }
-    auto rowCount = ComputeDimensionProduct(tupleShape.value(), fmt::format("NeighborList '{}'", dataReader.getObjectPath()));
-    if(rowCount.invalid())
+    auto listShape = TupleShapeType::Create(tupleShape.value(), fmt::format("NeighborList '{}'", dataReader.getObjectPath()));
+    if(listShape.invalid())
     {
-      return ConvertInvalidResult<StorePtrType>(std::move(rowCount));
+      return ConvertInvalidResult<StorePtrType>(std::move(listShape));
     }
 
-    const usize rows = rowCount.value();
+    const usize rows = RequireTupleCount(listShape.value().getNumberOfTuples());
+    // Recovery files can omit the component shape of the counts array.
+    if(countsReader.hasAttribute(io_constants::k_ComponentShapeTag))
+    {
+      auto componentShape = i_data_store_io::ReadComponentShape(countsReader);
+      if(componentShape.invalid())
+      {
+        return ConvertInvalidResult<StorePtrType>(std::move(componentShape));
+      }
+      if(!std::ranges::all_of(componentShape.value(), [](usize extent) { return extent == 1; }))
+      {
+        return MakeErrorResult<StorePtrType>(k_InvalidCountsComponents,
+                                             fmt::format("Store exactly one component per row in counts array '{}' for NeighborList '{}'.", countsReader.getObjectPath(), dataReader.getObjectPath()));
+      }
+    }
     if(hasListShape)
     {
       auto countsShape = i_data_store_io::ReadTupleShape(countsReader);
@@ -101,7 +117,7 @@ public:
 
     if(useEmptyDataStore)
     {
-      return {std::make_shared<EmptyListStore<T>>(tupleShape.value())};
+      return {std::make_shared<EmptyListStore<T>>(listShape.value().requireDimensions())};
     }
 
     auto countsResult = data_store_io::ReadDataStoreIntoMemory<int32>(countsReader);
@@ -117,32 +133,51 @@ public:
       return ConvertResultTo<StorePtrType>(std::move(result), nullptr);
     }
 
-    DataStore<T> values(dataReader.getNumElements(), std::nullopt);
-    if(values.empty())
-    {
-      return ConvertInvalidResult<StorePtrType>(
-          MergeResults(std::move(result), MakeErrorResult(k_EmptyPackedValues, fmt::format("Cannot import NeighborList '{}'. Its packed values dataset is empty.", dataReader.getObjectPath()))));
-    }
-    result = MergeResults(std::move(result), values.readHdf5(dataReader));
-    if(result.invalid())
-    {
-      return ConvertInvalidResult<StorePtrType>(std::move(result));
-    }
-
-    auto store = std::make_shared<ListStore<T>>(tupleShape.value());
-    usize offset = 0;
+    const usize packedSize = dataReader.getNumElements();
+    usize remaining = packedSize;
     for(usize row = 0; row < rows; ++row)
     {
       const int32 length = (*counts)[row];
-      if(length < 0 || static_cast<usize>(length) > values.getSize() - offset || !std::in_range<int32>(row))
+      if(packedSize == 0 && length != 0)
+      {
+        return ConvertInvalidResult<StorePtrType>(
+            MergeResults(std::move(result), MakeErrorResult(k_EmptyPackedValues, fmt::format("NeighborList '{}' has no packed values. Set the count for row {} to zero or restore the missing values.",
+                                                                                             dataReader.getObjectPath(), row))));
+      }
+      if(length < 0 || static_cast<usize>(length) > remaining || (length != 0 && !std::in_range<int32>(row)))
       {
         return ConvertInvalidResult<StorePtrType>(
             MergeResults(std::move(result),
                          MakeErrorResult(k_InvalidRow, fmt::format("Cannot read row {} of NeighborList '{}'. Check the count ({}) and packed values.", row, dataReader.getObjectPath(), length))));
       }
-      const usize end = offset + static_cast<usize>(length);
-      store->setList(static_cast<int32>(row), std::vector<T>(values.data() + offset, values.data() + end));
-      offset = end;
+      remaining -= static_cast<usize>(length);
+    }
+    if(remaining != 0)
+    {
+      return ConvertInvalidResult<StorePtrType>(
+          MergeResults(std::move(result), MakeErrorResult(k_UnusedPackedValues, fmt::format("NeighborList '{}' has {} unclaimed packed values. Correct the linked counts or remove the extra values.",
+                                                                                            dataReader.getObjectPath(), remaining))));
+    }
+
+    auto store = std::make_shared<ListStore<T>>(listShape.value().requireDimensions());
+    if(packedSize != 0)
+    {
+      DataStore<T> values(packedSize, std::nullopt);
+      result = MergeResults(std::move(result), values.readHdf5(dataReader));
+      if(result.invalid())
+      {
+        return ConvertInvalidResult<StorePtrType>(std::move(result));
+      }
+      usize offset = 0;
+      for(usize row = 0; row < rows; ++row)
+      {
+        const auto length = static_cast<usize>((*counts)[row]);
+        if(length != 0)
+        {
+          store->setList(static_cast<int32>(row), std::vector<T>(values.data() + offset, values.data() + offset + length));
+          offset += length;
+        }
+      }
     }
     return ConvertResultTo<StorePtrType>(std::move(result), std::move(store));
   }
@@ -263,9 +298,9 @@ public:
       AppendWriteResult(result, datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName()));
     }
     const auto tupleShape = neighborList.getTupleShape();
-    if(result.valid() && tupleShape.size() > 1)
+    if(result.valid() && tupleShape.requireDimensions().size() > 1)
     {
-      AppendWriteResult(result, datasetWriter.writeVectorAttribute(k_ListTupleShapeTag, tupleShape));
+      AppendWriteResult(result, datasetWriter.writeVectorAttribute(k_ListTupleShapeTag, tupleShape.requireDimensions()));
     }
     if(result.valid())
     {
@@ -309,6 +344,8 @@ private:
   static constexpr int32 k_InvalidRow = -150205;
   static constexpr int32 k_EmptyShape = -150206;
   static constexpr int32 k_EmptyPackedValues = -150207;
+  static constexpr int32 k_UnusedPackedValues = -150208;
+  static constexpr int32 k_InvalidCountsComponents = -150210;
 };
 
 using Int8NeighborIoType = NeighborListIO<int8>;

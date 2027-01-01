@@ -182,7 +182,12 @@ struct ExecuteTemplate
   {
     const auto& inputStore = inputIDataArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
-    const usize totalPoints = inputStore.getNumberOfTuples();
+    auto totalPointsResult = ResolveTupleCount(inputStore.getNumberOfTuples(), "input");
+    if(totalPointsResult.invalid())
+    {
+      return ConvertResult(std::move(totalPointsResult));
+    }
+    const usize totalPoints = totalPointsResult.value();
 
     Vec3 udims = imageGeom.getDimensions();
     std::array<int64, 3> dims = {

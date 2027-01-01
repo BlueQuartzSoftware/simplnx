@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataMap.hpp"
 #include "simplnx/DataStructure/DataObject.hpp"
@@ -672,7 +674,14 @@ public:
    */
   [[nodiscard]] Result<> flushChecked() const;
 
+  /**
+   * @brief Returns the estimated memory usage in bytes when all array counts are known.
+   * @throws std::logic_error If the estimate is unavailable. Use getMemoryUsageEstimate() for previews.
+   */
   uint64 memoryUsage() const;
+
+  /** @brief Returns the current estimate, or nullopt if an array still has an unresolved tuple count. */
+  [[nodiscard]] std::optional<uint64> getMemoryUsageEstimate() const;
 
   /**
    * @brief Converts eligible in-memory arrays through the storage resolver.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
@@ -49,12 +51,19 @@ public:
    */
   virtual ~IDataStore() = default;
 
-  virtual usize getNumberOfTuples() const = 0;
+  /**
+   * @brief Returns a snapshot of the tuple count. A present zero denotes a known empty shape.
+   * @pre Synchronize metadata reads with resize or replacement of the store.
+   */
+  [[nodiscard]] TupleCountType getNumberOfTuples() const
+  {
+    return getTupleShape().getNumberOfTuples();
+  }
   /**
    * @brief Returns the tuple shape.
    * @return Reference that remains valid until the store changes shape or is destroyed.
    */
-  virtual const ShapeType& getTupleShape() const = 0;
+  virtual const TupleShapeType& getTupleShape() const = 0;
 
   virtual usize getNumberOfComponents() const = 0;
 
@@ -64,19 +73,38 @@ public:
    */
   virtual const ShapeType& getComponentShape() const = 0;
 
-  usize getSize() const
+  /**
+   * @brief Returns the element count, or std::nullopt while the tuple count depends on execution.
+   * @throws std::overflow_error If the product exceeds the range of usize.
+   */
+  [[nodiscard]] std::optional<usize> getElementCount() const
   {
-    return getNumberOfTuples() * getNumberOfComponents();
+    return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());
   }
 
+  /**
+   * @brief Returns the concrete element count for bounds checks and allocation.
+   * @throws std::logic_error If the tuple count depends on execution.
+   * @throws std::overflow_error If the product exceeds the range of usize.
+   */
+  usize getSize() const
+  {
+    return detail::CheckedElementCount(RequireTupleCount(getNumberOfTuples()), getNumberOfComponents());
+  }
+
+  /** @copydoc getSize() */
   usize size() const
   {
     return getSize();
   }
 
+  /**
+   * @brief Returns true for a store with zero tuples.
+   * @throws std::logic_error If the tuple count depends on execution.
+   */
   bool empty() const
   {
-    return getNumberOfTuples() == 0;
+    return RequireTupleCount(getNumberOfTuples()) == 0;
   }
 
   /**

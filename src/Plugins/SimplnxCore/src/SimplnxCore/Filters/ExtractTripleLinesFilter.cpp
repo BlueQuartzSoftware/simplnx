@@ -145,20 +145,22 @@ IFilter::PreflightResult ExtractTripleLinesFilter::preflightImpl(const DataStruc
   // The selection parameters guarantee these arrays exist with the right type and component shape,
   // but not that they are sized to this particular geometry. Executing with a mismatch would read
   // past the end of one of them, so check here where the user still gets an actionable message.
-  if(faceLabels.getNumberOfTuples() != triangleGeom.getNumberOfFaces())
+  const auto faceLabelsCount = faceLabels.getNumberOfTuples();
+  if(faceLabelsCount.has_value() && faceLabelsCount->value != triangleGeom.getNumberOfFaces())
   {
     return {.output_actions =
                 MakeErrorResult<OutputActions>(-57402, fmt::format("Face Labels array '{}' has {} tuples but Triangle Geometry '{}' has {} faces. They must match.", pFaceLabelsArrayPath.toString(),
-                                                                   faceLabels.getNumberOfTuples(), pTriangleGeometryPath.toString(), triangleGeom.getNumberOfFaces()))};
+                                                                   faceLabelsCount->value, pTriangleGeometryPath.toString(), triangleGeom.getNumberOfFaces()))};
   }
   if(copyNodeTypes)
   {
     const auto& nodeTypes = dataStructure.getDataRefAs<IDataArray>(pNodeTypesArrayPath);
-    if(nodeTypes.getNumberOfTuples() != triangleGeom.getNumberOfVertices())
+    const auto nodeTypesCount = nodeTypes.getNumberOfTuples();
+    if(nodeTypesCount.has_value() && nodeTypesCount->value != triangleGeom.getNumberOfVertices())
     {
       return {.output_actions =
                   MakeErrorResult<OutputActions>(-57403, fmt::format("Node Types array '{}' has {} tuples but Triangle Geometry '{}' has {} vertices. They must match.", pNodeTypesArrayPath.toString(),
-                                                                     nodeTypes.getNumberOfTuples(), pTriangleGeometryPath.toString(), triangleGeom.getNumberOfVertices()))};
+                                                                     nodeTypesCount->value, pTriangleGeometryPath.toString(), triangleGeom.getNumberOfVertices()))};
     }
   }
 
@@ -169,13 +171,13 @@ IFilter::PreflightResult ExtractTripleLinesFilter::preflightImpl(const DataStruc
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   {
-    auto createNumFeaturesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, std::vector<usize>{0}, std::vector<usize>{1},
+    auto createNumFeaturesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
                                                                        pTripleLineGeometryPath.createChildPath(pEdgeDataName).createChildPath(pNumFeaturesName));
     resultOutputActions.value().appendAction(std::move(createNumFeaturesAction));
   }
   if(copyNodeTypes)
   {
-    auto createNodeTypesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, std::vector<usize>{0}, std::vector<usize>{1},
+    auto createNodeTypesAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({0}), std::vector<usize>{1},
                                                                      pTripleLineGeometryPath.createChildPath(pVertexDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createNodeTypesAction));
   }

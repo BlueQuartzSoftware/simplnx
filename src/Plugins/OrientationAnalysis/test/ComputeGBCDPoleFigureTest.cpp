@@ -84,8 +84,8 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Odd image samples c
   const auto intensityPath = imagePath.createChildPath("Cells").createChildPath("Intensity");
   REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(intensityPath));
   const auto& intensity = ds.getDataRefAs<Float64ArrayType>(intensityPath);
-  REQUIRE(intensity.getNumberOfTuples() == static_cast<usize>(imageDimension * imageDimension));
-  for(usize pixel = 0; pixel < intensity.getNumberOfTuples(); ++pixel)
+  REQUIRE(RequireTupleCount(intensity.getNumberOfTuples()) == static_cast<usize>(imageDimension * imageDimension));
+  for(usize pixel = 0; pixel < RequireTupleCount(intensity.getNumberOfTuples()); ++pixel)
   {
     CAPTURE(pixel);
     CHECK(intensity[pixel] == 7.0);

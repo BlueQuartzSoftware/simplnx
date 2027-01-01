@@ -35,7 +35,7 @@ void CreateScalarImage(DataStructure& dataStructure, const DataPath& path, const
   auto* geometryPtr = ImageGeom::Create(dataStructure, path.getParent().getParent().getTargetName());
   REQUIRE((geometryPtr != nullptr));
   geometryPtr->setDimensions({shape.at(2), shape.at(1), shape.at(0)});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, path.getParent().getTargetName(), shape, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, path.getParent().getTargetName(), TupleShapeType::FromStorage(shape), geometryPtr->getId());
   REQUIRE((cellsPtr != nullptr));
   geometryPtr->setCellData(*cellsPtr);
   auto store = data_store_utilities::CreateDataStore<T>(dataStructure, path, shape, {1});
@@ -43,7 +43,7 @@ void CreateScalarImage(DataStructure& dataStructure, const DataPath& path, const
   auto* arrayPtr = DataArray<T>::Create(dataStructure, path.getTargetName(), store, cellsPtr->getId());
   REQUIRE((arrayPtr != nullptr));
   REQUIRE((arrayPtr->getDataType() == GetDataType<T>()));
-  REQUIRE((arrayPtr->getNumberOfTuples() == samples.size()));
+  REQUIRE((RequireTupleCount(arrayPtr->getNumberOfTuples()) == samples.size()));
   const auto written = store->copyFromBuffer(0, nonstd::span<const T>(samples.data(), samples.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(written);
 }

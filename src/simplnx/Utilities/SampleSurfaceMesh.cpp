@@ -212,7 +212,7 @@ struct SampleSurfaceMeshFunctor
                       const IFilter::MessageHandler& messageHandler)
   {
     const AbstractDataStore<T>& faceLabelsSM = dynamic_cast<const DataArray<T>&>(iFaceLabels).getDataStoreRef();
-    const usize numFaces = faceLabelsSM.getNumberOfTuples();
+    const usize numFaces = RequireTupleCount(faceLabelsSM.getNumberOfTuples());
 
     messageHandler.sendInfoMessage("Counting number of Features...");
 
@@ -329,7 +329,7 @@ Result<> SampleSurfaceMesh::execute(SampleSurfaceMeshInputValues& inputValues)
   auto& polyIds = m_DataStructure.getDataRefAs<IDataArray>(inputValues.feature_ids_array_path);
 
   // A triangle can belong to two lists. Keep both entries compact whenever the largest index fits.
-  const usize numFaces = iFaceLabels.getNumberOfTuples();
+  const usize numFaces = RequireTupleCount(iFaceLabels.getNumberOfTuples());
   if(numFaces == 0 || std::in_range<uint32>(numFaces - 1))
   {
     return ExecuteDataFunctionIntType(SampleSurfaceMeshFunctor<uint32>{}, iFaceLabels.getDataType(), this, triangleGeom, iFaceLabels, polyIds, m_ShouldCancel, m_MessageHandler);

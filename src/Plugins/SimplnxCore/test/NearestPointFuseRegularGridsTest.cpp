@@ -48,7 +48,7 @@ DataStructure CreateDualImageGeomDataStructure(CreateImageGeometryAction::Dimens
   Result<> sampleActionResult = sampleAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(sampleActionResult);
 
-  auto sampleDataAction = CreateArrayAction(DataType::float64, attrMatrixDims, {1}, k_SampleDataArrayPath);
+  auto sampleDataAction = CreateArrayAction(DataType::float64, TupleShapeType::FromStorage(attrMatrixDims), {1}, k_SampleDataArrayPath);
   Result<> sampleDataActionResult = sampleDataAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(sampleDataActionResult);
 
@@ -58,7 +58,7 @@ DataStructure CreateDualImageGeomDataStructure(CreateImageGeometryAction::Dimens
   auto* sampleBoolArrayPtr =
       unit_test::CreateTestDataArray<bool>(dataStructure, k_SampleBoolArrayPath.getTargetName(), attrMatrixDims, {1}, dataStructure.getDataRefAs<AttributeMatrix>(k_SampleCellDataPath).getId());
   REQUIRE(sampleBoolArrayPtr != nullptr);
-  for(usize index = 0; index < sampleBoolArrayPtr->getNumberOfTuples(); index++)
+  for(usize index = 0; index < RequireTupleCount(sampleBoolArrayPtr->getNumberOfTuples()); index++)
   {
     (*sampleBoolArrayPtr)[index] = index % 2 == 0;
   }
@@ -66,7 +66,7 @@ DataStructure CreateDualImageGeomDataStructure(CreateImageGeometryAction::Dimens
   auto* sampleMultiComponentArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_SampleMultiComponentArrayPath.getTargetName(), attrMatrixDims, {3},
                                                                              dataStructure.getDataRefAs<AttributeMatrix>(k_SampleCellDataPath).getId());
   REQUIRE(sampleMultiComponentArrayPtr != nullptr);
-  for(usize index = 0; index < sampleMultiComponentArrayPtr->getNumberOfTuples(); index++)
+  for(usize index = 0; index < RequireTupleCount(sampleMultiComponentArrayPtr->getNumberOfTuples()); index++)
   {
     (*sampleMultiComponentArrayPtr)[index * 3] = static_cast<int32>(index);
     (*sampleMultiComponentArrayPtr)[index * 3 + 1] = static_cast<int32>(index + 100);
@@ -81,7 +81,7 @@ DataStructure CreateDualImageGeomDataStructure(CreateImageGeometryAction::Dimens
   Result<> refActionResult = refAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(refActionResult);
 
-  auto refDataAction = CreateArrayAction(DataType::int32, attrMatrixDims, {1}, k_RefDataArrayPath);
+  auto refDataAction = CreateArrayAction(DataType::int32, TupleShapeType::FromStorage(attrMatrixDims), {1}, k_RefDataArrayPath);
   Result<> refDataActionResult = refDataAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(refDataActionResult);
 
@@ -383,8 +383,8 @@ TEST_CASE("SimplnxCore::NearestPointFuseRegularGridsFilter: Geometry cell tuple 
   referenceGeomPtr->setDimensions({2, 5, 2});
   REQUIRE(samplingGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(referenceGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* samplingCellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{12}, samplingGeomPtr->getId());
-  auto* referenceCellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{20}, referenceGeomPtr->getId());
+  auto* samplingCellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({12}), samplingGeomPtr->getId());
+  auto* referenceCellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({20}), referenceGeomPtr->getId());
   REQUIRE(samplingCellAMPtr != nullptr);
   REQUIRE(referenceCellAMPtr != nullptr);
   samplingGeomPtr->setCellData(*samplingCellAMPtr);
@@ -395,9 +395,9 @@ TEST_CASE("SimplnxCore::NearestPointFuseRegularGridsFilter: Geometry cell tuple 
   const auto [samplingTuples, referenceTuples] = counts;
   CAPTURE(samplingTuples, referenceTuples);
   // Both selected matrices are outside their geometry's Cell Data; the reference matrix starts empty.
-  auto* sampleAMPtr = AttributeMatrix::Create(dataStructure, "Other Sampling Data", ShapeType{samplingTuples});
+  auto* sampleAMPtr = AttributeMatrix::Create(dataStructure, "Other Sampling Data", TupleShapeType({samplingTuples}));
   REQUIRE(sampleAMPtr != nullptr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Reference Data", ShapeType{referenceTuples}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Reference Data", TupleShapeType({referenceTuples})) != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Values", std::make_shared<Int32DataStoreType>(ShapeType{samplingTuples}, ShapeType{1}, 0), sampleAMPtr->getId()) != nullptr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Strings", ShapeType{samplingTuples}, std::vector<std::string>(samplingTuples, "value"), sampleAMPtr->getId()) != nullptr);
 

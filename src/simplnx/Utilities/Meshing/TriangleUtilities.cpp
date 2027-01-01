@@ -520,7 +520,7 @@ private:
    */
   Result<std::reference_wrapper<Page>> loadPage(uint64 tupleIndex)
   {
-    const uint64 tupleCount = static_cast<uint64>(m_Store.getNumberOfTuples());
+    const uint64 tupleCount = static_cast<uint64>(RequireTupleCount(m_Store.getNumberOfTuples()));
     const uint64 componentCount = static_cast<uint64>(m_Store.getNumberOfComponents());
     if(m_TuplesPerPage == 0 || m_MaximumPages == 0 || componentCount == 0 || tupleIndex >= tupleCount)
     {
@@ -961,7 +961,7 @@ Result<> meshing_utilities::RepairTriangleWinding(INodeGeometry2D::SharedFaceLis
                            fmt::format("MeshingUtilities::RepairTriangleWinding: invalid ID array supplied. The ID array must have 1 or 2 components, supplied array components: {}.", numComp));
   }
 
-  const usize numTris = triangles.getNumberOfTuples();
+  const usize numTris = RequireTupleCount(triangles.getNumberOfTuples());
   const usize idsSize = idsStore.getSize(); // numTris * numComp
 
   // Read all triangles before direct traversal.
@@ -1028,8 +1028,8 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
         -65770, fmt::format("MeshingUtilities::RepairTriangleWindingExternal: invalid ID array supplied. The ID array must have 1 or 2 components, supplied array components: {}.", componentCount));
   }
 
-  const uint64 triangleCount = static_cast<uint64>(triangles.getNumberOfTuples());
-  if(triangles.getNumberOfComponents() != 3 || idsStore.getNumberOfTuples() != triangles.getNumberOfTuples())
+  const uint64 triangleCount = static_cast<uint64>(RequireTupleCount(triangles.getNumberOfTuples()));
+  if(triangles.getNumberOfComponents() != 3 || RequireTupleCount(idsStore.getNumberOfTuples()) != RequireTupleCount(triangles.getNumberOfTuples()))
   {
     return MakeErrorResult(-65771, "MeshingUtilities::RepairTriangleWindingExternal: triangle and ID tuple shapes do not match.");
   }
@@ -1730,8 +1730,8 @@ struct TriangleNormalWorkingPlan
  */
 TriangleNormalWorkingPlan PlanNormalWorkingMemory(const AbstractDataStore<IGeometry::MeshIndexType>& triangles, const Float32AbstractDataStoreType& vertices, usize availableBytes)
 {
-  const usize maximumTriangles = std::min(k_NormalBlockTriangles, triangles.getNumberOfTuples());
-  const usize vertexCount = vertices.getNumberOfTuples();
+  const usize maximumTriangles = std::min(k_NormalBlockTriangles, RequireTupleCount(triangles.getNumberOfTuples()));
+  const usize vertexCount = RequireTupleCount(vertices.getNumberOfTuples());
   const usize vertexBytes = vertexCount * 3 * sizeof(float32);
   const usize gatherTriangles = std::min(maximumTriangles, availableBytes / k_NormalGatherBytesPerFace);
   const usize admissionTriangles = std::max(usize{1}, gatherTriangles);
@@ -1783,7 +1783,7 @@ Result<> MakeNormalAdmissionError(int32 code, uint64 requestedBytes, usize grant
 Result<> PublishFirstNormal(const INodeGeometry2D::SharedFaceListType::StoreType& triangles, const INodeGeometry2D::SharedVertexListType::StoreType& verts, Float64AbstractDataStoreType& normals,
                             meshing_utilities::detail::TriangleNormalCalculatorType calculateNormal)
 {
-  const usize numVertices = verts.getNumberOfTuples();
+  const usize numVertices = RequireTupleCount(verts.getNumberOfTuples());
   std::array<IGeometry::MeshIndexType, 3> face{};
   auto result = triangles.copyIntoBuffer(0, nonstd::span<IGeometry::MeshIndexType>(face.data(), face.size()));
   if(result.invalid())
@@ -1824,8 +1824,8 @@ Result<> PublishFirstNormal(const INodeGeometry2D::SharedFaceListType::StoreType
 Result<> meshing_utilities::detail::CalculateNormalsInBlocks(const INodeGeometry2D::SharedFaceListType::StoreType& triangles, const INodeGeometry2D::SharedVertexListType::StoreType& verts,
                                                              Float64AbstractDataStoreType& normals, const std::atomic_bool& shouldCancel, TriangleNormalCalculatorType calculateNormal)
 {
-  const usize numTriangles = triangles.getNumberOfTuples();
-  const usize numVertices = verts.getNumberOfTuples();
+  const usize numTriangles = RequireTupleCount(triangles.getNumberOfTuples());
+  const usize numVertices = RequireTupleCount(verts.getNumberOfTuples());
   if(shouldCancel || numTriangles == 0)
   {
     return {};
@@ -1999,7 +1999,7 @@ Result<> meshing_utilities::CalculateNormals(const INodeGeometry2D::SharedFaceLi
   }
 
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0ULL, triangles.getNumberOfTuples());
+  dataAlg.setRange(0ULL, RequireTupleCount(triangles.getNumberOfTuples()));
   dataAlg.execute(CalculateNormalsImpl(triangles.getDataStoreRef(), verts.getDataStoreRef(), normals, shouldCancel));
   return {};
 }
@@ -2025,7 +2025,7 @@ Result<> meshing_utilities::MakeNoFacesPrunedWarning(const DataPath& triangleGeo
 Result<> meshing_utilities::ValidateFeatureIdsAgainstSentinels(const Int32AbstractDataStoreType& featureIdsStore, const DataPath& featureIdsPath, bool rejectMaxInt32,
                                                                const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& mesgHandler)
 {
-  const usize numTuples = featureIdsStore.getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(featureIdsStore.getNumberOfTuples());
   mesgHandler.sendInfoMessage(fmt::format("Validating {} Feature Ids against internal sentinel values...", numTuples));
 
   // Polled every k_CancelCheckInterval tuples rather than every tuple: at 512^3 (~134M tuples) this

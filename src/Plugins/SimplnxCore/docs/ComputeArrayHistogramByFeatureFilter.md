@@ -4,7 +4,7 @@
 
 This **Filter** accepts one or more numeric **DataArray** inputs and computes per-**Feature** histograms. A **Feature** is a connected region of **Cells** that share the same **Feature Id** (the integer label assigned by a segmentation filter). For each selected array, the per-Cell values are grouped according to their owning **Feature Id**, then divided into equal-width bins—using either automatically derived or user-defined minimum/maximum bounds—and counted per bin.
 
-Optionally, a mask **DataArray** can be provided to include only specific elements in the histogram computation.
+All **Input Data Arrays** must have one tuple per **Cell Feature Ids** entry. Preflight checks these counts first. When **Use Mask Array** is enabled, **Mask Array** must also have that count, even if the input selection is empty.
 
 Outputs include:
 - **Counts DataArray**: One N-component tuple per feature where N is the number of bins and each component holds the histogram count for that feature.

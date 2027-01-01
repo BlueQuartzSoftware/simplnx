@@ -109,8 +109,19 @@ Result<> ComputeNumFeaturesFilter::executeImpl(DataStructure& dataStructure, con
   const auto& featurePhasesStore = dataStructure.getDataAs<Int32ArrayType>(pFeaturePhasesArrayPathValue)->getDataStoreRef();
   auto& numFeaturesStore = dataStructure.getDataAs<Int32ArrayType>(pNumFeaturesArrayPathValue)->getDataStoreRef();
 
-  const usize ensembleTupleCount = numFeaturesStore.getNumberOfTuples();
-  for(usize index = 1; index < featurePhasesStore.getNumberOfTuples(); index++)
+  auto ensembleTupleCountResult = ResolveTupleCount(numFeaturesStore.getNumberOfTuples(), "feature counts");
+  if(ensembleTupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(ensembleTupleCountResult));
+  }
+  const usize ensembleTupleCount = ensembleTupleCountResult.value();
+  auto featurePhasesStoreTuplesResult = ResolveTupleCount(featurePhasesStore.getNumberOfTuples(), "feature phases");
+  if(featurePhasesStoreTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(featurePhasesStoreTuplesResult));
+  }
+  const usize featurePhasesStoreTuples = featurePhasesStoreTuplesResult.value();
+  for(usize index = 1; index < featurePhasesStoreTuples; index++)
   {
     const int32 phase = featurePhasesStore[index];
     if(phase < 0 || static_cast<usize>(phase) >= ensembleTupleCount)
@@ -122,7 +133,7 @@ Result<> ComputeNumFeaturesFilter::executeImpl(DataStructure& dataStructure, con
     }
   }
 
-  for(usize index = 1; index < featurePhasesStore.getNumberOfTuples(); index++)
+  for(usize index = 1; index < featurePhasesStoreTuples; index++)
   {
     numFeaturesStore[featurePhasesStore[index]].inc();
   }

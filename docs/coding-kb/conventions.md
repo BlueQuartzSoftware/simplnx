@@ -8,8 +8,9 @@ other area files; `.clang-format` and `.clang-tidy` enforce formatting and namin
 ## Types and names
 
 - Use the simplnx aliases, not raw types: `usize`, `int8` to `int64`, `uint8` to `uint64`, `float32`, `float64`,
-  `ShapeType` for tuple and component shapes, the `DataArray` aliases (`Float32Array`, `Int32Array` and the others) and
-  `MeshIndexType`. Pass a pointer and a count as `nonstd::span`.
+  the `DataArray` aliases and `MeshIndexType`. Pass a pointer and a count as `nonstd::span`.
+- Use `TupleShapeType` for tuple metadata and `TupleCountType` for a count that can depend on execution.
+  Use `ShapeType` for component dimensions and concrete storage or resize arguments. A present count of zero is known.
 - In a `.cpp` file, write `namespace fs = std::filesystem;` after the `using` declarations and before the anonymous
   namespace, then use `fs::`. Public header signatures keep `std::filesystem::path`.
 - Cast with `static_cast`, never a C-style cast.

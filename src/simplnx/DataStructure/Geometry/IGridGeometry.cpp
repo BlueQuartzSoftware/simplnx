@@ -128,7 +128,7 @@ Result<> IGridGeometry::validate() const
   {
     return result;
   }
-  usize amNumTuples = amPtr->getNumberOfTuples();
+  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
 
   if(numTuples != amNumTuples)
   {

@@ -89,11 +89,11 @@ inline FixtureData CreateScaffold(const usize dimX, const usize dimY, const usiz
   const ShapeType cellTupleShape{dimZ, dimY, dimX};
   const usize totalVoxels = dimX * dimY * dimZ;
 
-  td.cell_data_am = AttributeMatrix::Create(td.ds, k_CellData, cellTupleShape, td.image_geom->getId());
+  td.cell_data_am = AttributeMatrix::Create(td.ds, k_CellData, TupleShapeType::FromStorage(cellTupleShape), td.image_geom->getId());
   td.image_geom->setCellData(*td.cell_data_am);
 
-  td.cell_feature_data_am = AttributeMatrix::Create(td.ds, k_CellFeatureData, ShapeType{numFeatures}, td.image_geom->getId());
-  td.cell_ensemble_am = AttributeMatrix::Create(td.ds, k_CellEnsembleData, ShapeType{2}, td.image_geom->getId());
+  td.cell_feature_data_am = AttributeMatrix::Create(td.ds, k_CellFeatureData, TupleShapeType({numFeatures}), td.image_geom->getId());
+  td.cell_ensemble_am = AttributeMatrix::Create(td.ds, k_CellEnsembleData, TupleShapeType({2}), td.image_geom->getId());
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_CellDataPath.createChildPath(k_FeatureIdsName), cellTupleShape, {1});
   td.feature_ids = Int32ArrayType::Create(td.ds, k_FeatureIdsName, featureIdsStore, td.cell_data_am->getId());
@@ -247,8 +247,8 @@ inline void AssertClass4Invariants(const DataStructure& dataStructure)
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(k_CellFeatureDataPath.createChildPath(k_FeatureAvgMisorientationsOutName)));
   const auto& avg = dataStructure.getDataRefAs<Float32ArrayType>(k_CellFeatureDataPath.createChildPath(k_FeatureAvgMisorientationsOutName));
 
-  const usize totalVoxels = featureIds.getNumberOfTuples();
-  const usize numFeatures = avg.getNumberOfTuples();
+  const usize totalVoxels = RequireTupleCount(featureIds.getNumberOfTuples());
+  const usize numFeatures = RequireTupleCount(avg.getNumberOfTuples());
 
   // Invariant 1: FRM[i] >= 0 for all voxels
   // Invariant 2: FRM[i] <= 62.8 deg (cubic max symmetry-reduced misorientation)

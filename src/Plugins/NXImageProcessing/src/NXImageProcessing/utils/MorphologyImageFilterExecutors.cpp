@@ -94,7 +94,7 @@ struct MorphologyCompositeExecuteFn
         // SafeBorder == false (== ITK with SafeBorder off): plain two-pass composition with skip-OOB
         // (extremum-fill) at the true image edge. ONE same-extent scratch: firstOp(in) -> scratch;
         // secondOp(scratch) -> dst. Each pass reads a store distinct from the one it writes.
-        auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+        auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(scratchFormat, inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
         if(Result<> r = ApplyMorphology<T>(inStore, *scratch, dims, se, firstOp, inArray, outArray, should_cancel, message_handler); r.invalid())
         {
           return r;

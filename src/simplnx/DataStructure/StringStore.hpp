@@ -52,9 +52,7 @@ public:
    */
   std::unique_ptr<AbstractStringStore> deepCopy(const std::string& destinationFormat) const override;
 
-  usize getNumberOfTuples() const override;
-
-  const ShapeType& getTupleShape() const override;
+  const TupleShapeType& getTupleShape() const override;
 
   /**
    * @brief Changes the tuple shape and retains values in the shared prefix.
@@ -94,8 +92,7 @@ public:
   StringStore& operator=(const std::vector<std::string>& values) override;
 
 private:
-  ShapeType m_TupleShape;
-  ShapeType::value_type m_NumTuples;
+  TupleShapeType m_TupleShape;
   std::vector<std::string> m_Data;
 };
 } // namespace nx::core

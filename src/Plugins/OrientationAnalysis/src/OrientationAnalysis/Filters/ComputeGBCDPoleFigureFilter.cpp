@@ -128,9 +128,9 @@ IFilter::PreflightResult ComputeGBCDPoleFigureFilter::preflightImpl(const DataSt
   }
 
   auto numEnsembles = gbcd.getNumberOfTuples();
-  if(pPhaseOfInterestValue >= numEnsembles)
+  if(numEnsembles.has_value() && static_cast<usize>(pPhaseOfInterestValue) >= numEnsembles->value)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-34642, fmt::format("The phase index {} is larger than the number of Ensembles {}", pPhaseOfInterestValue, numEnsembles))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-34642, fmt::format("The phase index {} is larger than the number of Ensembles {}", pPhaseOfInterestValue, numEnsembles->value))};
   }
 
   std::vector<usize> imageDims = {pOutputImageDimension, pOutputImageDimension, 1ULL}; // Image Geometry wants the tuple dims as XYZ
@@ -142,7 +142,12 @@ IFilter::PreflightResult ComputeGBCDPoleFigureFilter::preflightImpl(const DataSt
   resultOutputActions.value().appendAction(std::move(createImageGeometryAction));
 
   ShapeType cDims = {1};
-  ShapeType tDims = {1ULL, pOutputImageDimension, pOutputImageDimension}; // The DataArray Tuple Dims should be slowest to fastest, "C" Order
+  auto tDimsResult = TupleShapeType::Create({1ULL, pOutputImageDimension, pOutputImageDimension}, pImageGeometryPath.toString());
+  if(tDimsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tDimsResult))};
+  }
+  const auto& tDims = tDimsResult.value(); // The DataArray Tuple Dims should be slowest to fastest, "C" Order
 
   DataPath cellIntensityArrayPath = pImageGeometryPath.createChildPath(pCellAttributeMatrixName).createChildPath(pCellIntensityArrayName);
   auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float64, tDims, cDims, cellIntensityArrayPath);

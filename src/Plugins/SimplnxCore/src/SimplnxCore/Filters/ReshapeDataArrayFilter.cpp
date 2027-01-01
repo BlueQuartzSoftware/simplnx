@@ -89,21 +89,25 @@ IFilter::PreflightResult ReshapeDataArrayFilter::preflightImpl(const DataStructu
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  ShapeType tDims;
   auto dimensions = ConvertDimensions(tupleDimsData.at(0), "Tuple", ZeroDimensionPolicy::Reject, LegacyDimensionCheck::Zero, to_underlying(ReshapeDataArray::ErrorCodes::NonPositiveTupleDimValue));
   if(dimensions.invalid())
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
   }
-  tDims = std::move(dimensions.value());
+  const ShapeType& tDims = dimensions.value();
+  auto target = TupleShapeType::Create(tDims, inputArrayPath.toString());
+  if(target.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(target))};
+  }
 
   const auto& inputArray = dataStructure.getDataRefAs<IArray>(inputArrayPath);
   auto inputArrayTupleShape = inputArray.getTupleShape();
-  if(inputArrayTupleShape == tDims)
+  if(inputArrayTupleShape.compareShape(target.value()) == ShapeComparison::Equal)
   {
-    return MakePreflightErrorResult(to_underlying(ReshapeDataArray::ErrorCodes::TupleShapesEqual),
-                                    fmt::format("The chosen tuple shape [{}] is the same shape as the input array's tuple shape [{}].  Please choose a differing tuple shape.", fmt::join(tDims, ","),
-                                                fmt::join(inputArrayTupleShape, ",")));
+    return MakePreflightErrorResult(
+        to_underlying(ReshapeDataArray::ErrorCodes::TupleShapesEqual),
+        fmt::format("The chosen tuple shape [{}] is the same shape as the input array's tuple shape [{}].  Please choose a differing tuple shape.", fmt::join(tDims, ","), fmt::join(tDims, ",")));
   }
 
   // Reshape the array
@@ -112,16 +116,16 @@ IFilter::PreflightResult ReshapeDataArrayFilter::preflightImpl(const DataStructu
   if(inputArrayType == IArray::ArrayType::DataArray)
   {
     const auto& inputDataArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(inputDataArray.getDataType(), tDims, inputDataArray.getComponentShape(), outputArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(inputDataArray.getDataType(), target.value(), inputDataArray.getComponentShape(), outputArrayPath));
   }
   else if(inputArrayType == IArray::ArrayType::NeighborListArray)
   {
     const auto& inputNeighborList = dataStructure.getDataRefAs<INeighborList>(inputArrayPath);
-    resultOutputActions.value().appendAction(std::make_unique<CreateNeighborListAction>(inputNeighborList.getDataType(), tDims, outputArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateNeighborListAction>(inputNeighborList.getDataType(), target.value(), outputArrayPath));
   }
   else
   {
-    resultOutputActions.value().appendAction(std::make_unique<CreateStringArrayAction>(tDims, outputArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateStringArrayAction>(target.value(), outputArrayPath));
   }
 
   resultOutputActions.value().appendDeferredAction(std::make_unique<DeleteDataAction>(inputArrayPath));

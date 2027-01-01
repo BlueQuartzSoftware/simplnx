@@ -154,7 +154,7 @@ fs::path WriteTestFile(const std::string& fileName, usize numTuples = 10)
 {
   DataStructure dataStructure;
   auto* groupPtr = DataGroup::Create(dataStructure, "TestGroup");
-  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{numTuples}, groupPtr->getId());
+  auto* attrMatPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({numTuples}), groupPtr->getId());
   using FloatStoreType = DataStore<float32>;
   auto floatStore = std::make_shared<FloatStoreType>(ShapeType{numTuples}, ShapeType{3}, 1.5f);
   DataArray<float32>::Create(dataStructure, "Floats", floatStore, attrMatPtr->getId());
@@ -236,7 +236,7 @@ const DataArray<T>& RequirePlannedArray(const DataStructure& dataStructure, cons
   REQUIRE(arrayPtr != nullptr);
   REQUIRE(arrayPtr->getStoreType() == IDataStore::StoreType::Empty);
   CHECK(arrayPtr->getDataFormat() == expectedFormat);
-  CHECK(arrayPtr->getTupleShape() == tupleShape);
+  CHECK(arrayPtr->getTupleShape().copyDimensions() == tupleShape);
   CHECK(arrayPtr->getComponentShape() == componentShape);
   return *arrayPtr;
 }
@@ -276,7 +276,7 @@ TEST_CASE("Dream3dPreflightCache: miss then hit with equivalent structure", "[Dr
   }
   const auto* floatsPtr = second.value().getDataAs<Float32ArrayType>(DataPath({"TestGroup", "CellData", "Floats"}));
   REQUIRE(floatsPtr != nullptr);
-  REQUIRE(floatsPtr->getTupleShape() == ShapeType{10});
+  REQUIRE(floatsPtr->getTupleShape().copyDimensions() == ShapeType{10});
   REQUIRE(floatsPtr->getComponentShape() == ShapeType{3});
 }
 
@@ -299,7 +299,7 @@ TEST_CASE("Dream3dPreflightCache: fetch of a file containing a StringArray succe
   const auto* stringsPtr = result.value().getDataAs<StringArray>(stringsPath);
   REQUIRE(stringsPtr != nullptr);
   REQUIRE(stringsPtr->isPlaceholder());
-  REQUIRE(stringsPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(stringsPtr->getNumberOfTuples()) == 2);
 }
 
 TEST_CASE("Dream3dPreflightCache: missing file returns open error", "[Dream3dPreflightCache]")
@@ -358,9 +358,9 @@ TEST_CASE("Dream3dPreflightCache: handouts are isolated from master and each oth
   REQUIRE(stringsBPtr->isPlaceholder());
   REQUIRE(stringsCPtr->isPlaceholder());
   REQUIRE(stringsAPtr->resizeTuples(ShapeType{5}).valid());
-  REQUIRE(stringsAPtr->getNumberOfTuples() == 5);
-  REQUIRE(stringsBPtr->getNumberOfTuples() == 2);
-  REQUIRE(stringsCPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(stringsAPtr->getNumberOfTuples()) == 5);
+  REQUIRE(RequireTupleCount(stringsBPtr->getNumberOfTuples()) == 2);
+  REQUIRE(RequireTupleCount(stringsCPtr->getNumberOfTuples()) == 2);
 }
 
 TEST_CASE("Dream3dPreflightCache: modified file is detected and re-read", "[Dream3dPreflightCache]")
@@ -384,7 +384,7 @@ TEST_CASE("Dream3dPreflightCache: modified file is detected and re-read", "[Drea
   Result<DataStructure> refreshed = cache.fetch(filePath);
   REQUIRE(refreshed.valid());
   REQUIRE(cache.missCount() == 2);
-  REQUIRE(refreshed.value().getDataAs<Float32ArrayType>(DataPath({"TestGroup", "CellData", "Floats"}))->getTupleShape() == ShapeType{20});
+  REQUIRE(refreshed.value().getDataAs<Float32ArrayType>(DataPath({"TestGroup", "CellData", "Floats"}))->getTupleShape().copyDimensions() == ShapeType{20});
 }
 
 TEST_CASE("Dream3dPreflightCache: files younger than the trust window are never served from cache", "[Dream3dPreflightCache]")
@@ -474,7 +474,7 @@ TEST_CASE("Dream3dPreflightCache: concurrent fetches are safe and consistent", "
         const usize expectedTuples = (t + i) % 2 == 0 ? 10 : 20;
         Result<DataStructure> result = cache.fetch(target);
         if(result.invalid() || result.value().getDataAs<Float32ArrayType>(floatsPath) == nullptr ||
-           result.value().getDataAs<Float32ArrayType>(floatsPath)->getTupleShape() != ShapeType{expectedTuples})
+           result.value().getDataAs<Float32ArrayType>(floatsPath)->getTupleShape().copyDimensions() != ShapeType{expectedTuples})
         {
           failures++;
         }
@@ -585,8 +585,8 @@ TEST_CASE("StorageFormatPlan: cache isolates numeric list and string handout sto
   REQUIRE(secondStringsPtr->isPlaceholder());
   REQUIRE(firstStringsPtr->resizeTuples(ShapeType{5}).valid());
   REQUIRE(firstListsPtr->getStore()->resizeTuples(ShapeType{5}).valid());
-  CHECK(secondStringsPtr->getTupleShape() == ShapeType{2});
-  CHECK(secondListsPtr->getTupleShape() == ShapeType{3});
+  CHECK(secondStringsPtr->getTupleShape().copyDimensions() == ShapeType{2});
+  CHECK(secondListsPtr->getTupleShape().copyDimensions() == ShapeType{3});
 }
 
 TEST_CASE("StorageFormatPlan: cache replans every fetch route with current policy", "[Dream3dPreflightCache][StorageFormatPlan][T16]")
@@ -965,8 +965,8 @@ TEST_CASE("C8 neutral cache isolates list and string placeholders", "[C8][Dream3
   REQUIRE(secondStringPtr->isPlaceholder());
   REQUIRE(firstListPtr->getStore()->resizeTuples({5}).valid());
   REQUIRE(firstStringPtr->resizeTuples({5}).valid());
-  CHECK(secondListPtr->getTupleShape() == ShapeType{3});
-  CHECK(secondStringPtr->getTupleShape() == ShapeType{2});
+  CHECK(secondListPtr->getTupleShape().copyDimensions() == ShapeType{3});
+  CHECK(secondStringPtr->getTupleShape().copyDimensions() == ShapeType{2});
   CHECK(context.resolver->paths.empty());
   unit_test::CheckArraysInheritTupleDims(second.value().data_structure);
 }

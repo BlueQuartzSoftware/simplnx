@@ -118,10 +118,10 @@ IFilter::PreflightResult AlignSectionsListFilter::preflightImpl(const DataStruct
   if(pUseFileValue == 0u)
   {
     const auto* shiftsArrayPtr = dataStructure.getDataAs<IDataArray>(pShiftsArrayPathValue);
-    if(shiftsArrayPtr->getNumberOfTuples() != imageGeom.getNumZCells())
+    const auto shiftsArrayCount = shiftsArrayPtr->getNumberOfTuples();
+    if(shiftsArrayCount.has_value() && shiftsArrayCount->value != imageGeom.getNumZCells())
     {
-      return MakePreflightErrorResult(-8943,
-                                      fmt::format("The size of shifts array ({}) does not align with Z Dimension of geometry ({})", shiftsArrayPtr->getNumberOfTuples(), imageGeom.getNumZCells()));
+      return MakePreflightErrorResult(-8943, fmt::format("The size of shifts array ({}) does not align with Z Dimension of geometry ({})", shiftsArrayCount->value, imageGeom.getNumZCells()));
     }
   }
 

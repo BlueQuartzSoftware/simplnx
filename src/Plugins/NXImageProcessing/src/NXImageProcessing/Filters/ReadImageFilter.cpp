@@ -144,7 +144,12 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
   const std::vector<usize> componentDims = {md.component_count};
   const DataPath dataArrayPath = imageGeomPath.createChildPath(cellAttrMatName).createChildPath(imageDataArrayName);
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(md.data_type, tupleDims, componentDims, dataArrayPath);
+    auto shapeResult = TupleShapeType::Create(tupleDims, dataArrayPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    auto createArrayAction = std::make_unique<CreateArrayAction>(md.data_type, shapeResult.value(), componentDims, dataArrayPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -334,7 +339,12 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
     DataStructure tmpDs;
     DataPath tmpGeomPath = DataPath({"tmpGeom"});
     ImageGeom* tmpGeomPtr = ImageGeom::Create(tmpDs, tmpGeomPath.getTargetName());
-    AttributeMatrix* amPtr = AttributeMatrix::Create(tmpDs, "CellData", std::vector<usize>(dims.crbegin(), dims.crend()), tmpGeomPtr->getId());
+    auto fullShapeResult = TupleShapeType::Create(std::vector<usize>(dims.crbegin(), dims.crend()), imageGeomPath.toString());
+    if(fullShapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(fullShapeResult))};
+    }
+    AttributeMatrix* amPtr = AttributeMatrix::Create(tmpDs, "CellData", fullShapeResult.value(), tmpGeomPtr->getId());
     tmpGeomPtr->setCellData(*amPtr);
     tmpGeomPtr->setDimensions(dims);
     if(auto result = tmpGeomPtr->setOrigin(origin); result.invalid())
@@ -406,7 +416,12 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
 
   {
     DataPath imageDataArrayPath = imageGeomPath.createChildPath(cellDataName).createChildPath(imageDataArrayName);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, arrayDims, componentDims, imageDataArrayPath));
+    auto arrayShapeResult = TupleShapeType::Create(arrayDims, imageDataArrayPath.toString());
+    if(arrayShapeResult.invalid())
+    {
+      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(arrayShapeResult)))};
+    }
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, arrayShapeResult.value(), componentDims, imageDataArrayPath));
   }
 
   std::string summary = fmt::format("Image Dimensions: {} x {} x {} (pages: {})\n"

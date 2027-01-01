@@ -562,10 +562,11 @@ Result<OutputActions> PreflightImageFilter(const DataStructure& dataStructure, c
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
 
-  if(inputArray.getNumberOfTuples() != imageGeom.getNumberOfCells())
+  const auto inputCount = inputArray.getNumberOfTuples();
+  if(inputCount.has_value() && inputCount->value != imageGeom.getNumberOfCells())
   {
-    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(),
-                                                                          inputArray.getNumberOfTuples(), imageGeomPath.toString(), imageGeom.getNumberOfCells()));
+    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(), inputCount->value,
+                                                                          imageGeomPath.toString(), imageGeom.getNumberOfCells()));
   }
 
   const DataType outputType = GetMappedOutputType<OutTypeMap>(inputArray.getDataType());
@@ -626,10 +627,11 @@ Result<OutputActions> PreflightAxisProjection(const DataStructure& dataStructure
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
 
-  if(inputArray.getNumberOfTuples() != imageGeom.getNumberOfCells())
+  const auto inputCount = inputArray.getNumberOfTuples();
+  if(inputCount.has_value() && inputCount->value != imageGeom.getNumberOfCells())
   {
-    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(),
-                                                                          inputArray.getNumberOfTuples(), imageGeomPath.toString(), imageGeom.getNumberOfCells()));
+    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(), inputCount->value,
+                                                                          imageGeomPath.toString(), imageGeom.getNumberOfCells()));
   }
 
   const AttributeMatrix* cellDataPtr = imageGeom.getCellData();
@@ -660,8 +662,8 @@ Result<OutputActions> PreflightAxisProjection(const DataStructure& dataStructure
   result.value().appendAction(std::make_unique<CreateImageGeometryAction>(targetGeomPath, collapsedDims, origin, spacing, cellDataName, imageGeom.getUnits()));
 
   const DataPath outputArrayPath = ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
-  result.value().appendAction(std::make_unique<CreateArrayAction>(outputDataType, tupleShape, std::vector<usize>{1}, outputArrayPath, inputArray.getDataFormat(), "", std::nullopt,
-                                                                  DataStoreInitializationMode::DeferredZeroFill));
+  result.value().appendAction(std::make_unique<CreateArrayAction>(outputDataType, TupleShapeType::FromStorage(tupleShape), std::vector<usize>{1}, outputArrayPath, inputArray.getDataFormat(), "",
+                                                                  std::nullopt, DataStoreInitializationMode::DeferredZeroFill));
 
   if(performInPlace)
   {

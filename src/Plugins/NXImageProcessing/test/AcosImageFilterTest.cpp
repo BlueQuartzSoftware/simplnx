@@ -38,7 +38,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer zero produces fl
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(output));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 1});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 1});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(output));
@@ -59,7 +59,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: floating input retains t
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(output));
   REQUIRE(outputArrayPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 8});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 8});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
@@ -98,7 +98,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer endpoints and in
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(output));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, values.size()});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, values.size()});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(output));
@@ -127,7 +127,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: adjacent domain boundari
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(output));
   REQUIRE(outputArrayPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 4});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 4});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
@@ -162,7 +162,7 @@ TEST_CASE("NXImageProcessing::AcosImageFilter: mapped multi-component output pre
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(output));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{2, 2, 2});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{2, 2, 2});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{2});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(output));

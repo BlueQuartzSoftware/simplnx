@@ -3187,7 +3187,7 @@ TEST_CASE("SimplnxCore::CreateGeometryFilter: Creation count boundaries", "[Simp
     CHECK(geom.getDimensions() == SizeVec3Type{2, 3, 1});
     CHECK(geom.getSpacing() == FloatVec3Type{2, 3, 4});
     CHECK(geom.getOrigin() == FloatVec3Type{-1, 0, 1});
-    CHECK(geom.getCellDataRef().getShape() == ShapeType{1, 3, 2});
+    CHECK(geom.getCellDataRef().getShape().requireDimensions() == ShapeType{1, 3, 2});
     const auto bounds = geom.getBoundingBoxf();
     CHECK(bounds.getMinPoint() == FloatVec3Type{-1, 0, 1});
     CHECK(bounds.getMaxPoint() == FloatVec3Type{3, 9, 5});
@@ -3199,7 +3199,7 @@ TEST_CASE("SimplnxCore::CreateGeometryFilter: Inactive image dimensions", "[Simp
 {
 
   DataStructure ds;
-  auto array = CreateArrayAction(DataType::float32, {3}, {3}, DataPath({"Input Vertices"})).apply(ds, IDataAction::Mode::Execute);
+  auto array = CreateArrayAction(DataType::float32, TupleShapeType({3}), {3}, DataPath({"Input Vertices"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(array);
   REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Input Vertices"})));
   auto& source = ds.getDataRefAs<Float32ArrayType>(DataPath({"Input Vertices"}));

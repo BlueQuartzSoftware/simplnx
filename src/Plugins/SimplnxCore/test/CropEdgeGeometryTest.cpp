@@ -68,10 +68,10 @@ DataStructure CreateDataStructure()
   edgesRef[7] = 0;
   edgeGeomPtr->setEdgeList(*edgesPtr);
 
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, {4}, edgeGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, TupleShapeType({4}), edgeGeomPtr->getId());
   edgeGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
 
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, constants::k_EdgeDataWithSpaces, {4}, edgeGeomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, constants::k_EdgeDataWithSpaces, TupleShapeType({4}), edgeGeomPtr->getId());
   edgeGeomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
 
   UInt32ArrayType* uint32ArrayPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "UInt32Array", {4}, {1}, vertexDataPtr->getId());
@@ -121,8 +121,8 @@ DataStructure CreateSharedOutsideVertexData(bool cropCase = false)
     (*edgesPtr)[i] = connectivity[i];
   }
   geomPtr->setEdgeList(*edgesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, {3}, geomPtr->getId());
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, constants::k_EdgeDataWithSpaces, {2}, geomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, constants::k_VertexData, TupleShapeType({3}), geomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, constants::k_EdgeDataWithSpaces, TupleShapeType({2}), geomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   REQUIRE(edgeDataPtr != nullptr);
   geomPtr->setVertexAttributeMatrix(*vertexDataPtr);
@@ -186,10 +186,10 @@ DataStructure CreateFeatureCropFixture()
     (*edgesPtr)[2 * i + 1] = i + 1;
   }
   edgeGeomPtr->setEdgeList(*edgesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{5}, edgeGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({5}), edgeGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   edgeGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
-  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", ShapeType{4}, edgeGeomPtr->getId());
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({4}), edgeGeomPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   edgeGeomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {4}, {1}, edgeDataPtr->getId());
@@ -199,7 +199,7 @@ DataStructure CreateFeatureCropFixture()
     (*featureIdsPtr)[i] = static_cast<int32>(i + 1);
   }
 
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Edge Feature Data", ShapeType{5}, edgeGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Edge Feature Data", TupleShapeType({5}), edgeGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto* numElementsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumElements", {5}, {1}, featureDataPtr->getId());
   REQUIRE(numElementsPtr != nullptr);
@@ -210,7 +210,7 @@ DataStructure CreateFeatureCropFixture()
   neighborsPtr->setLists({{}, {2}, {1, 3}, {2, 4}, {3}});
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", ShapeType{5}, {"Background", "One", "Two", "Three", "Four"}, featureDataPtr->getId()) != nullptr);
 
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Edge Ensemble Data", ShapeType{2}, edgeGeomPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "Edge Ensemble Data", TupleShapeType({2}), edgeGeomPtr->getId());
   REQUIRE(ensembleDataPtr != nullptr);
   auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleDataPtr->getId());
   REQUIRE(crystalStructuresPtr != nullptr);
@@ -363,8 +363,8 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Ignore Edges", "[SimplnxCore][C
   auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(DataPath({k_EdgeGeometry}));
   Float32ArrayType& vertices = edgeGeom.getVerticesRef();
   UInt64ArrayType& edges = edgeGeom.getEdgesRef();
-  REQUIRE(vertices.getNumberOfTuples() == 2);
-  REQUIRE(edges.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) == 2);
+  REQUIRE(RequireTupleCount(edges.getNumberOfTuples()) == 1);
   REQUIRE(vertices[0] == 0);
   REQUIRE(vertices[1] == 0);
   REQUIRE(vertices[2] == 0);
@@ -376,18 +376,18 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Ignore Edges", "[SimplnxCore][C
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_UInt32ArrayPath));
   auto& uint32Array = dataStructure.getDataRefAs<UInt32ArrayType>(k_UInt32ArrayPath);
-  REQUIRE(uint32Array.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(uint32Array.getNumberOfTuples()) == 2);
   REQUIRE(uint32Array[0] == 8);
   REQUIRE(uint32Array[1] == 3);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_Int32ArrayPath));
   auto& int32Array = dataStructure.getDataRefAs<Int32ArrayType>(k_Int32ArrayPath);
-  REQUIRE(int32Array.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(int32Array.getNumberOfTuples()) == 1);
   REQUIRE(int32Array[0] == 12);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(k_Int64ArrayPath));
   auto& int64Array = dataStructure.getDataRefAs<Int64ArrayType>(k_Int64ArrayPath);
-  REQUIRE(int64Array.getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(int64Array.getNumberOfTuples()) == 1);
   REQUIRE(int64Array[0] == 24);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -430,8 +430,8 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Interpolate Outside Vertices", 
   auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(DataPath({k_EdgeGeometry}));
   Float32ArrayType& vertices = edgeGeom.getVerticesRef();
   UInt64ArrayType& edges = edgeGeom.getEdgesRef();
-  REQUIRE(vertices.getNumberOfTuples() == 4);
-  REQUIRE(edges.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) == 4);
+  REQUIRE(RequireTupleCount(edges.getNumberOfTuples()) == 3);
   REQUIRE(vertices[0] == 0);
   REQUIRE(vertices[1] == 0);
   REQUIRE(vertices[2] == 0);
@@ -453,7 +453,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Interpolate Outside Vertices", 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_UInt32ArrayPath));
   auto& uint32Array = dataStructure.getDataRefAs<UInt32ArrayType>(k_UInt32ArrayPath);
-  REQUIRE(uint32Array.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(uint32Array.getNumberOfTuples()) == 4);
   REQUIRE(uint32Array[0] == 8);
   REQUIRE(uint32Array[1] == 3);
   REQUIRE(uint32Array[2] == 893);
@@ -461,14 +461,14 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Interpolate Outside Vertices", 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_Int32ArrayPath));
   auto& int32Array = dataStructure.getDataRefAs<Int32ArrayType>(k_Int32ArrayPath);
-  REQUIRE(int32Array.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(int32Array.getNumberOfTuples()) == 3);
   REQUIRE(int32Array[0] == 12);
   REQUIRE(int32Array[1] == 56);
   REQUIRE(int32Array[2] == 91);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(k_Int64ArrayPath));
   auto& int64Array = dataStructure.getDataRefAs<Int64ArrayType>(k_Int64ArrayPath);
-  REQUIRE(int64Array.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(int64Array.getNumberOfTuples()) == 3);
   REQUIRE(int64Array[0] == 24);
   REQUIRE(int64Array[1] == 124);
   REQUIRE(int64Array[2] == 786);
@@ -572,18 +572,19 @@ TEST_CASE("SimplnxCore::CropEdgeGeometry: Child names containing the geometry na
   (*edgesPtr)[2] = 1;
   (*edgesPtr)[3] = 2;
   geomPtr->setEdgeList(*edgesPtr);
-  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {3}, geomPtr->getId());
+  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({3}), geomPtr->getId());
   REQUIRE(vertexAmPtr != nullptr);
   geomPtr->setVertexAttributeMatrix(*vertexAmPtr);
-  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {2}, geomPtr->getId());
+  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(elementAmPtr != nullptr);
   geomPtr->setEdgeAttributeMatrix(*elementAmPtr);
-  auto* dataPtr = Int32ArrayType::Create(dataStructure, "Data",
-                                         data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape(), {1}),
-                                         elementAmPtr->getId());
+  auto* dataPtr = Int32ArrayType::Create(
+      dataStructure, "Data",
+      data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape().requireDimensions(), {1}),
+      elementAmPtr->getId());
   REQUIRE(dataPtr != nullptr);
   dataPtr->fill(7);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", {2}, geomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto* valuesPtr = Int32ArrayType::Create(
       dataStructure, "Geom Values", data_store_utilities::CreateDataStore<int32>(dataStructure, featureAmPtr->getDataPaths().front().createChildPath("Geom Values"), {2}, {1}), featureAmPtr->getId());
@@ -655,14 +656,14 @@ TEST_CASE("SimplnxCore::CropEdgeGeometry: Shared outside vertex gets a clip poin
   const auto& geom = dataStructure.getDataRefAs<EdgeGeom>(outputPath);
   const auto& vertices = geom.getVerticesRef();
   const auto& edges = geom.getEdgesRef();
-  REQUIRE(vertices.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) == 4);
   const std::vector<float32> expectedVertices{0, 0, 0, 0.5F, 1, -1, 1, 2, 3, 1, 2, 1.333333F};
   for(usize i = 0; i < expectedVertices.size(); ++i)
   {
     CAPTURE(i);
     REQUIRE(vertices[i] == Approx(expectedVertices[i]).margin(0.000001F));
   }
-  REQUIRE(edges.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(edges.getNumberOfTuples()) == 2);
   const std::vector<uint64> expectedEdges{0, 2, 1, 3};
   for(usize i = 0; i < expectedEdges.size(); ++i)
   {
@@ -674,13 +675,13 @@ TEST_CASE("SimplnxCore::CropEdgeGeometry: Shared outside vertex gets a clip poin
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(edgePath));
   const auto& vertexValues = dataStructure.getDataRefAs<Int32ArrayType>(vertexPath);
   const auto& edgeValues = dataStructure.getDataRefAs<Int32ArrayType>(edgePath);
-  REQUIRE(vertexValues.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(vertexValues.getNumberOfTuples()) == 4);
   const std::vector<int32> expectedValues{7, 11, 13, 13};
   for(usize i = 0; i < expectedValues.size(); ++i)
   {
     REQUIRE(vertexValues[i] == expectedValues[i]);
   }
-  REQUIRE(edgeValues.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(edgeValues.getNumberOfTuples()) == 2);
   REQUIRE(edgeValues[0] == 21);
   REQUIRE(edgeValues[1] == 34);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -716,12 +717,12 @@ TEST_CASE("SimplnxCore::CropEdgeGeometry: String and NeighborList data are cropp
   const auto& outputNeighbors = dataStructure.getDataRefAs<NeighborList<int32>>(neighborsPath);
   const std::vector<std::string> expectedStrings = cropCase ? std::vector<std::string>{"a", "b"} : std::vector<std::string>{"a", "b", "o", "o"};
   const std::vector<std::vector<int32>> expectedNeighbors = cropCase ? std::vector<std::vector<int32>>{{2, 3}} : std::vector<std::vector<int32>>{{1}, {2, 3}};
-  REQUIRE(outputStrings.getNumberOfTuples() == expectedStrings.size());
+  REQUIRE(RequireTupleCount(outputStrings.getNumberOfTuples()) == expectedStrings.size());
   for(usize i = 0; i < expectedStrings.size(); ++i)
   {
     REQUIRE(outputStrings[i] == expectedStrings[i]);
   }
-  REQUIRE(outputNeighbors.getNumberOfTuples() == expectedNeighbors.size());
+  REQUIRE(RequireTupleCount(outputNeighbors.getNumberOfTuples()) == expectedNeighbors.size());
   for(usize i = 0; i < expectedNeighbors.size(); ++i)
   {
     REQUIRE(outputNeighbors.getList(i) == expectedNeighbors[i]);
@@ -796,7 +797,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: StrictFeatureIds preflight", "[S
   REQUIRE(edgeDataPtr != nullptr);
   auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Edge Data", edgeDataPtr->getShape(), edgeGeomPtr->getId());
   REQUIRE(otherDataPtr != nullptr);
-  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape(), {1}, otherDataPtr->getId());
+  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape().requireDimensions(), {1}, otherDataPtr->getId());
   REQUIRE(misplacedIdsPtr != nullptr);
   misplacedIdsPtr->fill(1);
 
@@ -834,7 +835,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON Feature AM errors", "[S
   unit_test::LoadPlugins();
   DataStructure dataStructure = CreateFeatureCropFixture();
   // An Attribute Matrix that is not a child of "Edge".
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", std::vector<usize>{5}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", TupleShapeType({5})) != nullptr);
   CropEdgeGeometryFilter filter;
 
   Arguments args = MakeFeatureCropArgs(true, false);
@@ -871,12 +872,12 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON, renumber OFF execute",
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 0);
   // The kept edges retain Feature Ids 3 and 4, including the clipped edge.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -885,7 +886,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON, renumber OFF execute",
   // The Ensemble AM is copied unchanged.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   // The source geometry is untouched (debugging route).
@@ -903,11 +904,11 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON, renumber ON execute", 
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
   CHECK(am.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -915,7 +916,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON, renumber ON execute", 
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -932,7 +933,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF execute copies Feature
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Feature Data", "NumElements"})));
   const auto& numElements = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Feature Data", "NumElements"}));
-  REQUIRE(numElements.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(numElements.getNumberOfTuples()) == 5);
   const std::array<int32, 5> expectedNumElements = {0, 1, 1, 1, 1};
   for(usize i = 0; i < expectedNumElements.size(); ++i)
   {
@@ -940,12 +941,12 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF execute copies Feature
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 3);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Cropped", "Edge Feature Data", "NeighborList"})));
   const auto& neighbors = dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Cropped", "Edge Feature Data", "NeighborList"}));
   const std::vector<std::vector<int32>> expectedNeighbors = {{}, {2}, {1, 3}, {2, 4}, {3}};
-  REQUIRE(neighbors.getNumberOfTuples() == expectedNeighbors.size());
+  REQUIRE(RequireTupleCount(neighbors.getNumberOfTuples()) == expectedNeighbors.size());
   for(usize i = 0; i < expectedNeighbors.size(); ++i)
   {
     CHECK(neighbors.getList(static_cast<int32>(i)) == expectedNeighbors[i]);
@@ -953,7 +954,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF execute copies Feature
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(DataPath({"Cropped", "Edge Feature Data", "Names"})));
   const auto& names = dataStructure.getDataRefAs<StringArray>(DataPath({"Cropped", "Edge Feature Data", "Names"}));
   const std::array<std::string, 5> expectedNames = {"Background", "One", "Two", "Three", "Four"};
-  REQUIRE(names.getNumberOfTuples() == expectedNames.size());
+  REQUIRE(RequireTupleCount(names.getNumberOfTuples()) == expectedNames.size());
   for(usize i = 0; i < expectedNames.size(); ++i)
   {
     CHECK(names[i] == expectedNames[i]);
@@ -961,7 +962,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF execute copies Feature
   // The stored renumber=true is ignored.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -969,7 +970,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF execute copies Feature
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Edge Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -987,14 +988,14 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON in place", "[SimplnxCor
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Edge", "Edge Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Edge", "Edge Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getShape() == std::vector<usize>{3});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<EdgeGeom>(DataPath({"Edge"})));
   const auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(DataPath({"Edge"}));
   CHECK(edgeGeom.getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(edgeGeom.getNumberOfEdges() == 2);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   const std::array<int32, 2> expectedIds = {1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -1005,7 +1006,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON in place", "[SimplnxCor
   CHECK(dataStructure.getData(DataPath({".cropped_edge_geometry"})) == nullptr);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Edge", "Edge Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Edge", "Edge Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1048,10 +1049,10 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON accepts shared parent p
   REQUIRE_NOTHROW(ds.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"})));
   const auto& am = ds.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getNumberOfTuples() == 3);
+  CHECK(RequireTupleCount(am.getNumberOfTuples()) == 3);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
   const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == 1);
   CHECK(ids[1] == 2);
   unit_test::CheckArraysInheritTupleDims(ds);
@@ -1103,7 +1104,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON keeps Feature Ids with 
   CHECK(croppedPtr->getVerticesRef()[10] == Approx(0.7F));
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
   const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == (renumber ? 1 : 3));
   CHECK(ids[1] == (renumber ? 2 : 4));
   unit_test::CheckArraysInheritTupleDims(ds);
@@ -1127,10 +1128,10 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON with Ignore Edge and Fi
     REQUIRE_NOTHROW(ds.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"})));
     const auto& am = ds.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Edge Feature Data"}));
     CHECK(am.getSize() == 0);
-    CHECK(am.getShape() == std::vector<usize>{renumber ? usize{2} : usize{5}});
+    CHECK(am.getShape().requireDimensions() == std::vector<usize>{renumber ? usize{2} : usize{5}});
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"})));
     const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Edge Data", "FeatureIds"}));
-    REQUIRE(ids.getNumberOfTuples() == 1);
+    REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 1);
     CHECK(ids[0] == (renumber ? 1 : 4));
     unit_test::CheckArraysInheritTupleDims(ds);
   }
@@ -1159,7 +1160,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Feature AM nested alias regressi
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
   const auto featureId = featuresPtr->getId();
-  const auto shape = featuresPtr->getShape();
+  const auto shape = featuresPtr->getShape().requireDimensions();
   const auto countsPath = featurePath.createChildPath("NumElements");
   const auto& counts = ds.getDataRefAs<Int32ArrayType>(countsPath);
   std::vector<int32> originalCounts(counts.getSize());
@@ -1214,7 +1215,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Feature AM nested alias regressi
   CHECK(ds.getDataRefAs<Int32ArrayType>(outputPath.createChildPath("Misc").createChildPath("Keep"))[0] == 123);
   CHECK(ds.getData(featurePath)->getId() == featureId);
   CHECK(ds.getData(featurePath)->getParentIds() == parents);
-  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getShape() == shape);
+  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getShape().requireDimensions() == shape);
   CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getSize() == 3);
   CHECK(ds.getData(DataPath({"Outside", "Misc", "Edge Feature Data"}))->getId() == featureId);
   for(usize i = 0; i < originalCounts.size(); ++i)
@@ -1235,8 +1236,8 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Reject nonnumeric Feature Ids", 
   const auto idsPath = DataPath({"Edge", "Edge Data", "FeatureIds"});
   const auto* originalPtr = ds.getDataAs<Int32ArrayType>(idsPath);
   REQUIRE(originalPtr != nullptr);
-  const auto shape = originalPtr->getTupleShape();
-  const auto tuples = originalPtr->getNumberOfTuples();
+  const auto shape = originalPtr->getTupleShape().copyDimensions();
+  const auto tuples = RequireTupleCount(originalPtr->getNumberOfTuples());
   const auto parentId = ds.getData(idsPath.getParent())->getId();
   REQUIRE(ds.removeData(idsPath));
   if(strings)
@@ -1267,7 +1268,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Reject another geometry element 
   REQUIRE(featuresPtr != nullptr);
   auto* otherPtr = VertexGeom::Create(ds, "OtherGeometry");
   REQUIRE(otherPtr != nullptr);
-  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {featuresPtr->getNumberOfTuples()}, {3}, otherPtr->getId());
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {RequireTupleCount(featuresPtr->getNumberOfTuples())}, {3}, otherPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   otherPtr->setVertices(*verticesPtr);
   REQUIRE(ds.setAdditionalParent(featuresPtr->getId(), otherPtr->getId()));

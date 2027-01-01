@@ -354,10 +354,10 @@ Result<> BuildTiledInput(DataStructure& dataStructure, const fs::path& realInput
   {
     return ConvertResult(std::move(srcVoxelResult));
   }
-  if(srcArrayPtr->getNumberOfTuples() != srcVoxelResult.value())
+  if(RequireTupleCount(srcArrayPtr->getNumberOfTuples()) != srcVoxelResult.value())
   {
     return MakeErrorResult(-9124, fmt::format("BuildTiledInput: source array '{}' from '{}' has {} tuple(s), but image dimensions ({}) require {} voxel tuple(s).", scratchArray.toString(),
-                                              realInput.string(), srcArrayPtr->getNumberOfTuples(), string_utilities::FormatDimensions3D(srcDims), srcVoxelResult.value()));
+                                              realInput.string(), RequireTupleCount(srcArrayPtr->getNumberOfTuples()), string_utilities::FormatDimensions3D(srcDims), srcVoxelResult.value()));
   }
 
   // --- 2) Tile factors: either select one source slice for an explicit 2-D benchmark, or grow Z first to guarantee
@@ -456,7 +456,7 @@ Result<> BuildTiledInput(DataStructure& dataStructure, const fs::path& realInput
   }
 
   const ShapeType tupleShape = {dstZ, dstY, dstX}; // AttributeMatrix tuple shape is slowest-to-fastest (Z, Y, X)
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellAmName, tupleShape, dstGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellAmName, TupleShapeType::FromStorage(tupleShape), dstGeomPtr->getId());
   if(cellAmPtr == nullptr)
   {
     return MakeErrorResult(-9117, fmt::format("BuildTiledInput: could not create destination cell AttributeMatrix '{}'", cellAmName));

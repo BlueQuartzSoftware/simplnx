@@ -101,9 +101,9 @@ FixtureData CreateScaffold(usize numFeatures)
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({nX, 1, 1});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", ShapeType{1, 1, nX}, td.geom->getId());
-  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", ShapeType{numFeatures}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", ShapeType{numCrystalStructures}, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType({1, 1, nX}), td.geom->getId());
+  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", TupleShapeType({numFeatures}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", TupleShapeType({numCrystalStructures}), td.geom->getId());
 
   td.feature_ids = CreateTestDataArray<int32>(td.ds, k_FeatureIdsName, {1, 1, nX}, {1}, td.cell_am->getId());
   auto featurePhasesStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_FeaturePhasesPath, {numFeatures}, {1});
@@ -186,9 +186,9 @@ FixtureData BuildLargeBenchmarkFixture(usize dimension)
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({dimension, dimension, dimension});
 
-  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", cellTupleShape, td.geom->getId());
-  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", ShapeType{numFeatures}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", ShapeType{2}, td.geom->getId());
+  td.cell_am = AttributeMatrix::Create(td.ds, "CellData", TupleShapeType::FromStorage(cellTupleShape), td.geom->getId());
+  td.feature_am = AttributeMatrix::Create(td.ds, "CellFeatureData", TupleShapeType({numFeatures}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "CellEnsembleData", TupleShapeType({2}), td.geom->getId());
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_FeatureIdsPath, cellTupleShape, {1});
   td.feature_ids = Int32ArrayType::Create(td.ds, k_FeatureIdsName, featureIdsStore, td.cell_am->getId());
@@ -313,7 +313,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Phase Index Boun
 
   SECTION("Reference Feature Phase returns an error")
   {
-    (*fixture.feature_phases)[1] = static_cast<int32>(fixture.crystal_structures->getNumberOfTuples());
+    (*fixture.feature_phases)[1] = static_cast<int32>(RequireTupleCount(fixture.crystal_structures->getNumberOfTuples()));
     auto executeResult = filter.execute(fixture.ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -87001);
@@ -321,7 +321,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Phase Index Boun
 
   SECTION("Neighbor Feature Phase returns an error")
   {
-    (*fixture.feature_phases)[2] = static_cast<int32>(fixture.crystal_structures->getNumberOfTuples());
+    (*fixture.feature_phases)[2] = static_cast<int32>(RequireTupleCount(fixture.crystal_structures->getNumberOfTuples()));
     auto executeResult = filter.execute(fixture.ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -87001);
@@ -329,7 +329,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Phase Index Boun
 
   SECTION("Isolated Feature Phase is ignored")
   {
-    (*fixture.feature_phases)[3] = static_cast<int32>(fixture.crystal_structures->getNumberOfTuples());
+    (*fixture.feature_phases)[3] = static_cast<int32>(RequireTupleCount(fixture.crystal_structures->getNumberOfTuples()));
     auto executeResult = filter.execute(fixture.ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
@@ -376,7 +376,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Class 1 Analytic
   // Class 4 requires cell and feature parent IDs to agree.
   REQUIRE_NOTHROW(td.ds.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIds = td.ds.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
-  for(usize k = 0; k < featureIds.getNumberOfTuples(); k++)
+  for(usize k = 0; k < RequireTupleCount(featureIds.getNumberOfTuples()); k++)
   {
     CHECK(cellParentIds[k] == featureParentIds[featureIds[k]]);
   }
@@ -384,11 +384,11 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: Class 1 Analytic
   // The parent matrix includes the reserved zero index.
   const auto& newFeatureAM = td.ds.getDataRefAs<AttributeMatrix>(k_NewFeatureAMPath);
   int32 maxParent = 0;
-  for(usize f = 1; f < featureParentIds.getNumberOfTuples(); f++)
+  for(usize f = 1; f < RequireTupleCount(featureParentIds.getNumberOfTuples()); f++)
   {
     maxParent = std::max(featureParentIds[f], maxParent);
   }
-  CHECK(newFeatureAM.getNumberOfTuples() == static_cast<usize>(maxParent + 1));
+  CHECK(RequireTupleCount(newFeatureAM.getNumberOfTuples()) == static_cast<usize>(maxParent + 1));
 
   // The parent Attribute Matrix stores the number of microtexture regions. No unused Active array is created.
   CHECK(td.ds.getDataAs<BoolArrayType>(k_NewFeatureAMPath.createChildPath("Active")) == nullptr);
@@ -453,7 +453,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: RandomizeParentI
   CHECK(distinctA.size() == 3);
   CHECK(distinctB.size() == 3);
 
-  for(usize k = 0; k < featureIdsB.getNumberOfTuples(); k++)
+  for(usize k = 0; k < RequireTupleCount(featureIdsB.getNumberOfTuples()); k++)
   {
     CHECK(cellParentIdsB[k] == parentIdsB[featureIdsB[k]]);
   }
@@ -463,7 +463,7 @@ TEST_CASE("OrientationAnalysis::GroupMicroTextureRegionsFilter: RandomizeParentI
     CHECK(parentIdsB[f] > 0);
   }
 
-  for(usize f = 0; f < parentIdsB.getNumberOfTuples(); f++)
+  for(usize f = 0; f < RequireTupleCount(parentIdsB.getNumberOfTuples()); f++)
   {
     CHECK(parentIdsB[f] == parentIdsC[f]);
   }

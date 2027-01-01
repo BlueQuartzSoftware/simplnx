@@ -456,19 +456,35 @@ IFilter::PreflightResult ReadCSVFileFilter::preflightImpl(const DataStructure& d
 
   // Check that we have a valid tuple count
   usize totalImportedLines = totalLines - readCSVData.start_import_row + 1;
-  usize tupleTotal = std::accumulate(readCSVData.tuple_dims.begin(), readCSVData.tuple_dims.end(), static_cast<usize>(1), std::multiplies<>());
-  if(tupleTotal == 0)
+  if(std::ranges::find(readCSVData.tuple_dims, usize{0}) != readCSVData.tuple_dims.end())
   {
     std::string tupleDimsStr = file_utilities::csv::TupleDimsToString(readCSVData.tuple_dims);
-    std::string errMsg = fmt::format("Error: The current tuple dimensions ({}) has 0 total tuples.  At least 1 tuple is required.", tupleDimsStr, tupleTotal, totalImportedLines);
-    return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(ReadCSVFile::IssueCodes::INCORRECT_TUPLES), errMsg), .output_values = {}};
+    std::string errMsg = fmt::format("Error: The current tuple dimensions ({}) has 0 total tuples.  At least 1 tuple is required.", tupleDimsStr);
+    return MakePreflightError(ReadCSVFile::IssueCodes::INCORRECT_TUPLES, std::move(errMsg), resultOutputActions.warnings());
   }
-  if(tupleTotal > totalImportedLines && !useExistingGroupOrAM)
+  const auto* existingMatrixPtr = useExistingGroupOrAM ? dataStructure.getDataAs<AttributeMatrix>(selectedGroupOrAM) : nullptr;
+  // Keep the existing storage convention for an empty dimension list.
+  auto tupleDims = TupleShapeType::Scalar();
+  if(existingMatrixPtr != nullptr)
+  {
+    tupleDims = existingMatrixPtr->getShape();
+  }
+  else if(!readCSVData.tuple_dims.empty())
+  {
+    auto shapeResult = TupleShapeType::Create(readCSVData.tuple_dims, inputFilePath);
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(shapeResult)))};
+    }
+    tupleDims = std::move(shapeResult).value();
+  }
+  const auto tupleTotal = tupleDims.getNumberOfTuples();
+  if(!useExistingGroupOrAM && tupleTotal.has_value() && tupleTotal->value > totalImportedLines)
   {
     std::string tupleDimsStr = file_utilities::csv::TupleDimsToString(readCSVData.tuple_dims);
     std::string errMsg = fmt::format("Error: The current tuple dimensions ({}) has {} total tuples, but this is larger than the total number of available lines to import ({}).", tupleDimsStr,
-                                     tupleTotal, totalImportedLines);
-    return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(ReadCSVFile::IssueCodes::INCORRECT_TUPLES), errMsg), .output_values = {}};
+                                     tupleTotal->value, totalImportedLines);
+    return MakePreflightError(ReadCSVFile::IssueCodes::INCORRECT_TUPLES, std::move(errMsg), resultOutputActions.warnings());
   }
 
   // Validate the existing/created group
@@ -490,27 +506,18 @@ IFilter::PreflightResult ReadCSVFileFilter::preflightImpl(const DataStructure& d
       return {.output_actions = std::move(result)};
     }
     groupPath = createdDataAM;
-    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(createdDataAM, readCSVData.tuple_dims));
+    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(createdDataAM, tupleDims));
+  }
+
+  if(existingMatrixPtr != nullptr)
+  {
+    std::string msg = fmt::format("The Array Tuple Dimensions ({}) will be ignored and the Existing Attribute Matrix tuple dimensions ({}) will be used. The total number of lines read will be {}.",
+                                  fmt::join(readCSVData.tuple_dims, "x"), tupleTotal.has_value() ? fmt::format("{}", fmt::join(tupleDims.requireDimensions(), "x")) : "Execution-dependent",
+                                  FormatTupleCount(tupleTotal));
+    resultOutputActions.warnings().push_back(Warning{.code = to_underlying(ReadCSVFile::IssueCodes::IGNORED_TUPLE_DIMS), .message = msg});
   }
 
   // Create the arrays
-  ShapeType tupleDims(readCSVData.tuple_dims.size());
-  std::ranges::transform(readCSVData.tuple_dims, tupleDims.begin(), [](usize d) { return d; });
-  if(useExistingGroupOrAM)
-  {
-    const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(groupPath);
-    if(amPtr != nullptr)
-    {
-      tupleDims = amPtr->getShape();
-
-      auto totalLinesRead = std::accumulate(tupleDims.begin(), tupleDims.end(), static_cast<usize>(1), std::multiplies<>());
-
-      std::string msg = fmt::format("The Array Tuple Dimensions ({}) will be ignored and the Existing Attribute Matrix tuple dimensions ({}) will be used. The total number of lines read will be {}.",
-                                    fmt::join(readCSVData.tuple_dims, "x"), fmt::join(tupleDims, "x"), totalLinesRead);
-      resultOutputActions.warnings().push_back(Warning{.code = to_underlying(ReadCSVFile::IssueCodes::IGNORED_TUPLE_DIMS), .message = msg});
-    }
-  }
-
   for(usize i = 0; i < headers.size(); i++)
   {
     if(readCSVData.skipped_array_mask[i])
@@ -561,7 +568,7 @@ Result<> ReadCSVFileFilter::executeImpl(DataStructure& dataStructure, const Argu
     const AttributeMatrix* amPtr = dataStructure.getDataAs<AttributeMatrix>(groupPath);
     if(amPtr != nullptr)
     {
-      tupleDims = amPtr->getShape();
+      tupleDims = amPtr->getShape().copyDimensions();
     }
   }
 

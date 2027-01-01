@@ -76,7 +76,7 @@ namespace
 // Euler angles array of numTuples tuples, returning the array pointer.
 inline Float32ArrayType* CreateEulerArray(DataStructure& dataStructure, usize numTuples)
 {
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{numTuples});
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({numTuples}));
   return unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numTuples}, {3}, cellDataPtr->getId());
 }
 

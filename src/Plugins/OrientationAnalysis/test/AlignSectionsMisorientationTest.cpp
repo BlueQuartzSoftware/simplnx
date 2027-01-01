@@ -37,7 +37,7 @@ void CreateSmallFixture(DataStructure& dataStructure)
   constexpr usize k_TupleCount = 2ULL * 8 * 8;
   auto* imagePtr = ImageGeom::Create(dataStructure, "Small Image");
   imagePtr->setDimensions({8, 8, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", cellShape, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(cellShape), imagePtr->getId());
   imagePtr->setCellData(*cellDataPtr);
   auto* quatsPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", cellShape, {4}, cellDataPtr->getId());
   auto* phasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", cellShape, {1}, cellDataPtr->getId());
@@ -347,7 +347,7 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMisorientationFilter: Geometry cell
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -357,17 +357,17 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMisorientationFilter: Geometry cell
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", {count0}, {4}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(AlignSectionsMisorientationFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "Quats"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
-  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", {count1});
+  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(AlignSectionsMisorientationFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input1", "Phases"})));
   const usize count2 = (testCase == 5 || testCase == 6) ? 4 : commonCount;
-  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", {count2});
+  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<uint8>::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {count2}, {1}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(AlignSectionsMisorientationFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Input2", "Mask"})));

@@ -146,8 +146,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Default", "[SimplnxCore][SurfaceN
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex list and shared triangle list
   auto& exemplarDataArray = dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath);
@@ -249,8 +249,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Smoothing", "[SimplnxCore][Surfac
     TriangleGeom& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(computedTriangleGeomPath);
     IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
     IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
-    REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-    REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+    REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+    REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
   }
 
   // Compare the shared vertex list and shared triangle list
@@ -353,8 +353,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Winding", "[SimplnxCore][SurfaceN
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex list and shared triangle list
   auto& exemplarDataArray = dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath);
@@ -456,8 +456,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Winding Smoothing", "[SimplnxCore
   IGeometry::SharedTriListType* trianglePtr = triangleGeom.getFaces();
   IGeometry::SharedVertexListType* verticesPtr = triangleGeom.getVertices();
 
-  REQUIRE(trianglePtr->getNumberOfTuples() == 668786);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 319447);
+  REQUIRE(RequireTupleCount(trianglePtr->getNumberOfTuples()) == 668786);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 319447);
 
   // Compare the shared vertex list and shared triangle list
   auto& exemplarDataArray = dataStructure.getDataRefAs<IDataArray>(exemplarSharedTriPath);

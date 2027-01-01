@@ -82,12 +82,7 @@ public:
   {
   }
 
-  usize getNumberOfTuples() const override
-  {
-    return m_Store.getNumberOfTuples();
-  }
-
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_Store.getTupleShape();
   }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
@@ -340,14 +342,21 @@ public:
 
   virtual bool isPlaceholder() const = 0;
 
-  virtual usize getNumberOfTuples() const = 0;
+  /**
+   * @brief Returns a snapshot of the tuple count. A present zero denotes a known empty shape.
+   * @pre Synchronize metadata reads with resize or replacement of the store.
+   */
+  [[nodiscard]] TupleCountType getNumberOfTuples() const
+  {
+    return getTupleShape().getNumberOfTuples();
+  }
 
   /**
    * @brief Returns tuple dimensions.
    * @return Tuple-shape reference owned by this store.
    * @post The reference remains valid until the store changes shape or is destroyed.
    */
-  virtual const ShapeType& getTupleShape() const = 0;
+  virtual const TupleShapeType& getTupleShape() const = 0;
 
   /**
    * @brief Changes the tuple shape.

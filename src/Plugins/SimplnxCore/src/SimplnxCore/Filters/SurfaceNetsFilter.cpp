@@ -156,18 +156,20 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
   const auto& gridGeom = dataStructure.getDataRefAs<IGridGeometry>(pGridGeomDataPath);
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue);
   const usize numCells = gridGeom.getNumberOfCells();
-  if(featureIds.getNumberOfTuples() != numCells)
+  const auto featureIdsCount = featureIds.getNumberOfTuples();
+  if(featureIdsCount.has_value() && featureIdsCount->value != numCells)
   {
     return MakePreflightErrorResult(-56350, fmt::format("Cell Feature Ids DataArray '{}' has {} tuples, but Image Geometry '{}' has {} cells. The tuple count must equal the cell count.",
-                                                        pFeatureIdsArrayPathValue.toString(), featureIds.getNumberOfTuples(), pGridGeomDataPath.toString(), numCells));
+                                                        pFeatureIdsArrayPathValue.toString(), featureIdsCount->value, pGridGeomDataPath.toString(), numCells));
   }
   for(const auto& selectedDataPath : pSelectedDataArrayPaths)
   {
     const auto& cellArray = dataStructure.getDataRefAs<IDataArray>(selectedDataPath);
-    if(cellArray.getNumberOfTuples() != numCells)
+    const auto cellArrayCount = cellArray.getNumberOfTuples();
+    if(cellArrayCount.has_value() && cellArrayCount->value != numCells)
     {
       return MakePreflightErrorResult(-56351, fmt::format("Selected cell DataArray '{}' has {} tuples, but Image Geometry '{}' has {} cells. The tuple count must equal the cell count.",
-                                                          selectedDataPath.toString(), cellArray.getNumberOfTuples(), pGridGeomDataPath.toString(), numCells));
+                                                          selectedDataPath.toString(), cellArrayCount->value, pGridGeomDataPath.toString(), numCells));
     }
   }
   if(filterArgs.value<bool>(k_ApplySmoothing_Key))
@@ -193,13 +195,13 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
   }
   // Create the face NodesType DataArray action and store it
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, std::vector<usize>{1}, std::vector<usize>{1},
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int8, TupleShapeType({1}), std::vector<usize>{1},
                                                                  pTriangleGeometryPath.createChildPath(pVertexGroupDataName).createChildPath(pNodeTypesName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
   // Create the face Labels DataArray action and store it
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{k_NumElements}, std::vector<usize>{2},
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, TupleShapeType({k_NumElements}), std::vector<usize>{2},
                                                                  pTriangleGeometryPath.createChildPath(pFaceGroupDataName).createChildPath(pFaceLabelsName));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
@@ -212,7 +214,7 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
     // Double the size of the DataArray because we need the value from both sides of the triangle.
     compShape.insert(compShape.begin(), 2);
 
-    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), std::vector<usize>{k_NumElements}, compShape, createdDataPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -225,7 +227,7 @@ IFilter::PreflightResult SurfaceNetsFilter::preflightImpl(const DataStructure& d
       // Double the size of the DataArray because we need the value from both sides of the triangle.
       compShape.insert(compShape.begin(), 2);
 
-      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), std::vector<usize>{k_NumElements}, compShape, createdDataPath);
+      auto createArrayAction = std::make_unique<CreateArrayAction>(iDataArray.getDataType(), TupleShapeType({k_NumElements}), compShape, createdDataPath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

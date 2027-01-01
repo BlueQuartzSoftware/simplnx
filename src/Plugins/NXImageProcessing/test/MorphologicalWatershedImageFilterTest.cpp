@@ -197,7 +197,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedImageFilter: preflight rejec
     imageGeomPtr->setDimensions({3, 2, 1});
     REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
     REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), tupleShape, imageGeomPtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -212,7 +212,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedImageFilter: preflight rejec
       REQUIRE(dataStructure.getDataAs<Int16ArrayType>(inputPath) == inputArrayPtr);
       REQUIRE(inputArrayPtr->getIDataStore() == inputStorePtr);
       REQUIRE(inputArrayPtr->getDataType() == DataType::int16);
-      REQUIRE(inputArrayPtr->getTupleShape() == tupleShape);
+      REQUIRE(inputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
       REQUIRE(inputArrayPtr->getComponentShape() == componentShape);
       REQUIRE(inputArrayPtr->getStoreType() == IDataStore::StoreType::Empty);
       REQUIRE(inputStorePtr->getPlannedStoreType() == IDataStore::StoreType::OutOfCore);

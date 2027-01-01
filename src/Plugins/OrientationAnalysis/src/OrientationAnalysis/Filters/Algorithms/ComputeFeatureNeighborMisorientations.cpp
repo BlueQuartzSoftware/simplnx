@@ -32,13 +32,23 @@ Result<> ComputeFeatureNeighborMisorientations::operator()()
   const auto& avgQuatsArrayRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_quats_array_path);
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   const auto& neighborListRef = m_DataStructure.getDataRefAs<NeighborList<int32>>(m_InputValues->neighbor_list_array_path);
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
 
   // The output misorientations is going to be used as a vector because the output array is optional and might
   // not exist in the DataStructure. We cannot get it by reference.
   auto* avgMisorientationsArrayPtr = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->avg_misorientations_array_name);
 
-  const usize totalFeatures = featurePhasesArrayRef.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(featurePhasesArrayRef.getNumberOfTuples(), featurePhasesArrayRef.getName());
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
 
   std::vector<std::vector<float>> tempMisorientationLists(totalFeatures);
   for(usize featureIdx = 1; featureIdx < totalFeatures; featureIdx++)

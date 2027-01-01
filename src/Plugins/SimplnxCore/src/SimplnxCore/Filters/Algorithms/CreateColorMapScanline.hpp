@@ -40,7 +40,7 @@ public:
 
   /**
    * @brief Maps scalar tuples to RGB values.
-   * @return Preset or bulk-I/O error, or success after cancellation.
+   * @return Preset, unresolved count or bulk I/O errors. Empty input and cancellation return success.
    *
    * Cancellation during mapping retains completed RGB chunks. An unsupported
    * mask returns success without writing colors.

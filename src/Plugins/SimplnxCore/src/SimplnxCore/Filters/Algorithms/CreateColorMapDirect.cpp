@@ -238,7 +238,7 @@ struct GenerateColorArrayFunctor
    * @param dataStructure Provides selected arrays.
    * @param inputValues Specifies validated color-map settings.
    * @param controlPoints Provides flattened scalar-RGB control points.
-   * @return Error for an empty input array, or success after mapping.
+   * @return An error for unresolved dimensions. A known empty input needs no colors.
    */
   template <typename ScalarType>
   Result<> operator()(DataStructure& dataStructure, const CreateColorMapInputValues* inputValues, const std::vector<float32>& controlPoints)
@@ -257,10 +257,15 @@ struct GenerateColorArrayFunctor
     }
 
     const auto& arrayStoreRef = dataStructure.getDataRefAs<DataArray<ScalarType>>(inputValues->selected_data_array_path).getDataStoreRef();
-    const usize numTuples = arrayStoreRef.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(arrayStoreRef.getNumberOfTuples(), inputValues->selected_data_array_path.toString());
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     if(numTuples == 0)
     {
-      return MakeErrorResult(-34381, fmt::format("Array {} is empty", inputValues->selected_data_array_path.getTargetName()));
+      return {};
     }
 
     ParallelDataAlgorithm dataAlg;
@@ -314,10 +319,9 @@ Result<> CreateColorMapDirect::operator()()
   auto controlPointsResult = color_table_utilities::ExtractControlPoints(m_InputValues->preset_name);
   if(controlPointsResult.invalid())
   {
-    auto error = *controlPointsResult.errors().begin();
-    return MakeErrorResult(error.code, error.message);
+    return ConvertResult(std::move(controlPointsResult));
   }
-  auto controlPoints = controlPointsResult.value();
+  const auto& controlPoints = controlPointsResult.value();
   if(controlPoints.empty())
   {
     return MakeErrorResult(-34380, fmt::format("No valid points found from preset {}", m_InputValues->preset_name));
@@ -327,7 +331,5 @@ Result<> CreateColorMapDirect::operator()()
     return MakeErrorResult(-34382, fmt::format("Preset '{}' must define at least 2 control colors", m_InputValues->preset_name));
   }
 
-  // Current direct behavior does not propagate the typed generator Result.
-  ExecuteDataFunction(GenerateColorArrayFunctor{}, selectedIDataArray.getDataType(), m_DataStructure, m_InputValues, controlPoints);
-  return {};
+  return ExecuteDataFunction(GenerateColorArrayFunctor{}, selectedIDataArray.getDataType(), m_DataStructure, m_InputValues, controlPoints);
 }

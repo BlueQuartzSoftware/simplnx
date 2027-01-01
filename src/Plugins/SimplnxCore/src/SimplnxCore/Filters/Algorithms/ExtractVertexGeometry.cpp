@@ -78,7 +78,12 @@ struct CopyDataFunctor
     auto& destStore = destIArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
     const usize numComps = srcStore.getNumberOfComponents();
-    const usize srcTuples = srcStore.getNumberOfTuples();
+    auto srcTuplesResult = ResolveTupleCount(srcStore.getNumberOfTuples(), "source");
+    if(srcTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(srcTuplesResult));
+    }
+    const usize srcTuples = srcTuplesResult.value();
     const usize chunkTuples = std::min(srcTuples, k_ChunkTuples);
 
     if(maskIArray == nullptr)

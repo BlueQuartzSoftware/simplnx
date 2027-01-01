@@ -102,7 +102,7 @@ IFilter::PreflightResult SplitDataArrayByComponentFilter::preflightImpl(const Da
     return {.output_actions = MakeErrorResult<OutputActions>(-65401, fmt::format("Selected Array '{}' must have more than 1 component", pInputArrayPath.toString()))};
   }
 
-  ShapeType tDims = inputArrayPtr->getIDataStoreRef().getTupleShape();
+  TupleShapeType tDims = inputArrayPtr->getIDataStoreRef().getTupleShape();
   ShapeType cDims(1, 1);
 
   if(pSelectComponents)

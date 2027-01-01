@@ -36,7 +36,8 @@ BoundingBox3DfType nx::core::geometry_math::FindBoundingBoxOfVertices(INodeGeome
 
   const auto& vertexListStore = vertexList.getDataStoreRef();
 
-  for(size_t tuple = 0; tuple < vertexListStore.getNumberOfTuples(); tuple++)
+  const usize tupleCount = RequireTupleCount(vertexListStore.getNumberOfTuples());
+  for(size_t tuple = 0; tuple < tupleCount; tuple++)
   {
     float x = vertexListStore.getComponentValue(tuple, 0);
     ll[0] = (x < ll[0]) ? x : ll[0];

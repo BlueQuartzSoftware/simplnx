@@ -107,7 +107,7 @@ void BuildPartitionGeometryBenchmarkInput(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto inputStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_BenchmarkInputArrayPath, cellTupleShape, {1});
@@ -290,14 +290,14 @@ void CreateCellTupleValidationInput(DataStructure& dataStructure, bool rectiline
     REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
     geometryPtr = imagePtr;
   }
-  auto* geometryCellDataPtr = AttributeMatrix::Create(dataStructure, "GeometryCellData", {2, 2, 2}, geometryPtr->getId());
+  auto* geometryCellDataPtr = AttributeMatrix::Create(dataStructure, "GeometryCellData", TupleShapeType({2, 2, 2}), geometryPtr->getId());
   REQUIRE(geometryCellDataPtr != nullptr);
   geometryPtr->setCellData(*geometryCellDataPtr);
   auto* storedDataGroupPtr = DataGroup::Create(dataStructure, "StoredData");
   REQUIRE(storedDataGroupPtr != nullptr);
   // {4, 2} has eight tuples, with neither shape nor ownership matching the grid.
   const ShapeType tupleShape = tupleCount == 8 ? ShapeType{4, 2} : ShapeType{tupleCount};
-  auto* selectedMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", tupleShape, storedDataGroupPtr->getId());
+  auto* selectedMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(tupleShape), storedDataGroupPtr->getId());
   REQUIRE(selectedMatrixPtr != nullptr);
   auto* selectedPtr = DataGroup::Create(dataStructure, "Selected");
   REQUIRE(selectedPtr != nullptr);
@@ -344,7 +344,7 @@ void CreateVertexTupleValidationInput(DataStructure& dataStructure, usize tupleC
   const auto writeResult = vertexStorePtr->copyFromBuffer(0, nonstd::span<const float32>(k_CubeCorners.data(), k_CubeCorners.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   geometryPtr->setVertices(*coordinatesPtr);
-  auto* geometryVertexDataPtr = AttributeMatrix::Create(dataStructure, "GeometryVertexData", {8}, geometryPtr->getId());
+  auto* geometryVertexDataPtr = AttributeMatrix::Create(dataStructure, "GeometryVertexData", TupleShapeType({8}), geometryPtr->getId());
   REQUIRE(geometryVertexDataPtr != nullptr);
   geometryPtr->setVertexAttributeMatrix(*geometryVertexDataPtr);
 
@@ -352,7 +352,7 @@ void CreateVertexTupleValidationInput(DataStructure& dataStructure, usize tupleC
   REQUIRE(storedDataGroupPtr != nullptr);
   // The selected matrix can have a different tuple shape and parent than the vertex list.
   const ShapeType tupleShape = tupleCount == 8 ? ShapeType{4, 2} : ShapeType{tupleCount};
-  auto* selectedMatrixPtr = AttributeMatrix::Create(dataStructure, "VertexData", tupleShape, storedDataGroupPtr->getId());
+  auto* selectedMatrixPtr = AttributeMatrix::Create(dataStructure, "VertexData", TupleShapeType::FromStorage(tupleShape), storedDataGroupPtr->getId());
   REQUIRE(selectedMatrixPtr != nullptr);
   auto* selectedPtr = DataGroup::Create(dataStructure, "Selected");
   REQUIRE(selectedPtr != nullptr);
@@ -365,7 +365,7 @@ void CreateVertexTupleValidationInput(DataStructure& dataStructure, usize tupleC
   REQUIRE(dataStructure.getDataAs<VertexGeom>(k_SelectedTupleGeometryPath) == geometryPtr);
   REQUIRE(dataStructure.getDataAs<AttributeMatrix>(k_SelectedVertexTupleMatrixPath) == selectedMatrixPtr);
   REQUIRE(geometryPtr->getNumberOfVertices() == 8);
-  REQUIRE(selectedMatrixPtr->getNumberOfTuples() == tupleCount);
+  REQUIRE(RequireTupleCount(selectedMatrixPtr->getNumberOfTuples()) == tupleCount);
 
   auto* existingGridPtr = ImageGeom::Create(dataStructure, k_ExistingTuplePartitionGridPath.getTargetName());
   REQUIRE(existingGridPtr != nullptr);
@@ -406,7 +406,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Feature matrix partition count"
   imagePtr->setDimensions({2, 2, 1});
   REQUIRE(imagePtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 2, 2}), imagePtr->getId());
   imagePtr->setCellData(*cellsPtr);
 
   auto args = CreateBasicPartitionGeometryArguments(geomPath, cellPath, "Ids", {2, 2, 1}, std::nullopt);
@@ -448,21 +448,21 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Feature matrix partition count"
   const auto applyResult = preflight.output_actions.value().applyRegular(preflightData, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
   REQUIRE_NOTHROW(preflightData.getDataRefAs<AttributeMatrix>(featurePath));
-  CHECK(preflightData.getDataRefAs<AttributeMatrix>(featurePath).getShape() == expectedShape);
+  CHECK(preflightData.getDataRefAs<AttributeMatrix>(featurePath).getShape().requireDimensions() == expectedShape);
 
   const auto execute = scope.executeFilter(PartitionGeometryFilter(), dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(featurePath));
   const auto& features = dataStructure.getDataRefAs<AttributeMatrix>(featurePath);
-  CHECK(features.getShape() == expectedShape);
+  CHECK(features.getShape().requireDimensions() == expectedShape);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(cellPath.createChildPath("Ids")));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(cellPath.createChildPath("Ids"));
-  REQUIRE(ids.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 4);
   for(usize index = 0; index < 4; index++)
   {
     CHECK(ids[index] == start + static_cast<int32>(index));
     CHECK(ids[index] >= 0);
-    CHECK(static_cast<usize>(ids[index]) < features.getNumberOfTuples());
+    CHECK(static_cast<usize>(ids[index]) < RequireTupleCount(features.getNumberOfTuples()));
   }
   unit_test::CheckArraysInheritTupleDims(preflightData);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -513,7 +513,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic RectGrid bounds", "[Plugi
   std::copy(zBounds.begin(), zBounds.end(), zArrayPtr->begin());
   const auto boundsResult = rectGeomPtr->setBounds(xArrayPtr, yArrayPtr, zArrayPtr);
   SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 4, 3}, rectGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 4, 3}), rectGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   rectGeomPtr->setCellData(*cellDataPtr);
 
@@ -648,17 +648,17 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Rejects unsupported active vert
   const DataPath maskPath = k_SelectedVertexTupleMatrixPath.createChildPath("RejectedMask");
   if(useStringArray)
   {
-    REQUIRE(StringArray::CreateWithValues(dataStructure, maskPath.getTargetName(), parent.getShape(), std::vector<std::string>(8, "true"), parent.getId()) != nullptr);
+    REQUIRE(StringArray::CreateWithValues(dataStructure, maskPath.getTargetName(), parent.getShape().requireDimensions(), std::vector<std::string>(8, "true"), parent.getId()) != nullptr);
   }
   else
   {
-    auto* listsPtr = NeighborList<int32>::Create(dataStructure, maskPath.getTargetName(), parent.getShape(), parent.getId());
+    auto* listsPtr = NeighborList<int32>::Create(dataStructure, maskPath.getTargetName(), parent.getShape().requireDimensions(), parent.getId());
     REQUIRE(listsPtr != nullptr);
-    for(usize index = 0; index < parent.getNumberOfTuples(); index++)
+    for(usize index = 0; index < RequireTupleCount(parent.getNumberOfTuples()); index++)
     {
       listsPtr->setList(static_cast<int32>(index), std::vector<int32>{1});
     }
-    REQUIRE(listsPtr->getTupleShape() == parent.getShape());
+    REQUIRE(listsPtr->getTupleShape().copyDimensions() == parent.getShape().requireDimensions());
   }
   auto args = CreateVertexTupleValidationArguments(mode);
   args.insertOrAssign(PartitionGeometryFilter::k_UseVertexMask_Key, true);
@@ -1327,7 +1327,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Geometry cell tuple count", "[P
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
   // The selected matrix is intentionally empty and outside the geometry's Cell Data.
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({tuples})) != nullptr);
   FilterType filter;
   Arguments args;
   args.insertOrAssign(FilterType::k_InputGeometryToPartition_Key, std::make_any<DataPath>(DataPath({"Image"})));
@@ -1383,11 +1383,11 @@ TEST_CASE("SimplnxCore::PartitionGeometry: Inactive advanced parameters", "[Simp
   CHECK(gridPtr->getDimensions() == SizeVec3Type{2, 2, 2});
   CHECK(gridPtr->getOrigin() == FloatVec3Type{0, 0, 0});
   CHECK(gridPtr->getSpacing() == FloatVec3Type{1, 1, 1});
-  CHECK(idsPtr->getTupleShape() == ShapeType{4, 2});
-  CHECK(gridPtr->getCellDataRef().getShape() == ShapeType{2, 2, 2});
-  CHECK(gridIdsPtr->getTupleShape() == ShapeType{2, 2, 2});
-  REQUIRE(idsPtr->getNumberOfTuples() == expectedIds.size());
-  REQUIRE(gridIdsPtr->getNumberOfTuples() == expectedIds.size());
+  CHECK(idsPtr->getTupleShape().copyDimensions() == ShapeType{4, 2});
+  CHECK(gridPtr->getCellDataRef().getShape().requireDimensions() == ShapeType{2, 2, 2});
+  CHECK(gridIdsPtr->getTupleShape().copyDimensions() == ShapeType{2, 2, 2});
+  REQUIRE(RequireTupleCount(idsPtr->getNumberOfTuples()) == expectedIds.size());
+  REQUIRE(RequireTupleCount(gridIdsPtr->getNumberOfTuples()) == expectedIds.size());
   for(usize index = 0; index < expectedIds.size(); ++index)
   {
     CHECK((*idsPtr)[index] == expectedIds[index]);
@@ -1440,7 +1440,7 @@ void CreateCountImage(DataStructure& ds)
 {
   auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  result = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  result = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
   auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}));
@@ -1634,7 +1634,7 @@ void CheckEmptyPartitionGrid(bool requireDiskStore)
   {
     REQUIRE(ids.getIDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
   }
-  REQUIRE(ids.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 2);
   CHECK(ids[0] == k_OutsideId);
   CHECK(ids[1] == k_OutsideId);
 }
@@ -1697,7 +1697,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Masked coordinates bypass conve
   const std::array<float32, 9> coordinates = {0.25F, 0.25F, 0.25F, 0.75F, 0.75F, 0.75F, std::numeric_limits<float32>::quiet_NaN(), 0, 0};
   auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coordinates));
   SIMPLNX_RESULT_REQUIRE_VALID(write);
-  created = CreateArrayAction(DataType::boolean, {3}, {1}, DataPath({"Points", "Vertex Data", "Mask"})).apply(ds, IDataAction::Mode::Execute);
+  created = CreateArrayAction(DataType::boolean, TupleShapeType({3}), {1}, DataPath({"Points", "Vertex Data", "Mask"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(created);
   REQUIRE_NOTHROW(ds.getDataRefAs<BoolArrayType>(DataPath({"Points", "Vertex Data", "Mask"})));
   auto& mask = ds.getDataRefAs<BoolArrayType>(DataPath({"Points", "Vertex Data", "Mask"}));
@@ -1814,7 +1814,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
         args.value<DataPath>(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key).createChildPath(args.value<std::string>(PartitionGeometryFilter::k_PartitionIdsArrayName_Key));
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(idsPath));
     const auto& ids = ds.getDataRefAs<Int32ArrayType>(idsPath);
-    REQUIRE(ids.getNumberOfTuples() == expectedIds.size());
+    REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == expectedIds.size());
     for(usize i = 0; i < expectedIds.size(); ++i)
     {
       CHECK(ids[i] == expectedIds[i]);

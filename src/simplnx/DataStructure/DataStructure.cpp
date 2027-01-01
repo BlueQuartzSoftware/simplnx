@@ -1495,6 +1495,16 @@ Result<> DataStructure::flushChecked() const
 
 uint64 DataStructure::memoryUsage() const
 {
+  const auto bytes = getMemoryUsageEstimate();
+  if(!bytes.has_value())
+  {
+    throw std::logic_error("DataStructure memory usage is execution-dependent");
+  }
+  return *bytes;
+}
+
+std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
+{
   uint64 memory = 0;
   for(const auto& dataIter : m_DataObjects)
   {
@@ -1502,6 +1512,10 @@ uint64 DataStructure::memoryUsage() const
     if(dataPtr == nullptr)
     {
       continue;
+    }
+    if(const auto* arrayPtr = dynamic_cast<const IArray*>(dataPtr.get()); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
+    {
+      return std::nullopt;
     }
     memory += dataPtr->memoryUsage();
   }

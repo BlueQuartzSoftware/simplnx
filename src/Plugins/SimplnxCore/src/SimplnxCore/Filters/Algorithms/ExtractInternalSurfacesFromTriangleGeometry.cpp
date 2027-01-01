@@ -90,7 +90,12 @@ uint64 BuildPrefixSumTable(const std::vector<uint64>& bitmap, std::vector<uint64
 Result<> BuildVertOkMask(const Int8AbstractDataStoreType& nodeTypesStore, std::vector<uint64>& vertOkMask, int8 minType, int8 maxType, const std::atomic_bool& shouldCancel,
                          const std::function<void(usize)>& reportProgress = {})
 {
-  const usize numVerts = nodeTypesStore.getNumberOfTuples();
+  auto numVertsResult = ResolveTupleCount(nodeTypesStore.getNumberOfTuples(), "node types");
+  if(numVertsResult.invalid())
+  {
+    return ConvertResult(std::move(numVertsResult));
+  }
+  const usize numVerts = numVertsResult.value();
   auto chunkBuf = std::make_unique<int8[]>(k_ChunkTuples);
   for(usize offset = 0; offset < numVerts; offset += k_ChunkTuples)
   {

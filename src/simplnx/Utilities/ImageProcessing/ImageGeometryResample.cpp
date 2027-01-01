@@ -526,7 +526,7 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
     const DataType dataType = srcArray.getDataType();
     ShapeType componentShape = srcArray.getIDataStoreRef().getComponentShape();
     const DataPath dataArrayPath = newCellAttributeMatrixPath.createChildPath(srcArray.getName());
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, dataArrayShape, std::move(componentShape), dataArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, TupleShapeType::FromStorage(dataArrayShape), std::move(componentShape), dataArrayPath));
   }
 
   preflightUpdatedValues.push_back(

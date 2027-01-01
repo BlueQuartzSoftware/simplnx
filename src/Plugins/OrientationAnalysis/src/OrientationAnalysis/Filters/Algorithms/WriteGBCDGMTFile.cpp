@@ -82,22 +82,23 @@ Result<> WriteGBCDGMTFile::ValidateMisorientationAxis(const std::vector<float32>
   return {};
 }
 
-Result<> WriteGBCDGMTFile::ValidatePhaseOfInterest(int32 phaseOfInterest, usize numGbcdPhases, usize numCrystalStructures, const DataPath& gbcdArrayPath, const DataPath& crystalStructuresArrayPath)
+Result<> WriteGBCDGMTFile::ValidatePhaseOfInterest(int32 phaseOfInterest, TupleCountType numGbcdPhases, TupleCountType numCrystalStructures, const DataPath& gbcdArrayPath,
+                                                   const DataPath& crystalStructuresArrayPath)
 {
   if(phaseOfInterest <= 0)
   {
     return MakeErrorResult(k_PhaseNotPositiveError,
                            fmt::format("Phase of Interest is {}. Phase 0 is the unknown phase and has no crystal symmetry. Enter a phase index of 1 or more.", phaseOfInterest));
   }
-  if(static_cast<usize>(phaseOfInterest) >= numGbcdPhases)
+  if(numGbcdPhases.has_value() && static_cast<usize>(phaseOfInterest) >= numGbcdPhases->value)
   {
     return MakeErrorResult(k_PhaseNotInGbcdError,
-                           fmt::format("The phase index {} is larger than the number of Ensembles {} in the GBCD array '{}'", phaseOfInterest, numGbcdPhases, gbcdArrayPath.toString()));
+                           fmt::format("The phase index {} is larger than the number of Ensembles {} in the GBCD array '{}'", phaseOfInterest, numGbcdPhases->value, gbcdArrayPath.toString()));
   }
-  if(static_cast<usize>(phaseOfInterest) >= numCrystalStructures)
+  if(numCrystalStructures.has_value() && static_cast<usize>(phaseOfInterest) >= numCrystalStructures->value)
   {
     return MakeErrorResult(k_PhaseNotInCrystalStructuresError, fmt::format("Phase of Interest {} is not in the Crystal Structures array '{}', which has {} tuples. Enter a phase index in [1, {}).",
-                                                                           phaseOfInterest, crystalStructuresArrayPath.toString(), numCrystalStructures, numCrystalStructures));
+                                                                           phaseOfInterest, crystalStructuresArrayPath.toString(), numCrystalStructures->value, numCrystalStructures->value));
   }
   return {};
 }

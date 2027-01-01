@@ -59,7 +59,7 @@ KMedoidsInputValues BuildParityData(DataStructure& dataStructure, int32 maskKind
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "KMedoids Parity ImageGeom");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({8, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   auto inputStore = std::make_shared<DataStore<float64>>(tupleShape, ShapeType{2}, std::optional<float64>{});
@@ -86,7 +86,7 @@ KMedoidsInputValues BuildParityData(DataStructure& dataStructure, int32 maskKind
     auto maskStoreWriteResult = maskStore->copyFromBuffer(0, nonstd::span<const uint8>(maskValues.data(), maskValues.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(maskStoreWriteResult);
   }
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto medoidStore = std::make_shared<DataStore<float64>>(ShapeType{3}, ShapeType{2}, std::optional<float64>{});
   REQUIRE(Float64ArrayType::Create(dataStructure, "Medoids", medoidStore, featureDataPtr->getId()) != nullptr);
@@ -112,12 +112,12 @@ KMedoidsInputValues BuildEmptyData(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "KMedoids Parity ImageGeom");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({0, 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   REQUIRE(Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "Input", tupleShape, ShapeType{2}, cellDataPtr->getId()) != nullptr);
   REQUIRE(Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Ids", tupleShape, ShapeType{1}, cellDataPtr->getId()) != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   REQUIRE(Float64ArrayType::CreateWithStore<Float64DataStoreType>(dataStructure, "Medoids", ShapeType{2}, ShapeType{2}, featureDataPtr->getId()) != nullptr);
   return {.init_clusters = 1,
@@ -353,8 +353,8 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Rejects unrepresentable clusters 
   args.insertOrAssign(ComputeKMedoidsFilter::k_InitClusters_Key, std::make_any<uint64>(3));
   const DataPath maskPath = k_CellPath.createChildPath("AllFalseMask");
   const auto& input = dataStructure.getDataRefAs<IDataArray>(k_CellPath.createChildPath("DAMAGE"));
-  auto* maskPtr =
-      BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, "AllFalseMask", input.getTupleShape(), ShapeType{1}, dataStructure.getDataRefAs<AttributeMatrix>(k_CellPath).getId());
+  auto* maskPtr = BoolArrayType::CreateWithStore<BoolDataStoreType>(dataStructure, "AllFalseMask", input.getTupleShape().copyDimensions(), ShapeType{1},
+                                                                    dataStructure.getDataRefAs<AttributeMatrix>(k_CellPath).getId());
   REQUIRE(maskPtr != nullptr);
   args.insertOrAssign(ComputeKMedoidsFilter::k_UseMask_Key, std::make_any<bool>(true));
   args.insertOrAssign(ComputeKMedoidsFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
@@ -464,7 +464,7 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: SIMPL Backwards Compatibility", "
 TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Mask Array requires 1 component", "[SimplnxCore][ComputeKMedoidsFilter][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2}));
   REQUIRE(cellDataPtr != nullptr);
   auto* inputPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {2}, {1}, cellDataPtr->getId());
   (*inputPtr)[0] = 0.0F;
@@ -492,8 +492,8 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Mask Array requires 1 component",
 TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Mask Array requires matching tuple counts", "[SimplnxCore][ComputeKMedoidsFilter][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {6});
-  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", {4});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({6}));
+  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", TupleShapeType({4}));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(maskDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {6}, {1}, cellDataPtr->getId()) != nullptr);
@@ -533,8 +533,8 @@ TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Mask Array requires matching tupl
 TEST_CASE("SimplnxCore::ComputeKMedoidsFilter: Reject StringArray mask before checking tuple counts", "[SimplnxCore][ComputeKMedoidsFilter][ComponentShape]")
 {
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {6});
-  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", {4});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({6}));
+  auto* maskDataPtr = AttributeMatrix::Create(dataStructure, "Mask Data", TupleShapeType({4}));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(maskDataPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "Input", {6}, {1}, cellDataPtr->getId()) != nullptr);

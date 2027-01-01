@@ -160,7 +160,12 @@ usize IdentifyNeighbors(const ImageGeom& imageGeom, const Int32AbstractDataStore
 Result<> ValidateFeatureIds(const Int32AbstractDataStoreType& featureIds, usize totalCells, usize totalFeatures, const DataPath& featureIdsPath, const DataPath& featureAttributeMatrixPath,
                             const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   if(totalPoints != totalCells)
   {
     return MakeErrorResult(k_TupleCountMismatchError, fmt::format("The Feature Ids array '{}' has {} tuple(s), but the selected Image Geometry has {} cell(s). The array must hold exactly one value "
@@ -199,7 +204,7 @@ Result<> ValidateFeatureIds(const Int32AbstractDataStoreType& featureIds, usize 
 std::vector<bool> FlagFeatures(Int32AbstractDataStoreType& featureIds, const std::vector<bool>& flaggedFeatures, const bool fillRemovedFeatures)
 {
   bool good = false;
-  usize totalPoints = featureIds.getNumberOfTuples();
+  usize totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
   usize totalFeatures = flaggedFeatures.size();
   std::vector<bool> activeObjects(totalFeatures, true);
   for(usize i = 1; i < totalFeatures; i++)
@@ -248,7 +253,7 @@ std::vector<bool> FlagFeatures(Int32AbstractDataStoreType& featureIds, const std
  */
 usize FindVoxelArrays(const Int32AbstractDataStoreType& featureIds, const std::vector<int32>& neighbors, std::vector<std::shared_ptr<IDataArray>>& voxelArrays, const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  const usize totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
   usize filledCellCount = 0;
 
   for(usize j = 0; j < totalPoints; j++)
@@ -344,7 +349,7 @@ Result<> RemoveFlaggedFeatures(DataStructure& dataStructure, const std::vector<b
     // One int32 per cell. Declared here rather than at function scope because only the fill path
     // uses it; hoisting it would cost a 4 GB allocation on a 1000^3 volume even with fill disabled,
     // which is the default.
-    std::vector<int32> neighbors((featureIds.getNumberOfTuples() * featureIds.getNumberOfComponents()), -1);
+    std::vector<int32> neighbors((RequireTupleCount(featureIds.getNumberOfTuples()) * featureIds.getNumberOfComponents()), -1);
 
     usize count = 0;
     while(true)

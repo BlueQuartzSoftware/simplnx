@@ -647,7 +647,7 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: projection preflight defers 
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
     REQUIRE(imageGeomPtr != nullptr);
     imageGeomPtr->setDimensions({k_X, k_Y, k_Z});
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{k_Z, k_Y, k_X}, imageGeomPtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({k_Z, k_Y, k_X}), imageGeomPtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     imageGeomPtr->setCellData(*cellDataPtr);
     auto store = std::make_shared<DataStore<uint8>>(ShapeType{k_Z, k_Y, k_X}, ShapeType{1}, uint8{0});

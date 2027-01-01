@@ -148,15 +148,20 @@ IFilter::PreflightResult ReadOnScaleTableFileFilter::preflightImpl(const DataStr
   const auto featureIdsName = filterArgs.value<std::string>(k_FeatureIdsArrayName_Key);
   const auto phaseDataName = filterArgs.value<std::string>(k_PhaseAttributeMatrixName_Key);
   const auto materialNamesName = filterArgs.value<std::string>(k_MaterialNamesArrayName_Key);
-  const ShapeType cellShape = {cachedHeader.bounds_counts[2] - 1, cachedHeader.bounds_counts[1] - 1, cachedHeader.bounds_counts[0] - 1};
+  auto cellShapeResult = TupleShapeType::Create({cachedHeader.bounds_counts[2] - 1, cachedHeader.bounds_counts[1] - 1, cachedHeader.bounds_counts[0] - 1}, geometryPath.toString());
+  if(cellShapeResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellShapeResult))};
+  }
+  const auto& cellShape = cellShapeResult.value();
 
   Result<OutputActions> resultOutputActions;
   resultOutputActions.value().appendAction(std::make_unique<CreateRectGridGeometryAction>(geometryPath, cachedHeader.bounds_counts[0], cachedHeader.bounds_counts[1], cachedHeader.bounds_counts[2],
                                                                                           cellDataName, k_BoundsNames[0], k_BoundsNames[1], k_BoundsNames[2]));
   resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int32, cellShape, ShapeType{1}, geometryPath.createChildPath(cellDataName).createChildPath(featureIdsName)));
   const DataPath phaseDataPath = geometryPath.createChildPath(phaseDataName);
-  resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(phaseDataPath, ShapeType{cachedHeader.name_count}));
-  resultOutputActions.value().appendAction(std::make_unique<CreateStringArrayAction>(ShapeType{cachedHeader.name_count}, phaseDataPath.createChildPath(materialNamesName), ""));
+  resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(phaseDataPath, TupleShapeType({cachedHeader.name_count})));
+  resultOutputActions.value().appendAction(std::make_unique<CreateStringArrayAction>(TupleShapeType({cachedHeader.name_count}), phaseDataPath.createChildPath(materialNamesName), ""));
 
   const auto fallbackOrigin = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Origin_Key);
   const auto fallbackSpacing = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Spacing_Key);

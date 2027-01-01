@@ -78,6 +78,29 @@ void SetupArgs(Arguments& args, bool useMask, bool isPeriodic, int tolerance, Ch
 }
 } // namespace
 
+TEST_CASE("SimplnxCore::ScalarSegmentFeatures: preflight reports an overflowing grid", "[SimplnxCore][ScalarSegmentFeatures]")
+{
+  DataStructure data;
+  auto* gridPtr = ImageGeom::Create(data, "Image");
+  REQUIRE(gridPtr != nullptr);
+  // The unchecked cell count wraps to zero, matching the selected array.
+  gridPtr->setDimensions({std::numeric_limits<usize>::max() / 2 + 1, 2, 1});
+  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", TupleShapeType({0}), gridPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  gridPtr->setCellData(*cellsPtr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Values", {0}, {1}, cellsPtr->getId()) != nullptr);
+  const ScalarSegmentFeaturesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_GridGeomPath_Key, DataPath({"Image"}));
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_InputArrayPathKey, DataPath({"Image", "Cells", "Values"}));
+  args.insertOrAssign(ScalarSegmentFeaturesFilter::k_UseMask_Key, false);
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -79001);
+  CHECK(result.output_actions.errors().front().message.find("Image") != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::ScalarSegmentFeatures: FaceEdgeVertex Connectivity", "[SimplnxCore][ScalarSegmentFeatures]")
 {
   unit_test::LoadPlugins();
@@ -167,7 +190,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Randomize Feature IDs", "[Simplnx
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath);
-  REQUIRE(actives.getNumberOfTuples() == k_ExpectedFeatures + 1);
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == k_ExpectedFeatures + 1);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
@@ -175,7 +198,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Randomize Feature IDs", "[Simplnx
   std::set<int32> uniqueIds;
   int32 minId = std::numeric_limits<int32>::max();
   int32 maxId = std::numeric_limits<int32>::min();
-  for(usize i = 0; i < featureStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureStore.getNumberOfTuples()); i++)
   {
     int32 fid = featureStore.getValue(i);
     uniqueIds.insert(fid);
@@ -293,7 +316,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures", "[SimplnxCore][ScalarSegmentFeat
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(activeArrayDataPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 847);
   }
 
@@ -395,7 +418,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Masked Voxel 0 Seed Validation", 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({5, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 5}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 5}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* scalarArrayPtr = CreateTestDataArray<int32>(dataStructure, "ScalarValues", ShapeType{1, 1, 5}, {1}, cellAmPtr->getId());
   auto* maskArrayPtr = CreateTestDataArray<bool>(dataStructure, "Mask", ShapeType{1, 1, 5}, {1}, cellAmPtr->getId());
@@ -436,7 +459,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Masked Voxel 0 Seed Validation", 
     REQUIRE(featureIdsRef[cellIdx] == expectedFeatureIds[cellIdx]);
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})));
-  REQUIRE(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})).getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})).getNumberOfTuples()) == 3);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -455,7 +478,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Boundary Wrap", "[Simpln
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
     imageGeomPtr->setDimensions({4, 1, 1});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 4}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarArrayPtr = CreateTestDataArray<int32>(dataStructure, "ScalarValues", ShapeType{1, 1, 4}, {1}, cellAmPtr->getId());
     const std::vector<int32> scalarValues = {5, 9, 9, 5};
@@ -485,7 +508,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Boundary Wrap", "[Simpln
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})));
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})).getDataStoreRef();
-    std::vector<int32> featureIds(featureIdsRef.getNumberOfTuples());
+    std::vector<int32> featureIds(RequireTupleCount(featureIdsRef.getNumberOfTuples()));
     for(usize cellIdx = 0; cellIdx < featureIds.size(); cellIdx++)
     {
       featureIds[cellIdx] = featureIdsRef[cellIdx];
@@ -526,7 +549,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Cross Slice Diagonals", 
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
     imageGeomPtr->setDimensions({3, 3, dimZ});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{dimZ, 3, 3}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({dimZ, 3, 3}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* scalarArrayPtr = CreateTestDataArray<int32>(dataStructure, "ScalarValues", ShapeType{dimZ, 3, 3}, {1}, cellAmPtr->getId());
     std::vector<int32> scalarValues(9 * dimZ);
@@ -561,7 +584,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Cross Slice Diagonals", 
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})));
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})).getDataStoreRef();
-    std::vector<int32> featureIds(featureIdsRef.getNumberOfTuples());
+    std::vector<int32> featureIds(RequireTupleCount(featureIdsRef.getNumberOfTuples()));
     for(usize cellIdx = 0; cellIdx < featureIds.size(); cellIdx++)
     {
       featureIds[cellIdx] = featureIdsRef[cellIdx];
@@ -610,7 +633,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Execute Error - All Cells Masked 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({3, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* scalarArrayPtr = CreateTestDataArray<int32>(dataStructure, "ScalarValues", ShapeType{1, 1, 3}, {1}, cellAmPtr->getId());
   auto* maskArrayPtr = CreateTestDataArray<bool>(dataStructure, "Mask", ShapeType{1, 1, 3}, {1}, cellAmPtr->getId());
@@ -659,7 +682,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Geometry cell tuple count", "[Sim
 
   // A matching input in another Attribute Matrix must remain valid.
   const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 1);
-  auto* maskAMPtr = AttributeMatrix::Create(dataStructure, "Mask Data", ShapeType{maskTuples});
+  auto* maskAMPtr = AttributeMatrix::Create(dataStructure, "Mask Data", TupleShapeType({maskTuples}));
   REQUIRE(maskAMPtr != nullptr);
   REQUIRE(DataArray<uint8>::Create(dataStructure, "Mask", std::make_shared<DataStore<uint8>>(ShapeType{maskTuples}, ShapeType{1}, 1), maskAMPtr->getId()) != nullptr);
   const DataPath maskPath({"Mask Data", "Mask"});
@@ -728,7 +751,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Exact 64-bit Integer Dif
       REQUIRE(imageGeomPtr != nullptr);
       imageGeomPtr->setDimensions(alongZ ? SizeVec3Type{1, 1, 3} : SizeVec3Type{3, 1, 1});
       const ShapeType cellShape = alongZ ? ShapeType{3, 1, 1} : ShapeType{1, 1, 3};
-      auto* cellAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_CellDataName), cellShape, imageGeomPtr->getId());
+      auto* cellAmPtr = AttributeMatrix::Create(dataStructure, std::string(k_CellDataName), TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
       REQUIRE(cellAmPtr != nullptr);
       imageGeomPtr->setCellData(*cellAmPtr);
       const DataPath scalarPath = k_GeomPath.createChildPath(k_CellDataName).createChildPath("ScalarData");
@@ -753,7 +776,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Exact 64-bit Integer Dif
       SIMPLNX_RESULT_REQUIRE_VALID(readResult);
       CHECK(actualIds == fixture.expected_ids);
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath));
-      CHECK(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath).getNumberOfTuples() == static_cast<usize>(fixture.expected_ids.back() + 1));
+      CHECK(RequireTupleCount(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath).getNumberOfTuples()) == static_cast<usize>(fixture.expected_ids.back() + 1));
 
       // The public CCL entry point remains callable after operator() releases its
       // slice buffers. Its native comparator must obey the same integer oracle.

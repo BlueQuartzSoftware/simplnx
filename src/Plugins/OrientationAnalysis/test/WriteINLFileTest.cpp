@@ -321,7 +321,7 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Cell centers and all Laue sy
   SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
   const auto originResult = imageGeomPtr->setOrigin({-392.5F, 182.0F, -1.0F});
   SIMPLNX_RESULT_REQUIRE_VALID(originResult);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, numCells}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, numCells}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", {1, 1, numCells}, {1}, cellDataPtr->getId());
@@ -492,7 +492,7 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Rejects a DataArray or Attri
   REQUIRE(Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Eulers", {1}, {3}) != nullptr);
   REQUIRE(UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, "CrystalStructures", {2}, {1}) != nullptr);
   REQUIRE(Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "NumFeatures", {2}, {1}) != nullptr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", {2}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({2})) != nullptr);
 
   const WriteINLFileFilter filter;
   auto args = filter.getDefaultArguments();
@@ -527,13 +527,13 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Ensemble tuple counts", "[Or
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {1}, {1});
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {1}, {1});
   unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {1}, {3});
-  auto* namesPtr = AttributeMatrix::Create(dataStructure, "Names", {nameCount});
+  auto* namesPtr = AttributeMatrix::Create(dataStructure, "Names", TupleShapeType({nameCount}));
   REQUIRE(namesPtr != nullptr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Materials", {nameCount}, std::vector<std::string>(nameCount, "Phase"), namesPtr->getId()) != nullptr);
-  auto* structuresPtr = AttributeMatrix::Create(dataStructure, "Structures", {structureCount});
+  auto* structuresPtr = AttributeMatrix::Create(dataStructure, "Structures", TupleShapeType({structureCount}));
   REQUIRE(structuresPtr != nullptr);
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {structureCount}, {1}, structuresPtr->getId());
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {featureCount});
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({featureCount}));
   REQUIRE(featuresPtr != nullptr);
   unit_test::CreateTestDataArray<int32>(dataStructure, "NumFeatures", {featureCount}, {1}, featuresPtr->getId());
 
@@ -577,7 +577,7 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Geometry cell tuple counts",
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -587,17 +587,17 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Geometry cell tuple counts",
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {count0}, {1}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(WriteINLFileFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "FeatureIds"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
-  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", {count1});
+  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(WriteINLFileFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input1", "Phases"})));
   const usize count2 = testCase == 5 ? 4 : commonCount;
-  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", {count2});
+  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "EulerAngles", {count2}, {3}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(WriteINLFileFilter::k_CellEulerAnglesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input2", "EulerAngles"})));
@@ -647,7 +647,8 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Cell Phase range", "[Orienta
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath));
   // The first index past the Ensemble arrays.
-  dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath).getDataStoreRef()[1] = static_cast<int32>(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath).getNumberOfTuples());
+  dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath).getDataStoreRef()[1] =
+      static_cast<int32>(RequireTupleCount(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath).getNumberOfTuples()));
 
   const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "inl_writer_cell_phase_range.inl";
   std::error_code errorCode;

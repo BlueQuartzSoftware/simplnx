@@ -101,7 +101,7 @@ Arguments CreateLabelFixture(DataStructure& dataStructure, bool incidence, bool 
 {
   auto* geometryPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geometryPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {1}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({1}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto& vertices = CreateSupportFixtureArray<float32>(dataStructure, k_MeshGeomPath.createChildPath("Vertices"), 3, 3, geometryPtr->getId());
@@ -141,8 +141,8 @@ void CheckLabelInputs(const DataStructure& dataStructure)
   const auto* facesPtr = dataStructure.getDataAs<DataArray<SupportIndexType>>(k_MeshGeomPath.createChildPath("Faces"));
   REQUIRE(verticesPtr != nullptr);
   REQUIRE(facesPtr != nullptr);
-  REQUIRE(verticesPtr->getNumberOfTuples() == 3);
-  REQUIRE(facesPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(verticesPtr->getNumberOfTuples()) == 3);
+  REQUIRE(RequireTupleCount(facesPtr->getNumberOfTuples()) == 1);
   const std::array<float32, 9> expectedVertices = {0, 0, 0, 1, 0, 0, 0, 1, 0};
   for(usize i = 0; i < expectedVertices.size(); ++i)
   {
@@ -164,16 +164,16 @@ void CheckLabelOutputs(const DataStructure& dataStructure)
   const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(k_TriangleCountPath);
   REQUIRE(regionsPtr != nullptr);
   REQUIRE(countsPtr != nullptr);
-  REQUIRE(regionsPtr->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(regionsPtr->getNumberOfTuples()) == 1);
   CHECK((*regionsPtr)[0] == 1);
-  REQUIRE(countsPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(countsPtr->getTupleShape().copyDimensions() == ShapeType{3});
   const std::array<uint64, 3> expected = {0, 1, 0};
   for(usize i = 0; i < expected.size(); ++i)
   {
     CHECK((*countsPtr)[i] == expected[i]);
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath));
-  CHECK(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath).getShape() == ShapeType{3});
+  CHECK(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath).getShape().requireDimensions() == ShapeType{3});
 }
 
 void CheckLabelSave(DataStructure& dataStructure, const SupportSnapshot& incidence, const SupportSnapshot& neighbors)
@@ -270,8 +270,8 @@ TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: cleanup on resize failure",
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_RegionIdsPath));
   CHECK(dataStructure.getDataRefAs<Int32ArrayType>(k_RegionIdsPath)[0] == 1);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath));
-  CHECK(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath).getShape() == ShapeType{3});
-  CHECK(store->getTupleShape() == ShapeType{1});
+  CHECK(dataStructure.getDataRefAs<AttributeMatrix>(k_MeshFeaturePath).getShape().requireDimensions() == ShapeType{3});
+  CHECK(store->getTupleShape().copyDimensions() == ShapeType{1});
   CHECK((*store)[0] == 73);
   unit_test::CheckArraysInheritTupleDims(dataStructure, {k_TriangleCountPath});
 }

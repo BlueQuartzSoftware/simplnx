@@ -340,8 +340,8 @@ struct NormalFixture
   {
     geometry_ptr = TriangleGeom::Create(data_structure, k_NormalGeometryPath.getTargetName());
     REQUIRE(geometry_ptr != nullptr);
-    face_data_ptr = AttributeMatrix::Create(data_structure, "FaceData", {faceCount}, geometry_ptr->getId());
-    vertex_data_ptr = AttributeMatrix::Create(data_structure, "VertexData", {6}, geometry_ptr->getId());
+    face_data_ptr = AttributeMatrix::Create(data_structure, "FaceData", TupleShapeType({faceCount}), geometry_ptr->getId());
+    vertex_data_ptr = AttributeMatrix::Create(data_structure, "VertexData", TupleShapeType({6}), geometry_ptr->getId());
     REQUIRE(face_data_ptr != nullptr);
     REQUIRE(vertex_data_ptr != nullptr);
     geometry_ptr->setFaceAttributeMatrix(*face_data_ptr);
@@ -411,19 +411,19 @@ struct NormalFixture
 void CheckNormalFixture(NormalFixture& fixture, usize completedFaces)
 {
   auto& normals = fixture.output();
-  const usize faceCount = fixture.faces_ptr->getNumberOfTuples();
+  const usize faceCount = RequireTupleCount(fixture.faces_ptr->getNumberOfTuples());
   REQUIRE(completedFaces <= faceCount);
   REQUIRE(fixture.geometry_ptr->getVertices() == fixture.vertices_ptr);
   REQUIRE(fixture.geometry_ptr->getFaces() == fixture.faces_ptr);
   REQUIRE(fixture.geometry_ptr->getFaceAttributeMatrix() == fixture.face_data_ptr);
   REQUIRE(fixture.geometry_ptr->getVertexAttributeMatrix() == fixture.vertex_data_ptr);
-  REQUIRE(fixture.vertex_data_ptr->getShape() == ShapeType{6});
-  REQUIRE(fixture.face_data_ptr->getShape() == ShapeType{faceCount});
-  REQUIRE(fixture.vertices_ptr->getTupleShape() == ShapeType{6});
+  REQUIRE(fixture.vertex_data_ptr->getShape().requireDimensions() == ShapeType{6});
+  REQUIRE(fixture.face_data_ptr->getShape().requireDimensions() == ShapeType{faceCount});
+  REQUIRE(fixture.vertices_ptr->getTupleShape().copyDimensions() == ShapeType{6});
   REQUIRE(fixture.vertices_ptr->getComponentShape() == ShapeType{3});
-  REQUIRE(fixture.faces_ptr->getTupleShape() == ShapeType{faceCount});
+  REQUIRE(fixture.faces_ptr->getTupleShape().copyDimensions() == ShapeType{faceCount});
   REQUIRE(fixture.faces_ptr->getComponentShape() == ShapeType{3});
-  REQUIRE(normals.getTupleShape() == ShapeType{faceCount});
+  REQUIRE(normals.getTupleShape().copyDimensions() == ShapeType{faceCount});
   REQUIRE(normals.getComponentShape() == ShapeType{3});
   REQUIRE(normals.getSize() == faceCount * 3);
   std::array<float32, 18> vertices{};
@@ -484,7 +484,7 @@ Float64ArrayType* AddNormalReportingOutput(NormalFixture& fixture, NormalTransfe
   REQUIRE(fixture.data_structure.getData(k_NormalOutputPath) == nullptr);
   const auto preflight = filter.preflight(fixture.data_structure, NormalFixture::MakeArguments());
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  auto store = std::make_shared<NormalReportingStore<float64>>(fixture.faces_ptr->getNumberOfTuples(), state, NormalStoreRole::Normals);
+  auto store = std::make_shared<NormalReportingStore<float64>>(RequireTupleCount(fixture.faces_ptr->getNumberOfTuples()), state, NormalStoreRole::Normals);
   store->fill(k_NormalSentinel);
   auto* outputPtr = Float64ArrayType::Create(fixture.data_structure, "Normals", store, fixture.face_data_ptr->getId());
   REQUIRE(outputPtr != nullptr);

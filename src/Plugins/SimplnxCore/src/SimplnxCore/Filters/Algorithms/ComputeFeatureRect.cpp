@@ -38,7 +38,12 @@ Result<> ComputeFeatureRect::operator()()
   auto& corners = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->feature_rect_array_path);
   auto& cornersStore = corners.getDataStoreRef();
 
-  const usize numFeatures = cornersStore.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(cornersStore.getNumberOfTuples(), "corners");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   constexpr usize k_NumCornerComponents = 6;
   std::vector<uint32> featureCorners(numFeatures * k_NumCornerComponents);
   for(usize featureId = 0; featureId < numFeatures; featureId++)
@@ -52,7 +57,7 @@ Result<> ComputeFeatureRect::operator()()
     featureCorners[featureOffset + 5] = std::numeric_limits<uint32>::min();
   }
 
-  std::vector<usize> imageDims = featureIdsStore.getTupleShape();
+  std::vector<usize> imageDims = featureIdsStore.getTupleShape().copyDimensions();
 
   // DataStore tuple shape uses reverse geometry dimension order. Bounds use X, Y, Z order.
   std::ranges::reverse(std::ranges::reverse_view(imageDims));

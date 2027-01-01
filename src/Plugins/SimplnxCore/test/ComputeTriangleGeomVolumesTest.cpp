@@ -59,7 +59,7 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve
 
   // A multidimensional feature table also detects reshaping that preserves the tuple count.
   const ShapeType shape = exteriorOnly ? ShapeType{2, 2} : ShapeType{4};
-  auto* featuresPtr = AttributeMatrix::Create(data, k_FaceFeatureName, shape, geom.getId());
+  auto* featuresPtr = AttributeMatrix::Create(data, k_FaceFeatureName, TupleShapeType::FromStorage(shape), geom.getId());
   REQUIRE(featuresPtr != nullptr);
   auto* tagsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Tags", shape, {2}, featuresPtr->getId());
   auto* weightsPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(data, "Weights", shape, {1}, featuresPtr->getId());
@@ -82,10 +82,10 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
 
   const auto& volumes = data.getDataRefAs<Float32ArrayType>(k_FeatureAttributeMatrixPath.createChildPath(k_VolumesArrayName));
-  REQUIRE(featuresPtr->getShape() == shape);
-  REQUIRE(volumes.getTupleShape() == shape);
-  REQUIRE(tagsPtr->getTupleShape() == shape);
-  REQUIRE(weightsPtr->getTupleShape() == shape);
+  REQUIRE(featuresPtr->getShape().requireDimensions() == shape);
+  REQUIRE(volumes.getTupleShape().copyDimensions() == shape);
+  REQUIRE(tagsPtr->getTupleShape().copyDimensions() == shape);
+  REQUIRE(weightsPtr->getTupleShape().copyDimensions() == shape);
   for(usize i = 0; i < 4; ++i)
   {
     // The tetrahedron has volume 1 * 2 * 3 / 6 = 1. Only feature 3 can receive it.

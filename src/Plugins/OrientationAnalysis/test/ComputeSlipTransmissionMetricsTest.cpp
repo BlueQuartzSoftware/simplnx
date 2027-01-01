@@ -97,14 +97,14 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   }
 
   usize featureIdx = 1;
-  while(featureIdx < neighborList.getNumberOfTuples() && neighborList[featureIdx].empty())
+  while(featureIdx < RequireTupleCount(neighborList.getNumberOfTuples()) && neighborList[featureIdx].empty())
   {
     featureIdx++;
   }
-  REQUIRE(featureIdx < neighborList.getNumberOfTuples());
+  REQUIRE(featureIdx < RequireTupleCount(neighborList.getNumberOfTuples()));
   const int32 neighborFeatureIdx = neighborList[featureIdx][0];
   REQUIRE(neighborFeatureIdx > 0);
-  REQUIRE(static_cast<usize>(neighborFeatureIdx) < featurePhasesArrayRef.getNumberOfTuples());
+  REQUIRE(static_cast<usize>(neighborFeatureIdx) < RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));
 
   ComputeSlipTransmissionMetricsFilter filter;
   Arguments args = filter.getDefaultArguments();
@@ -119,7 +119,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
 
   SECTION("Participating Phase returns an error")
   {
-    featurePhasesArrayRef.getDataStoreRef()[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+    featurePhasesArrayRef.getDataStoreRef()[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     featurePhasesArrayRef.getDataStoreRef()[neighborFeatureIdx] = 1;
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
@@ -139,7 +139,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   SECTION("Phase outside an ineligible pair returns an error")
   {
     auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-    for(usize otherFeatureIdx = 0; otherFeatureIdx < featurePhasesStoreRef.getNumberOfTuples(); otherFeatureIdx++)
+    for(usize otherFeatureIdx = 0; otherFeatureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); otherFeatureIdx++)
     {
       featurePhasesStoreRef[otherFeatureIdx] = 2;
     }
@@ -152,7 +152,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   {
     const int32 invalidNeighbor = GENERATE(-1, 0);
     // The second value is replaced by the Feature tuple count, the first index past the Feature-level arrays.
-    const int32 neighbor = invalidNeighbor < 0 ? invalidNeighbor : static_cast<int32>(featurePhasesArrayRef.getNumberOfTuples());
+    const int32 neighbor = invalidNeighbor < 0 ? invalidNeighbor : static_cast<int32>(RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()));
     CAPTURE(neighbor);
     neighborList.setList(static_cast<int32>(featureIdx), std::vector<int32>{neighborFeatureIdx, neighbor});
     auto preflightResult = filter.preflight(dataStructure, args);
@@ -164,7 +164,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
 
   SECTION("Feature-level arrays with different tuple counts fail preflight")
   {
-    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {featurePhasesArrayRef.getNumberOfTuples() - 1}, {4}) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {RequireTupleCount(featurePhasesArrayRef.getNumberOfTuples()) - 1}, {4}) != nullptr);
     args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortAvgQuats"})));
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
@@ -197,8 +197,8 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Cubic elig
   DataStructure dataStructure;
   const DataPath featuresPath({"Features"});
   const DataPath ensemblesPath({"Ensembles"});
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {3});
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", {3});
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({3}));
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, "Ensembles", TupleShapeType({3}));
   auto* phasesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {3}, {1}, featuresPtr->getId());
   (*phasesPtr)[0] = 0;
   (*phasesPtr)[1] = fixture == 0 ? 2 : 1;

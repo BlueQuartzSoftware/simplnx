@@ -9,6 +9,9 @@
 
 #include <nonstd/span.hpp>
 
+#include "SimplnxCore/Filters/Algorithms/CreateColorMap.hpp"
+#include "SimplnxCore/Filters/Algorithms/CreateColorMapDirect.hpp"
+#include "SimplnxCore/Filters/Algorithms/CreateColorMapScanline.hpp"
 #include "SimplnxCore/Filters/CreateColorMapFilter.hpp"
 #include "SimplnxCore/Filters/ReadTextDataArrayFilter.hpp"
 
@@ -17,6 +20,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
@@ -103,6 +107,39 @@ std::map<std::string, nlohmann::json> ReadPresets()
   return presetsMap;
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::CreateColorMap: unresolved input fails but empty input succeeds", "[SimplnxCore][CreateColorMap][TupleShape]")
+{
+  const bool pending = GENERATE(false, true);
+  const bool direct = GENERATE(false, true);
+  CAPTURE(pending, direct);
+  DataStructure data;
+  if(pending)
+  {
+    REQUIRE(Float32ArrayType::Create(data, "Signal", std::make_shared<unit_test::PendingDataStore<float32>>()) != nullptr);
+  }
+  else
+  {
+    REQUIRE(Float32ArrayType::CreateWithStore<DataStore<float32>>(data, "Signal", {0}, {1}) != nullptr);
+  }
+  REQUIRE(UInt8ArrayType::CreateWithStore<DataStore<uint8>>(data, "Colors", {0}, {3}) != nullptr);
+  CreateColorMapInputValues inputs;
+  inputs.preset_name = k_BlackBlueWhitePresetName;
+  inputs.selected_data_array_path = DataPath({"Signal"});
+  inputs.rgb_array_path = DataPath({"Colors"});
+  const auto result = direct ? CreateColorMapDirect(data, {}, false, &inputs)() : CreateColorMapScanline(data, {}, false, &inputs)();
+  if(pending)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+    CHECK(result.errors().front().message.find("Signal") != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+}
 
 TEST_CASE("SimplnxCore::CreateColorMapFilter: Valid filter execution")
 {
@@ -233,11 +270,11 @@ TEST_CASE("SimplnxCore::CreateColorMapFilter: Valid filter execution")
     const auto& resultArray = dataStructure.getDataRefAs<UInt8ArrayType>(resultPath);
     const auto& resultStore = resultArray.getDataStoreRef();
     REQUIRE(resultArray.getNumberOfComponents() == 3);
-    REQUIRE(resultArray.getNumberOfTuples() == inputStore.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(resultArray.getNumberOfTuples()) == RequireTupleCount(inputStore.getNumberOfTuples()));
 
     float32 minimum = 1.0F;
     float32 maximum = -1.0F;
-    for(usize tuple = 0; tuple < inputStore.getNumberOfTuples(); ++tuple)
+    for(usize tuple = 0; tuple < RequireTupleCount(inputStore.getNumberOfTuples()); ++tuple)
     {
       const float32 sample = inputStore.getValue(tuple);
       minimum = std::min(minimum, sample);

@@ -66,7 +66,7 @@ DataStructure CreateTestDataStructure(const std::vector<uint64>& voxelIndices, c
     SetVertexCoordsForVoxelIndex(*verticesPtr, i, voxelIndices[i]);
   }
 
-  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "VertexData", {numVertices}, vertexGeomPtr->getId());
+  auto* vertexAmPtr = AttributeMatrix::Create(dataStructure, "VertexData", TupleShapeType({numVertices}), vertexGeomPtr->getId());
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAmPtr);
 
   auto* faceArrPtr = Float64ArrayType::CreateWithStore<DataStore<float64>>(dataStructure, "FaceAreas", {numVertices}, {1}, vertexAmPtr->getId());
@@ -90,7 +90,7 @@ DataStructure CreateTestDataStructure(const std::vector<uint64>& voxelIndices, c
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
   // Cell data attribute matrix (required for getCellDataPath())
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_InterpolatedGroupName, {1, 4, 4}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_InterpolatedGroupName, TupleShapeType({1, 4, 4}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   return dataStructure;
@@ -129,6 +129,20 @@ Arguments GetBaseArgs(bool useMask, uint64 technique, const std::vector<float32>
   return args;
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGrid: preflight reports an overflowing grid", "[SimplnxCore][InterpolatePointCloudToRegularGrid]")
+{
+  auto data = CreateTestDataStructure({0}, {1.0});
+  auto* gridPtr = data.getDataAs<ImageGeom>(k_ImageGeomPath);
+  REQUIRE(gridPtr != nullptr);
+  gridPtr->setDimensions({std::numeric_limits<usize>::max() / 2 + 1, 2, 1});
+  const auto args = GetBaseArgs(false, InterpolatePointCloudToRegularGrid::k_Uniform, {0.5F, 0.5F, 0.5F});
+  const auto result = InterpolatePointCloudToRegularGridFilter().preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -79001);
+  CHECK(result.output_actions.errors().front().message.find(k_ImageGeomPath.toString()) != std::string::npos);
+}
 
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Uniform No Spreading With Statistics", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter]")
 {
@@ -469,7 +483,7 @@ void CreateSamplingImage(DataStructure& ds)
 {
   auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  auto array = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(array);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
   auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}));
@@ -489,7 +503,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian and u
   REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
   auto resize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVertexAttributeMatrixRef().resizeTuples({1});
   SIMPLNX_RESULT_REQUIRE_VALID(resize);
-  auto scalar = CreateArrayAction(DataType::float32, {1}, {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
+  auto scalar = CreateArrayAction(DataType::float32, TupleShapeType({1}), {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(scalar);
   auto vertexResize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef().resizeTuples({1});
   SIMPLNX_RESULT_REQUIRE_VALID(vertexResize);
@@ -560,7 +574,7 @@ Arguments CreateCountInterpolationFixture(DataStructure& ds)
   REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
   auto resize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVertexAttributeMatrixRef().resizeTuples({1});
   SIMPLNX_RESULT_REQUIRE_VALID(resize);
-  auto scalar = CreateArrayAction(DataType::float32, {1}, {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
+  auto scalar = CreateArrayAction(DataType::float32, TupleShapeType({1}), {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(scalar);
   auto vertexResize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef().resizeTuples({1});
   SIMPLNX_RESULT_REQUIRE_VALID(vertexResize);
@@ -803,7 +817,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional ke
       vertex[0] = -0.5F;
       vertex[1] = 5e-21F;
       vertex[2] = 0.5F;
-      auto created = CreateArrayAction(DataType::float32, {1}, {16}, DataPath({"Matrix"})).apply(ds, IDataAction::Mode::Execute);
+      auto created = CreateArrayAction(DataType::float32, TupleShapeType({1}), {16}, DataPath({"Matrix"})).apply(ds, IDataAction::Mode::Execute);
       SIMPLNX_RESULT_REQUIRE_VALID(created);
       REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Matrix"})));
       auto& matrix = ds.getDataRefAs<Float32ArrayType>(DataPath({"Matrix"}));
@@ -928,7 +942,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
   {
     vertices[0] = k_Nan;
     const auto maskPath = pointsPath.createChildPath("Vertex Data").createChildPath("Mask");
-    auto mask = CreateArrayAction(DataType::boolean, {1}, {1}, maskPath).apply(ds, IDataAction::Mode::Execute);
+    auto mask = CreateArrayAction(DataType::boolean, TupleShapeType({1}), {1}, maskPath).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(mask);
     REQUIRE_NOTHROW(ds.getDataRefAs<BoolArrayType>(maskPath));
     ds.getDataRefAs<BoolArrayType>(maskPath)[0] = false;

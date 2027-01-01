@@ -648,7 +648,7 @@ TEST_CASE("HDF5 writers propagate required metadata close failures", "[simplnx][
 
   SECTION("TupleDims is required before writing an attribute matrix")
   {
-    const auto* matrixPtr = AttributeMatrix::Create(structure, "AM", {1});
+    const auto* matrixPtr = AttributeMatrix::Create(structure, "AM", TupleShapeType({1}));
     REQUIRE(matrixPtr != nullptr);
     auto file = hdf5::H5FileIO::WriteFile(fixture.path);
     hdf5::DataStructureWriter writer;

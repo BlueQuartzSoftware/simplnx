@@ -126,7 +126,7 @@ IFilter::PreflightResult ComputeFeatureReferenceCAxisMisorientationsFilter::pref
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  ShapeType tupleShape = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue).getTupleShape();
+  TupleShapeType tupleShape = dataStructure.getDataRefAs<Int32ArrayType>(pFeatureIdsArrayPathValue).getTupleShape();
   {
     auto createArrayAction =
         std::make_unique<CreateArrayAction>(DataType::float32, tupleShape, std::vector<usize>{1}, pFeatureIdsArrayPathValue.replaceName(pFeatureReferenceCAxisMisorientationsArrayNameValue));

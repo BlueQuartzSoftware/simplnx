@@ -172,7 +172,12 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(dims[0]), static_cast<size_t>(dims[1]),
                                                             static_cast<size_t>(static_cast<int64>(pReadH5EbsdFilterValue.end_slice) - static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + 1)};
-  std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
+  auto tupleDimsResult = TupleShapeType::Create({imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]}, cellAttributeMatrixPath.toString());
+  if(tupleDimsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDimsResult))};
+  }
+  auto tupleDims = std::move(tupleDimsResult).value();
 
   // Validate the active transform before calculating bounds or creating origin actions.
   if(sampleTransAngle > 0)
@@ -385,14 +390,14 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   // Now create the Ensemble arrays for the XTal Structures, Material Names and LatticeConstants
   cDims[0] = 1;
-  tupleDims = {static_cast<usize>(numPhases + 1)};
-  if(tupleDims[0] == 0)
+  if(numPhases < 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -67501, fmt::format("H5EBSD File: Number of phases is ZERO. This should not have happened. Please check the source data.", pReadH5EbsdFilterValue.input_file_path)),
             .output_values = std::move(preflightUpdatedValues)};
   }
 
+  tupleDims = TupleShapeType({static_cast<usize>(numPhases) + 1});
   // Create the Ensemble AttributeMatrix
   {
     auto createDataGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellEnsembleAttributeMatrixNameValue, tupleDims);

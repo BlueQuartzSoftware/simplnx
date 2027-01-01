@@ -124,6 +124,9 @@ SIMPLNX_EXPORT Result<ShapeType> ConvertDimensions(const std::string& dimensions
  */
 SIMPLNX_EXPORT Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& geometryPath, usize tupleCount, const DataPath& dataPath, int32 errorCode);
 
+/** @brief Checks a known tuple count against the grid. Preflight defers only an unresolved count. */
+SIMPLNX_EXPORT Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& geometryPath, TupleCountType tupleCount, const DataPath& dataPath, int32 errorCode);
+
 /**
  * @brief Checks that each array has one tuple per geometry cell.
  * @param dataStructure Owns the geometry and arrays.
@@ -164,7 +167,8 @@ struct NamedArrayPath
  * @param dataStructure Owns the arrays.
  * @param arrays Names and identifies the arrays to compare, in error-reporting order.
  * @param errorCode Error code to return if the counts differ.
- * @return Empty valid result if all counts match; otherwise, one error with the name, path and count of every array.
+ * @return Valid if all known counts agree. A mismatch reports the name, path and count of every array.
+ * Pending counts defer only their own comparisons. Use CompareTupleCounts to distinguish equal from undetermined.
  * A path that does not identify an IArray object also returns an error with this code.
  *
  * This check compares counts only. It does not read array values or require matching tuple shapes or a common parent.
@@ -178,7 +182,8 @@ SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructur
  * @param parameterName Parameter display name used for every array in the error.
  * @param arrayPaths Identifies the arrays to compare, in error-reporting order.
  * @param errorCode Error code to return if the counts differ.
- * @return Empty valid result if all counts match; otherwise, one error with the name, path and count of every array.
+ * @return Valid if all known counts agree. A mismatch reports the name, path and count of every array.
+ * Pending counts defer only their own comparisons. Use CompareTupleCounts to distinguish equal from undetermined.
  * A path that does not identify an IArray object also returns an error with this code.
  */
 SIMPLNX_EXPORT Result<> ValidateSameTupleCount(const DataStructure& dataStructure, std::string_view parameterName, const std::vector<DataPath>& arrayPaths, int32 errorCode);
@@ -291,7 +296,7 @@ SIMPLNX_EXPORT Result<> ValidateFeatureAttributeMatrixInGeometry(const DataStruc
 template <class T, typename ConditionalType>
 void ReplaceValue(DataArray<T>& inputArrayPtr, const DataArray<ConditionalType>* condArrayPtr, T replaceValue, bool invertMask = false)
 {
-  usize numTuples = inputArrayPtr.getNumberOfTuples();
+  usize numTuples = RequireTupleCount(inputArrayPtr.getNumberOfTuples());
 
   const DataArray<ConditionalType>& conditionalArray = *condArrayPtr;
   if(invertMask)
@@ -912,7 +917,7 @@ std::vector<std::array<T, 2>> GetComponentMinMax(std::shared_ptr<DataArray<T>> d
   {
     return {{0, 0}};
   }
-  const usize numTuples = dataArray->getNumberOfTuples();
+  const usize numTuples = RequireTupleCount(dataArray->getNumberOfTuples());
   const usize numComps = dataArray->getNumberOfComponents();
   std::vector<std::array<T, 2>> componentRanges(numComps, std::array<T, 2>{std::numeric_limits<T>::max(), std::numeric_limits<T>::lowest()});
   for(int i = 0; i < numTuples; ++i)
@@ -1006,7 +1011,7 @@ private:
 template <class K>
 [[nodiscard]] Result<> AppendData(const K& inputArray, K& destArray, usize offset)
 {
-  const usize numElements = inputArray.getNumberOfTuples() * inputArray.getNumberOfComponents();
+  const usize numElements = RequireTupleCount(inputArray.getNumberOfTuples()) * inputArray.getNumberOfComponents();
   if constexpr(requires { inputArray.getDataStoreRef(); })
   {
     using ValueType = typename std::remove_reference_t<decltype(inputArray.getDataStoreRef())>::value_type;
@@ -1057,10 +1062,10 @@ template <class K>
 template <class K>
 [[nodiscard]] Result<> CopyData(const K& inputArray, K& destArray, usize destTupleOffset, usize srcTupleOffset, usize totalSrcTuples)
 {
-  if(destTupleOffset >= destArray.getNumberOfTuples())
+  if(destTupleOffset >= RequireTupleCount(destArray.getNumberOfTuples()))
   {
-    return MakeErrorResult(
-        -2032, fmt::format("The destination tuple offset ({}) is not smaller than the total number of tuples in the destination array ({})", destTupleOffset, destArray.getNumberOfTuples()));
+    return MakeErrorResult(-2032, fmt::format("The destination tuple offset ({}) is not smaller than the total number of tuples in the destination array ({})", destTupleOffset,
+                                              RequireTupleCount(destArray.getNumberOfTuples())));
   }
 
   const usize sourceNumComponents = inputArray.getNumberOfComponents();
@@ -1073,7 +1078,7 @@ template <class K>
   }
 
   auto elementsToCopy = totalSrcTuples * sourceNumComponents + destTupleOffset * numComponents;
-  auto availableElements = destArray.getNumberOfTuples() * numComponents;
+  auto availableElements = RequireTupleCount(destArray.getNumberOfTuples()) * numComponents;
   if(elementsToCopy > availableElements)
   {
     return MakeErrorResult(-2034, fmt::format("The total number of elements to copy ({}) is larger than the total available elements ({}).", elementsToCopy, availableElements));
@@ -1173,12 +1178,12 @@ template <class T, class K>
     return MakeErrorResult(-2032, fmt::format("Source tuple offset ({}) is not smaller than total source tuples ({})", srcTupleOffset, src.size() / srcNumComponents));
   }
 
-  if(dstTupleOffset >= dst.getNumberOfTuples())
+  if(dstTupleOffset >= RequireTupleCount(dst.getNumberOfTuples()))
   {
-    return MakeErrorResult(-2032, fmt::format("Destination tuple offset ({}) is not smaller than destination tuples ({})", dstTupleOffset, dst.getNumberOfTuples()));
+    return MakeErrorResult(-2032, fmt::format("Destination tuple offset ({}) is not smaller than destination tuples ({})", dstTupleOffset, RequireTupleCount(dst.getNumberOfTuples())));
   }
 
-  const usize dstAvailableElems = dst.getNumberOfTuples() * dstNumComponents;
+  const usize dstAvailableElems = RequireTupleCount(dst.getNumberOfTuples()) * dstNumComponents;
   const usize elementsToCopy = totalSrcTuples * dstNumComponents + dstTupleOffset * dstNumComponents;
   if(elementsToCopy > dstAvailableElems)
   {
@@ -1231,8 +1236,8 @@ template <class T, class K>
 template <class K>
 [[nodiscard]] Result<> CopyDataND(const K& inputArray, K& destArray, const std::vector<usize>& srcStart, const std::vector<usize>& dstStart, const std::vector<usize>& extent)
 {
-  const auto& inputShape = inputArray.getTupleShape();
-  const auto& destShape = destArray.getTupleShape();
+  const auto& inputShape = inputArray.getTupleShape().copyDimensions();
+  const auto& destShape = destArray.getTupleShape().copyDimensions();
   const usize rank = inputShape.size();
 
   if(rank == 0)
@@ -1258,10 +1263,9 @@ template <class K>
     {
       return MakeErrorResult(-2034, fmt::format("CopyDataND: Source block exceeds bounds in dimension {} (srcStart={} + extent={} > srcSize={}).", d, srcStart[d], extent[d], inputShape[d]));
     }
-    if(dstStart[d] + extent[d] > destArray.getTupleShape()[d])
+    if(dstStart[d] + extent[d] > destShape[d])
     {
-      return MakeErrorResult(
-          -2035, fmt::format("CopyDataND: Destination block exceeds bounds in dimension {} (dstStart={} + extent={} > dstSize={}).", d, dstStart[d], extent[d], destArray.getTupleShape()[d]));
+      return MakeErrorResult(-2035, fmt::format("CopyDataND: Destination block exceeds bounds in dimension {} (dstStart={} + extent={} > dstSize={}).", d, dstStart[d], extent[d], destShape[d]));
     }
   }
 
@@ -1939,7 +1943,7 @@ public:
       // NeighborList copies need an initialized destination list.
       if(destArrayPtr->getNumberOfLists() == 0 || destArrayPtr->getList(0).size() == 0)
       {
-        destArrayPtr->addEntry(destArrayPtr->getNumberOfTuples() - 1, 0);
+        destArrayPtr->addEntry(RequireTupleCount(destArrayPtr->getNumberOfTuples()) - 1, 0);
       }
 
       std::vector<const NeighborListType*> castedArrays;
@@ -2051,7 +2055,7 @@ public:
       // NeighborList copies need an initialized destination list.
       if(destArrayPtr->getVectors().empty() || destArrayPtr->getList(0).empty())
       {
-        destArrayPtr->addEntry(destArrayPtr->getNumberOfTuples() - 1, 0);
+        destArrayPtr->addEntry(RequireTupleCount(destArrayPtr->getNumberOfTuples()) - 1, 0);
       }
       std::vector<const NeighborListTType*> castedArrays;
       castedArrays.reserve(m_InputCellArrays.size());

@@ -194,8 +194,12 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
     resultOutputActions.value().appendAction(std::move(createGeomAction));
   }
 
-  std::vector<usize> newCellDataDims(newDims.rbegin(), newDims.rend());
-  const usize numNewCellDataTuples = std::accumulate(newCellDataDims.cbegin(), newCellDataDims.cend(), static_cast<size_t>(1), std::multiplies<>());
+  auto newCellShape = TupleShapeType::Create(ShapeType(newDims.rbegin(), newDims.rend()), (pSaveAsNewGeometry ? pNewImageGeomPath : pDestinationGeometryPathValue).toString());
+  if(newCellShape.invalid())
+  {
+    return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertInvalidResult<OutputActions>(std::move(newCellShape)))};
+  }
+  const usize numNewCellDataTuples = RequireTupleCount(newCellShape.value().getNumberOfTuples());
   usize tupleOffset = destGeometry.getNumberOfCells();
   if(tupleOffset > numNewCellDataTuples)
   {
@@ -305,15 +309,13 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
         auto destArrayPath = destCellDataPath.createChildPath(name);
         auto newArrayPath = newCellDataPath.createChildPath(name);
         auto arrayType = inputDataArrayPtr != nullptr ? inputDataArrayPtr->getArrayType() : destDataArrayPtr->getArrayType();
-        auto destGeomDimsVec = destGeomDims.toContainer<std::vector<usize>>();
-        std::vector<usize> destCellDataDims(destGeomDimsVec.rbegin(), destGeomDimsVec.rend());
+        const auto& cellDataDims = pSaveAsNewGeometry ? newCellShape.value() : destCellDataPtr->getShape();
         if(arrayType == IArray::ArrayType::DataArray)
         {
           const auto* inputIDataArrayPtr = dataStructure.getDataAs<IDataArray>(inputDataArrayPath);
           const auto* destIDataArrayPtr = dataStructure.getDataAs<IDataArray>(destDataArrayPath);
           auto dataType = inputIDataArrayPtr != nullptr ? inputIDataArrayPtr->getDataType() : destIDataArrayPtr->getDataType();
           auto compShape = inputDataArrayPtr != nullptr ? inputDataArrayPtr->getComponentShape() : destDataArrayPtr->getComponentShape();
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateArrayAction>(dataType, cellDataDims, compShape, cellArrayPath, "", pDefaultValue);
           resultOutputActions.value().appendAction(std::move(createArrayAction));
@@ -323,14 +325,12 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
           const auto* inputINeighborlistPtr = dataStructure.getDataAs<INeighborList>(inputDataArrayPath);
           const auto* destINeighborlistPtr = dataStructure.getDataAs<INeighborList>(destDataArrayPath);
           auto dataType = inputINeighborlistPtr != nullptr ? inputINeighborlistPtr->getDataType() : destINeighborlistPtr->getDataType();
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataType, cellDataDims, cellArrayPath);
           resultOutputActions.value().appendAction(std::move(createArrayAction));
         }
         if(arrayType == IArray::ArrayType::StringArray)
         {
-          auto cellDataDims = pSaveAsNewGeometry ? newCellDataDims : destCellDataDims;
           auto cellArrayPath = pSaveAsNewGeometry ? newArrayPath : destArrayPath;
           auto createArrayAction = std::make_unique<CreateStringArrayAction>(cellDataDims, cellArrayPath, pDefaultValue);
           resultOutputActions.value().appendAction(std::move(createArrayAction));

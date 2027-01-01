@@ -120,7 +120,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: Phase Index
 
   SECTION("Phase missing from Crystal Structures returns an error")
   {
-    cellPhasesArrayRef.getDataStoreRef()[0] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+    cellPhasesArrayRef.getDataStoreRef()[0] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -1005);
@@ -216,7 +216,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: float64 Eul
 
   const auto& controlVertices = dataStructure.getDataRefAs<VertexGeom>(controlGeometryPath).getVerticesRef();
   const auto& vertices = dataStructure.getDataRefAs<VertexGeom>(geometryPath).getVerticesRef();
-  REQUIRE(vertices.getNumberOfTuples() == k_NumTuples);
+  REQUIRE(RequireTupleCount(vertices.getNumberOfTuples()) == k_NumTuples);
   REQUIRE(controlVertices.getSize() == vertices.getSize());
   for(usize index = 0; index < vertices.getSize(); index++)
   {
@@ -226,7 +226,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientationsToVertexGeometry: float64 Eul
   const DataPath copiedOutputPath = geometryPath.createChildPath(VertexGeom::k_VertexAttributeMatrixName).createChildPath("Copied");
   const auto* copiedOutputPtr = dataStructure.getDataAs<Int16ArrayType>(copiedOutputPath);
   REQUIRE(copiedOutputPtr != nullptr);
-  REQUIRE(copiedOutputPtr->getNumberOfTuples() == k_NumTuples);
+  REQUIRE(RequireTupleCount(copiedOutputPtr->getNumberOfTuples()) == k_NumTuples);
   REQUIRE(copiedOutputPtr->getComponentShape() == ShapeType{1, 2});
   for(usize index = 0; index < copied.getSize(); index++)
   {

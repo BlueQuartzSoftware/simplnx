@@ -232,7 +232,7 @@ InputStores BuildGraph(DataStructure& dataStructure, TransferTrace& trace)
 {
   auto* geometryPtr = EdgeGeom::Create(dataStructure, k_GeometryPath.getTargetName());
   REQUIRE(geometryPtr != nullptr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {4}, geometryPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), geometryPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   geometryPtr->setVertexAttributeMatrix(*vertexDataPtr);
   InputStores stores{.vertices = std::make_shared<RecordingStore<float32>>(4, 3, trace, Transfer::ReadVertices, Transfer::WriteVertices),
@@ -340,11 +340,11 @@ void CheckGraph(const DataStructure& dataStructure, const InputStores& stores, c
     REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<IDataArray>(path));
     REQUIRE(arrayPtr->getIDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
   }
-  REQUIRE(verticesPtr->getTupleShape() == ShapeType{4});
+  REQUIRE(verticesPtr->getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(verticesPtr->getComponentShape() == ShapeType{3});
-  REQUIRE(nodesPtr->getTupleShape() == ShapeType{4});
+  REQUIRE(nodesPtr->getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(nodesPtr->getComponentShape() == ShapeType{1});
-  REQUIRE(edgesPtr->getTupleShape() == ShapeType{6});
+  REQUIRE(edgesPtr->getTupleShape().copyDimensions() == ShapeType{6});
   REQUIRE(edgesPtr->getComponentShape() == ShapeType{2});
   for(usize valueIdx = 0; valueIdx < expected.size(); ++valueIdx)
   {

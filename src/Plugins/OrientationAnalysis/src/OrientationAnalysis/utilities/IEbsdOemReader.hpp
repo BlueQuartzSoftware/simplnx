@@ -246,16 +246,34 @@ public:
 
     if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
     {
+      auto materialNamesTuplesResult = ResolveTupleCount(materialNames.getNumberOfTuples(), materialNames.getName());
+      if(materialNamesTuplesResult.invalid())
+      {
+        return ConvertResult(std::move(materialNamesTuplesResult));
+      }
+      const usize materialNamesTuples = materialNamesTuplesResult.value();
+      auto latticeConstantsArrayTuplesResult = ResolveTupleCount(latticeConstantsArray.getNumberOfTuples(), latticeConstantsArray.getName());
+      if(latticeConstantsArrayTuplesResult.invalid())
+      {
+        return ConvertResult(std::move(latticeConstantsArrayTuplesResult));
+      }
+      const usize latticeConstantsArrayTuples = latticeConstantsArrayTuplesResult.value();
+      auto crystalStructuresTuplesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+      if(crystalStructuresTuplesResult.invalid())
+      {
+        return ConvertResult(std::move(crystalStructuresTuplesResult));
+      }
+      const usize crystalStructuresTuples = crystalStructuresTuplesResult.value();
       for(const auto& phase : phases)
       {
         const int32 id = phase == nullptr ? -1 : phase->getPhaseIndex();
-        if(id <= 0 || static_cast<usize>(id) >= crystalStructures.getNumberOfTuples() || static_cast<usize>(id) >= materialNames.getNumberOfTuples() ||
-           static_cast<usize>(id) >= latticeConstantsArray.getNumberOfTuples() || phase->getLatticeConstants().size() != 6)
+        if(id <= 0 || static_cast<usize>(id) >= crystalStructuresTuples || static_cast<usize>(id) >= materialNamesTuples || static_cast<usize>(id) >= latticeConstantsArrayTuples ||
+           phase->getLatticeConstants().size() != 6)
         {
           return MakeErrorResult(
               ebsd_reader_utilities::k_OemPhaseDestinationMismatch,
               fmt::format("File '{}' scan '{}' phase ID {} does not fit ensemble '{}' with {} tuples or does not have six lattice constants. Run preflight again with a valid phase table.",
-                          m_Reader->getFileName(), scanName, id, m_InputValues->cell_ensemble_attribute_matrix_path.toString(), crystalStructures.getNumberOfTuples()));
+                          m_Reader->getFileName(), scanName, id, m_InputValues->cell_ensemble_attribute_matrix_path.toString(), crystalStructuresTuples));
         }
       }
     }

@@ -197,7 +197,7 @@ struct ComputeFeatureNeighborsFunctor
     // The 3D interior has six valid face neighbors and needs no validity checks.
     if constexpr(std::is_same_v<ImageDimensionStateT, Image3DType>)
     {
-      const usize totalPoints = featureIds.getNumberOfTuples();
+      const usize totalPoints = RequireTupleCount(featureIds.getNumberOfTuples());
 
       for(int64 zIndex = 1; zIndex < dims[2] - 1; zIndex++)
       {
@@ -345,7 +345,12 @@ Result<> ComputeFeatureNeighborsDirect::operator()()
   auto& neighborsList = m_DataStructure.getDataRefAs<Int32NeighborListType>(m_InputValues->neighbor_list_path);
   auto& sharedSurfaceAreaList = m_DataStructure.getDataRefAs<Float32NeighborListType>(m_InputValues->shared_surface_area_list_path);
 
-  usize totalFeatures = numNeighbors.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(numNeighbors.getNumberOfTuples(), "neighbor counts");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
 
   // Validate Feature ID range before indexing feature output.
   const int32 maxFeatureId = *std::ranges::max_element(featureIds);

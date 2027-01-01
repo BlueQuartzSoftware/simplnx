@@ -169,14 +169,14 @@ IFilter::PreflightResult DBSCANFilter::preflightImpl(const DataStructure& dataSt
 
   // The algorithm resizes the cluster AttributeMatrix after it determines the cluster count.
   {
-    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, std::vector<usize>{1});
+    auto createAction = std::make_unique<CreateAttributeMatrixAction>(pFeatureAMPathValue, TupleShapeType({1}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 
   // Randomized parse-order modes create a top-level seed output.
   if(static_cast<DBSCAN::ParseOrder>(filterArgs.value<ChoicesParameter::ValueType>(k_ParseOrderIndex_Key)) != DBSCAN::ParseOrder::LowDensityFirst)
   {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}));
     resultOutputActions.value().appendAction(std::move(createAction));
   }
 

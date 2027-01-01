@@ -62,7 +62,7 @@ inline DataPath BuildMorphologyImage(DataStructure& dataStructure, usize dimX, u
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -105,7 +105,7 @@ inline DataPath BuildBinaryPatternImage(DataStructure& dataStructure, usize dim,
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -153,7 +153,7 @@ inline DataPath BuildBinaryLabelImage(DataStructure& dataStructure, usize dimX, 
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -250,7 +250,7 @@ inline void RequirePreflightRejectsNonScalar(int32 expectedErrorCode, const Kern
   imageGeomPtr->setDimensions({k_Dim, k_Dim, k_Dim});
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", cellShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath inputPath({"Image Geometry", "CellData", "Input"});
@@ -875,7 +875,7 @@ inline DataPath BuildKernelRadiusMetadata(DataStructure& dataStructure, const Si
   const ShapeType shape = {dims[2], dims[1], dims[0]};
   auto* geomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   geomPtr->setDimensions(dims);
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "CellData", shape, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(shape), geomPtr->getId());
   geomPtr->setCellData(*cellsPtr);
   auto store = EmptyDataStore<uint8>::Create(shape, {1}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(store);

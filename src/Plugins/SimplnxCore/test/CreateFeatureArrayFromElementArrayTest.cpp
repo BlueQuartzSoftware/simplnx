@@ -2,10 +2,12 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
 #include <filesystem>
+#include <memory>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -27,7 +29,7 @@ void TestElementArray(const DataPath& cellDataPath)
 
   // This section creates the needed AttributeMatrix of size 1. The filter should be resizing as needed.
   {
-    AttributeMatrix::Create(dataStructure, k_ComputedCellData, std::vector<usize>{1}, dataStructure.getId(smallIn100Group));
+    AttributeMatrix::Create(dataStructure, k_ComputedCellData, TupleShapeType({1}), dataStructure.getId(smallIn100Group));
   }
 
   DataPath featureIdsDataPath = smallIn100Group.createChildPath(constants::k_CellData).createChildPath(k_FeatureIDs);
@@ -93,6 +95,32 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Valid filter e
   TestElementArray<uint8>(cellDataPath);
 }
 
+TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Unresolved input cannot resize feature data", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter]")
+{
+  DataStructure data;
+  auto* featuresPtr = AttributeMatrix::Create(data, "Features", TupleShapeType({1}));
+  REQUIRE(featuresPtr != nullptr);
+  auto* sentinelPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Sentinel", {1}, {1}, featuresPtr->getId());
+  REQUIRE(sentinelPtr != nullptr);
+  (*sentinelPtr)[0] = 42;
+  auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "FeatureIds", {1}, {1});
+  REQUIRE(idsPtr != nullptr);
+  (*idsPtr)[0] = 2;
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  const CreateFeatureArrayFromElementArrayFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_SelectedCellArrayPath_Key, std::make_any<DataPath>(DataPath({"Pending"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Features"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CreatedArrayName_Key, std::make_any<std::string>("Output"));
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  REQUIRE(RequireTupleCount(featuresPtr->getNumberOfTuples()) == 1);
+  REQUIRE(RequireTupleCount(sentinelPtr->getNumberOfTuples()) == 1);
+  CHECK((*sentinelPtr)[0] == 42);
+}
+
 TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-component consistent", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter][AnalyticalFixtures]")
 {
   // Oracle class: Class 1 (Analytical) + Class 4 (Invariant)
@@ -107,19 +135,19 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-co
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{5ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({5ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = 0;
     (*fidsArrayPtr)[1] = 1;
     (*fidsArrayPtr)[2] = 2;
     (*fidsArrayPtr)[3] = 1;
     (*fidsArrayPtr)[4] = 2;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 5.0f;
     (*cellFloatArrayPtr)[1] = 10.0f;
     (*cellFloatArrayPtr)[2] = 20.0f;
@@ -152,7 +180,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-co
     const auto& outArray = dataStructure.getDataRefAs<Float32ArrayType>(analytical_fixtures::k_OutputFeaturePath);
 
     // Class 4 invariants: shape, type, and component count
-    REQUIRE(outArray.getNumberOfTuples() == 3); // max(featureIds)+1 = 2+1 = 3
+    REQUIRE(RequireTupleCount(outArray.getNumberOfTuples()) == 3); // max(featureIds)+1 = 2+1 = 3
     REQUIRE(outArray.getDataType() == inputArray.getDataType());
     REQUIRE(outArray.getNumberOfComponents() == inputArray.getNumberOfComponents());
 
@@ -179,18 +207,18 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-2 single-co
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = 1;
     (*fidsArrayPtr)[1] = 2;
     (*fidsArrayPtr)[2] = 1;
     (*fidsArrayPtr)[3] = 2;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 10.0f;
     (*cellFloatArrayPtr)[1] = 20.0f;
     (*cellFloatArrayPtr)[2] = 15.0f;
@@ -222,7 +250,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-2 single-co
     const auto& outArray = dataStructure.getDataRefAs<Float32ArrayType>(analytical_fixtures::k_OutputFeaturePath);
 
     // Class 4 invariants: shape, type, and component count
-    REQUIRE(outArray.getNumberOfTuples() == 3); // max(featureIds)+1 = 2+1 = 3
+    REQUIRE(RequireTupleCount(outArray.getNumberOfTuples()) == 3); // max(featureIds)+1 = 2+1 = 3
     REQUIRE(outArray.getDataType() == inputArray.getDataType());
     REQUIRE(outArray.getNumberOfComponents() == inputArray.getNumberOfComponents());
 
@@ -249,18 +277,18 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-3 three-com
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = 1;
     (*fidsArrayPtr)[1] = 2;
     (*fidsArrayPtr)[2] = 1;
     (*fidsArrayPtr)[3] = 2;
 
-    auto* cellRgbArrayPtr =
-        UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{3ULL}, cellAmPtr->getId());
+    auto* cellRgbArrayPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                              ShapeType{3ULL}, cellAmPtr->getId());
     // cell 0 → [10, 20, 30]
     (*cellRgbArrayPtr)[0 * 3 + 0] = 10;
     (*cellRgbArrayPtr)[0 * 3 + 1] = 20;
@@ -304,7 +332,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-3 three-com
     const auto& outArray = dataStructure.getDataRefAs<UInt8ArrayType>(analytical_fixtures::k_OutputFeaturePath);
 
     // Class 4 invariants: shape, type, and component count
-    REQUIRE(outArray.getNumberOfTuples() == 3); // max(featureIds)+1 = 2+1 = 3
+    REQUIRE(RequireTupleCount(outArray.getNumberOfTuples()) == 3); // max(featureIds)+1 = 2+1 = 3
     REQUIRE(outArray.getDataType() == inputArray.getDataType());
     REQUIRE(outArray.getNumberOfComponents() == inputArray.getNumberOfComponents());
 
@@ -336,17 +364,17 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-4 error pat
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{3ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{3ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({3ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({3ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = -1;
     (*fidsArrayPtr)[1] = -2;
     (*fidsArrayPtr)[2] = -1;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 1.0f;
     (*cellFloatArrayPtr)[1] = 2.0f;
     (*cellFloatArrayPtr)[2] = 1.0f;
@@ -384,23 +412,24 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-5 error pat
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    auto* featureAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{2ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    auto* featureAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({2ULL}), topGroupPtr->getId());
 
     // Child array created directly with 5 tuples -more than AM.tupleCount=2 and more than maxValue+1=4
-    auto* siblingArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, kSiblingArrayPath.getTargetName(), featureAmPtr->getShape(), ShapeType{1ULL}, featureAmPtr->getId());
+    auto* siblingArrayPtr =
+        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, kSiblingArrayPath.getTargetName(), featureAmPtr->getShape().requireDimensions(), ShapeType{1ULL}, featureAmPtr->getId());
     auto siblingArrayResizeResult = siblingArrayPtr->resizeTuples(ShapeType{5ULL});
     SIMPLNX_RESULT_REQUIRE_VALID(siblingArrayResizeResult);
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = 1;
     (*fidsArrayPtr)[1] = 2;
     (*fidsArrayPtr)[2] = 3;
     (*fidsArrayPtr)[3] = 2;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 10.0f;
     (*cellFloatArrayPtr)[1] = 20.0f;
     (*cellFloatArrayPtr)[2] = 30.0f;
@@ -441,18 +470,18 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-6 gap in Fe
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = 0;
     (*fidsArrayPtr)[1] = 2;
     (*fidsArrayPtr)[2] = 0;
     (*fidsArrayPtr)[3] = 2;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 5.0f;
     (*cellFloatArrayPtr)[1] = 30.0f;
     (*cellFloatArrayPtr)[2] = 5.0f;
@@ -484,7 +513,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-6 gap in Fe
     const auto& outArray = dataStructure.getDataRefAs<Float32ArrayType>(analytical_fixtures::k_OutputFeaturePath);
 
     // Class 4 invariants: shape, type, and component count
-    REQUIRE(outArray.getNumberOfTuples() == 3); // max(featureIds)+1 = 2+1 = 3
+    REQUIRE(RequireTupleCount(outArray.getNumberOfTuples()) == 3); // max(featureIds)+1 = 2+1 = 3
     REQUIRE(outArray.getDataType() == inputArray.getDataType());
     REQUIRE(outArray.getNumberOfComponents() == inputArray.getNumberOfComponents());
 
@@ -507,11 +536,13 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-7 error pat
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{0ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({0ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
-    Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(), ShapeType{1ULL},
+                                                      cellAmPtr->getId());
+    Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(), ShapeType{1ULL},
+                                                          cellAmPtr->getId());
   }
 
   // Execution
@@ -543,18 +574,18 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-8 error pat
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr =
-        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                           ShapeType{1ULL}, cellAmPtr->getId());
     (*fidsArrayPtr)[0] = -1;
     (*fidsArrayPtr)[1] = 1;
     (*fidsArrayPtr)[2] = 2;
     (*fidsArrayPtr)[3] = -1;
 
-    auto* cellFloatArrayPtr =
-        Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    auto* cellFloatArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                                    ShapeType{1ULL}, cellAmPtr->getId());
     (*cellFloatArrayPtr)[0] = 1.0f;
     (*cellFloatArrayPtr)[1] = 2.0f;
     (*cellFloatArrayPtr)[2] = 3.0f;
@@ -591,15 +622,17 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-9 error pat
   // Creation
   {
     auto* topGroupPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{4ULL}, topGroupPtr->getId());
-    auto* smallerAmPtr = AttributeMatrix::Create(dataStructure, kSmallerAmPath.getTargetName(), ShapeType{2ULL}, topGroupPtr->getId());
-    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1ULL}, topGroupPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({4ULL}), topGroupPtr->getId());
+    auto* smallerAmPtr = AttributeMatrix::Create(dataStructure, kSmallerAmPath.getTargetName(), TupleShapeType({2ULL}), topGroupPtr->getId());
+    AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1ULL}), topGroupPtr->getId());
 
-    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, kMismatchedFeatureIdsPath.getTargetName(), smallerAmPtr->getShape(), ShapeType{1ULL}, smallerAmPtr->getId());
+    auto* fidsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, kMismatchedFeatureIdsPath.getTargetName(), smallerAmPtr->getShape().requireDimensions(), ShapeType{1ULL},
+                                                                           smallerAmPtr->getId());
     (*fidsArrayPtr)[0] = 1;
     (*fidsArrayPtr)[1] = 2;
 
-    Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1ULL}, cellAmPtr->getId());
+    Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(), ShapeType{1ULL},
+                                                          cellAmPtr->getId());
   }
 
   // Execution
@@ -625,15 +658,15 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Bulk last-valu
   DataStructure dataStructure;
   auto* parentPtr = DataGroup::Create(dataStructure, analytical_fixtures::k_ParentDGName);
   REQUIRE(parentPtr != nullptr);
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), ShapeType{k_CellCount}, parentPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_CellAMPath.getTargetName(), TupleShapeType({k_CellCount}), parentPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), ShapeType{1}, parentPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, analytical_fixtures::k_FeatureAMPath.getTargetName(), TupleShapeType({1}), parentPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
 
-  auto* featureIdsPtr =
-      Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape(), ShapeType{1}, cellAmPtr->getId());
-  auto* valuesPtr =
-      Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape(), ShapeType{k_ComponentCount}, cellAmPtr->getId());
+  auto* featureIdsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_FeatureIdsPath.getTargetName(), cellAmPtr->getShape().requireDimensions(), ShapeType{1},
+                                                                          cellAmPtr->getId());
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, analytical_fixtures::k_InputCellPath.getTargetName(), cellAmPtr->getShape().requireDimensions(),
+                                                                      ShapeType{k_ComponentCount}, cellAmPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
   REQUIRE(valuesPtr != nullptr);
   for(usize cellIdx = 0; cellIdx < k_CellCount; cellIdx++)
@@ -672,7 +705,7 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Bulk last-valu
   REQUIRE(executeResult.result.warnings().front().code == -1000);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_OutputFeaturePath));
   const auto& output = dataStructure.getDataRefAs<Int32ArrayType>(analytical_fixtures::k_OutputFeaturePath);
-  REQUIRE(output.getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == 4);
   REQUIRE(output.getNumberOfComponents() == k_ComponentCount);
   REQUIRE(output[0] == 0);
   REQUIRE(output[1] == 0);

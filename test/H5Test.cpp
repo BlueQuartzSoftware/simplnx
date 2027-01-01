@@ -807,7 +807,7 @@ TEST_CASE("ImageGeometryIO")
 
     auto cellDataShape = std::vector<usize>(dims.crbegin(), dims.crend());
 
-    REQUIRE(cellDataPtr->getShape() == cellDataShape);
+    REQUIRE(cellDataPtr->getShape().requireDimensions() == cellDataShape);
 
     unit_test::CheckArraysInheritTupleDims(newDataStructure);
   }
@@ -1010,7 +1010,7 @@ TEST_CASE("xdmf")
     item = static_cast<float32>(realDistribution(generator));
   }
   auto* vertsPtr = DataArray<float32>::Create(dataStructure, "Verts", std::move(vertsDataStore), geomId);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "VertexData", {k_NumVerts}, geomId);
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "VertexData", TupleShapeType({k_NumVerts}), geomId);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
   vertexGeomPtr->setVertices(*vertsPtr);
   auto vertexAssociatedData = std::make_unique<DataStore<int32>>(k_NumVerts, 0);
@@ -1265,6 +1265,33 @@ TEST_CASE("H5DatasetIO: writeSpan bypasses chunking for small arrays even with c
   const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/d"));
   REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Contiguous);
   REQUIRE(info.has_deflate == false);
+}
+
+TEST_CASE("simplnx::H5DatasetIO: zero extents bypass compression", "[simplnx][H5DatasetIO][Compression]")
+{
+  const bool writeSpan = GENERATE(false, true);
+  CAPTURE(writeSpan);
+  const fs::path path = GetDataDir() / "empty_compressed.h5";
+  DatatypeFixtureFile cleanup{path};
+  const ShapeType dims{3, 0, 2};
+  {
+    auto file = hdf5::H5FileIO::WriteFile(path);
+    REQUIRE(file.isValid());
+    auto dataset = file.createDataset("Values");
+    dataset.setCompressionLevel(5);
+    const auto result = writeSpan ? dataset.writeSpan<int32>(dims, {}) : dataset.createEmptyDataset<int32>(dims);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    const auto closed = dataset.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(closed);
+    const auto fileClosed = file.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(fileClosed);
+  }
+  const auto info = unit_test::RequireValue(unit_test::ProbeHdf5Dataset(path, "Values"));
+  CHECK(info.layout == unit_test::DatasetLayout::Contiguous);
+  CHECK_FALSE(info.has_deflate);
+  const auto file = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(file.isValid());
+  CHECK(file.openDataset("Values").getDimensions() == dims);
 }
 
 TEST_CASE("H5ContainerIO: lazy dataset writers retain the destination file path", "[simplnx][HDF5][H5ContainerIO]")
@@ -2112,14 +2139,14 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
   auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"Strings"}));
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"a", "b", "c"});
 
   auto metadata = dream3d::LoadDataStructureMetadata(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(metadata);
   auto* placeholderPtr = metadata.value().getDataAs<StringArray>(DataPath({"Strings"}));
   REQUIRE(placeholderPtr != nullptr);
-  REQUIRE(placeholderPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(placeholderPtr->getTupleShape().copyDimensions() == ShapeType{3});
 }
 
 TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute", "[simplnx][H5][StringStore]")
@@ -2451,7 +2478,7 @@ TEST_CASE("DREAM3D::WriteFile matches XDMF hyperslabs to the stored cell dimensi
   const auto origin = gridPtr->setOrigin({0.0F, 0.0F, 0.0F});
   SIMPLNX_RESULT_REQUIRE_VALID(origin);
   const ShapeType shape{2, 3, 4};
-  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", shape, gridPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", TupleShapeType(shape), gridPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   gridPtr->setCellData(*cellsPtr);
   REQUIRE(CreateTestDataArray<float32>("Pairs", data, shape, {2}, cellsPtr->getId()) != nullptr);
@@ -2522,7 +2549,7 @@ TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has it
 
   auto preview = dream3d::LoadDataStructureArraysMetadata(filePath, {listPath});
   SIMPLNX_RESULT_REQUIRE_VALID(preview);
-  CHECK(preview.value().getDataRefAs<NeighborList<int32>>(listPath).getTupleShape() == listShape);
+  CHECK(preview.value().getDataRefAs<NeighborList<int32>>(listPath).getTupleShape().compareShape(TupleShapeType(listShape)) == ShapeComparison::Equal);
 
   const bool selective = GENERATE(false, true);
   CAPTURE(selective);
@@ -2531,11 +2558,11 @@ TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has it
   const DataStructure savedDataStructure = std::move(readResult.value());
   const auto* savedListPtr = savedDataStructure.getDataAs<NeighborList<int32>>(listPath);
   REQUIRE(savedListPtr != nullptr);
-  CHECK(savedListPtr->getTupleShape() == listShape);
+  CHECK(savedListPtr->getTupleShape().compareShape(TupleShapeType(listShape)) == ShapeComparison::Equal);
   CHECK(savedListPtr->getVectors() == lists);
   const auto* savedCountsPtr = savedDataStructure.getDataAs<DataArray<int32>>(countsPath);
   REQUIRE(savedCountsPtr != nullptr);
-  CHECK(savedCountsPtr->getTupleShape() == countsShape);
+  CHECK(savedCountsPtr->getTupleShape().compareShape(TupleShapeType(countsShape)) == ShapeComparison::Equal);
   REQUIRE(savedCountsPtr->getSize() == counts.size());
   for(usize index = 0; index < counts.size(); ++index)
   {

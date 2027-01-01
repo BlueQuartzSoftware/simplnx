@@ -28,7 +28,10 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateAttributeMatrixAction.hpp"
+#include "simplnx/Filter/Actions/CreateNeighborListAction.hpp"
+#include "simplnx/Filter/Actions/CreateStringArrayAction.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -218,7 +221,7 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     (*testIntArrayPtr)[4] = 20;
 
     const std::vector<usize> reversedDims(imageGeomDims.rbegin(), imageGeomDims.rend());
-    AttributeMatrix* levelOneAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_CellData, reversedDims, imageGeomPtr->getId());
+    AttributeMatrix* levelOneAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_CellData, TupleShapeType::FromStorage(reversedDims), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*levelOneAttMatrixPtr);
 
     BoolArrayType* testBoolArrayPtr = unit_test::CreateTestDataArray<bool>(dataStruct, constants::k_ConditionalArray, reversedDims, {1}, levelOneAttMatrixPtr->getId());
@@ -291,9 +294,9 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStruct, constants::k_VertexGeometry);
 
     std::vector<usize> vertTupleShape = {4};
-    AttributeMatrix* vertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, vertTupleShape, vertexGeomPtr->getId());
+    AttributeMatrix* vertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(vertTupleShape), vertexGeomPtr->getId());
     vertexGeomPtr->setVertexAttributeMatrix(*vertAttMatrixPtr);
-    StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
+    StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape().requireDimensions(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
     Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, vertTupleShape, {3}, vertexGeomPtr->getId());
     (*vertListArrayPtr)[0] = 0;
     (*vertListArrayPtr)[1] = 0;
@@ -318,11 +321,11 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
 
     ScalarData<int64>::Create(dataStruct, k_ScalarData, 60, edgeGeomPtr->getId());
     std::vector<usize> edgeTupleShape = {4};
-    AttributeMatrix* edgeAttMatrixPtr = AttributeMatrix::Create(dataStruct, EdgeGeom::k_EdgeAttributeMatrixName, edgeTupleShape, edgeGeomPtr->getId());
+    AttributeMatrix* edgeAttMatrixPtr = AttributeMatrix::Create(dataStruct, EdgeGeom::k_EdgeAttributeMatrixName, TupleShapeType::FromStorage(edgeTupleShape), edgeGeomPtr->getId());
     edgeGeomPtr->setEdgeAttributeMatrix(*edgeAttMatrixPtr);
 
     std::vector<usize> edgeVertTupleShape = {5};
-    AttributeMatrix* edgeVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, edgeVertTupleShape, edgeGeomPtr->getId());
+    AttributeMatrix* edgeVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(edgeVertTupleShape), edgeGeomPtr->getId());
     edgeGeomPtr->setVertexAttributeMatrix(*edgeVertAttMatrixPtr);
     Float32ArrayType* edgeVertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, edgeVertTupleShape, {3}, edgeGeomPtr->getId());
     (*edgeVertListArrayPtr)[0] = 0;
@@ -362,11 +365,11 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     TriangleGeom* triangleGeomPtr = TriangleGeom::Create(dataStruct, constants::k_TriangleGeometryName);
 
     std::vector<usize> faceTupleShape = {5};
-    AttributeMatrix* faceAttMatrixPtr = AttributeMatrix::Create(dataStruct, TriangleGeom::k_FaceAttributeMatrixName, faceTupleShape, triangleGeomPtr->getId());
+    AttributeMatrix* faceAttMatrixPtr = AttributeMatrix::Create(dataStruct, TriangleGeom::k_FaceAttributeMatrixName, TupleShapeType::FromStorage(faceTupleShape), triangleGeomPtr->getId());
     triangleGeomPtr->setFaceAttributeMatrix(*faceAttMatrixPtr);
 
     std::vector<usize> faceVertTupleShape = {6};
-    AttributeMatrix* faceVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, faceVertTupleShape, triangleGeomPtr->getId());
+    AttributeMatrix* faceVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(faceVertTupleShape), triangleGeomPtr->getId());
     triangleGeomPtr->setVertexAttributeMatrix(*faceVertAttMatrixPtr);
     Float32ArrayType* faceVertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, faceVertTupleShape, {3}, triangleGeomPtr->getId());
     (*faceVertListArrayPtr)[0] = 0;
@@ -418,10 +421,10 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     QuadGeom* quadGeomPtr = QuadGeom::Create(dataStruct, k_QuadGeo);
 
     std::vector<usize> faceTupleShape = {2};
-    AttributeMatrix* faceAttMatrixPtr = AttributeMatrix::Create(dataStruct, QuadGeom::k_FaceAttributeMatrixName, faceTupleShape, quadGeomPtr->getId());
+    AttributeMatrix* faceAttMatrixPtr = AttributeMatrix::Create(dataStruct, QuadGeom::k_FaceAttributeMatrixName, TupleShapeType::FromStorage(faceTupleShape), quadGeomPtr->getId());
     quadGeomPtr->setFaceAttributeMatrix(*faceAttMatrixPtr);
     std::vector<usize> faceVertTupleShape = {6};
-    AttributeMatrix* faceVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, faceVertTupleShape, quadGeomPtr->getId());
+    AttributeMatrix* faceVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(faceVertTupleShape), quadGeomPtr->getId());
     quadGeomPtr->setVertexAttributeMatrix(*faceVertAttMatrixPtr);
     Float32ArrayType* faceVertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, faceVertTupleShape, {3}, quadGeomPtr->getId());
     (*faceVertListArrayPtr)[0] = -1;
@@ -466,10 +469,10 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     TetrahedralGeom* tetGeomPtr = TetrahedralGeom::Create(dataStruct, k_TetGeo);
 
     std::vector<usize> cellTupleShape = {2};
-    AttributeMatrix* polyAttMatrixPtr = AttributeMatrix::Create(dataStruct, INodeGeometry3D::k_PolyhedronDataName, cellTupleShape, tetGeomPtr->getId());
+    AttributeMatrix* polyAttMatrixPtr = AttributeMatrix::Create(dataStruct, INodeGeometry3D::k_PolyhedronDataName, TupleShapeType::FromStorage(cellTupleShape), tetGeomPtr->getId());
     tetGeomPtr->setPolyhedraAttributeMatrix(*polyAttMatrixPtr);
     std::vector<usize> vertTupleShape = {5};
-    AttributeMatrix* cellVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, vertTupleShape, tetGeomPtr->getId());
+    AttributeMatrix* cellVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(vertTupleShape), tetGeomPtr->getId());
     tetGeomPtr->setVertexAttributeMatrix(*cellVertAttMatrixPtr);
     Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, vertTupleShape, {3}, tetGeomPtr->getId());
     (*vertListArrayPtr)[0] = -1;
@@ -513,10 +516,10 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     HexahedralGeom* hexGeomPtr = HexahedralGeom::Create(dataStruct, k_HexGeo);
 
     std::vector<usize> cellTupleShape = {2};
-    AttributeMatrix* polyAttMatrixPtr = AttributeMatrix::Create(dataStruct, INodeGeometry3D::k_PolyhedronDataName, cellTupleShape, hexGeomPtr->getId());
+    AttributeMatrix* polyAttMatrixPtr = AttributeMatrix::Create(dataStruct, INodeGeometry3D::k_PolyhedronDataName, TupleShapeType::FromStorage(cellTupleShape), hexGeomPtr->getId());
     hexGeomPtr->setPolyhedraAttributeMatrix(*polyAttMatrixPtr);
     std::vector<usize> vertTupleShape = {12};
-    AttributeMatrix* cellVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, vertTupleShape, hexGeomPtr->getId());
+    AttributeMatrix* cellVertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, TupleShapeType::FromStorage(vertTupleShape), hexGeomPtr->getId());
     hexGeomPtr->setVertexAttributeMatrix(*cellVertAttMatrixPtr);
     Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, vertTupleShape, {3}, hexGeomPtr->getId());
     (*vertListArrayPtr)[0] = -1;
@@ -884,7 +887,7 @@ TEST_CASE("DataStructure::exportHierarchyAsJson::NodeGeometry")
   triangleGeomPtr->setVertices(*verticesPtr);
   triangleGeomPtr->setFaceList(*facesPtr);
 
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", std::vector<usize>{4}, triangleGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), triangleGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   triangleGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
   // Do not assign a face attribute matrix. The exporter must omit face_data_path.
@@ -1281,7 +1284,7 @@ TEST_CASE("DataStoreTest")
   const size_t numTuples = 10;
   DataStore<int32_t> store({numTuples}, {numComponents}, 0);
 
-  REQUIRE(store.getNumberOfTuples() == numTuples);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == numTuples);
   REQUIRE(store.getNumberOfComponents() == numComponents);
   REQUIRE(store.getSize() == (numComponents * numTuples));
 
@@ -1333,7 +1336,7 @@ TEST_CASE("DataArrayTest")
   {
     REQUIRE(dataArrPtr->getSize() == store->getSize());
     REQUIRE(dataArrPtr->getNumberOfComponents() == store->getNumberOfComponents());
-    REQUIRE(dataArrPtr->getNumberOfTuples() == store->getNumberOfTuples());
+    REQUIRE(RequireTupleCount(dataArrPtr->getNumberOfTuples()) == RequireTupleCount(store->getNumberOfTuples()));
   }
 
   SECTION("test reading / writing to memory")
@@ -1473,7 +1476,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcAttMatrixPath);
     auto* const destAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destAttMatrixPath);
     REQUIRE(srcAttMatrixPtr != destAttMatrixPtr);
-    REQUIRE(srcAttMatrixPtr->getShape() == destAttMatrixPtr->getShape());
+    REQUIRE(srcAttMatrixPtr->getShape().requireDimensions() == destAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcBoolArrayPath = srcAttMatrixPath.createChildPath(constants::k_ConditionalArray);
     const DataPath destBoolArrayPath = destAttMatrixPath.createChildPath(constants::k_ConditionalArray);
@@ -1534,7 +1537,7 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcAttMatrixPath);
     auto* const destAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destAttMatrixPath);
     REQUIRE(srcAttMatrixPtr != destAttMatrixPtr);
-    REQUIRE(srcAttMatrixPtr->getShape() == destAttMatrixPtr->getShape());
+    REQUIRE(srcAttMatrixPtr->getShape().requireDimensions() == destAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcStringArrayPath = srcAttMatrixPath.createChildPath(k_StringArray);
     const DataPath destStringArrayPath = destAttMatrixPath.createChildPath(k_StringArray);
@@ -1568,14 +1571,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcVertAttMatrixPath);
     auto* const destVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destVertAttMatrixPath);
     REQUIRE(srcVertAttMatrixPtr != destVertAttMatrixPtr);
-    REQUIRE(srcVertAttMatrixPtr->getShape() == destVertAttMatrixPtr->getShape());
+    REQUIRE(srcVertAttMatrixPtr->getShape().requireDimensions() == destVertAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcCellAttMatrixPath = srcGeoPath.createChildPath(EdgeGeom::k_EdgeAttributeMatrixName);
     const DataPath destCellAttMatrixPath = destGeoPath.createChildPath(EdgeGeom::k_EdgeAttributeMatrixName);
     auto* const srcCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcCellAttMatrixPath);
     auto* const destCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destCellAttMatrixPath);
     REQUIRE(srcCellAttMatrixPtr != destCellAttMatrixPtr);
-    REQUIRE(srcCellAttMatrixPtr->getShape() == destCellAttMatrixPtr->getShape());
+    REQUIRE(srcCellAttMatrixPtr->getShape().requireDimensions() == destCellAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcScalarPath = srcGeoPath.createChildPath(k_ScalarData);
     const DataPath destScalarPath = destGeoPath.createChildPath(k_ScalarData);
@@ -1633,14 +1636,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcVertAttMatrixPath);
     auto* const destVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destVertAttMatrixPath);
     REQUIRE(srcVertAttMatrixPtr != destVertAttMatrixPtr);
-    REQUIRE(srcVertAttMatrixPtr->getShape() == destVertAttMatrixPtr->getShape());
+    REQUIRE(srcVertAttMatrixPtr->getShape().requireDimensions() == destVertAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcCellAttMatrixPath = srcGeoPath.createChildPath(TriangleGeom::k_FaceAttributeMatrixName);
     const DataPath destCellAttMatrixPath = destGeoPath.createChildPath(TriangleGeom::k_FaceAttributeMatrixName);
     auto* const srcCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcCellAttMatrixPath);
     auto* const destCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destCellAttMatrixPath);
     REQUIRE(srcCellAttMatrixPtr != destCellAttMatrixPtr);
-    REQUIRE(srcCellAttMatrixPtr->getShape() == destCellAttMatrixPtr->getShape());
+    REQUIRE(srcCellAttMatrixPtr->getShape().requireDimensions() == destCellAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcVertArrayPath = srcGeoPath.createChildPath(constants::k_Float32DataSet);
     const DataPath destVertArrayPath = destGeoPath.createChildPath(constants::k_Float32DataSet);
@@ -1696,14 +1699,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcVertAttMatrixPath);
     auto* const destVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destVertAttMatrixPath);
     REQUIRE(srcVertAttMatrixPtr != destVertAttMatrixPtr);
-    REQUIRE(srcVertAttMatrixPtr->getShape() == destVertAttMatrixPtr->getShape());
+    REQUIRE(srcVertAttMatrixPtr->getShape().requireDimensions() == destVertAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcCellAttMatrixPath = srcGeoPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName);
     const DataPath destCellAttMatrixPath = destGeoPath.createChildPath(INodeGeometry2D::k_FaceAttributeMatrixName);
     auto* const srcCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcCellAttMatrixPath);
     auto* const destCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destCellAttMatrixPath);
     REQUIRE(srcCellAttMatrixPtr != destCellAttMatrixPtr);
-    REQUIRE(srcCellAttMatrixPtr->getShape() == destCellAttMatrixPtr->getShape());
+    REQUIRE(srcCellAttMatrixPtr->getShape().requireDimensions() == destCellAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcVertArrayPath = srcGeoPath.createChildPath(constants::k_Float32DataSet);
     const DataPath destVertArrayPath = destGeoPath.createChildPath(constants::k_Float32DataSet);
@@ -1759,14 +1762,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcVertAttMatrixPath);
     auto* const destVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destVertAttMatrixPath);
     REQUIRE(srcVertAttMatrixPtr != destVertAttMatrixPtr);
-    REQUIRE(srcVertAttMatrixPtr->getShape() == destVertAttMatrixPtr->getShape());
+    REQUIRE(srcVertAttMatrixPtr->getShape().requireDimensions() == destVertAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcCellAttMatrixPath = srcGeoPath.createChildPath(INodeGeometry3D::k_PolyhedronDataName);
     const DataPath destCellAttMatrixPath = destGeoPath.createChildPath(INodeGeometry3D::k_PolyhedronDataName);
     auto* const srcCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcCellAttMatrixPath);
     auto* const destCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destCellAttMatrixPath);
     REQUIRE(srcCellAttMatrixPtr != destCellAttMatrixPtr);
-    REQUIRE(srcCellAttMatrixPtr->getShape() == destCellAttMatrixPtr->getShape());
+    REQUIRE(srcCellAttMatrixPtr->getShape().requireDimensions() == destCellAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcVertArrayPath = srcGeoPath.createChildPath(constants::k_Float32DataSet);
     const DataPath destVertArrayPath = destGeoPath.createChildPath(constants::k_Float32DataSet);
@@ -1832,14 +1835,14 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* const srcVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcVertAttMatrixPath);
     auto* const destVertAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destVertAttMatrixPath);
     REQUIRE(srcVertAttMatrixPtr != destVertAttMatrixPtr);
-    REQUIRE(srcVertAttMatrixPtr->getShape() == destVertAttMatrixPtr->getShape());
+    REQUIRE(srcVertAttMatrixPtr->getShape().requireDimensions() == destVertAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcCellAttMatrixPath = srcGeoPath.createChildPath(INodeGeometry3D::k_PolyhedronDataName);
     const DataPath destCellAttMatrixPath = destGeoPath.createChildPath(INodeGeometry3D::k_PolyhedronDataName);
     auto* const srcCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(srcCellAttMatrixPath);
     auto* const destCellAttMatrixPtr = dataStruct.getDataAs<AttributeMatrix>(destCellAttMatrixPath);
     REQUIRE(srcCellAttMatrixPtr != destCellAttMatrixPtr);
-    REQUIRE(srcCellAttMatrixPtr->getShape() == destCellAttMatrixPtr->getShape());
+    REQUIRE(srcCellAttMatrixPtr->getShape().requireDimensions() == destCellAttMatrixPtr->getShape().requireDimensions());
 
     const DataPath srcVertArrayPath = srcGeoPath.createChildPath(constants::k_Float32DataSet);
     const DataPath destVertArrayPath = destGeoPath.createChildPath(constants::k_Float32DataSet);
@@ -2171,7 +2174,7 @@ TEST_CASE("HexahedralGeom::findElementSizes rectangular boxes", "[DataStruct][Ge
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   const auto* volumesPtr = hexGeomPtr->getElementSizes();
   REQUIRE(volumesPtr != nullptr);
-  REQUIRE(volumesPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(volumesPtr->getNumberOfTuples()) == 2);
   // For this vertex order, det(v1-v0, v2-v0, v3-v0)/6 gives positive volumes.
   // The five tetrahedra contribute 5 + 5 + 10 + 5 + 5 = 30; translation preserves the unit cube's volume.
   REQUIRE((*volumesPtr)[0] == Approx(30.0f).margin(1.0e-5f));
@@ -2366,7 +2369,7 @@ TEST_CASE("Import publication: group acceptance queries preserve state and virtu
   REQUIRE(parentPtr != nullptr);
   auto* childPtr = DataGroup::Create(destination, "Child", parentPtr->getId());
   REQUIRE(childPtr != nullptr);
-  auto* matrixPtr = AttributeMatrix::Create(destination, "Matrix", ShapeType{2});
+  auto* matrixPtr = AttributeMatrix::Create(destination, "Matrix", TupleShapeType({2}));
   REQUIRE(matrixPtr != nullptr);
   DataStructure candidates;
   auto matching = CreateImportPublicationArray(candidates, "Matching", 10, std::array<int32, 2>{31, -7});
@@ -3199,7 +3202,7 @@ DataStructure CreateExcludedLinkStructure()
 {
   DataStructure dataStructure;
   auto* geomPtr = DataGroup::Create(dataStructure, "Geom");
-  auto* featurePtr = AttributeMatrix::Create(dataStructure, "Feature", {3}, geomPtr->getId());
+  auto* featurePtr = AttributeMatrix::Create(dataStructure, "Feature", TupleShapeType({3}), geomPtr->getId());
   auto* countsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Counts", {3}, {1}, featurePtr->getId());
   (*countsPtr)[0] = 5;
   (*countsPtr)[1] = 6;
@@ -3241,7 +3244,7 @@ TEST_CASE("CopyDataObjectExcludingAction: excludes every link and restores the s
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
 
   const auto& kept = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Misc", "Keep"}));
-  CHECK(kept.getTupleShape() == ShapeType{1});
+  CHECK(kept.getTupleShape().copyDimensions() == ShapeType{1});
   if(mode == IDataAction::Mode::Preflight)
   {
     CHECK(kept.getStoreType() == IDataStore::StoreType::Empty);
@@ -3364,7 +3367,7 @@ TEST_CASE("CopyDataObjectExcludingAction: preserves destination under an exclude
   auto* targetPtr = DataGroup::Create(dataStructure, "Target");
   REQUIRE(sourcePtr != nullptr);
   REQUIRE(targetPtr != nullptr);
-  auto* excludedPtr = AttributeMatrix::Create(dataStructure, "Feature", {3}, sourcePtr->getId());
+  auto* excludedPtr = AttributeMatrix::Create(dataStructure, "Feature", TupleShapeType({3}), sourcePtr->getId());
   REQUIRE(excludedPtr != nullptr);
   REQUIRE(dataStructure.setAdditionalParent(excludedPtr->getId(), targetPtr->getId()));
   const auto parents = excludedPtr->getParentIds();
@@ -3390,7 +3393,7 @@ TEST_CASE("StringArray deepCopy preserves independent values", "[simplnx][DataSt
   auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
   REQUIRE(copyPtr != nullptr);
   REQUIRE(copyPtr != originalPtr);
-  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->getTupleShape().copyDimensions() == ShapeType{2});
   REQUIRE(copyPtr->values() == std::vector<std::string>{"a", "b"});
   (*copyPtr)[0] = "z";
   REQUIRE((*copyPtr)[0] == "z");
@@ -3413,11 +3416,11 @@ TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simp
   REQUIRE(copyPtr != nullptr);
   REQUIRE(copyPtr != originalPtr);
   REQUIRE(copyPtr->isPlaceholder());
-  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->getTupleShape().copyDimensions() == ShapeType{2});
   // A shared placeholder would also change the shape of the original.
   REQUIRE(copyPtr->resizeTuples(ShapeType{5}).valid());
-  REQUIRE(copyPtr->getTupleShape() == ShapeType{5});
-  REQUIRE(originalPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->getTupleShape().copyDimensions() == ShapeType{5});
+  REQUIRE(originalPtr->getTupleShape().copyDimensions() == ShapeType{2});
 }
 
 TEST_CASE("DynamicListArray move construction transfers its lists", "[simplnx][DynamicListArray]")
@@ -3479,6 +3482,12 @@ TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][Dat
   REQUIRE(originalPtr != nullptr);
   originalPtr->setStore(nullptr);
   REQUIRE(originalPtr->isPlaceholder());
+  CHECK_FALSE(originalPtr->getNumberOfTuples().has_value());
+  const auto shape = originalPtr->getTupleShape();
+  CHECK_FALSE(shape.dimensions().has_value());
+  CHECK_FALSE(dataStructure.getMemoryUsageEstimate().has_value());
+  CHECK_THROWS_AS(originalPtr->size(), std::logic_error);
+  CHECK_THROWS_AS(originalPtr->empty(), std::logic_error);
   REQUIRE(originalPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full) == nullptr);
   REQUIRE_FALSE(dataStructure.containsData(DataPath({"Copy"})));
 }
@@ -3508,7 +3517,7 @@ TEST_CASE("StringArray factories use only the characters of a bounded name view"
     REQUIRE(StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3})) != nullptr);
     auto* arrayPtr = dataStructure.getDataAs<StringArray>(expectedPath);
     REQUIRE(arrayPtr != nullptr);
-    REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+    REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   }
   SECTION("CreateWithStore with an import ID")
   {
@@ -3526,7 +3535,7 @@ TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[D
   DataStructure dataStructure;
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1}), imagePtr->getId());
   REQUIRE(cellDataPtr != nullptr);
 
   const DataPath path({"Image", "Cell Data", "Sub", "X"});
@@ -3541,9 +3550,142 @@ TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[D
 TEST_CASE("simplnx::CreateAttributeMatrixAction: reject a nested Attribute Matrix", "[simplnx][CreateAttributeMatrixAction]")
 {
   DataStructure dataStructure;
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {2}) != nullptr);
-  const CreateAttributeMatrixAction action(DataPath({"Parent", "Child"}), {2});
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType({2})) != nullptr);
+  const CreateAttributeMatrixAction action(DataPath({"Parent", "Child"}), TupleShapeType({2}));
   const auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().front().code == -5207);
+}
+
+TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[simplnx][DataStructure][TupleShape]")
+{
+  class PendingStringStore : public EmptyStringStore
+  {
+  public:
+    using EmptyStringStore::operator=;
+
+    const TupleShapeType& getTupleShape() const override
+    {
+      return m_Shape;
+    }
+
+  private:
+    TupleShapeType m_Shape = TupleShapeType::ExecutionDependent();
+  };
+
+  DataStructure data;
+  const DataPath maximum({"Maximum"});
+  const DataPath three({"Three"});
+  const DataPath flat({"Flat"});
+  const DataPath pending({"Pending"});
+  const DataPath zero({"Zero"});
+  const auto create = [&data](const DataPath& path, const ShapeType& dimensions) {
+    auto store = EmptyDataStore<uint8>::Create(dimensions, {1}, "");
+    SIMPLNX_RESULT_REQUIRE_VALID(store);
+    REQUIRE(UInt8ArrayType::Create(data, path.getTargetName(), std::move(store.value())) != nullptr);
+  };
+  create(maximum, {std::numeric_limits<usize>::max()});
+  create(three, {1, 3});
+  create(flat, {3});
+  create(zero, {0});
+  auto* stringsPtr = StringArray::CreateWithStore(data, pending.getTargetName(), std::make_shared<PendingStringStore>());
+  REQUIRE(stringsPtr != nullptr);
+  CHECK_FALSE(stringsPtr->getElementCount().has_value());
+  CHECK_THROWS_AS(stringsPtr->empty(), std::logic_error);
+  CHECK_THROWS_AS(stringsPtr->size(), std::logic_error);
+  CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
+  const CreateArrayAction other(DataType::uint8, TupleShapeType({4}), {1}, DataPath({"Unrelated"}));
+  const auto preview = other.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview);
+  const auto json = data.exportHierarchyAsJson();
+  CHECK(FindNode(json.at("objects"), "Pending").at("num_tuples").is_null());
+  CHECK(FindNode(json.at("objects"), "Zero").at("num_tuples") == 0);
+  for(const auto& paths : std::vector<std::vector<DataPath>>{{three, flat}, {pending, zero}, {zero, pending}, {pending, pending}})
+  {
+    const auto result = ValidateSameTupleCount(data, "Inputs", paths, TupleShapeType::k_CountMismatch);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  for(const auto& paths : std::vector<std::vector<DataPath>>{{maximum, three},
+                                                             {three, maximum},
+                                                             {pending, maximum, three},
+                                                             {maximum, pending, three},
+                                                             {maximum, three, pending},
+                                                             {three, maximum, pending},
+                                                             {pending, three, maximum},
+                                                             {three, pending, maximum}})
+  {
+    const auto result = ValidateSameTupleCount(data, "Inputs", paths, TupleShapeType::k_CountMismatch);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == TupleShapeType::k_CountMismatch);
+    CHECK(result.errors().front().message.find("Maximum") != std::string::npos);
+    CHECK(result.errors().front().message.find("Three") != std::string::npos);
+  }
+  const auto missing = ValidateSameTupleCount(data, "Inputs", {pending, DataPath({"Missing"})}, TupleShapeType::k_InvalidArray);
+  SIMPLNX_RESULT_REQUIRE_INVALID(missing);
+  REQUIRE(missing.errors().size() == 1);
+  CHECK(missing.errors().front().code == TupleShapeType::k_InvalidArray);
+}
+
+TEST_CASE("simplnx::TupleShape: missing list storage cannot publish a count", "[simplnx][DataStructure][TupleShape]")
+{
+  DataStructure data;
+  using ListType = NeighborList<int32>;
+  const std::shared_ptr<ListType::StoreType> missing;
+  CHECK(ListType::Import(data, "Invalid", 100, missing) == nullptr);
+  CHECK_FALSE(data.containsData(DataPath({"Invalid"})));
+  auto* listPtr = ListType::Create(data, "Existing", ShapeType{2});
+  REQUIRE(listPtr != nullptr);
+  listPtr->addEntry(0, 1);
+  listPtr->addEntry(0, 2);
+  listPtr->addEntry(1, 3);
+  CHECK(listPtr->getElementCount() == 2);
+  CHECK(listPtr->getSize() == 3);
+  listPtr->setStore(missing);
+  CHECK_FALSE(listPtr->getNumberOfTuples().has_value());
+  const auto shape = listPtr->getTupleShape();
+  CHECK_FALSE(shape.dimensions().has_value());
+  CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
+}
+
+TEST_CASE("simplnx::TupleShape: creation actions reject unresolved output dimensions", "[simplnx][DataStructure][TupleShape]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const DataPath path({"Pending"});
+  const auto pending = TupleShapeType::ExecutionDependent();
+  const CreateAttributeMatrixAction matrix(path, pending);
+  const CreateArrayAction values(DataType::int32, pending, {2}, path);
+  const CreateStringArrayAction strings(pending, path);
+  const CreateNeighborListAction lists(DataType::int32, pending, path);
+  for(const auto* actionPtr : std::array<const IDataAction*, 4>{&matrix, &values, &strings, &lists})
+  {
+    DataStructure data;
+    const auto result = actionPtr->apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == -79012);
+    CHECK(result.errors().front().message.find("Pending") != std::string::npos);
+    CHECK_FALSE(data.containsData(path));
+  }
+}
+
+TEST_CASE("simplnx::TupleShape: ordinary insertion requires a resolved matrix", "[simplnx][DataStructure][TupleShape]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  DataStructure data;
+  REQUIRE(AttributeMatrix::Create(data, "Features", TupleShapeType::ExecutionDependent()) != nullptr);
+  const DataPath child({"Features", "Values"});
+  const TupleShapeType rows({2});
+  const CreateArrayAction values(DataType::int32, rows, {1}, child);
+  const CreateStringArrayAction strings(rows, child);
+  const CreateNeighborListAction lists(DataType::int32, rows, child);
+  for(const auto* actionPtr : std::array<const IDataAction*, 3>{&values, &strings, &lists})
+  {
+    const auto result = actionPtr->apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+    CHECK(result.errors().front().message.find("Features") != std::string::npos);
+    CHECK_FALSE(data.containsData(child));
+  }
 }

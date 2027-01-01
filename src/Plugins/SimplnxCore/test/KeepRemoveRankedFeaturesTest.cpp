@@ -58,7 +58,7 @@ DataStructure BuildTestData()
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
 
   const std::vector<usize> cellTupleDims(dims.rbegin(), dims.rend());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, cellTupleDims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(cellTupleDims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_FeatureIds, cellTupleDims, {1}, cellAmPtr->getId());
@@ -71,7 +71,7 @@ DataStructure BuildTestData()
 
   // Feature Attribute Matrix: 5 tuples, where index 0 is the unused dummy feature.
   const std::vector<usize> featureTupleDims = {5};
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, featureTupleDims, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType::FromStorage(featureTupleDims), imageGeomPtr->getId());
 
   auto* numElementsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_NumElements, featureTupleDims, {1}, featureAmPtr->getId());
   auto& numElementsRef = numElementsPtr->getDataStoreRef();
@@ -136,7 +136,7 @@ DataStructure BuildFiveFeatureData()
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
 
   const std::vector<usize> cellTupleDims(dims.rbegin(), dims.rend());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, cellTupleDims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(cellTupleDims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_FeatureIds, cellTupleDims, {1}, cellAmPtr->getId());
@@ -148,7 +148,7 @@ DataStructure BuildFiveFeatureData()
   }
 
   const std::vector<usize> featureTupleDims = {6};
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, featureTupleDims, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType::FromStorage(featureTupleDims), imageGeomPtr->getId());
 
   auto* numElementsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, k_NumElements, featureTupleDims, {1}, featureAmPtr->getId());
   auto& numElementsRef = numElementsPtr->getDataStoreRef();
@@ -216,7 +216,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Feature Count", "[Simpln
 
       // Two features survived, so the compacted Feature Attribute Matrix holds 3 tuples: dummy + 2.
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath));
-      REQUIRE(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples() == 3);
+      REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples()) == 3);
 
       unit_test::CheckArraysInheritTupleDims(dataStructure);
     }
@@ -363,7 +363,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Percent of Summed Value"
     DataStructure dataStructure = BuildTestData();
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath));
     auto& numElementsRef = dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getDataStoreRef();
-    for(usize i = 0; i < numElementsRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(numElementsRef.getNumberOfTuples()); i++)
     {
       numElementsRef[i] = 0;
     }
@@ -505,7 +505,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Invariants", "[SimplnxCo
 
     // The compacted Attribute Matrix holds the dummy tuple plus one per survivor.
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath));
-    REQUIRE(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples()) == 4);
   }
 
   SECTION("Keeping k largest is a superset of keeping k-1 largest")
@@ -824,7 +824,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Preflight validation", "
     const std::vector<int32> expected = {1, 1, 1, 2, 3, 1, 4, 4, 4, 3};
     REQUIRE(ReadFeatureIds(dataStructure) == expected);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath));
-    REQUIRE(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples() == 5);
+    REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<Int32ArrayType>(k_RankingArrayPath).getNumberOfTuples()) == 5);
   }
 }
 
@@ -836,8 +836,8 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Preflight Stale Arrays",
   REQUIRE(featureAmPtr != nullptr);
   const DataPath neighborListPath = k_FeatureAmPath.createChildPath("NeighborList");
   const DataPath labelsPath = k_FeatureAmPath.createChildPath("Labels");
-  REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape(), featureAmPtr->getId()) != nullptr);
-  REQUIRE(StringArray::CreateWithValues(dataStructure, "Labels", featureAmPtr->getShape(), {"Background", "One", "Two", "Three", "Four"}, featureAmPtr->getId()) != nullptr);
+  REQUIRE(Int32NeighborListType::Create(dataStructure, "NeighborList", featureAmPtr->getShape().requireDimensions(), featureAmPtr->getId()) != nullptr);
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Labels", featureAmPtr->getShape().requireDimensions(), {"Background", "One", "Two", "Three", "Four"}, featureAmPtr->getId()) != nullptr);
 
   KeepRemoveRankedFeaturesFilter filter;
   auto preflightResult = filter.preflight(dataStructure, MakeArgs(0, 0, 2));

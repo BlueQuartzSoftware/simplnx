@@ -35,7 +35,7 @@ DataStructure CreateDataStructure()
   auto* group3Ptr = DataGroup::Create(data, k_Group3Name, group2Ptr->getId());
   auto* group4Ptr = DataGroup::Create(data, k_Group4Name, group2Ptr->getId());
 
-  AttributeMatrix::Create(data, k_AM1Name, std::vector<usize>{2});
+  AttributeMatrix::Create(data, k_AM1Name, TupleShapeType({2}));
 
   auto dataStore = std::make_unique<DataStore<uint8>>(std::vector<usize>{20}, std::vector<usize>{3}, 0);
   DataArray<uint8>::Create(data, k_DataArray1Name, std::move(dataStore));

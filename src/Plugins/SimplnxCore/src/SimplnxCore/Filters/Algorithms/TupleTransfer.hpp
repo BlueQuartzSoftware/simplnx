@@ -59,8 +59,18 @@ Result<> TransferBoundedCellTuples(AbstractDataStore<T>& source, AbstractDataSto
   }
   const usize tuplesPerPage = k_TransferPageValues / numComps;
   const usize facesPerRun = std::min(k_TransferFaceRun, std::max(usize{1}, k_TransferPageValues / valuesPerFace));
-  const usize sourceTuples = source.getNumberOfTuples();
-  const usize destinationTuples = destination.getNumberOfTuples();
+  auto sourceTuplesResult = ResolveTupleCount(source.getNumberOfTuples(), "source");
+  if(sourceTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(sourceTuplesResult));
+  }
+  const usize sourceTuples = sourceTuplesResult.value();
+  auto destinationTuplesResult = ResolveTupleCount(destination.getNumberOfTuples(), "destination");
+  if(destinationTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(destinationTuplesResult));
+  }
+  const usize destinationTuples = destinationTuplesResult.value();
   bool hasSource = false;
   for(const auto& record : records)
   {
@@ -304,6 +314,24 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
   {
     return {};
   }
+  auto featureIdsTuplesResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(featureIdsTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(featureIdsTuplesResult));
+  }
+  const usize featureIdsTuples = featureIdsTuplesResult.value();
+  auto featureDataTuplesResult = ResolveTupleCount(featureData.getNumberOfTuples(), "feature");
+  if(featureDataTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(featureDataTuplesResult));
+  }
+  const usize featureDataTuples = featureDataTuplesResult.value();
+  auto destinationTuplesResult = ResolveTupleCount(destination.getNumberOfTuples(), "destination");
+  if(destinationTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(destinationTuplesResult));
+  }
+  const usize destinationTuples = destinationTuplesResult.value();
 
   if(numComps > k_TransferPageValues)
   {
@@ -323,14 +351,14 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
 
     usize idPageStart = k_Invalid;
     const auto loadId = [&](usize cell) -> Result<K> {
-      if(cell >= featureIds.getNumberOfTuples())
+      if(cell >= featureIdsTuples)
       {
         return MakeErrorResult<K>(-62072, "Feature tuple transfer cell index is outside FeatureIds.");
       }
       const usize pageStart = (cell / k_TransferPageValues) * k_TransferPageValues;
       if(pageStart != idPageStart)
       {
-        auto readResult = featureIds.copyIntoBuffer(pageStart, nonstd::span<K>(idPage.get(), std::min(k_TransferPageValues, featureIds.getNumberOfTuples() - pageStart)));
+        auto readResult = featureIds.copyIntoBuffer(pageStart, nonstd::span<K>(idPage.get(), std::min(k_TransferPageValues, featureIdsTuples - pageStart)));
         if(readResult.invalid())
         {
           return ConvertInvalidResult<K>(std::move(readResult));
@@ -341,7 +369,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     };
 
     const usize firstFace = records.front().face_index;
-    if(firstFace > destination.getNumberOfTuples() || records.size() > destination.getNumberOfTuples() - firstFace)
+    if(firstFace > destinationTuples || records.size() > destinationTuples - firstFace)
     {
       return MakeErrorResult(-62074, "Feature tuple transfer destination range is invalid.");
     }
@@ -372,7 +400,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
             }
           }
           feature = static_cast<usize>(featureIdResult.value());
-          if(feature >= featureData.getNumberOfTuples() || feature > std::numeric_limits<usize>::max() / numComps)
+          if(feature >= featureDataTuples || feature > std::numeric_limits<usize>::max() / numComps)
           {
             return MakeErrorResult(-62073, "Feature tuple transfer feature id is outside its feature array.");
           }
@@ -446,7 +474,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     return MakeErrorResult(-62071, "Feature tuple transfer failed to allocate bounded pages.");
   }
   const auto loadId = [&](usize cell) -> Result<K> {
-    if(cell >= featureIds.getNumberOfTuples())
+    if(cell >= featureIdsTuples)
     {
       return MakeErrorResult<K>(-62072, "Feature tuple transfer cell index is outside FeatureIds.");
     }
@@ -459,7 +487,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     if(p == k_TransferPageCount)
     {
       p = static_cast<usize>(std::ranges::min_element(idUse) - idUse.begin());
-      auto r = featureIds.copyIntoBuffer(start, nonstd::span<K>(idPages[p].get(), std::min(k_TransferPageValues, featureIds.getNumberOfTuples() - start)));
+      auto r = featureIds.copyIntoBuffer(start, nonstd::span<K>(idPages[p].get(), std::min(k_TransferPageValues, featureIdsTuples - start)));
       if(r.invalid())
       {
         return ConvertInvalidResult<K>(std::move(r));
@@ -470,7 +498,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     return {idPages[p][cell - start]};
   };
   const auto loadValue = [&](usize feature, usize component) -> Result<const T*> {
-    if(feature >= featureData.getNumberOfTuples())
+    if(feature >= featureDataTuples)
     {
       return MakeErrorResult<const T*>(-62073, "Feature tuple transfer feature id is outside its feature array.");
     }
@@ -483,7 +511,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     if(p == k_TransferPageCount)
     {
       p = static_cast<usize>(std::ranges::min_element(valueUse) - valueUse.begin());
-      const usize count = std::min(tuplesPerFeaturePage, featureData.getNumberOfTuples() - start);
+      const usize count = std::min(tuplesPerFeaturePage, featureDataTuples - start);
       if(start > std::numeric_limits<usize>::max() / numComps || count > std::numeric_limits<usize>::max() / numComps)
       {
         return MakeErrorResult<const T*>(-62077, "Feature tuple transfer page offset overflows usize.");
@@ -502,8 +530,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
   {
     const usize count = std::min(facesPerRun, records.size() - begin);
     const usize first = records[begin].face_index;
-    if(count > std::numeric_limits<usize>::max() / valuesPerFace || first > std::numeric_limits<usize>::max() / valuesPerFace || first > destination.getNumberOfTuples() ||
-       count > destination.getNumberOfTuples() - first)
+    if(count > std::numeric_limits<usize>::max() / valuesPerFace || first > std::numeric_limits<usize>::max() / valuesPerFace || first > destinationTuples || count > destinationTuples - first)
     {
       return MakeErrorResult(-62074, "Feature tuple transfer destination range is invalid.");
     }

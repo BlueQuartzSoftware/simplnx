@@ -114,8 +114,8 @@ struct CopyNumericFunctor
     {
       throw std::runtime_error("Source numeric store has incompatible type");
     }
-    const auto bytes = CalculateStoreCopyBytes(source.getTupleShape(), source.getComponentShape(), sizeof(T));
-    if(CheckedProduct(source.getTupleShape()) != source.getNumberOfTuples() || CheckedProduct(source.getComponentShape()) != source.getNumberOfComponents())
+    const auto bytes = CalculateStoreCopyBytes(source.getTupleShape().requireDimensions(), source.getComponentShape(), sizeof(T));
+    if(CheckedProduct(source.getComponentShape()) != source.getNumberOfComponents())
     {
       throw std::runtime_error("Source numeric store has inconsistent shape metadata");
     }
@@ -123,7 +123,7 @@ struct CopyNumericFunctor
     if(source.getStoreType() == IDataStore::StoreType::Empty)
     {
       const auto plannedFormat = format == Preferences::k_InMemoryFormat.str() ? std::string{} : format;
-      auto result = EmptyDataStore<T>::Create(source.getTupleShape(), source.getComponentShape(), plannedFormat);
+      auto result = EmptyDataStore<T>::Create(source.getTupleShape().requireDimensions(), source.getComponentShape(), plannedFormat);
       if(result.invalid())
       {
         throw std::runtime_error(result.errors().front().message);
@@ -131,11 +131,12 @@ struct CopyNumericFunctor
       result.value()->setInitValue(typedSourcePtr->getInitValue());
       return std::move(result.value());
     }
-    auto destination = manager->dataStoreCreationFnc(format)(source.getDataType(), source.getTupleShape(), source.getComponentShape(), std::nullopt, DataStoreInitializationMode::Default);
+    auto destination =
+        manager->dataStoreCreationFnc(format)(source.getDataType(), source.getTupleShape().requireDimensions(), source.getComponentShape(), std::nullopt, DataStoreInitializationMode::Default);
     auto* typedDestinationPtr = dynamic_cast<AbstractDataStore<T>*>(destination.get());
-    if(typedDestinationPtr == nullptr || destination->getDataType() != source.getDataType() || destination->getTupleShape() != source.getTupleShape() ||
-       destination->getComponentShape() != source.getComponentShape() || destination->getNumberOfTuples() != source.getNumberOfTuples() ||
-       destination->getNumberOfComponents() != source.getNumberOfComponents() || destination->getStoreType() == IDataStore::StoreType::Empty)
+    if(typedDestinationPtr == nullptr || destination->getDataType() != source.getDataType() || destination->getTupleShape().compareShape(source.getTupleShape()) != ShapeComparison::Equal ||
+       destination->getComponentShape() != source.getComponentShape() || destination->getNumberOfComponents() != source.getNumberOfComponents() ||
+       destination->getStoreType() == IDataStore::StoreType::Empty)
     {
       throw std::runtime_error("Numeric factory returned an incompatible destination");
     }
@@ -149,7 +150,7 @@ struct CopyNumericFunctor
     if(bytes != 0)
     {
       // This four-argument overload owns the transfer buffer. Backend adapters can also allocate one complete tuple.
-      const auto result = typedDestinationPtr->copyFrom(0, *typedSourcePtr, 0, source.getNumberOfTuples());
+      const auto result = typedDestinationPtr->copyFrom(0, *typedSourcePtr, 0, RequireTupleCount(source.getNumberOfTuples()));
       if(result.invalid())
       {
         std::string message = "Numeric transfer failed";
@@ -182,23 +183,23 @@ struct CopyListFunctor
   std::unique_ptr<IListStore> operator()(const IListStore& source, std::string format) const
   {
     const auto* typedSourcePtr = dynamic_cast<const AbstractListStore<T>*>(&source);
-    const auto count = CheckedProduct(source.getTupleShape());
-    if(typedSourcePtr == nullptr || count != source.getNumberOfTuples())
+    if(typedSourcePtr == nullptr)
     {
-      throw std::runtime_error("Source list store has incompatible type or shape metadata");
+      throw std::runtime_error("Source list store has incompatible type");
     }
     auto manager = SelectManager(format, &IDataIOManager::hasListStoreCreationFnc);
     if(dynamic_cast<const EmptyListStore<T>*>(typedSourcePtr) != nullptr)
     {
-      return std::make_unique<EmptyListStore<T>>(source.getTupleShape());
+      return std::make_unique<EmptyListStore<T>>(source.getTupleShape().requireDimensions());
     }
+    const usize count = RequireTupleCount(source.getNumberOfTuples());
     if(count != 0 && count - 1 > static_cast<usize>(std::numeric_limits<int32>::max()))
     {
       throw std::runtime_error("List tuple index exceeds the int32 store interface");
     }
-    auto destination = manager->listStoreCreationFnc(format)(GetDataType<T>(), source.getTupleShape());
+    auto destination = manager->listStoreCreationFnc(format)(GetDataType<T>(), source.getTupleShape().requireDimensions());
     auto* typedDestinationPtr = dynamic_cast<AbstractListStore<T>*>(destination.get());
-    if(typedDestinationPtr == nullptr || destination->getTupleShape() != source.getTupleShape() || destination->getNumberOfTuples() != count ||
+    if(typedDestinationPtr == nullptr || destination->getTupleShape().compareShape(source.getTupleShape()) != ShapeComparison::Equal ||
        dynamic_cast<EmptyListStore<T>*>(typedDestinationPtr) != nullptr)
     {
       throw std::runtime_error("List factory returned an incompatible destination");
@@ -331,17 +332,14 @@ std::unique_ptr<AbstractStringStore> CopyStringStore(const AbstractStringStore& 
   {
     std::string format = destinationFormat;
     auto manager = SelectManager(format, &IDataIOManager::hasStringStoreCreationFnc);
-    const auto count = CheckedProduct(source.getTupleShape());
-    if(count != source.getNumberOfTuples())
-    {
-      throw std::runtime_error("Source string store has inconsistent shape metadata");
-    }
+    const usize count = RequireTupleCount(source.getNumberOfTuples());
     if(source.isPlaceholder())
     {
-      return std::make_unique<EmptyStringStore>(source.getTupleShape());
+      return std::make_unique<EmptyStringStore>(source.getTupleShape().requireDimensions());
     }
-    auto destination = manager == nullptr ? std::make_unique<StringStore>(source.getTupleShape()) : manager->stringStoreCreationFnc(format)(source.getTupleShape());
-    if(destination == nullptr || destination->isPlaceholder() || destination->getTupleShape() != source.getTupleShape() || destination->getNumberOfTuples() != count)
+    auto destination =
+        manager == nullptr ? std::make_unique<StringStore>(source.getTupleShape().requireDimensions()) : manager->stringStoreCreationFnc(format)(source.getTupleShape().requireDimensions());
+    if(destination == nullptr || destination->isPlaceholder() || destination->getTupleShape().compareShape(source.getTupleShape()) != ShapeComparison::Equal)
     {
       throw std::runtime_error("String factory returned an incompatible destination");
     }

@@ -186,7 +186,12 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
 
   // Create the Image Geometry and its attribute matrices.
   const CreateImageGeometryAction::DimensionType dims = {static_cast<usize>(reader->getXDimension()), static_cast<usize>(reader->getYDimension()), pSelectedScanNamesValue.scan_names.size()};
-  const ShapeType tupleDims = {dims[2], dims[1], dims[0]};
+  auto tupleDimsResult = TupleShapeType::Create({dims[2], dims[1], dims[0]}, cellAMPath.toString());
+  if(tupleDimsResult.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDimsResult))};
+  }
+  const auto& tupleDims = tupleDimsResult.value();
   {
     CreateImageGeometryAction::SpacingType spacing = {static_cast<float32>(reader->getXStep()), static_cast<float32>(reader->getYStep()), pZSpacingValue};
     for(float& value : spacing)
@@ -204,7 +209,7 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
   }
 
   const auto phases = reader->getPhaseVector();
-  std::vector<usize> ensembleTupleDims{phases.size() + 1};
+  const TupleShapeType ensembleTupleDims({phases.size() + 1});
   {
     auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(cellEnsembleAMPath, ensembleTupleDims);
     resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));

@@ -133,7 +133,7 @@ void BuildOctantWithNumCells(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   const DataPath featureIdsPath = DataPath({k_GeomName, constants::k_CellData, constants::k_FeatureIds});
@@ -165,7 +165,7 @@ void BuildOctantWithNumCells(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(fidsRefWriteResult);
   }
 
-  auto* cellFeatureAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, {static_cast<usize>(k_NumOctantFeatures + 1)}, imageGeomPtr->getId());
+  auto* cellFeatureAmPtr = AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, TupleShapeType({static_cast<usize>(k_NumOctantFeatures + 1)}), imageGeomPtr->getId());
 
   // NumCells is small (9 tuples) — per-element writes are fine
   const DataPath numCellsPath = DataPath({k_GeomName, constants::k_CellFeatureData, constants::k_NumElements});
@@ -357,16 +357,16 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: geometry and FeatureId
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({4, 3, 5});
-  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", {5, 3, 4}, imageGeomPtr->getId());
+  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({5, 3, 4}), imageGeomPtr->getId());
   REQUIRE(cellAttributeMatrixPtr != nullptr);
   imageGeomPtr->setCellData(*cellAttributeMatrixPtr);
-  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", {2}, imageGeomPtr->getId());
+  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAttributeMatrixPtr != nullptr);
 
   auto* labelGeomPtr = ImageGeom::Create(dataStructure, labelGeomPath.getTargetName());
   REQUIRE(labelGeomPtr != nullptr);
   labelGeomPtr->setDimensions(labelDimensions);
-  auto* labelAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", labelShape, labelGeomPtr->getId());
+  auto* labelAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(labelShape), labelGeomPtr->getId());
   REQUIRE(labelAttributeMatrixPtr != nullptr);
   labelGeomPtr->setCellData(*labelAttributeMatrixPtr);
 
@@ -430,10 +430,10 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: rejects non-DataArray 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, geomPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), cellShape, imageGeomPtr->getId());
+  auto* cellAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType::FromStorage(cellShape), imageGeomPtr->getId());
   REQUIRE(cellAttributeMatrixPtr != nullptr);
   imageGeomPtr->setCellData(*cellAttributeMatrixPtr);
-  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, featurePath.getTargetName(), featureShape, imageGeomPtr->getId());
+  auto* featureAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, featurePath.getTargetName(), TupleShapeType::FromStorage(featureShape), imageGeomPtr->getId());
   REQUIRE(featureAttributeMatrixPtr != nullptr);
   auto idsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, idsPath, cellShape, {1});
   auto countsStorePtr = data_store_utilities::CreateDataStore<int32>(dataStructure, countsPath, featureShape, {1});
@@ -451,7 +451,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: rejects non-DataArray 
   const auto& values = replaceFeatureIds ? labels : counts;
   const std::string malformedName = useStringArray ? "StringSelection" : "NeighborListSelection";
   const DataPath malformedPath = parentPath.createChildPath(malformedName);
-  REQUIRE(values.size() == parentPtr->getNumberOfTuples());
+  REQUIRE(values.size() == RequireTupleCount(parentPtr->getNumberOfTuples()));
   if(useStringArray)
   {
     std::vector<std::string> strings;
@@ -460,12 +460,12 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: rejects non-DataArray 
     {
       strings.push_back(std::to_string(value));
     }
-    auto* stringsPtr = StringArray::CreateWithValues(dataStructure, malformedName, parentPtr->getShape(), strings, parentPtr->getId());
+    auto* stringsPtr = StringArray::CreateWithValues(dataStructure, malformedName, parentPtr->getShape().requireDimensions(), strings, parentPtr->getId());
     REQUIRE(stringsPtr != nullptr);
   }
   else
   {
-    auto* listsPtr = NeighborList<int32>::Create(dataStructure, malformedName, parentPtr->getShape(), parentPtr->getId());
+    auto* listsPtr = NeighborList<int32>::Create(dataStructure, malformedName, parentPtr->getShape().requireDimensions(), parentPtr->getId());
     REQUIRE(listsPtr != nullptr);
     for(usize index = 0; index < values.size(); ++index)
     {
@@ -691,10 +691,10 @@ Arguments BuildSurfaceMetricFixture(DataStructure& dataStructure, const FloatVec
   imageGeomPtr->setDimensions({5, 5, 5});
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MetricCellPath.getTargetName(), {5, 5, 5}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_MetricCellPath.getTargetName(), TupleShapeType({5, 5, 5}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_MetricFeaturePath.getTargetName(), {counts.size()}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_MetricFeaturePath.getTargetName(), TupleShapeType({counts.size()}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto idsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_MetricIdsPath, {5, 5, 5}, {1});
   auto countsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_MetricCountsPath, {counts.size()}, {1});
@@ -724,7 +724,7 @@ std::vector<T> ReadSurfaceMetricArray(DataStructure& dataStructure, const DataPa
   const DataArray<T>* arrayPtr = nullptr;
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<DataArray<T>>(path));
   scope.requireExpectedStore(*arrayPtr);
-  REQUIRE(arrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   REQUIRE(arrayPtr->getDataType() == GetDataType<T>());
   const AttributeMatrix* parentPtr = nullptr;
@@ -754,8 +754,8 @@ void RequireSurfaceMetricGeometry(DataStructure& dataStructure, const ImageGeom&
   REQUIRE_NOTHROW(featureDataPtr = &dataStructure.getDataRefAs<AttributeMatrix>(k_MetricFeaturePath));
   REQUIRE(imageGeom.getCellData() == cellDataPtr);
   const ShapeType cellShape{5, 5, 5};
-  REQUIRE(cellDataPtr->getShape() == cellShape);
-  REQUIRE(featureDataPtr->getShape() == ShapeType{featureCount});
+  REQUIRE(cellDataPtr->getShape().requireDimensions() == cellShape);
+  REQUIRE(featureDataPtr->getShape().requireDimensions() == ShapeType{featureCount});
   REQUIRE(cellDataPtr->getParentIds().size() == 1);
   REQUIRE(cellDataPtr->getParentIds().front() == imageGeom.getId());
   REQUIRE(featureDataPtr->getParentIds().size() == 1);

@@ -101,7 +101,7 @@ usize HexahedralGeom::getNumberOfVerticesPerCell() const
 usize HexahedralGeom::getNumberOfCells() const
 {
   const auto& elements = getPolyhedraRef();
-  return elements.getNumberOfTuples();
+  return RequireTupleCount(elements.getNumberOfTuples());
 }
 
 Result<> HexahedralGeom::findElementSizes(bool recalculate)

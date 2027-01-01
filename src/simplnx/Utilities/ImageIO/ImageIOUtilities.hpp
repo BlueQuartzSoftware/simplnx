@@ -42,7 +42,7 @@ inline ReadImageBackend DetermineReadImageBackend(const std::filesystem::path& f
  */
 inline bool DoTuplesMatch(const IDataStore& dataStore, const ImageGeom& imageGeom)
 {
-  return imageGeom.getNumberOfCells() == dataStore.getNumberOfTuples();
+  return imageGeom.getNumberOfCells() == RequireTupleCount(dataStore.getNumberOfTuples());
 }
 
 /**
@@ -57,7 +57,7 @@ inline bool DoDimensionsMatch(const IDataStore& dataStore, const ImageGeom& imag
   SizeVec3Type geomDims = imageGeom.getDimensions();
 
   // Stored slowest to fastest i.e. Z Y X
-  const auto& imageArrayDims = dataStore.getTupleShape();
+  const auto& imageArrayDims = dataStore.getTupleShape().requireDimensions();
 
   SizeVec3Type orderedArrayDims;
 

@@ -13,6 +13,8 @@ The smallest and largest finite values set the color range. Finite values at mas
 
 Unmasked NaN and infinity use the first preset color. If all finite values are equal, unmasked finite elements also use the first preset color. With *Use Mask Array* enabled, a false or zero mask value selects *Masked Color (RGB)* even when the input is NaN or infinity. Each color channel takes a value from 0 to 255.
 
+A known empty input produces an empty RGB array. If the input count is still undetermined at execution, the filter reports the selected array path and stops.
+
 ### Required Input Sources
 
 - A single-component (scalar) **Data Array** to colorize. This can be any scalar array already present in the **DataStructure**, for example a Confidence Index or Image Quality array read by an EBSD reader, a Feature ID array, or any computed scalar metric.

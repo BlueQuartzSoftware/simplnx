@@ -41,9 +41,7 @@ public:
 
   /**
    * @brief Maps scalar tuples to RGB values.
-   * @return Preset error, or success.
-   *
-   * The current caller discards typed-generator errors, including empty inputs.
+   * @return Preset or mapping errors. An empty array succeeds without writing colors.
    */
   Result<> operator()();
 

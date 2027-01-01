@@ -30,7 +30,8 @@ OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const A
 
   auto inputArrayPath = filterArgs.value<DataPath>(ComputeNeighborListStatisticsFilter::k_InputNeighborListPath_Key);
   const auto* inputArrayPtr = dataStructure.getDataAs<INeighborList>(inputArrayPath);
-  ShapeType tupleDims{inputArrayPtr->getNumberOfTuples()};
+  const auto inputCount = inputArrayPtr->getNumberOfTuples();
+  const auto tupleDims = inputCount.has_value() ? TupleShapeType({inputCount->value}) : TupleShapeType::ExecutionDependent();
   DataType dataType = inputArrayPtr->getDataType();
   const DataPath outputGroupPath = inputArrayPath.getParent();
 

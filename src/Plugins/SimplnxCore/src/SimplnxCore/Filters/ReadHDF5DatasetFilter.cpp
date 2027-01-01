@@ -152,7 +152,7 @@ IFilter::PreflightResult ReadHDF5DatasetFilter::preflightImpl(const DataStructur
     }
     ShapeType cDims = std::move(componentDimensions.value());
 
-    ShapeType tDims;
+    auto tDims = TupleShapeType::ExecutionDependent();
     if(parentAmPtr == nullptr)
     {
       std::string tDimsStr = datasetImportInfo.tuple_dimensions;
@@ -167,50 +167,62 @@ IFilter::PreflightResult ReadHDF5DatasetFilter::preflightImpl(const DataStructur
       {
         return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDimensions))};
       }
-      tDims = std::move(tupleDimensions.value());
+      auto shapeResult = TupleShapeType::Create(tupleDimensions.value(), fmt::format("Tuple for dataset '{}'", datasetPath));
+      if(shapeResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+      }
+      tDims = std::move(shapeResult.value());
     }
     else
     {
       tDims = parentAmPtr->getShape();
     }
 
-    auto tupleCount = ComputeDimensionProduct(tDims, fmt::format("Tuple for dataset '{}'", datasetPath));
-    if(tupleCount.invalid())
-    {
-      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleCount))};
-    }
+    const auto tupleCount = tDims.getNumberOfTuples();
     auto componentCount = ComputeDimensionProduct(cDims, fmt::format("Component for dataset '{}'", datasetPath));
     if(componentCount.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(componentCount))};
     }
-    const usize numOfTuples = tupleCount.value();
     const usize totalComponents = componentCount.value();
-    if(numOfTuples != 0 && totalComponents > std::numeric_limits<usize>::max() / numOfTuples)
+    auto datasetCount = ComputeDimensionProduct(dims, fmt::format("HDF5 dataset '{}'", datasetPath));
+    if(datasetCount.invalid())
     {
-      return MakePreflightErrorResult(dimension_conversion::k_ElementCountOverflow, fmt::format("Tuple count {} times component count {} for dataset '{}' exceeds {} elements. Use smaller dimensions.",
-                                                                                                numOfTuples, totalComponents, datasetPath, std::numeric_limits<usize>::max()));
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(datasetCount))};
     }
-    const usize userEnteredTotalElements = numOfTuples * totalComponents;
-    // The file reader supplies the dataset dimensions; user shape validation does not change that contract.
-    const usize hdf5TotalElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
+    const usize hdf5TotalElements = datasetCount.value();
     std::stringstream stream;
-    stream << fmt::format("HDF5 File Path: '{}'\nHDF5 Dataset Path: '{}'\n", inputFile, datasetPath);
-    stream << fmt::format("HDF5 dimensions: [{}], element count: {}\n", string_utilities::FormatDimensions(dims), hdf5TotalElements);
-    stream << fmt::format("Tuple dimensions: [{}], tuple count: {}\n", string_utilities::FormatDimensions(tDims), numOfTuples);
-    stream << fmt::format("Component dimensions: [{}], component count: {}\n", string_utilities::FormatDimensions(cDims), totalComponents);
-
-    if(hdf5TotalElements != userEnteredTotalElements)
+    if(tupleCount.has_value())
     {
-      stream << fmt::format("The dataset with path '{}' cannot be read in because '{}' "
-                            "tuples and '{}' components per tuple equals '{}' total elements, and"
-                            " that does not match the total HDF5 dataset element count of '{}'.\n"
-                            "'{}' =/= '{}'",
-                            datasetPath, string_utilities::Number(numOfTuples), string_utilities::Number(totalComponents), string_utilities::Number(numOfTuples * totalComponents),
-                            string_utilities::Number(hdf5TotalElements), string_utilities::Number(numOfTuples * totalComponents), string_utilities::Number(hdf5TotalElements));
-      return MakePreflightErrorResult(-20013, stream.str());
-    }
+      const usize numOfTuples = tupleCount->value;
+      if(numOfTuples != 0 && totalComponents > std::numeric_limits<usize>::max() / numOfTuples)
+      {
+        return MakePreflightErrorResult(dimension_conversion::k_ElementCountOverflow,
+                                        fmt::format("Tuple count {} times component count {} for dataset '{}' exceeds {} elements. Use smaller dimensions.", numOfTuples, totalComponents, datasetPath,
+                                                    std::numeric_limits<usize>::max()));
+      }
+      const usize userEnteredTotalElements = numOfTuples * totalComponents;
+      stream << fmt::format("HDF5 File Path: '{}'\nHDF5 Dataset Path: '{}'\n", inputFile, datasetPath);
+      stream << fmt::format("HDF5 dimensions: [{}], element count: {}\n", string_utilities::FormatDimensions(dims), hdf5TotalElements);
+      stream << fmt::format("Tuple dimensions: [{}], tuple count: {}\n", string_utilities::FormatDimensions(tDims.requireDimensions()), numOfTuples);
+      stream << fmt::format("Component dimensions: [{}], component count: {}\n", string_utilities::FormatDimensions(cDims), totalComponents);
 
+      if(hdf5TotalElements != userEnteredTotalElements)
+      {
+        stream << fmt::format("The dataset with path '{}' cannot be read in because '{}' "
+                              "tuples and '{}' components per tuple equals '{}' total elements, and"
+                              " that does not match the total HDF5 dataset element count of '{}'.\n"
+                              "'{}' =/= '{}'",
+                              datasetPath, string_utilities::Number(numOfTuples), string_utilities::Number(totalComponents), string_utilities::Number(numOfTuples * totalComponents),
+                              string_utilities::Number(hdf5TotalElements), string_utilities::Number(numOfTuples * totalComponents), string_utilities::Number(hdf5TotalElements));
+        return MakePreflightErrorResult(-20013, stream.str());
+      }
+    }
+    else if(totalComponents == 0 ? hdf5TotalElements != 0 : hdf5TotalElements % totalComponents != 0)
+    {
+      return MakePreflightErrorResult(-20013, fmt::format("Dataset '{}' has {} elements, which cannot be divided into tuples of {} components.", datasetPath, hdf5TotalElements, totalComponents));
+    }
     // Avoid including "/" as an object name within AttributeMatrix.
     // if(pSelectedAttributeMatrixValue.has_value() && objectName.find('/') != std::string::npos)
     //{

@@ -81,8 +81,8 @@ FixtureData CreateScaffold(usize numFeatures, usize numCrystalStructures)
   REQUIRE(td.geom->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   td.geom->setDimensions({1, 1, 1}); // unused at the cell level; only present so the geom container has shape
 
-  td.feature_am = AttributeMatrix::Create(td.ds, "FeatureData", ShapeType{numFeatures}, td.geom->getId());
-  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", ShapeType{numCrystalStructures}, td.geom->getId());
+  td.feature_am = AttributeMatrix::Create(td.ds, "FeatureData", TupleShapeType({numFeatures}), td.geom->getId());
+  td.ensemble_am = AttributeMatrix::Create(td.ds, "EnsembleData", TupleShapeType({numCrystalStructures}), td.geom->getId());
 
   auto featurePhasesStore = data_store_utilities::CreateDataStore<int32>(td.ds, k_InputPaths.feature_phases, {numFeatures}, {1});
   td.feature_phases = Int32ArrayType::Create(td.ds, k_InputPaths.feature_phases.getTargetName(), featurePhasesStore, td.feature_am->getId());
@@ -174,16 +174,16 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: Pre
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Feature Data", {10}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "AvgQuats", {10}, {4}, featureAmPtr->getId());
   NeighborList<int32>::Create(dataStructure, "NeighborList", ShapeType{10}, featureAmPtr->getId());
 
   // FeaturePhases lives in a separate AttributeMatrix with a deliberately different tuple count
   // (9 != 10) so the cross-array tuple-count check fails.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   ComputeFeatureNeighborMisorientationsFilter filter;
@@ -416,7 +416,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: Ave
   const auto& misoList = analytical_fixtures::GetOutputMisorientationList(td.ds);
   REQUIRE(misoList.getIListStore() != nullptr);
   REQUIRE_FALSE(misoList.getIListStore()->isOutOfCore());
-  REQUIRE(misoList.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(misoList.getNumberOfTuples()) == 5);
   const std::array<usize, 5> expectedListSizes = {0, 3, 0, 0, 0};
   for(usize featureIdx = 0; featureIdx < expectedListSizes.size(); featureIdx++)
   {
@@ -464,7 +464,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: Ave
   const auto& misoList = analytical_fixtures::GetOutputMisorientationList(td.ds);
   REQUIRE(misoList.getIListStore() != nullptr);
   REQUIRE(misoList.getIListStore()->isOutOfCore());
-  REQUIRE(misoList.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(misoList.getNumberOfTuples()) == 5);
   const std::array<usize, 5> expectedListSizes = {0, 3, 0, 0, 0};
   for(usize featureIdx = 0; featureIdx < expectedListSizes.size(); featureIdx++)
   {

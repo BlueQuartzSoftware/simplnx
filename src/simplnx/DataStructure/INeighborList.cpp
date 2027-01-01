@@ -59,9 +59,10 @@ const IListStore& INeighborList::getIListStoreRef() const
   return *storePtr;
 }
 
-usize INeighborList::getNumberOfTuples() const
+TupleCountType INeighborList::getNumberOfTuples() const
 {
-  return getIListStoreRef().getNumberOfTuples();
+  const auto* storePtr = getIListStore();
+  return storePtr == nullptr ? std::nullopt : storePtr->getNumberOfTuples();
 }
 
 Result<> INeighborList::resizeTuples(const ShapeType& tupleShape)
@@ -74,9 +75,10 @@ usize INeighborList::getNumberOfComponents() const
   return 1;
 }
 
-ShapeType INeighborList::getTupleShape() const
+TupleShapeType INeighborList::getTupleShape() const
 {
-  return getIListStoreRef().getTupleShape();
+  const auto* storePtr = getIListStore();
+  return storePtr == nullptr ? TupleShapeType::ExecutionDependent() : storePtr->getTupleShape();
 }
 
 ShapeType INeighborList::getComponentShape() const

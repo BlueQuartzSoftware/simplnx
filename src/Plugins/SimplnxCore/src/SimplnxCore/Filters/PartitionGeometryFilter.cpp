@@ -93,13 +93,13 @@ const ChoicesParameter::ValueType k_ExistingSchemeModeIndex = 3;
  * @param dataPath Selected data path, including linked selections.
  * @return Error -3043 if the counts differ; otherwise, a valid result.
  */
-Result<> ValidateVertexTupleCount(const INodeGeometry0D& geometry, const DataPath& geometryPath, usize tupleCount, const DataPath& dataPath)
+Result<> ValidateVertexTupleCount(const INodeGeometry0D& geometry, const DataPath& geometryPath, TupleCountType tupleCount, const DataPath& dataPath)
 {
-  const usize vertexCount = geometry.getVerticesRef().getNumberOfTuples();
-  if(tupleCount != vertexCount)
+  const auto vertexCount = geometry.getVerticesRef().getNumberOfTuples();
+  if(tupleCount.has_value() && vertexCount.has_value() && tupleCount->value != vertexCount->value)
   {
     return MakeErrorResult(-3043, fmt::format("The selected data '{}' has {} tuples, but the selected node geometry '{}' has {} vertices. Select data with one tuple per geometry vertex.",
-                                              dataPath.toString(), tupleCount, geometryPath.toString(), vertexCount));
+                                              dataPath.toString(), tupleCount->value, geometryPath.toString(), vertexCount->value));
   }
   return {};
 }
@@ -568,7 +568,7 @@ IFilter::PreflightResult PartitionGeometryFilter::preflightImpl(const DataStruct
   dap = dap.createChildPath(pFeatureAttrMatrixNameValue);
   const auto& partitionDims = psInfo.value().geometry_dims;
   const usize featureTupleCount = partitionDims[0] * partitionDims[1] * partitionDims[2] + static_cast<usize>(startingFeatureId);
-  resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(dap, ShapeType{featureTupleCount}));
+  resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(dap, TupleShapeType({featureTupleCount})));
 
   std::string partitioningSchemeInformation;
 
@@ -596,8 +596,7 @@ IFilter::PreflightResult PartitionGeometryFilter::preflightImpl(const DataStruct
 
     dap = pPartitionGridGeomValue;
     dap = dap.createChildPath(pPartitionGridCellAMNameValue).createChildPath(pPartitionGridFeatureIDsNameValue);
-    action =
-        std::make_unique<CreateArrayAction>(DataType::int32, std::vector<usize>{psMetadata.geometry_dims[2], psMetadata.geometry_dims[1], psMetadata.geometry_dims[0]}, std::vector<usize>{1}, dap);
+    action = std::make_unique<CreateArrayAction>(DataType::int32, TupleShapeType({psMetadata.geometry_dims[2], psMetadata.geometry_dims[1], psMetadata.geometry_dims[0]}), std::vector<usize>{1}, dap);
     resultOutputActions.value().appendAction(std::move(action));
   }
 
@@ -767,7 +766,7 @@ Result<> PartitionGeometryFilter::dataCheckPartitioningScheme(const GeomType& ge
   }
   else
   {
-    return validateVertexTupleCount(geometryToPartition, geometryToPartitionPath, attrMatrix.getNumberOfTuples(), attrMatrixPath);
+    return ValidateVertexTupleCount(geometryToPartition, geometryToPartitionPath, attrMatrix.getNumberOfTuples(), attrMatrixPath);
   }
 }
 

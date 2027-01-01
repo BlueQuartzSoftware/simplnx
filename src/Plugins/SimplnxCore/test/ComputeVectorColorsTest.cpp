@@ -29,7 +29,7 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Mask tuple counts", "[Simplnx
   const auto [maskCount, useMask] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
   CAPTURE(maskCount, useMask);
   DataStructure dataStructure;
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({1, 2}));
   REQUIRE(cellsPtr != nullptr);
   unit_test::CreateTestDataArray<float32>(dataStructure, "Vectors", {1, 2}, {3}, cellsPtr->getId());
   const auto maskPath = unit_test::CreateCellTupleCountInput<uint8>(dataStructure, {maskCount}, 1);
@@ -129,7 +129,7 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Repeated unmasked execution c
 
     const auto* colorsPtr = dataStructure.getDataAs<UInt8ArrayType>(colorsPath);
     REQUIRE(colorsPtr != nullptr);
-    CHECK(colorsPtr->getTupleShape() == ShapeType{2});
+    CHECK(colorsPtr->getTupleShape().copyDimensions() == ShapeType{2});
     CHECK(colorsPtr->getComponentShape() == ShapeType{3});
     std::array<uint8, 6> actualColors = {};
     const auto readResult = colorsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint8>(actualColors.data(), actualColors.size()));

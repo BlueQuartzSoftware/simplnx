@@ -113,21 +113,21 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
     return MakeErrorResult<hdf5::PropertyListIdHandle>(-1304, "BuildChunkedDeflateDcplLocked called with zero elementByteSize");
   }
 
-  // Total byte size with saturating-overflow detection. In practice unreachable
-  // (would require >2^64 bytes), but keeping the arithmetic honest is cheap.
-  usize totalBytes = elementByteSize;
-  for(auto d : dims)
+  // A zero extent means zero bytes regardless of axis order. There is no chunk to compress.
+  if(std::ranges::find(dims, usize{0}) != dims.end())
   {
-    const usize castD = static_cast<usize>(d);
-    if(castD == 0)
-    {
-      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcplLocked encountered a zero-valued dimension");
-    }
-    if(totalBytes > std::numeric_limits<usize>::max() / castD)
+    return {hdf5::PropertyListIdHandle{}};
+  }
+
+  // Check the full byte count before selecting the chunk layout.
+  usize totalBytes = elementByteSize;
+  for(const usize extent : dims)
+  {
+    if(totalBytes > std::numeric_limits<usize>::max() / extent)
     {
       return MakeErrorResult<hdf5::PropertyListIdHandle>(-1306, "BuildChunkedDeflateDcplLocked total byte size overflowed usize");
     }
-    totalBytes *= castD;
+    totalBytes *= extent;
   }
   if(totalBytes < nx::core::hdf5::k_SmallArrayThresholdBytes)
   {

@@ -267,10 +267,10 @@ IFilter::PreflightResult WriteImageFilter::preflightImpl(const DataStructure& da
 
   const IDataStore& imageArrayStore = imageArray.getIDataStoreRef();
 
-  if(!nx::core::DoDimensionsMatch(imageArrayStore, imageGeom))
+  if(imageArrayStore.getNumberOfTuples().has_value() && !nx::core::DoDimensionsMatch(imageArrayStore, imageGeom))
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-25600, fmt::format("Image array '{}' dimensions ({}) do not match image geometry '{}' dimensions ({}).", imageArrayPath.toString(),
-                                                                                 string_utilities::FormatTupleShape3D(imageArray.getTupleShape()), imageGeomPath.toString(),
+                                                                                 string_utilities::FormatTupleShape3D(imageArrayStore.getTupleShape().requireDimensions()), imageGeomPath.toString(),
                                                                                  string_utilities::FormatDimensions3D(imageGeom.getDimensions())))};
   }
 
