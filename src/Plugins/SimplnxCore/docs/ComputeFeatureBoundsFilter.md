@@ -94,6 +94,8 @@ Since edges are the cell level data in edge geometries, the feature ids map to t
 
 The **Feature Ids** DataArray must have one component. This filter requires a **Cell Feature Ids** array, typically produced by a segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md) or one of the misorientation-based segmentation filters in the OrientationAnalysis plugin. The selected **Feature Data Attribute Matrix** is where the output bounds arrays are created.
 
+The filter returns an error if **Feature Ids** has no tuples.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

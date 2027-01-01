@@ -180,6 +180,7 @@ usize FastEdgeCount(const AbstractDataStore<T>& faceStore)
  * @param triangleGeom Provides triangle connectivity.
  * @param faceLabelsRef Provides two region labels per face.
  * @return Euler characteristic values indexed by region ID.
+ * @pre faceLabelsRef contains at least one tuple.
  */
 SIMPLNX_EXPORT std::vector<int32> FindEulerCharacteristicValues(const TriangleGeom& triangleGeom, const Int32ArrayType& faceLabelsRef);
 

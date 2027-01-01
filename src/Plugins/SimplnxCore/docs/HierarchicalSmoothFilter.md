@@ -110,6 +110,8 @@ In addition to the two numeric parameters described above, the filter requires t
 
 - **Triangle Geometry**, **Node Type**, and **Face Labels** -- a polycrystalline surface mesh and its node-type and face-label arrays, produced together by a surface-meshing filter such as [Quick Surface Mesh](QuickSurfaceMeshFilter.md).
 
+The filter returns an error if the **Triangle Geometry** has no faces.
+
 % Auto generated parameter table will be inserted here
 
 ## Reference

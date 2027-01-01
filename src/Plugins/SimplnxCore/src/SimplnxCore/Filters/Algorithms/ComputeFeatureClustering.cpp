@@ -25,12 +25,13 @@ namespace
  * @return Normalized random-reference bin frequencies.
  *
  * The fixed 1,000-point sample gives reproducible normalization from userSeedValue.
+ * Distances past the last RDF bin are not counted.
  * This reference calculation does not inspect cancellation.
  */
 std::vector<float32> GenerateRandomDistribution(float32 minDistance, float32 maxDistance, int32 numBins, const std::array<float32, 3>& boxDims, const std::array<float32, 3>& boxRes,
                                                 uint64 userSeedValue)
 {
-  std::vector<float32> freq(numBins, 0);
+  std::vector<float32> freq(static_cast<usize>(numBins) + 1, 0);
   std::vector<float32> randomCentroids;
   std::vector<std::vector<float32>> distanceList;
   constexpr usize k_LargeNumber = 1000;
@@ -44,10 +45,6 @@ std::vector<float32> GenerateRandomDistribution(float32 minDistance, float32 max
   const usize totalPoints = xPoints * yPoints * zPoints;
 
   const float32 stepSize = (maxDistance - minDistance) / static_cast<float32>(numBins);
-  const float32 maxBoxDistance = sqrtf((boxDims[0] * boxDims[0]) + (boxDims[1] * boxDims[1]) + (boxDims[2] * boxDims[2]));
-  const auto currentNumBins = static_cast<usize>(ceil((maxBoxDistance - minDistance) / stepSize));
-
-  freq.resize(static_cast<usize>(currentNumBins + 1));
 
   std::mt19937_64 generator(userSeedValue);
   std::uniform_real_distribution<double> distribution(0.0, 1.0);
@@ -103,15 +100,18 @@ std::vector<float32> GenerateRandomDistribution(float32 minDistance, float32 max
       }
       else
       {
-        const auto bin = static_cast<usize>((distance - minDistance) / stepSize);
-        freq[bin + 1]++;
+        const float32 bin = (distance - minDistance) / stepSize;
+        if(static_cast<float64>(bin) < numBins)
+        {
+          freq[static_cast<usize>(bin) + 1]++;
+        }
       }
     }
   }
 
-  for(usize i = 0; i < currentNumBins + 1; i++)
+  for(auto& frequency : freq)
   {
-    freq[i] /= k_NumDistances;
+    frequency /= k_NumDistances;
   }
 
   return freq;

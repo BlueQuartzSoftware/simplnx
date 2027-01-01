@@ -1259,3 +1259,18 @@ TEST_CASE("SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks",
   REQUIRE_THAT(executeResult.result.errors()[0].message, Catch::Matchers::Contains("'Wide Points'"));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::DBSCANFilter: Empty points", "[SimplnxCore][DBSCANFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  ForceOocAlgorithmGuard pathGuard(scenario == unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  DataStructure ds;
+  REQUIRE(Float32ArrayType::CreateWithStore<DataStore<float32>>(ds, "points", {0}, {2}) != nullptr);
+  DBSCANFilter filter;
+  auto args = CreateCornerPointsArgs(1.0F, std::nullopt);
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -54094);
+}

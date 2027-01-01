@@ -35,6 +35,8 @@ An advantage of DBSCAN over other clustering approaches (e.g., [Compute K Means]
 - **Input Data Array** -- any 2D or 3D scalar/multi-component array (other than `bool`) to be clustered. This may already exist in your **DataStructure**, or be assembled from coordinate components using [Combine Attribute Arrays](CombineAttributeArraysFilter.md) (see the **Visualization Tips** section).
   Every unmasked value must be a finite number in the 32-bit floating-point range: the filter stops with an error at the first unmasked NaN or infinite value. Mask out the tuples that do not have a valid position.
 
+The filter returns an error if the **Input Data Array** has no tuples.
+
 ### Examples
 
 All the available examples are 2D as they come from [Sci-Kit Learn Toy Datasets](https://scikit-learn.org/stable/auto_examples/cluster/plot_cluster_comparison.html).

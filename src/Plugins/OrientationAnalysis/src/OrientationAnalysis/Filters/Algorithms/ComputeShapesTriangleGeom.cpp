@@ -481,6 +481,12 @@ Result<> ComputeShapesTriangleGeom::operator()()
 {
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
   const auto& faceLabels = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_array_path).getDataStoreRef();
+  if(faceLabels.getSize() == 0)
+  {
+    constexpr int32 k_EmptyFaceLabels = -12905;
+    return MakeErrorResult(k_EmptyFaceLabels, fmt::format("Face Labels array '{}' in Triangle Geometry '{}' has 0 tuples. Check the filter that creates this array.",
+                                                          m_InputValues->face_labels_array_path.toString(), m_InputValues->triangle_geometry_path.toString()));
+  }
   const auto& centroids = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->centroids_array_path).getDataStoreRef();
 
   // Nonnegative Face Labels index the Feature-level outputs, which have one tuple per Feature Attribute Matrix tuple.

@@ -16,8 +16,8 @@
 |------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Algorithm Relationship | **Rewrite** — SIMPLNX implements GDCF (Grid-based DBSCAN, Boonchoo et al. 2019, DOI 10.1016/j.patcog.2019.01.034) in place of the traditional point-by-point DBSCAN in legacy DREAM3D. UUID changed from `c2d4f1e8` to `763dad44` (legacy UUID retained via SIMPL mapper). |
 | Oracle (confirmed)     | **Class 2 (Reference — scikit-learn 1.7.1 DBSCAN) primary + Class 4 (Invariant) companion.** Input data independently generated from deterministic sklearn scripts in `dbscan_vv/dbscan_data_proj/`. Phase 6 reconciliation complete: 4/6 datasets exact match; 2 deviations (ansio, varied) fully explained by DBSCAN-D1 (GDCF vs. traditional DBSCAN). See Phase 5 + Phase 6. |
-| Code paths enumerated | 23 of 26 enumerated paths exercised. The untested invalid-component, unvisited-border, and empty-forest paths remain identified below. |
-| Tests today | 19 registered tests in this file plus 2 hidden HDF5 tests (batch tail, grid and coordinate checks). The OOC build also registers seven external-storage tests. Existing analytical and regression assertions are preserved. |
+| Code paths enumerated | 24 of 27 enumerated paths exercised. The untested invalid-component, unvisited-border, and empty-forest paths remain identified below. |
+| Tests today | 20 registered tests in this file plus 2 hidden HDF5 tests (batch tail, grid and coordinate checks). The OOC build also registers seven external-storage tests. Existing analytical and regression assertions are preserved. |
 | Exemplar archive       | **`dbscan_test.tar.gz` — promoted to regression fixtures (Phase 6/10).** Originally circular oracle; independently verified via Class 2 sklearn oracle (Phase 6). LDF arrays now pin verified-correct SIMPLNX output. See provenance sidecar. |
 | Legacy comparison | Historical comparison used a local legacy proof build and the sklearn oracle. It supports the documented GDCF-versus-traditional DBSCAN differences. This OOC recertification does not establish a new stock DREAM3D 6.5.171 binary comparison. |
 | Bug flags              | ✅ Circular oracle resolved (Phase 6) — `dbscan_test.tar.gz` LDF arrays promoted to regression fixtures; Class 2 sklearn oracle confirms correctness. 2 expected GDCF deviations (ansio, varied) documented as DBSCAN-D1. **1 SIMPLNX bug found and fixed during V&V:** `ParseOrder::Random` fed the user-supplied seed to the shuffle instead of the documented time-based seed, making "Random" a silent duplicate of "Seeded Random" (see Phase 7). **1 robustness defect found and fixed:** an all-false mask left the grid bounds NaN and those NaNs were cast to `usize` while computing grid dimensions (undefined behavior). |
@@ -86,10 +86,10 @@ Two later robustness fixes have no deviation IDs either. Preflight now rejects a
 
 ## Code path coverage
 
-23 of 26 enumerated paths exercised.
+24 of 27 enumerated paths exercised.
 
 
-Source: `Algorithms/DBSCAN.cpp` (34 lines), `DBSCANDirect.cpp` (1,274 lines), and `DBSCANScanline.cpp` (3,655 lines). Scanline selects ExternalGDCF when a routed array is on disk; forced Scanline on resident arrays uses its resident fallback.
+Source: `Algorithms/DBSCAN.cpp` (38 lines), `DBSCANDirect.cpp` (1,274 lines), and `DBSCANScanline.cpp` (3,655 lines). Scanline selects ExternalGDCF when a routed array is on disk; forced Scanline on resident arrays uses its resident fallback.
 
 Logical phases: **(a) Grid construction** — build HyperGridBitMap and bin points; **(b) Core identification** — find and sort core grids; **(c) Cluster phase** — union-find merge of core/border grids; **(d) Expansion** — iterative border-grid expansion loop; **(e) Cleanup + Label** — renumber cluster IDs, assign to points.
 
@@ -121,6 +121,7 @@ Logical phases: **(a) Grid construction** — build HyperGridBitMap and bin poin
 | 23 | (a) Grid size | One axis spans too many grid cells for a grid index, or its extent padded by one cell leaves the float32 range → error `-54091`, in the resident 2D and 3D grids and in ExternalGDCF | `Reject a search grid too large to index` (Epsilon 1e-30, 1e-36 and the largest float32 Epsilon, 2D and 3D, both algorithm paths); hidden `genuine HDF5 search grid and coordinate checks` (ExternalGDCF) |
 | 24 | (a) Grid size | Each axis fits, but the cell count of the dense resident grid, or its byte count at one `usize` per cell, does not fit in `usize` → error `-54092` | `Reject a search grid too large to index`: cell count (2D Epsilon 1e-7, 3D 1e-4) and byte count only (2D 8e-7, 3D 1.2e-3), both algorithm paths |
 | 25 | (a) Bounds | An unmasked coordinate is NaN or infinite as a float32 → error `-54093` in the bounds scan, before any grid cast; a masked one is ignored | `Reject a non-finite unmasked coordinate` (NaN and infinity, 2D and 3D, both algorithm paths, one value, every value, masked value); hidden `genuine HDF5 search grid and coordinate checks` (ExternalGDCF NaN) |
+| 26 | Guard | Execute returns error `-54094` before dispatch when the clustering array has 0 tuples. | `SimplnxCore::DBSCANFilter: Empty points` |
 
 
 ## Test inventory
@@ -145,6 +146,7 @@ Logical phases: **(a) Grid construction** — build HyperGridBitMap and bin poin
 | `SimplnxCore::DBSCAN: Reject a search grid too large to index` | new | Covers code paths #23 and #24 through the filter on both algorithm paths, for 2D and 3D corner points spanning 0 to 1000. A byte-count-only case keeps the `usize`-per-cell limit tested. |
 | `SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate` | new | Covers code path #25 through the filter on both algorithm paths, and checks that a masked NaN or infinity is ignored. |
 | `SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks` | new | Hidden OOC store test. Covers code paths #23 and #25 in ExternalGDCF on an HDF5-OOC point store; the runtime counter proves the OOC algorithm ran. |
+| `SimplnxCore::DBSCANFilter: Empty points` | new | Uses a point array with 0 tuples and 2 components. Checks that preflight succeeds and execute returns error `-54094` (path #26). |
 
 
 The hidden test uses HDF5-OOC point, mask, and output stores. The runtime counter proves the OOC algorithm executes on disk-backed arrays, which selects ExternalGDCF. With epsilon=1 and minPoints=2, the four points at x=[10,10.125,10.75,10.875], y=10 form one cluster; the active origin point is noise. Expected labels are literal 1 for those four points and 0 everywhere else. Existing upstream/develop oracle expectations are preserved.

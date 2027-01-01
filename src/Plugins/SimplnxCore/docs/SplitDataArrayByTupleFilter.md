@@ -58,6 +58,8 @@ The per-output *tuple counts* are integers. The sum of all requested output coun
 
 - **Input Data Array** -- the array to split.
 
+For **Attribute Matrix** output, a split dimension with zero extent causes an error.
+
 ### Dimension values
 
 Explicit dimension-table values are dimensionless counts. Each value must be finite and whole, and must be less than 2^64.

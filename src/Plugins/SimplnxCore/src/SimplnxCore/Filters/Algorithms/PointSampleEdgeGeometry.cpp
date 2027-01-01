@@ -174,6 +174,11 @@ Result<> PointSampleEdgeGeometry::operator()()
 {
   auto& edgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->scan_vector_geometry_path);
   auto numEdges = edgeGeom.getNumberOfEdges();
+  if(numEdges == 0)
+  {
+    constexpr int32 k_EmptyEdgeGeometry = -86224;
+    return MakeErrorResult(k_EmptyEdgeGeometry, fmt::format("Edge Geometry '{}' has 0 edges. Check the filter that creates this geometry.", m_InputValues->scan_vector_geometry_path.toString()));
+  }
 
   auto& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->sampled_vertex_geometry_path);
 

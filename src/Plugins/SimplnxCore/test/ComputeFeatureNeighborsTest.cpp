@@ -1311,3 +1311,29 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Geometry cell tuple count
     unit_test::RequireCellTupleCountError(result.output_actions, -24501, inputPath, tuples, "'Image' has 12 cells");
   }
 }
+
+TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Empty feature ids", "[SimplnxCore][ComputeFeatureNeighborsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  ForceOocAlgorithmGuard pathGuard(scenario == unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  using FilterType = ComputeFeatureNeighborsFilter;
+  DataStructure dataStructure;
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
+  unit_test::SetGridDimensionsAndCellData(imageGeomPtr, {0, 1, 1}, {0, 1, 1});
+  REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
+
+  const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {0}, 0);
+
+  FilterType filter;
+  Arguments args;
+  args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(FilterType::k_FeatureIdsPath_Key, std::make_any<DataPath>(inputPath));
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId()) != nullptr);
+  args.insertOrAssign(FilterType::k_CellFeaturesPath_Key, std::make_any<DataPath>(DataPath({"Image", "Feature Data"})));
+
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -24502);
+}

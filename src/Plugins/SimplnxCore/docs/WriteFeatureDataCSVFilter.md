@@ -59,6 +59,8 @@ The per-feature columns come from any feature-level **Data Array**s present in t
 - **Shared Surface Area List** -- produced by [Compute Feature Neighbors](ComputeFeatureNeighborsFilter.md).
 - **Neighbor Misorientation List** -- produced by [Compute Feature Neighbor Misorientations](../OrientationAnalysis/ComputeFeatureNeighborMisorientationsFilter.md).
 
+The selected Feature **Attribute Matrix** must contain at least one numeric or string array to write.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

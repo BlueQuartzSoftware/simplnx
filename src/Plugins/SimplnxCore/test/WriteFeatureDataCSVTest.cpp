@@ -110,3 +110,36 @@ TEST_CASE("SimplnxCore::WriteFeatureDataCSVFilter: SIMPL Backwards Compatibility
   CHECK(args.value<ChoicesParameter::ValueType>(WriteFeatureDataCSVFilter::k_DelimiterChoiceInt_Key) == 0);
   CHECK(args.value<DataPath>(WriteFeatureDataCSVFilter::k_CellFeatureAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
 }
+
+TEST_CASE("SimplnxCore::WriteFeatureDataCSVFilter: No writable feature columns", "[SimplnxCore][WriteFeatureDataCSVFilter]")
+{
+  DataStructure ds;
+  auto* matrixPtr = AttributeMatrix::Create(ds, "Features", TupleShapeType({1}));
+  REQUIRE(matrixPtr != nullptr);
+  if(GENERATE(false, true))
+  {
+    REQUIRE(NeighborList<int32>::Create(ds, "Neighbors", {1}, matrixPtr->getId()) != nullptr);
+  }
+  const bool existing = GENERATE(false, true);
+  const auto path = fs::path(k_TestOutput) / (existing ? "empty_matrix_existing.csv" : "empty_matrix_absent.csv");
+  if(existing)
+  {
+    std::ofstream(path) << "original";
+  }
+  WriteFeatureDataCSVFilter filter;
+  Arguments args;
+  args.insertOrAssign(WriteFeatureDataCSVFilter::k_FeatureDataFile_Key, path);
+  args.insertOrAssign(WriteFeatureDataCSVFilter::k_CellFeatureAttributeMatrixPath_Key, DataPath({"Features"}));
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  CHECK(preflight.output_actions.errors().front().code == -64643);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().front().code == -64643);
+  REQUIRE(fs::exists(path) == existing);
+  if(existing)
+  {
+    const auto bytes = ReadIn(path);
+    CHECK(std::string(bytes.begin(), bytes.end()) == "original");
+  }
+}

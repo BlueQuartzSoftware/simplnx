@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/WriteFeatureDataCSV.hpp"
 
 #include "simplnx/Common/TypeTraits.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
@@ -79,10 +80,21 @@ IFilter::UniquePointerType WriteFeatureDataCSVFilter::clone() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::PreflightResult WriteFeatureDataCSVFilter::preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const MessageHandler& /*messageHandler*/,
+IFilter::PreflightResult WriteFeatureDataCSVFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                   const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  return {};
+  const auto featureAttributeMatrixPath = filterArgs.value<DataPath>(k_CellFeatureAttributeMatrixPath_Key);
+  const auto& children = dataStructure.getDataRefAs<AttributeMatrix>(featureAttributeMatrixPath).getDataMap();
+  for(const auto& [id, child] : children)
+  {
+    if(child->getDataObjectType() == DataObject::Type::DataArray || child->getDataObjectType() == DataObject::Type::StringArray)
+    {
+      return {};
+    }
+  }
+  constexpr int32 k_NoFeatureColumns = -64643;
+  return MakePreflightErrorResult(
+      k_NoFeatureColumns, fmt::format("Feature Attribute Matrix '{}' contains no DataArray or StringArray. Check the selected matrix and its children.", featureAttributeMatrixPath.toString()));
 }
 
 //------------------------------------------------------------------------------

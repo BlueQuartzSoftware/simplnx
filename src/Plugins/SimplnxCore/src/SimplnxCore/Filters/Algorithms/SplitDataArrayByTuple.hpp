@@ -65,7 +65,8 @@ public:
     AttrMatrixTupleShapeNoCommonMultiplier = -65406, ///< AttributeMatrix shape cannot contain each split block.
     AnyArrayType = -65407,                           ///< Runtime array reports the internal Any type.
     UnsupportedArrayType = -65408,                   ///< Runtime array type has no split implementation.
-    MultiDimensionalSplitCount = -65409              ///< Split-count table has more than one dimension.
+    MultiDimensionalSplitCount = -65409,             ///< Split-count table has more than one dimension.
+    EmptySplitDimension = -65410                     ///< Source has extent 0 on the split dimension.
   };
 
   /**

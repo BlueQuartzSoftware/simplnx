@@ -23,6 +23,11 @@ Result<> DBSCAN::operator()()
 {
   // Include every scanline input and output in storage-path selection.
   auto* clusteringArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->clustering_array_path);
+  if(clusteringArrayPtr->getSize() == 0)
+  {
+    constexpr int32 k_EmptyClusteringArray = -54094;
+    return MakeErrorResult(k_EmptyClusteringArray, fmt::format("Clustering array '{}' has 0 tuples. Check the filter that creates this array.", m_InputValues->clustering_array_path.toString()));
+  }
   auto* featureIdsArrayPtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   std::vector<const IArray*> targets = {clusteringArrayPtr, featureIdsArrayPtr};
   if(m_InputValues->use_mask)

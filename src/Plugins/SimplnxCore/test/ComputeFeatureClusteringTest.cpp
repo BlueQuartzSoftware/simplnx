@@ -436,3 +436,26 @@ TEST_CASE("SimplnxCore::ComputeFeatureClusteringFilter: Complete reference pair 
   REQUIRE(rdf[1] == Approx(1.0f).margin(1.0e-6f));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::ComputeFeatureClusteringFilter: Nearly equal feature distances with ten million RDF bins", "[SimplnxCore][ComputeFeatureClusteringFilter]")
+{
+  DataStructure ds;
+  constexpr int32 k_NumBins = 10'000'000;
+  auto args = CreateBinCountClusteringFixture(ds, k_NumBins);
+  auto& points = ds.getDataRefAs<Float32ArrayType>(DataPath({"BinCountGeometry", "Features", "Centroids"}));
+  points[9] = 0.5F;
+  points[10] = 0.866026F;
+
+  ComputeFeatureClusteringFilter filter;
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const DataPath ensembles({"BinCountGeometry", "Ensembles"});
+  const auto& rdf = ds.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDF"));
+  CHECK_FALSE(std::isnan(rdf[k_NumBins]));
+  CHECK_FALSE(std::isnan(rdf[2 * k_NumBins - 1]));
+  const auto& maxMin = ds.getDataRefAs<Float32ArrayType>(ensembles.createChildPath("RDFMaxMinDistances"));
+  // Two sides have length 1.0000005 and one has length 1.
+  CHECK(maxMin[2] == Approx(1.0000005).margin(2.0e-7));
+  CHECK(maxMin[2] > maxMin[3]);
+  CHECK(maxMin[3] == 1.0F);
+}
